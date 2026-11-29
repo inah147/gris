@@ -91,7 +91,13 @@ def get_context(context):
 		return context
 
 	# Dados de cobrança e pendência de cadastro só entram para quem pode geri-los.
-	apuracoes = apurar_associados([associado], meses, incluir_gestao=context.can_manage_contributions)
+	# Como na lista: o mês seguinte já gerado entra no mês a mês.
+	apuracoes = apurar_associados(
+		[associado],
+		meses,
+		incluir_gestao=context.can_manage_contributions,
+		incluir_mes_seguinte=True,
+	)
 	if not apuracoes:
 		context.not_found = True
 		context.missing_reason = (

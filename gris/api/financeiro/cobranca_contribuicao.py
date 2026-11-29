@@ -147,13 +147,21 @@ def _meses_ate(ym: str, hoje: datetime.date) -> int:
 	return normalizar_meses(max(1, min(meses, MESES_MAXIMO)))
 
 
-def get_situacao_para_cobranca(associado: str, meses=MESES_COBRANCA) -> dict:
+def get_situacao_para_cobranca(
+	associado: str,
+	meses=MESES_COBRANCA,
+	incluir_mes_seguinte: bool = False,
+	hoje: datetime.date | None = None,
+) -> dict:
 	"""Apuração de um contribuinte com as competências que podem ser cobradas.
 
 	`meses` é a janela apurada: cobra-se dentro do mesmo período que a tela está
-	mostrando, não de uma janela própria da cobrança.
+	mostrando, não de uma janela própria da cobrança. `incluir_mes_seguinte` põe na
+	janela o mês seguinte já gerado, como a tela e o link da família mostram.
 	"""
-	apuracoes = apurar_associados([associado], normalizar_meses(meses))
+	apuracoes = apurar_associados(
+		[associado], normalizar_meses(meses), hoje, incluir_mes_seguinte=incluir_mes_seguinte
+	)
 	if not apuracoes:
 		frappe.throw(
 			_("Associado não encontrado entre os contribuintes da contribuição mensal."),
@@ -364,7 +372,10 @@ def emitir_cobranca(
 		frappe.throw(_("Selecione ao menos uma competência para cobrar."))
 
 	if pendentes is None:
-		pendentes = get_situacao_para_cobranca(associado, meses)["pendentes"]
+		# O gestor pode cobrar o mês seguinte que a tela já mostra.
+		pendentes = get_situacao_para_cobranca(associado, meses, incluir_mes_seguinte=True, hoje=hoje)[
+			"pendentes"
+		]
 	pendentes_por_ym = {p["ym"]: p for p in pendentes}
 
 	fora = [ym for ym in pedidas if ym not in pendentes_por_ym]
@@ -515,7 +526,8 @@ def cobranca_vigente(associado: str, hoje: datetime.date | None = None, competen
 	`competencias` restringe a cobrança aos meses que o responsável escolheu pagar;
 	sem ela vale tudo o que está em aberto. Mês que não está em aberto é recusado.
 	"""
-	pendentes = get_situacao_para_cobranca(associado)["pendentes"]
+	# Mesma janela da página pública: o mês seguinte que ela mostra pode ser pago.
+	pendentes = get_situacao_para_cobranca(associado, incluir_mes_seguinte=True, hoje=hoje)["pendentes"]
 	if not pendentes:
 		return None
 	escolhidas = _normalizar_competencias(competencias)
@@ -708,7 +720,7 @@ def get_cobranca_do_associado(associado: str, meses: str | int = MESES_COBRANCA)
 	# O gestor copia e confere o link do GRIS; o da InfinitePay só circula pela página.
 	return {
 		"success": True,
-		**get_situacao_para_cobranca(associado, meses),
+		**get_situacao_para_cobranca(associado, meses, incluir_mes_seguinte=True),
 		"link_familia": url_publica(associado),
 	}
 
@@ -967,7 +979,10 @@ def _competencias_da_baixa(doc, competencias: list[str], hoje: datetime.date) ->
 	if sorted(por_ym) != competencias:
 		return []
 
-	apuracoes = apurar_associados([doc.associado], _meses_ate(competencias[0], hoje), hoje)
+	# O link da família já cobra o mês seguinte gerado: a janela precisa enxergá-lo.
+	apuracoes = apurar_associados(
+		[doc.associado], _meses_ate(competencias[0], hoje), hoje, incluir_mes_seguinte=True
+	)
 	quitadas = competencias_quitadas(apuracoes[0]) if apuracoes else set()
 	ja_quitadas = [ym for ym in competencias if ym in quitadas]
 	if ja_quitadas:

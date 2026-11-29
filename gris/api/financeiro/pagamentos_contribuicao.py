@@ -290,8 +290,8 @@ def apurar(
 
 	`incluir_mes_seguinte` acrescenta o mês seguinte à janela quando ele já foi
 	gerado (a partir do dia de geração antecipada): é a tela de contribuições
-	mostrando as cobranças novas assim que existem. A cobrança automática e as
-	demais telas seguem até o mês corrente.
+	mostrando as cobranças novas assim que existem. A cobrança automática segue
+	até o mês corrente.
 	"""
 	quantidade_meses = normalizar_meses(meses)
 	hoje = hoje or getdate()
@@ -413,15 +413,26 @@ def apurar(
 
 
 def apurar_associados(
-	nomes: list[str], meses=MESES_PADRAO, hoje: datetime.date | None = None, incluir_gestao: bool = False
+	nomes: list[str],
+	meses=MESES_PADRAO,
+	hoje: datetime.date | None = None,
+	incluir_gestao: bool = False,
+	incluir_mes_seguinte: bool = False,
 ) -> list[dict]:
-	"""Apura um conjunto fechado de associados (detalhe do contribuinte, cobrança)."""
+	"""Apura um conjunto fechado de associados (detalhe do contribuinte, cobrança).
+
+	`incluir_mes_seguinte` tem o mesmo sentido que em `apurar`: o mês seguinte entra
+	na janela assim que já foi gerado. As telas e o link da família usam; a cobrança
+	automática segue até o mês corrente.
+	"""
 	if not nomes:
 		return []
 
 	quantidade_meses = normalizar_meses(meses)
 	hoje = hoje or getdate()
 	sequencia = construir_meses(quantidade_meses, hoje)
+	if incluir_mes_seguinte and mes_seguinte_ja_gerado(hoje):
+		sequencia.append(getdate(add_months(sequencia[-1], 1)))
 	primeiro_dia = sequencia[0]
 	ultimo_dia = getdate(add_months(sequencia[-1], 1)) - datetime.timedelta(days=1)
 

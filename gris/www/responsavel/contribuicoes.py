@@ -61,7 +61,8 @@ def get_context(context):
 	responsavel = get_responsavel_do_usuario(frappe.session.user, incluir_vinculo_do_beneficiario=False)
 	beneficiarios = get_beneficiarios_associados(responsavel)
 
-	apuracoes = apurar_associados(beneficiarios, meses) if beneficiarios else []
+	# O mês seguinte já gerado aparece aqui como no link da família.
+	apuracoes = apurar_associados(beneficiarios, meses, incluir_mes_seguinte=True) if beneficiarios else []
 
 	for apuracao in apuracoes:
 		pendentes = competencias_pendentes(apuracao)

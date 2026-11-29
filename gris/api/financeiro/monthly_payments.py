@@ -2,6 +2,7 @@ import datetime
 
 import frappe
 from frappe import _
+from frappe.utils import add_months
 
 from gris.api.financeiro.contribuicoes import (
 	calcular_vencimento,
@@ -33,13 +34,64 @@ def _first_day_of_month(date: datetime.date | None = None) -> datetime.date:
 	return datetime.date(date.year, date.month, 1)
 
 
+DIA_GERACAO_ANTECIPADA_PADRAO = 20
+
+
+def get_dia_geracao_antecipada() -> int:
+	"""Dia a partir do qual o mês seguinte já é gerado; 0 desliga a antecipação."""
+	# Lido sem conversão: o campo nunca salvo (None) vale o padrão; só o 0 gravado desliga.
+	valor = frappe.db.get_singles_dict("Configuracoes Contribuicao Mensal").get("dia_geracao_antecipada")
+	if valor in (None, ""):
+		return DIA_GERACAO_ANTECIPADA_PADRAO
+	dia = frappe.utils.cint(valor)
+	if dia <= 0:
+		return 0
+	return min(dia, 28)
+
+
+def mes_seguinte_ja_gerado(hoje: datetime.date | None = None) -> bool:
+	"""Se o job diário já cria o mês seguinte nesta data (dia configurado em diante)."""
+	hoje = hoje or datetime.date.today()
+	dia = get_dia_geracao_antecipada()
+	return bool(dia) and hoje.day >= dia
+
+
 @frappe.whitelist()
 def generate_monthly_payments():
-	"""Create 'Em Aberto' payment records for all active beneficiary associates for current month.
-	Idempotent per month.
+	"""Job mensal (dia 1º): gera o mês corrente para quem ainda não tem registro.
+
+	Com a antecipação ligada quase todos já foram criados desde o dia configurado do
+	mês anterior; aqui fica a rede para quem entrou depois da última passada diária.
+	"""
+	return gerar_contribuicoes_do_mes(_first_day_of_month())
+
+
+def gerar_contribuicoes_antecipadas(hoje: datetime.date | str | None = None) -> int:
+	"""Job diário: a partir do dia configurado, gera as contribuições do mês seguinte.
+
+	Ex.: com o dia 20, as de dezembro passam a existir em 20 de novembro. Rodar todo
+	dia até a virada só completa quem ainda não tem registro (associado ativado ou
+	que saiu da carência nesse meio-tempo).
+	"""
+	hoje = frappe.utils.getdate(hoje) if hoje else datetime.date.today()
+	if not mes_seguinte_ja_gerado(hoje):
+		dia = get_dia_geracao_antecipada()
+		definir_resumo(
+			f"Geração do mês seguinte só a partir do dia {dia}."
+			if dia
+			else "Geração antecipada desligada em Configuracoes Contribuicao Mensal."
+		)
+		return 0
+	return gerar_contribuicoes_do_mes(_first_day_of_month(frappe.utils.getdate(add_months(hoje, 1))))
+
+
+def gerar_contribuicoes_do_mes(month_ref: datetime.date) -> int:
+	"""Cria o registro "Em Aberto" do mês para cada beneficiário ativo fora da carência.
+
+	Idempotente por mês: quem já tem registro naquele mês não é tocado.
 	"""
 	logger = obter_logger("pagamento_contribuicao_mensal")
-	month_ref = _first_day_of_month()
+	month_ref = _first_day_of_month(month_ref)
 	month_ref_str = month_ref.strftime("%Y-%m-%d")
 
 	associates = frappe.get_all(

@@ -74,7 +74,8 @@ def get_context(context):
 	context.recorte_secao = visiveis is not None
 	context.secoes_do_recorte = recorte["secoes"] if recorte else []
 	context.chefia_secao = bool(recorte and recorte["chefe"])
-	apuracao = apurar(meses, associados=visiveis)
+	# A partir do dia de geração antecipada, o mês seguinte já aparece na grade.
+	apuracao = apurar(meses, associados=visiveis, incluir_mes_seguinte=True)
 
 	context.meses_selecionado = str(meses)
 	context.opcoes_periodo = OPCOES_PERIODO

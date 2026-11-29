@@ -38,6 +38,7 @@ from gris.api.financeiro.contribuicoes import (
 	normalizar_meses,
 	rotulo_mes,
 )
+from gris.api.financeiro.monthly_payments import mes_seguinte_ja_gerado
 from gris.api.portal_access import user_has_access
 from gris.utils.chefes import associados_chefiados_por, eh_funcao_chefe_de_secao, normalizar_texto
 
@@ -280,15 +281,23 @@ def apurar(
 	hoje: datetime.date | None = None,
 	incluir_dados_cobranca: bool = False,
 	associados: set[str] | None = None,
+	incluir_mes_seguinte: bool = False,
 ) -> dict:
 	"""Apuração completa do período, lida do Pagamento Contribuicao Mensal.
 
 	`associados` recorta a apuração (ver `associados_visiveis`). Recortada, ela
 	deixa de fora as transações sem associado: não são de nenhuma seção.
+
+	`incluir_mes_seguinte` acrescenta o mês seguinte à janela quando ele já foi
+	gerado (a partir do dia de geração antecipada): é a tela de contribuições
+	mostrando as cobranças novas assim que existem. A cobrança automática e as
+	demais telas seguem até o mês corrente.
 	"""
 	quantidade_meses = normalizar_meses(meses)
 	hoje = hoje or getdate()
 	sequencia = construir_meses(quantidade_meses, hoje)
+	if incluir_mes_seguinte and mes_seguinte_ja_gerado(hoje):
+		sequencia.append(getdate(add_months(sequencia[-1], 1)))
 	primeiro_dia = sequencia[0]
 	ultimo_dia = getdate(add_months(sequencia[-1], 1)) - datetime.timedelta(days=1)
 	proximo_mes = getdate(add_months(sequencia[-1], 1))
@@ -490,7 +499,12 @@ def get_apuracao(meses: str | int = MESES_PADRAO):
 	pode_ver_cobranca = ROLE_GESTOR in frappe.get_roles()
 	return {
 		"success": True,
-		"dados": apurar(meses, incluir_dados_cobranca=pode_ver_cobranca, associados=associados_visiveis()),
+		"dados": apurar(
+			meses,
+			incluir_dados_cobranca=pode_ver_cobranca,
+			associados=associados_visiveis(),
+			incluir_mes_seguinte=True,
+		),
 	}
 
 

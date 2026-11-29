@@ -342,6 +342,8 @@ scheduler_events = {
 		# sem uma nova passada, as duas ficam contando até a próxima importação.
 		"gris.api.financeiro.cobranca_contribuicao.conciliar_baixas_de_cobranca",
 		"gris.api.financeiro.monthly_payments.update_status_monthly_payment",
+		# A partir do dia configurado (padrão 20) já cria as contribuições do mês seguinte.
+		"gris.api.financeiro.monthly_payments.gerar_contribuicoes_antecipadas",
 		"gris.gris.doctype.novo_associado.novo_associado.atualizar_ramos_por_idade",
 		"gris.api.calendario.sync_feriados.sync_feriados",
 		"gris.api.backup.google_shared_drive.enqueue_daily_backup",

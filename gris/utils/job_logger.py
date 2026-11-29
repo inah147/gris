@@ -115,6 +115,9 @@ ROTULOS_DE_JOBS = {
 		"Importação do fechamento Infinitepay por e-mail"
 	),
 	"gris.api.financeiro.monthly_payments.generate_monthly_payments": ("Geração mensal de contribuições"),
+	"gris.api.financeiro.monthly_payments.gerar_contribuicoes_antecipadas": (
+		"Geração antecipada das contribuições do mês seguinte"
+	),
 	"gris.api.financeiro.monthly_payments.update_status_monthly_payment": (
 		"Atualização de status das contribuições"
 	),

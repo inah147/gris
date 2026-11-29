@@ -82,6 +82,123 @@ class TestGeracaoMensalCarencia(FrappeTestCase):
 		self.assertTrue(_gerado(associado))
 
 
+class TestGeracaoAntecipada(FrappeTestCase):
+	"""O mês seguinte passa a existir a partir do dia configurado (padrão 20)."""
+
+	DEZEMBRO = datetime.date(2026, 12, 1)
+
+	def setUp(self):
+		frappe.db.set_single_value(
+			"Configuracoes Contribuicao Mensal",
+			{"meses_carencia_provisorio": 2, "meses_carencia_definitivo": 1, "dia_geracao_antecipada": 20},
+		)
+		cpf = "99000000421"
+		existente = hashlib.md5(cpf.encode("utf-8")).hexdigest()
+		if frappe.db.exists("Associado", existente):
+			self.associado = existente
+		else:
+			self.associado = _criar_associado(cpf, None, tipo_registro="Definitivo")
+		for nome in frappe.get_all(
+			"Pagamento Contribuicao Mensal", filters={"associado": self.associado}, pluck="name"
+		):
+			frappe.delete_doc("Pagamento Contribuicao Mensal", nome, force=True, ignore_permissions=True)
+
+	def _tem_dezembro(self) -> bool:
+		return bool(
+			frappe.db.exists(
+				"Pagamento Contribuicao Mensal",
+				{"associado": self.associado, "mes_de_referencia": self.DEZEMBRO},
+			)
+		)
+
+	def test_antes_do_dia_nao_gera(self):
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-19")
+		self.assertFalse(self._tem_dezembro())
+
+	def test_a_partir_do_dia_gera_o_mes_seguinte_uma_vez(self):
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-21")
+		registros = frappe.get_all(
+			"Pagamento Contribuicao Mensal",
+			filters={"associado": self.associado, "mes_de_referencia": self.DEZEMBRO},
+			fields=["status", "valor"],
+		)
+		self.assertEqual(len(registros), 1)
+		self.assertEqual((registros[0].status, registros[0].valor), ("Em Aberto", 60))
+
+	def test_virada_de_ano(self):
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-12-20")
+		self.assertTrue(
+			frappe.db.exists(
+				"Pagamento Contribuicao Mensal",
+				{"associado": self.associado, "mes_de_referencia": "2027-01-01"},
+			)
+		)
+
+	def test_zero_desliga(self):
+		frappe.db.set_single_value("Configuracoes Contribuicao Mensal", "dia_geracao_antecipada", 0)
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-25")
+		self.assertFalse(self._tem_dezembro())
+
+	def test_carencia_vale_para_o_mes_seguinte(self):
+		# Definitivo com ingresso em novembro: início em dezembro, então dezembro já gera.
+		# Com início manual em janeiro, dezembro ainda é carência.
+		em_dezembro = _criar_associado("99000000422", "2026-11-05", tipo_registro="Definitivo")
+		em_janeiro = _criar_associado(
+			"99000000423", "2026-11-05", tipo_registro="Definitivo", inicio_do_pagamento="2027-01-01"
+		)
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
+		gerados = set(
+			frappe.get_all(
+				"Pagamento Contribuicao Mensal",
+				filters={"mes_de_referencia": self.DEZEMBRO, "associado": ["in", [em_dezembro, em_janeiro]]},
+				pluck="associado",
+			)
+		)
+		self.assertEqual(gerados, {em_dezembro})
+
+
+class TestTelaComMesSeguinte(FrappeTestCase):
+	"""A tela de contribuições mostra o mês seguinte assim que ele é gerado."""
+
+	setUp = TestGeracaoAntecipada.setUp
+
+	def _meses(self, hoje: str, incluir: bool = True) -> list[str]:
+		from gris.api.financeiro.pagamentos_contribuicao import apurar
+
+		apuracao = apurar(
+			1,
+			hoje=frappe.utils.getdate(hoje),
+			associados={self.associado},
+			incluir_mes_seguinte=incluir,
+		)
+		return [m["ym"] for m in apuracao["meses"]]
+
+	def test_a_partir_do_dia_mostra_o_mes_seguinte(self):
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
+		apuracao_meses = self._meses("2026-11-20")
+		self.assertEqual(apuracao_meses, ["2026-11", "2026-12"])
+
+	def test_antes_do_dia_so_o_mes_corrente(self):
+		self.assertEqual(self._meses("2026-11-19"), ["2026-11"])
+
+	def test_sem_a_opcao_so_o_mes_corrente(self):
+		self.assertEqual(self._meses("2026-11-25", incluir=False), ["2026-11"])
+
+	def test_dezembro_gerado_entra_na_grade(self):
+		from gris.api.financeiro.pagamentos_contribuicao import apurar
+
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
+		apuracao = apurar(
+			1,
+			hoje=frappe.utils.getdate("2026-11-20"),
+			associados={self.associado},
+			incluir_mes_seguinte=True,
+		)
+		linhas = {linha["ym"]: linha["status"] for linha in apuracao["associados"][0]["linhas"]}
+		self.assertEqual(linhas["2026-12"], "Em Aberto")
+
+
 class TestAcrescimoAutomatico(FrappeTestCase):
 	def setUp(self):
 		frappe.db.set_single_value(

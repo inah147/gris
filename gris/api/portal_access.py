@@ -150,6 +150,14 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 			{"label": "Acompanhamento", "path": "/sugestoes/acompanhamento"},
 		],
 	},
+	{
+		"label": "Recados",
+		"path": "/recados",
+		"children": [
+			{"label": "Mural", "path": "/recados"},
+			{"label": "Gerenciar", "path": "/recados/gestao"},
+		],
+	},
 	{"label": "Transparência", "path": "/portal_transparencia"},
 ]
 
@@ -166,6 +174,7 @@ PORTAL_MODULE_ICON_MAP: dict[str, str] = {
 	"/manutencao": "wrench",
 	"/responsavel": "user",
 	"/portal_transparencia": "file-text",
+	"/recados": "megaphone",
 	"/festas": "party-popper",
 	"/gestao_tarefas": "list-checks",
 	"/sugestoes": "message-square-warning",
@@ -196,6 +205,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/administracao/funcoes": "briefcase",
 	"/administracao/transparencia": "folder-open",
 	"/administracao/assembleias": "landmark",
+	"/recados/gestao": "settings-2",
 	"/captacao/acompanhamento": "square-kanban",
 	"/captacao/nova_ideia": "lightbulb",
 	"/captacao/documentos": "file-check",
@@ -311,6 +321,10 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/financeiro/relatorios": ["Visualizador Financeiro", "Gestor Financeiro"],
 	"/financeiro/pareceres": ["Visualizador Financeiro", "Gestor Financeiro", "Editor de Parecer"],
 	"/portal_transparencia": ["Public"],  # totalmente público
+	# O mural é público; o que cada pessoa vê lá dentro é recortado no servidor
+	# (gris.api.recados.mural). Gerenciar é do papel concedido pelo portal de acessos.
+	"/recados": ["Public"],
+	"/recados/gestao": ["Gestor de Recados"],
 	"/calendario": ["Visualizador Calendario", "Gestor Calendario"],
 	"/calendario/visualizar": ["Visualizador Calendario", "Gestor Calendario"],
 	"/calendario/importar": ["Gestor Calendario"],

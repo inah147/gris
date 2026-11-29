@@ -101,6 +101,8 @@ PALAVRAS_CHAVE: dict[str, str] = {
 	"/sugestoes/nova": "bug problema erro reportar",
 	"/sugestoes/acompanhamento": "bugs problemas chamados",
 	"/portal_transparencia": "documentos prestação de contas balanço estatuto",
+	"/recados": "avisos comunicados mural notícias",
+	"/recados/gestao": "avisos comunicados mural publicar recado",
 }
 
 

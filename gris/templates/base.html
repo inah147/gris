@@ -1,6 +1,6 @@
 {% extends "frappe/templates/base.html" %}
 
-{% set design_system_asset_version = "20261127-assembleias" %}
+{% set design_system_asset_version = "20261128-recados" %}
 {% set current_page_path = pathname if pathname is defined and pathname else (path if path is defined else "") %}
 {# Frappe entrega `pathname` sem a barra inicial (ex.: "inicio", "projetos/abc"). Normalizamos para comparar com segurança independentemente do contexto. #}
 {% set normalized_page_path = current_page_path.lstrip("/") %}
@@ -18,7 +18,7 @@
     "associados", "captacao", "calendario", "compras", "contribuicao", "convite", "festas", "financeiro",
     "gestao_adultos", "gestao_tarefas",
     "manifestacao_interesse", "manutencao",
-    "projetos", "recepcao", "responsavel", "sugestoes",
+    "projetos", "recados", "recepcao", "responsavel", "sugestoes",
 ] %}
 {% set ns = namespace(is_gris_page=false) %}
 {% for prefix in gris_route_prefixes %}

@@ -1,0 +1,388 @@
+/* Gestão do mural de recados. */
+
+/* --- Header com ações à direita --- */
+.page-header-row {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 4);
+	flex-wrap: wrap;
+}
+
+.page-header-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--spacing) * 2);
+	margin-left: auto;
+}
+
+.ger-recados {
+	margin-top: calc(var(--spacing) * 6);
+}
+
+.ger-recados .tabs [role="tabpanel"] {
+	padding-top: calc(var(--spacing) * 5);
+}
+
+/* --- Barra de busca e filtro --- */
+.ger-recados__barra {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	margin-bottom: calc(var(--spacing) * 6);
+}
+
+.ger-recados__busca {
+	flex: 1 1 16rem;
+	max-width: 24rem;
+}
+
+.ger-recados__filtro {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	padding: 0.25rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius, 0.625rem);
+}
+
+.ger-recados__contagem {
+	margin: 0 0 0 auto;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+/* --- Grupos e linhas --- */
+.ger-recados__lista {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 8);
+}
+
+.ger-recados__grupo-titulo {
+	display: flex;
+	align-items: baseline;
+	gap: 0.75rem;
+	margin: 0 0 0.75rem;
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+
+.ger-recados__grupo-titulo span {
+	font-size: 0.875rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+
+.ger-recados__card {
+	padding: 0;
+	gap: 0;
+}
+
+.ger-recados__linhas {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ger-recados__linha {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.75rem 1rem;
+	padding: 0.875rem 1.125rem;
+}
+
+.ger-recados__linha + .ger-recados__linha {
+	border-top: 1px solid var(--border);
+}
+
+.ger-recados__ordem {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+
+.ger-recados__mover {
+	padding-inline: 0.375rem;
+}
+
+.ger-recados__info {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+}
+
+.ger-recados__titulo {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.ger-recados__meta {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.ger-recados__selos,
+.ger-recados__acoes {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+.ger-recados__acoes {
+	justify-content: flex-end;
+}
+
+/* --- Configurações --- */
+.ger-recados__config {
+	max-width: 40rem;
+}
+
+.ger-recados__config-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.ger-recados__config-rodape {
+	display: flex;
+	justify-content: flex-end;
+}
+
+.ger-recados__limite {
+	max-width: 8rem;
+}
+
+.ger-recados__dica {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.ger-recados__grupos,
+.ger-recados__publicos {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ger-recados__publico {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.125rem 0.125rem 0.125rem 0.625rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	font-size: 0.8125rem;
+	background: var(--muted);
+}
+
+.ger-recados__publico .btn-sm-ghost {
+	padding: 0.125rem 0.375rem;
+	min-height: 0;
+	height: auto;
+}
+
+.ger-recados__publico-vazio {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.ger-recados__grupos-acoes {
+	margin-top: 0.5rem;
+}
+
+.ger-recados__disponiveis,
+.ger-recados__grupos-escolha {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+}
+
+.ger-recados__grupo-opcao {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+/* --- Dialog --- */
+/* Quem desenha a caixa é o `> div`, travado em 512px pelo Basecoat. */
+.ger-recados-dialog > div {
+	width: min(44rem, calc(100vw - 2rem));
+	max-width: none;
+}
+
+.admin-dialog__form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+}
+
+.ger-recados-dialog__excluir {
+	margin-right: auto;
+	color: var(--destructive);
+}
+
+.ger-recados__duas-colunas {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.875rem;
+}
+
+/* Imagem e anexo um embaixo do outro: lado a lado, o ícone e o botão do upload
+   ocupam quase toda a coluna e a descrição encolhe até uma palavra por linha. */
+.ger-recados__midia {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.875rem;
+}
+
+.ger-recados__midia-item {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	min-width: 0;
+}
+
+.ger-recados__arquivo-atual {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+}
+
+.ger-recados__editor {
+	min-height: 260px;
+}
+
+.ger-recados__bloco {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	margin: 0;
+	padding: 0.875rem 1rem 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius, 0.625rem);
+}
+
+.ger-recados__bloco legend {
+	padding: 0 0.375rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.ger-recados__novo-publico {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.ger-recados__recorte {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.ger-recados__recorte[hidden],
+#publico-papel-campo[hidden] {
+	display: none;
+}
+
+.ger-recados__previa {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.ger-recados__previa-texto {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+/* --- Selo da categoria (repetido de index.css: o CSS co-localizado só vale na rota) --- */
+.recado-selo {
+	gap: 0.25rem;
+}
+
+.recado-selo--primary {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+.recado-selo--info {
+	background: color-mix(in oklab, var(--chart-2, #2563eb) 18%, var(--background));
+	color: color-mix(in oklab, var(--chart-2, #2563eb) 80%, var(--foreground));
+}
+
+.recado-selo--success {
+	background: color-mix(in oklab, var(--chart-3, #16a34a) 18%, var(--background));
+	color: color-mix(in oklab, var(--chart-3, #16a34a) 75%, var(--foreground));
+}
+
+.recado-selo--warning {
+	background: color-mix(in oklab, var(--chart-4, #d97706) 22%, var(--background));
+	color: color-mix(in oklab, var(--chart-4, #d97706) 70%, var(--foreground));
+}
+
+.recado-selo--destructive {
+	background: var(--destructive);
+	color: var(--destructive-foreground, #fff);
+}
+
+.recado-selo--muted {
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+
+/* --- Mobile --- */
+@media (max-width: 720px) {
+	.ger-recados__linha {
+		grid-template-columns: auto minmax(0, 1fr);
+		padding: 0.75rem 0.875rem;
+	}
+
+	.ger-recados__acoes {
+		grid-column: 1 / -1;
+		justify-content: flex-start;
+	}
+
+	.ger-recados__duas-colunas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* No celular, o botão do upload desce para baixo do texto. */
+	.ger-recados__midia .file-upload__summary {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.ger-recados__midia .file-upload__trigger {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+
+	.ger-recados__contagem {
+		margin-left: 0;
+	}
+}

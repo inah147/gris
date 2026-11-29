@@ -1,6 +1,6 @@
 # Prints da simulação — Recados gerais
 
-Prints da branch `recados-gerais` (commit 06b22d9), tirados no site de testes da sessão
+Prints da branch `recados-gerais` (commit 16f295f, com as correções do lint e do layout), tirados no site de testes da sessão
 web com dados **fictícios** (`semear_dados_ficticios.py`) e o roteiro de navegador
 `simulacao.js` (Playwright), que reproduz o que a gestão de recados faz no portal:
 

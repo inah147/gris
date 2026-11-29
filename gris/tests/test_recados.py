@@ -77,7 +77,11 @@ def _criar_responsavel(email: str, jovens: list[str], celular: str = "1197777666
 	).insert(ignore_permissions=True)
 	for jovem in jovens:
 		frappe.get_doc(
-			{"doctype": "Responsavel Vinculo", "responsavel": responsavel.name, "beneficiario_associado": jovem}
+			{
+				"doctype": "Responsavel Vinculo",
+				"responsavel": responsavel.name,
+				"beneficiario_associado": jovem,
+			}
 		).insert(ignore_permissions=True)
 	return responsavel.name
 
@@ -110,7 +114,9 @@ class TestRecados(FrappeTestCase):
 		self._enfileirar = patch.object(envio, "_enfileirar").start()
 		patch.object(envio, "_commit").start()
 		self.addCleanup(patch.stopall)
-		frappe.db.set_single_value(SETTINGS_DOCTYPE, {"whatsapp_habilitado": 1, "limite_envio_individual": 30})
+		frappe.db.set_single_value(
+			SETTINGS_DOCTYPE, {"whatsapp_habilitado": 1, "limite_envio_individual": 30}
+		)
 		settings = frappe.get_single(SETTINGS_DOCTYPE)
 		settings.set("grupos_permitidos", [{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}])
 		settings.save(ignore_permissions=True)
@@ -129,7 +135,12 @@ class TestRecados(FrappeTestCase):
 		_recado("rascunho", status="Rascunho", para_todos=1)
 		_recado("arquivado", status="Arquivado", para_todos=1)
 		_recado("futuro", para_todos=1, publicar_em=add_to_date(agora, days=2))
-		_recado("expirado", para_todos=1, publicar_em=add_to_date(agora, days=-5), expira_em=add_to_date(agora, days=-1))
+		_recado(
+			"expirado",
+			para_todos=1,
+			publicar_em=add_to_date(agora, days=-5),
+			expira_em=add_to_date(agora, days=-1),
+		)
 		_recado("só responsáveis", publicos=[{"tipo": "Responsáveis"}])
 
 		self.assertEqual(_nomes(recados_visiveis(user="Guest")), [aberto])
@@ -170,7 +181,9 @@ class TestRecados(FrappeTestCase):
 		_criar_usuario(CHEFE)
 		_criar_usuario(ASSISTENTE)
 		_criar_associado("Chefe", "Escotista", CHEFE, funcao="Chefe de Seção", secao=SECAO, ramo="Lobinho")
-		_criar_associado("Assistente", "Escotista", ASSISTENTE, funcao="Assistente", secao=SECAO, ramo="Lobinho")
+		_criar_associado(
+			"Assistente", "Escotista", ASSISTENTE, funcao="Assistente", secao=SECAO, ramo="Lobinho"
+		)
 		de_chefes = _recado("chefes", publicos=[{"tipo": "Chefes de seção"}])
 		de_escotistas = _recado("escotistas", publicos=[{"tipo": "Escotistas", "ramo": "Lobinho"}])
 
@@ -228,9 +241,9 @@ class TestRecados(FrappeTestCase):
 
 	def test_publicar_exige_publico(self):
 		with self.assertRaises(frappe.ValidationError):
-			frappe.get_doc({"doctype": RECADO_DOCTYPE, "titulo": f"{TITULO} sem público", "status": "Publicado"}).insert(
-				ignore_permissions=True
-			)
+			frappe.get_doc(
+				{"doctype": RECADO_DOCTYPE, "titulo": f"{TITULO} sem público", "status": "Publicado"}
+			).insert(ignore_permissions=True)
 
 	# --- CA-10 / CA-13: gestão ----------------------------------------
 
@@ -278,7 +291,9 @@ class TestRecados(FrappeTestCase):
 	# --- CA-20..23: WhatsApp ------------------------------------------
 
 	def test_envia_para_o_grupo_uma_vez_so(self):
-		name = _recado("whatsapp", para_todos=1, grupos_whatsapp=[{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}])
+		name = _recado(
+			"whatsapp", para_todos=1, grupos_whatsapp=[{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}]
+		)
 		self._enfileirar.assert_called_with(name)
 		with (
 			patch("gris.utils.whatsapp.enviar_para_grupo") as grupo,
@@ -323,7 +338,9 @@ class TestRecados(FrappeTestCase):
 	def test_whatsapp_desligado_nao_envia(self):
 		frappe.db.set_single_value(SETTINGS_DOCTYPE, "whatsapp_habilitado", 0)
 		self._enfileirar.reset_mock()
-		name = _recado("desligado", para_todos=1, grupos_whatsapp=[{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}])
+		name = _recado(
+			"desligado", para_todos=1, grupos_whatsapp=[{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}]
+		)
 		self._enfileirar.assert_not_called()
 		with patch("gris.utils.whatsapp.enviar_para_grupo") as grupo:
 			envio.enviar_recado(name)
@@ -333,9 +350,15 @@ class TestRecados(FrappeTestCase):
 		agora = now_datetime()
 		grupos = [{"rotulo": "Recados gerais", "grupo_jid": GRUPO_JID}]
 		self._enfileirar.reset_mock()
-		chegou = _recado("chegou", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, minutes=10))
-		futuro = _recado("futuro", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, days=1))
-		antigo = _recado("antigo", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, days=-3))
+		chegou = _recado(
+			"chegou", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, minutes=10)
+		)
+		futuro = _recado(
+			"futuro", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, days=1)
+		)
+		antigo = _recado(
+			"antigo", para_todos=1, grupos_whatsapp=grupos, publicar_em=add_to_date(agora, days=-3)
+		)
 		# O "antigo" já foi para a fila ao gravar (está no ar); aqui importa só o job.
 		frappe.db.set_value(RECADO_DOCTYPE, chegou, "publicar_em", add_to_date(agora, minutes=-5))
 		self._enfileirar.reset_mock()

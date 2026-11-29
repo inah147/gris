@@ -720,9 +720,9 @@
 				? novos
 						.map(
 							(g) => `<label class="ger-recados__grupo-opcao">
-								<input type="checkbox" class="input" data-rotulo="${escapeHtml(
-									g.rotulo
-								)}" value="${escapeHtml(g.grupo_jid)}">
+								<input type="checkbox" class="input" data-rotulo="${escapeHtml(g.rotulo)}" value="${escapeHtml(
+								g.grupo_jid
+							)}">
 								<span>${escapeHtml(g.rotulo)}</span>
 							</label>`
 						)

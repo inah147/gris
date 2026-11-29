@@ -32,6 +32,13 @@
 	margin-bottom: calc(var(--spacing) * 6);
 }
 
+.recados-aviso-login a {
+	color: var(--primary);
+	font-weight: 500;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
 /* --- Cabeçalho dentro do portal --- */
 .recados-cabecalho {
 	display: flex;

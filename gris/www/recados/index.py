@@ -38,7 +38,9 @@ def get_context(context):
 	recados = recados_visiveis()
 	for recado in recados:
 		recado["data_exibicao"] = (
-			format_datetime(get_datetime(recado["publicar_em"]), "dd/MM/yyyy") if recado["publicar_em"] else ""
+			format_datetime(get_datetime(recado["publicar_em"]), "dd/MM/yyyy")
+			if recado["publicar_em"]
+			else ""
 		)
 		recado["nome_do_anexo"] = (recado["anexo"] or "").rsplit("/", 1)[-1]
 	context.fixados = [recado for recado in recados if recado["fixado"]]

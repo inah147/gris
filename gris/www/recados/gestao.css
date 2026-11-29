@@ -239,10 +239,17 @@
 	color: var(--destructive);
 }
 
-.ger-recados__duas-colunas,
-.ger-recados__midia {
+.ger-recados__duas-colunas {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.875rem;
+}
+
+/* Imagem e anexo um embaixo do outro: lado a lado, o ícone e o botão do upload
+   ocupam quase toda a coluna e a descrição encolhe até uma palavra por linha. */
+.ger-recados__midia {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.875rem;
 }
 
@@ -361,9 +368,18 @@
 		justify-content: flex-start;
 	}
 
-	.ger-recados__duas-colunas,
-	.ger-recados__midia {
+	.ger-recados__duas-colunas {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* No celular, o botão do upload desce para baixo do texto. */
+	.ger-recados__midia .file-upload__summary {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.ger-recados__midia .file-upload__trigger {
+		grid-column: 1 / -1;
+		justify-self: start;
 	}
 
 	.ger-recados__contagem {

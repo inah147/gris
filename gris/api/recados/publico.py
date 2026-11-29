@@ -97,7 +97,7 @@ def perfil_do_usuario(user: str | None = None) -> frappe._dict | None:
 	recortes: dict[str, list[tuple[str, str]]] = {}
 
 	associado = frappe.db.get_value(
-		"Associado", {"id_escoteiros": user}, CAMPOS_DO_ASSOCIADO + ["status_no_grupo"], as_dict=True
+		"Associado", {"id_escoteiros": user}, [*CAMPOS_DO_ASSOCIADO, "status_no_grupo"], as_dict=True
 	)
 	if associado and associado.status_no_grupo == STATUS_ATIVO:
 		par = [_par(associado.secao, associado.ramo)]
@@ -197,7 +197,8 @@ def destinatarios_individuais(publicos) -> list[frappe._dict]:
 			jovens = [
 				a.name
 				for a in associados_ativos
-				if a.categoria == CATEGORIA_DO_TIPO[PUBLICO_JOVENS] and recorte_casa(linha, [_par(a.secao, a.ramo)])
+				if a.categoria == CATEGORIA_DO_TIPO[PUBLICO_JOVENS]
+				and recorte_casa(linha, [_par(a.secao, a.ramo)])
 			]
 			for contato in _responsaveis_dos_jovens(jovens):
 				incluir(contato.telefone, contato.nome, tipo)

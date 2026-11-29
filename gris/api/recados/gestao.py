@@ -69,7 +69,8 @@ def configuracoes() -> dict:
 		"whatsapp_habilitado": bool(settings.whatsapp_habilitado),
 		"limite_envio_individual": envio.limite_individual(),
 		"grupos": [
-			{"rotulo": linha.rotulo, "grupo_jid": linha.grupo_jid} for linha in settings.grupos_permitidos or []
+			{"rotulo": linha.rotulo, "grupo_jid": linha.grupo_jid}
+			for linha in settings.grupos_permitidos or []
 		],
 	}
 
@@ -394,7 +395,12 @@ def _publicos(linhas) -> list[dict]:
 	# A mesma linha duas vezes não muda nada: fica uma.
 	unicas = {}
 	for linha in resultado:
-		chave = (linha["tipo"], linha["papel"], normalizar_texto(linha["ramo"]), normalizar_texto(linha["secao"]))
+		chave = (
+			linha["tipo"],
+			linha["papel"],
+			normalizar_texto(linha["ramo"]),
+			normalizar_texto(linha["secao"]),
+		)
 		unicas.setdefault(chave, linha)
 	return list(unicas.values())
 

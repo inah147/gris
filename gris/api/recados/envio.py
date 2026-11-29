@@ -251,7 +251,9 @@ def enviar_recado(name: str) -> dict:
 				partes.append(
 					f"envio individual não feito: {len(destinatarios)} pessoas passam do limite de {limite}"
 				)
-				log.warning(f"Recado {name}: {len(destinatarios)} destinatários, acima do limite de {limite}.")
+				log.warning(
+					f"Recado {name}: {len(destinatarios)} destinatários, acima do limite de {limite}."
+				)
 			else:
 				for pessoa in destinatarios:
 					try:

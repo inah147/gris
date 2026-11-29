@@ -55,7 +55,9 @@ class Recado(Document):
 	def _validar_datas(self):
 		if self.publicar_em and self.expira_em:
 			if get_datetime(self.expira_em) <= get_datetime(self.publicar_em):
-				frappe.throw(_("A data em que o recado sai do mural precisa vir depois da data em que aparece."))
+				frappe.throw(
+					_("A data em que o recado sai do mural precisa vir depois da data em que aparece.")
+				)
 
 	def _validar_publicos(self):
 		for linha in self.publicos or []:
@@ -72,6 +74,4 @@ class Recado(Document):
 				linha.papel = None
 
 		if self.status == STATUS_PUBLICADO and not self.para_todos and not self.publicos:
-			frappe.throw(
-				_("Diga quem vê o recado: marque Para todos ou inclua ao menos um público.")
-			)
+			frappe.throw(_("Diga quem vê o recado: marque Para todos ou inclua ao menos um público."))

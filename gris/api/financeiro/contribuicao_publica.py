@@ -83,7 +83,8 @@ def montar_pagina(token: str | None, hoje: datetime.date | None = None) -> dict 
 		return None
 
 	hoje = hoje or getdate()
-	apuracoes = apurar_associados([associado], MESES_EXIBIDOS, hoje)
+	# O mês seguinte aparece assim que é gerado (dia de geração antecipada em diante).
+	apuracoes = apurar_associados([associado], MESES_EXIBIDOS, hoje, incluir_mes_seguinte=True)
 	if not apuracoes:
 		return None
 	apuracao = apuracoes[0]

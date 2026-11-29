@@ -198,6 +198,18 @@ class TestTelaComMesSeguinte(FrappeTestCase):
 		linhas = {linha["ym"]: linha["status"] for linha in apuracao["associados"][0]["linhas"]}
 		self.assertEqual(linhas["2026-12"], "Em Aberto")
 
+	def test_detalhe_e_area_do_responsavel_mostram_o_mes_seguinte(self):
+		# apurar_associados é a apuração do detalhe do contribuinte, da área do
+		# responsável e do link da família.
+		from gris.api.financeiro.pagamentos_contribuicao import apurar_associados
+
+		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
+		hoje = frappe.utils.getdate("2026-11-20")
+		com = apurar_associados([self.associado], 1, hoje, incluir_mes_seguinte=True)[0]
+		sem = apurar_associados([self.associado], 1, hoje)[0]
+		self.assertEqual({linha["ym"]: linha["status"] for linha in com["linhas"]}["2026-12"], "Em Aberto")
+		self.assertEqual([linha["ym"] for linha in sem["linhas"]], ["2026-11"])
+
 
 class TestAcrescimoAutomatico(FrappeTestCase):
 	def setUp(self):

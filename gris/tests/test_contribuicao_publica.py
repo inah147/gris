@@ -301,3 +301,37 @@ class TestComprovante(_BaseContribuicaoPublica):
 		self._pagamento("2026-10", "Pago")
 		pagina = publica.montar_pagina(self.token, HOJE)
 		self.assertIsNone(pagina["meses"][0]["comprovante"])
+
+
+class TestMesSeguinteNoLinkDaFamilia(_BaseContribuicaoPublica):
+	"""O mês seguinte já gerado aparece no link da família e pode ser pago por ele."""
+
+	NOVEMBRO_25 = datetime.date(2026, 11, 25)
+
+	def setUp(self):
+		super().setUp()
+		frappe.db.set_single_value("Configuracoes Contribuicao Mensal", "dia_geracao_antecipada", 20)
+		self._pagamento("2026-11", "Em Aberto")
+		self._pagamento("2026-12", "Em Aberto")
+
+	def test_pagina_mostra_o_mes_seguinte_gerado(self):
+		pagina = publica.montar_pagina(self.token, self.NOVEMBRO_25)
+		self.assertEqual([m["ym"] for m in pagina["meses"]][:2], ["2026-12", "2026-11"])
+		self.assertTrue(pagina["meses"][0]["pendente"])
+		self.assertEqual(pagina["total_pendente"], 120.0)
+
+	def test_antes_do_dia_de_geracao_o_mes_seguinte_nao_aparece(self):
+		pagina = publica.montar_pagina(self.token, datetime.date(2026, 11, 19))
+		self.assertNotIn("2026-12", [m["ym"] for m in pagina["meses"]])
+
+	def test_link_cobra_o_mes_seguinte(self):
+		with self._sem_rede():
+			emitida = cobranca.cobranca_vigente(self.associado, self.NOVEMBRO_25, competencias=["2026-12"])
+		doc = frappe.get_doc("Cobranca Infinitepay", emitida["name"])
+		self.assertEqual(doc.competencias, "2026-12")
+
+	def test_link_sem_escolha_cobra_os_dois_meses(self):
+		with self._sem_rede():
+			emitida = cobranca.cobranca_vigente(self.associado, self.NOVEMBRO_25)
+		doc = frappe.get_doc("Cobranca Infinitepay", emitida["name"])
+		self.assertEqual(doc.competencias, "2026-11,2026-12")

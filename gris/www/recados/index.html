@@ -1,0 +1,131 @@
+{#- Quem entrou no portal vê o mural com a navegação (web_sidebar_base); quem não entrou,
+    na página limpa (portal_clean). O layout vem do index.py. -#}
+{% extends layout %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
+
+{% block title %}Recados{% endblock %}
+
+{# index.css/.js são injetados automaticamente pelo Frappe (colocated). #}
+
+{#- O Jinja do Frappe não tem autoescape: tudo o que vem do cadastro passa por `| e`.
+    O `conteudo` é a exceção: já foi limpo por `sanitize_html` ao gravar. -#}
+{% macro cartao(recado) %}
+<article class="card recado-card{% if recado.fixado %} recado-card--fixado{% endif %}" id="recado-{{ recado.name | e }}" aria-labelledby="recado-{{ recado.name | e }}-titulo">
+	{% if recado.imagem %}
+	<img class="recado-card__imagem" src="{{ recado.imagem | e }}" alt="" loading="lazy" decoding="async">
+	{% endif %}
+	<header class="recado-card__cabecalho">
+		<div class="recado-card__selos">
+			{% if recado.fixado %}
+			<span class="badge-outline recado-card__selo-fixado">{{ lucide_icon("pin", size="xs") }} Fixado</span>
+			{% endif %}
+			{% if recado.categoria %}
+			<span class="badge recado-selo recado-selo--{{ recado.categoria.cor | e }}">{{ lucide_icon(recado.categoria.icone | e, size="xs") }} {{ recado.categoria.nome | e }}</span>
+			{% endif %}
+		</div>
+		<h2 class="recado-card__titulo" id="recado-{{ recado.name | e }}-titulo">{{ recado.titulo | e }}</h2>
+		{% if recado.data_exibicao %}
+		<p class="recado-card__data">{{ recado.data_exibicao | e }}</p>
+		{% endif %}
+	</header>
+	{% if recado.conteudo %}
+	<section class="recado-card__texto">{{ recado.conteudo | safe }}</section>
+	{% endif %}
+	<footer class="recado-card__rodape">
+		{% if recado.anexo %}
+		<a class="btn-sm-outline" href="{{ recado.anexo | e }}" target="_blank" rel="noopener">
+			{{ lucide_icon("paperclip", size="xs") }}
+			<span>{{ recado.nome_do_anexo | e or "Anexo" }}</span>
+		</a>
+		{% endif %}
+		<button type="button" class="btn-sm-ghost" data-copiar-link="recado-{{ recado.name | e }}">
+			{{ lucide_icon("link", size="xs") }}
+			<span>Copiar link</span>
+		</button>
+	</footer>
+</article>
+{% endmacro %}
+
+{% macro mural() %}
+<div class="recados-mural">
+	{% if not logado %}
+	<header class="recados-hero">
+		<div class="recados-hero__texto">
+			<h1 class="m-0 text-3xl font-semibold leading-tight text-foreground">Recados</h1>
+			<p class="m-0 text-base leading-relaxed text-muted-foreground">{{ (nome_uel | e) or "Recados gerais do grupo" }}</p>
+		</div>
+		{% if logo %}
+		<img src="{{ logo | e }}" alt="" class="recados-hero__logo" loading="lazy">
+		{% endif %}
+	</header>
+	<div class="alert recados-aviso-login" role="note">
+		{{ lucide_icon("log-in", size="sm") }}
+		<section>
+			Responsáveis, escotistas e chefes veem também os recados da sua seção.
+			<a href="/login?redirect-to=/recados">Entre no portal</a>.
+		</section>
+	</div>
+	{% endif %}
+
+	{% if total == 0 %}
+		{{ empty(
+			title="Nenhum recado por aqui",
+			description="Quando o grupo publicar um recado, ele aparece nesta página.",
+			image="/assets/gris/images/gris-character/gris-idle.png",
+			image_alt="Personagem Gris descansando",
+			image_size="md"
+		) }}
+	{% else %}
+		{% if fixados %}
+		<section class="recados-secao" aria-labelledby="recados-fixados-titulo">
+			<h2 class="recados-secao__titulo" id="recados-fixados-titulo">{{ lucide_icon("pin", size="sm") }} Em destaque</h2>
+			<div class="recados-lista recados-lista--fixados">
+				{% for recado in fixados %}{{ cartao(recado) }}{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+		{% if demais %}
+		<section class="recados-secao" aria-labelledby="recados-demais-titulo">
+			{% if fixados %}<h2 class="recados-secao__titulo" id="recados-demais-titulo">Todos os recados</h2>{% endif %}
+			<div class="recados-lista">
+				{% for recado in demais %}{{ cartao(recado) }}{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+	{% endif %}
+</div>
+{{ toaster() }}
+{% endmacro %}
+
+{#- portal_clean.html -#}
+{% block page_content %}
+<div class="recados-pagina">
+	{{ mural() }}
+</div>
+{% endblock %}
+
+{#- web_sidebar_base.html -#}
+{% block page_header %}
+<div class="recados-cabecalho">
+	<div class="flex flex-col gap-2 max-w-3xl">
+		<h1 class="m-0 text-3xl font-semibold leading-tight text-foreground">Recados</h1>
+		<p class="m-0 text-base leading-relaxed text-muted-foreground">
+			Os recados gerais do grupo e os da sua seção.
+		</p>
+	</div>
+	{% if pode_gerir %}
+	<div class="recados-cabecalho__acoes">
+		<a class="btn-outline" href="{{ rota_gestao }}">
+			{{ lucide_icon("settings-2", size="sm") }}
+			<span>Gerenciar recados</span>
+		</a>
+	</div>
+	{% endif %}
+</div>
+{% endblock %}
+
+{% block main %}
+{{ mural() }}
+{% endblock %}

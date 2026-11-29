@@ -1,0 +1,255 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty, field, input, switch %}
+{% from "public/design_system/components/composed/file-upload.html.jinja" import file_upload %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
+{% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/tabs.html.jinja" import tabs %}
+{% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
+
+{% block title %}Gerenciar recados{% endblock %}
+
+{% block head_include %}
+{{ super() }}
+{# gestao.css/.js são injetados automaticamente pelo Frappe (colocated). O editor de texto
+   rico é de outro arquivo e carrega sob demanda. #}
+<script src="/assets/gris/design_system/js/components/toastui-editor.js?v={{ design_system_asset_version }}" defer></script>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header-row">
+	<div class="flex flex-col gap-2 max-w-3xl">
+		<h1 class="m-0 text-3xl font-semibold leading-tight text-foreground">Gerenciar recados</h1>
+		<p class="m-0 text-base leading-relaxed text-muted-foreground">
+			Escreva, agende e organize os recados do mural. Cada recado diz quem vê e quais
+			grupos de WhatsApp recebem o aviso.
+		</p>
+	</div>
+	<div class="page-header-actions">
+		<a class="btn-outline" href="{{ rota_mural }}" target="_blank" rel="noopener">
+			{{ lucide_icon("external-link", size="sm") }}
+			<span>Ver mural</span>
+		</a>
+		<button type="button" class="btn-primary" data-acao="novo">
+			{{ lucide_icon("plus", size="sm") }}
+			<span>Novo recado</span>
+		</button>
+	</div>
+</div>
+{% endblock %}
+
+{% block main %}
+{% set painel_recados %}
+<div id="recados-vazio" hidden>
+	{{ empty(
+		title="Nenhum recado ainda",
+		description="Escreva o primeiro recado do mural.",
+		image="/assets/gris/images/gris-character/gris-idea.png",
+		image_alt="Personagem Gris com uma ideia",
+		image_size="md"
+	) }}
+</div>
+<div id="recados-conteudo" hidden>
+	<div class="ger-recados__barra">
+		{{ input(type="search", attrs={"id": "recados-busca", "class": "ger-recados__busca", "placeholder": "Buscar pelo título", "autocomplete": "off", "aria-label": "Buscar recados"}) }}
+		<div class="ger-recados__filtro" role="group" aria-label="Situação">
+			<button type="button" class="btn-sm-secondary" data-filtro="ativos" aria-pressed="true">Ativos</button>
+			<button type="button" class="btn-sm-ghost" data-filtro="no_ar" aria-pressed="false">No ar</button>
+			<button type="button" class="btn-sm-ghost" data-filtro="agendado" aria-pressed="false">Agendados</button>
+			<button type="button" class="btn-sm-ghost" data-filtro="rascunho" aria-pressed="false">Rascunhos</button>
+			<button type="button" class="btn-sm-ghost" data-filtro="encerrados" aria-pressed="false">Expirados e arquivados</button>
+		</div>
+		<p class="ger-recados__contagem" id="recados-contagem" aria-live="polite"></p>
+	</div>
+	<div id="recados-lista" class="ger-recados__lista"></div>
+	<div id="recados-sem-resultado" hidden>
+		{{ empty(
+			title="Nenhum recado encontrado",
+			description="Ajuste a busca ou o filtro de situação.",
+			image="/assets/gris/images/gris-character/gris-search.png",
+			image_alt="Personagem Gris procurando",
+			image_size="sm"
+		) }}
+	</div>
+</div>
+{% endset %}
+
+{% set painel_configuracoes %}
+<article class="card ger-recados__config">
+	<section class="ger-recados__config-corpo">
+		{{ switch(name="whatsapp_habilitado", label="Enviar recados pelo WhatsApp", checked=configuracoes.whatsapp_habilitado, attrs={"id": "config-whatsapp"}) }}
+
+		{% call field(label="Limite do envio individual", hint="Acima disto o recado não sai em mensagens individuais, só nos grupos. Todo envio do GRIS sai pelo mesmo número, e uma rajada de mensagens já fez o WhatsApp bloqueá-lo.") %}
+			{{ input(type="number", value=configuracoes.limite_envio_individual, attrs={"id": "config-limite", "min": "0", "step": "1", "class": "ger-recados__limite"}) }}
+		{% endcall %}
+
+		<div class="field">
+			<label>Grupos de WhatsApp disponíveis</label>
+			<p class="ger-recados__dica">Os grupos que podem ser escolhidos em cada recado.</p>
+			<ul class="ger-recados__grupos" id="config-grupos"></ul>
+			<div class="ger-recados__grupos-acoes">
+				<button type="button" class="btn-sm-outline" id="btn-buscar-grupos">
+					{{ lucide_icon("refresh-cw", size="xs") }}
+					<span>Buscar grupos do número conectado</span>
+				</button>
+			</div>
+			<div id="config-grupos-disponiveis" class="ger-recados__disponiveis" hidden></div>
+		</div>
+	</section>
+	<footer class="ger-recados__config-rodape">
+		<button type="button" class="btn-primary" id="btn-salvar-config">Salvar configurações</button>
+	</footer>
+</article>
+{% endset %}
+
+<div class="ger-recados"
+     data-recados="{{ recados | tojson | forceescape }}"
+     data-configuracoes="{{ configuracoes | tojson | forceescape }}"
+     data-opcoes="{{ opcoes | tojson | forceescape }}">
+	{{ tabs(
+		id="recados-abas",
+		tabsets=[
+			{"id": "aba-recados", "tab": "Recados", "panel": painel_recados},
+			{"id": "aba-configuracoes", "tab": "Configurações", "panel": painel_configuracoes},
+		]
+	) }}
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Dialog do recado                                                   #}
+{# ------------------------------------------------------------------ #}
+{% set rodape_recado %}
+<button type="button" class="btn-ghost ger-recados-dialog__excluir" id="btn-excluir-recado" hidden>
+	{{ lucide_icon("trash-2", size="sm") }}
+	<span>Excluir</span>
+</button>
+<button type="button" class="btn-outline" data-dialog-cancel="dialog-recado">Cancelar</button>
+<button type="button" class="btn-primary" id="btn-salvar-recado">Salvar</button>
+{% endset %}
+{% call dialog(
+	id="dialog-recado",
+	title="Recado",
+	dialog_attrs={"class": "admin-dialog ger-recados-dialog"},
+	footer=rodape_recado
+) %}
+<div class="admin-dialog__form">
+	<input type="hidden" id="recado-name">
+
+	{% call field(label="Título *") %}
+		{{ input(attrs={"id": "recado-titulo", "maxlength": "140", "autocomplete": "off"}) }}
+	{% endcall %}
+
+	<div class="ger-recados__duas-colunas">
+		{% call field(label="Categoria") %}
+			{{ select(id="recado-categoria", name="categoria", items=categoria_items, placeholder="Sem categoria") }}
+		{% endcall %}
+		{% call field(label="Situação", hint="Só os publicados aparecem no mural.") %}
+			{{ select(id="recado-status", name="status", items=status_items, selected="Rascunho") }}
+		{% endcall %}
+	</div>
+
+	<div class="field">
+		<label for="recado-conteudo-editor">Texto</label>
+		<div id="recado-conteudo-editor" class="ger-recados__editor"></div>
+	</div>
+
+	<div class="ger-recados__duas-colunas">
+		{% call field(label="Aparece a partir de", hint="Vazio: assim que for publicado.") %}
+			{{ datepicker(id="recado-publicar-em", name="publicar_em", placeholder="Assim que publicar", with_time=true, trigger_attrs={"class": "w-full"}) }}
+		{% endcall %}
+		{% call field(label="Sai do mural em", hint="Vazio: fica até ser arquivado.") %}
+			{{ datepicker(id="recado-expira-em", name="expira_em", placeholder="Não expira", with_time=true, trigger_attrs={"class": "w-full"}) }}
+		{% endcall %}
+	</div>
+
+	{{ switch(name="fixado", label="Fixar no topo do mural", attrs={"id": "recado-fixado"}) }}
+
+	<div class="ger-recados__midia">
+		<div class="ger-recados__midia-item">
+			<p class="ger-recados__arquivo-atual" id="recado-imagem-atual" hidden></p>
+			{{ file_upload(
+				id="recado-imagem-upload",
+				label="Imagem",
+				description="Aparece no alto do recado. JPG, PNG ou WEBP.",
+				trigger_label="Selecionar imagem",
+				dialog_title="Enviar imagem",
+				dialog_description="Escolha a imagem do recado.",
+				allowed_extensions=["png", "jpg", "jpeg", "webp"],
+				accept=".png,.jpg,.jpeg,.webp",
+				folder="Home",
+				is_private=false
+			) }}
+		</div>
+		<div class="ger-recados__midia-item">
+			<p class="ger-recados__arquivo-atual" id="recado-anexo-atual" hidden></p>
+			{{ file_upload(
+				id="recado-anexo-upload",
+				label="Anexo",
+				description="Um arquivo para baixar: PDF, imagem ou documento.",
+				trigger_label="Selecionar anexo",
+				dialog_title="Enviar anexo",
+				dialog_description="Escolha o arquivo do recado.",
+				allowed_extensions=["pdf", "png", "jpg", "jpeg", "webp", "doc", "docx", "xls", "xlsx"],
+				accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx",
+				folder="Home",
+				is_private=false
+			) }}
+		</div>
+	</div>
+
+	<fieldset class="ger-recados__bloco">
+		<legend>Quem vê</legend>
+		{{ switch(name="para_todos", label="Para todos, inclusive quem não entrou no portal", attrs={"id": "recado-para-todos"}) }}
+		<p class="ger-recados__dica">Além disso, quem entrar no portal vê o recado se for de um destes públicos:</p>
+		<ul class="ger-recados__publicos" id="recado-publicos"></ul>
+		<div class="ger-recados__novo-publico">
+			{{ select(id="publico-tipo", items=tipo_items, placeholder="Escolha o público") }}
+			<div class="ger-recados__recorte" id="publico-recorte">
+				{{ select(id="publico-ramo", items=ramo_items, placeholder="Todos os ramos") }}
+				{{ select(id="publico-secao", items=secao_items, placeholder="Todas as seções", is_combobox=true, search_placeholder="Buscar seção…") }}
+			</div>
+			<div id="publico-papel-campo" hidden>
+				{{ select(id="publico-papel", items=papel_items, placeholder="Escolha o papel", is_combobox=true, search_placeholder="Buscar papel…") }}
+			</div>
+			<button type="button" class="btn-sm-outline" id="btn-adicionar-publico">
+				{{ lucide_icon("plus", size="xs") }}
+				<span>Adicionar público</span>
+			</button>
+		</div>
+	</fieldset>
+
+	<fieldset class="ger-recados__bloco">
+		<legend>WhatsApp</legend>
+		<p class="ger-recados__dica" id="recado-whatsapp-desligado" hidden>
+			O envio pelo WhatsApp está desligado nas configurações: o recado sai só no mural.
+		</p>
+		<div class="ger-recados__grupos-escolha" id="recado-grupos"></div>
+		{{ switch(name="enviar_individual", label="Mandar também uma mensagem para cada pessoa dos públicos", attrs={"id": "recado-individual"}) }}
+		<div class="ger-recados__previa">
+			<button type="button" class="btn-sm-ghost" id="btn-previa">
+				{{ lucide_icon("users", size="xs") }}
+				<span>Quantas pessoas recebem?</span>
+			</button>
+			<p class="ger-recados__previa-texto" id="recado-previa" aria-live="polite"></p>
+		</div>
+		<p class="ger-recados__dica" id="recado-envio-info" hidden></p>
+	</fieldset>
+</div>
+{% endcall %}
+
+{% set rodape_exclusao %}
+<button type="button" class="btn-outline" data-dialog-cancel="dialog-excluir-recado">Cancelar</button>
+<button type="button" class="btn-destructive" id="btn-confirmar-exclusao">Excluir</button>
+{% endset %}
+{% call dialog(
+	id="dialog-excluir-recado",
+	title="Excluir recado?",
+	dialog_attrs={"class": "admin-dialog"},
+	footer=rodape_exclusao
+) %}
+<p class="m-0 text-sm" id="recado-exclusao-texto"></p>
+{% endcall %}
+
+{{ toaster() }}
+{% endblock %}

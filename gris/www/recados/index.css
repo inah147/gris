@@ -1,0 +1,241 @@
+/* Mural de recados. */
+
+/* --- Página limpa (quem não entrou no portal) --- */
+.recados-pagina {
+	width: min(56rem, 100%);
+	margin: 0 auto;
+	padding: calc(var(--spacing) * 8) calc(var(--spacing) * 4) calc(var(--spacing) * 12);
+}
+
+.recados-hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 4);
+	margin-bottom: calc(var(--spacing) * 6);
+}
+
+.recados-hero__texto {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 1);
+}
+
+.recados-hero__logo {
+	width: 4.5rem;
+	height: 4.5rem;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+
+.recados-aviso-login {
+	margin-bottom: calc(var(--spacing) * 6);
+}
+
+/* --- Cabeçalho dentro do portal --- */
+.recados-cabecalho {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 4);
+	flex-wrap: wrap;
+}
+
+.recados-cabecalho__acoes {
+	display: flex;
+	gap: calc(var(--spacing) * 2);
+	margin-left: auto;
+}
+
+.page-container .recados-mural {
+	margin-top: calc(var(--spacing) * 6);
+	max-width: 56rem;
+}
+
+/* --- Seções e lista --- */
+.recados-secao + .recados-secao {
+	margin-top: calc(var(--spacing) * 8);
+}
+
+.recados-secao__titulo {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0 0 0.75rem;
+	font-size: 1rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+
+.recados-lista {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 4);
+}
+
+/* --- Cartão --- */
+.recado-card {
+	gap: 0.75rem;
+	padding: 1.25rem;
+	scroll-margin-top: 5rem;
+	transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.recado-card--fixado {
+	border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+}
+
+.recado-card--destacado {
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 55%, transparent);
+}
+
+.recado-card__imagem {
+	width: calc(100% + 2.5rem);
+	max-height: 20rem;
+	margin: -1.25rem -1.25rem 0;
+	object-fit: cover;
+	border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.recado-card__cabecalho {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.recado-card__selos {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+
+.recado-card__selos:empty {
+	display: none;
+}
+
+.recado-card__titulo {
+	margin: 0;
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.recado-card__data {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.recado-card__texto {
+	min-width: 0;
+	font-size: 0.9375rem;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.recado-card__texto > :first-child {
+	margin-top: 0;
+}
+
+.recado-card__texto > :last-child {
+	margin-bottom: 0;
+}
+
+.recado-card__texto p,
+.recado-card__texto ul,
+.recado-card__texto ol {
+	margin: 0 0 0.75rem;
+}
+
+.recado-card__texto ul,
+.recado-card__texto ol {
+	padding-left: 1.25rem;
+}
+
+.recado-card__texto ul {
+	list-style: disc;
+}
+
+.recado-card__texto ol {
+	list-style: decimal;
+}
+
+.recado-card__texto a {
+	color: var(--primary);
+	text-decoration: underline;
+}
+
+.recado-card__texto img {
+	max-width: 100%;
+	height: auto;
+}
+
+.recado-card__rodape {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+/* --- Selo da categoria: uma cor por token do tema --- */
+.recado-selo {
+	gap: 0.25rem;
+}
+
+.recado-selo--primary {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+.recado-selo--info {
+	background: color-mix(in oklab, var(--chart-2, #2563eb) 18%, var(--background));
+	color: color-mix(in oklab, var(--chart-2, #2563eb) 80%, var(--foreground));
+}
+
+.recado-selo--success {
+	background: color-mix(in oklab, var(--chart-3, #16a34a) 18%, var(--background));
+	color: color-mix(in oklab, var(--chart-3, #16a34a) 75%, var(--foreground));
+}
+
+.recado-selo--warning {
+	background: color-mix(in oklab, var(--chart-4, #d97706) 22%, var(--background));
+	color: color-mix(in oklab, var(--chart-4, #d97706) 70%, var(--foreground));
+}
+
+.recado-selo--destructive {
+	background: var(--destructive);
+	color: var(--destructive-foreground, #fff);
+}
+
+.recado-selo--muted {
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+
+/* --- Mobile: menos respiro, logo menor --- */
+@media (max-width: 640px) {
+	.recados-pagina {
+		padding: calc(var(--spacing) * 5) calc(var(--spacing) * 3) calc(var(--spacing) * 10);
+	}
+
+	.recados-hero__logo {
+		width: 3.25rem;
+		height: 3.25rem;
+	}
+
+	.recado-card {
+		padding: 1rem;
+	}
+
+	.recado-card__imagem {
+		width: calc(100% + 2rem);
+		margin: -1rem -1rem 0;
+		max-height: 14rem;
+	}
+
+	.recado-card__titulo {
+		font-size: 1.125rem;
+	}
+}

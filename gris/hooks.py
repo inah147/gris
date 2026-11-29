@@ -332,6 +332,9 @@ scheduler_events = {
 		"0 8,20 * * *": ["gris.utils.whatsapp_monitor.verificar_conexao_whatsapp"],
 		# Sábado de manhã, antes da reunião: as visitas do dia no grupo de chefes de seção.
 		"0 10 * * 6": ["gris.api.recepcao_mensagens.notificar_visitas_do_dia"],
+		# Recados agendados que chegaram na hora. Só de dia: o WhatsApp das famílias não toca
+		# de madrugada; o que for agendado para a noite sai às 7h.
+		"*/15 7-21 * * *": ["gris.api.recados.envio.enviar_agendados"],
 	},
 	# "all": [
 	# 	"gris.tasks.all"
@@ -493,6 +496,7 @@ fixtures = [
 					"Acompanhamento de Sugestoes",
 					"Gestor de Acessos",
 					"Gestor de Assembleias",
+					"Gestor de Recados",
 				],
 			]
 		],

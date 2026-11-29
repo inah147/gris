@@ -1,0 +1,53 @@
+{
+ "actions": [],
+ "creation": "2026-11-28 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["tipo", "ramo", "secao", "papel"],
+ "fields": [
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Público",
+   "options": "Responsáveis\nEscotistas\nChefes de seção\nDirigentes\nJovens\nAssociados ativos\nPapel",
+   "reqd": 1
+  },
+  {
+   "description": "Vazio: todos os ramos.",
+   "fieldname": "ramo",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Ramo",
+   "options": "\nFilhotes\nLobinho\nEscoteiro\nSênior\nPioneiro"
+  },
+  {
+   "description": "Vazio: todas as seções. Tem prioridade sobre o ramo.",
+   "fieldname": "secao",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Seção"
+  },
+  {
+   "depends_on": "eval:doc.tipo=='Papel'",
+   "fieldname": "papel",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Papel",
+   "mandatory_depends_on": "eval:doc.tipo=='Papel'",
+   "options": "Role"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Publico do Recado",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

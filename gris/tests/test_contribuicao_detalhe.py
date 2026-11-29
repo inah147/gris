@@ -8,6 +8,7 @@ o que ela recusa e os dados de gestão que só o gestor recebe.
 
 import datetime
 import hashlib
+from unittest import mock
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -84,6 +85,9 @@ class TestContextoDaPaginaDeDetalhe(FrappeTestCase):
 			"Configuracoes Contribuicao Mensal",
 			{"valor_base": VALOR, "valor_atraso": VALOR_ATRASO, "dia_vencimento": 10},
 		)
+		# A tela usa a data real: sem a geração antecipada, a janela não depende de
+		# o dia de hoje já ter passado do dia configurado.
+		frappe.db.set_single_value("Configuracoes Contribuicao Mensal", "dia_geracao_antecipada", 0)
 		_garantir_role_gestor()
 		self.form_dict_original = dict(frappe.local.form_dict)
 
@@ -127,6 +131,13 @@ class TestContextoDaPaginaDeDetalhe(FrappeTestCase):
 		contexto = self._contexto(associado=self.associado)
 		self.assertEqual(contexto.meses_selecionado, "6")
 		self.assertEqual(len(contexto.assoc["linhas"]), 6)
+
+	def test_mes_seguinte_ja_gerado_entra_no_mes_a_mes(self):
+		with mock.patch(
+			"gris.api.financeiro.pagamentos_contribuicao.mes_seguinte_ja_gerado", return_value=True
+		):
+			contexto = self._contexto(associado=self.associado, meses="6")
+		self.assertEqual(len(contexto.assoc["linhas"]), 7)
 
 	def test_periodo_invalido_cai_no_padrao(self):
 		contexto = self._contexto(associado=self.associado, meses="abacaxi")

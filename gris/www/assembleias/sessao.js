@@ -1,18 +1,26 @@
-// Modo sessão: a pauta é a navegação; cada item tem o roteiro da mesa e o registro do
-// secretário. Quem edita grava pela fila automática; o presidente só lê e acompanha.
+// Modo sessão: a pauta é a navegação; cada item tem o roteiro da mesa e o registro.
+// O presidente conduz (abre, encerra e conclui os itens); o secretário registra (resultado,
+// votos, eleitos e anotações) e navega pela pauta. As duas telas se acompanham.
 (function () {
 	const A = window.grisAssembleias;
 	const raiz = document.querySelector(".asm-sessao");
 	if (!A || !raiz) return;
 
 	let sessao = A.lerJson(raiz.dataset.sessao, {});
-	const editor = !!sessao.pode_editar;
+	const registra = !!sessao.pode_registrar;
+	const conduz = !!sessao.pode_conduzir;
 	const estado = { name: sessao.name, modified: sessao.modified };
 	let selecionado = sessao.atual;
 	let mostrandoGerais = false;
-	let seguir = true;
+	// Quem não conduz acompanha o item em andamento até navegar por conta própria.
+	let seguir = !conduz;
 
 	const RESULTADOS = ["Aprovado por aclamação", "Aprovado", "Reprovado", "Retirado de pauta"];
+	const RESULTADOS_COM_VOTOS = ["Aprovado", "Reprovado"];
+	const ROTULO_CURTO = {
+		"Aprovado por aclamação": "Aclamação",
+		"Retirado de pauta": "Retirado",
+	};
 	const RESULTADOS_DA_CANDIDATURA = ["Eleito", "Suplente", "Não eleito"];
 	const CARGOS_DA_ELEICAO = {
 		"Eleição da mesa": ["Presidente da mesa", "Secretário da mesa"],
@@ -22,11 +30,13 @@
 	const DIRETORIA = "Eleição da diretoria";
 	const ASSUNTOS = "Assuntos gerais";
 	const EVENTO = "gris_assembleia_sessao";
+	const CAMPOS_DO_REGISTRO = ["anotacoes", "resultado", "votos_favor", "votos_contra"];
 
 	const e = A.escapeHtml;
 	const itemDe = (nome) => (sessao.itens || []).find((i) => i.name === nome);
 	const indiceDe = (nome) => (sessao.itens || []).findIndex((i) => i.name === nome);
 	const horaDe = (valor) => String(valor || "").slice(11, 16);
+	const presentes = () => Number(sessao.presentes) || 0;
 
 	function agora() {
 		const d = new Date();
@@ -36,44 +46,77 @@
 		)}:${p(d.getSeconds())}`;
 	}
 
-	// ─────────────────────────── Gravação ───────────────────────────
+	/** Abstenções = presentes − a favor − contra, como o servidor grava. */
+	function abstencoes(item) {
+		const votos = (Number(item.votos_favor) || 0) + (Number(item.votos_contra) || 0);
+		return presentes() && votos ? Math.max(presentes() - votos, 0) : 0;
+	}
+
+	// ─────────────────────────── Gravação e acompanhamento ───────────────────────────
 
 	const indicador = document.querySelector('[data-salvamento="sessao"]');
-	let salvamento = null;
+	let ultimaEdicao = 0;
 
-	/** Quem edita é dono do que digitou: da resposta vêm os horários, a mesa e o resto. */
+	/** Junta o estado do servidor ao da tela sem desfazer o que está sendo digitado aqui. */
 	function mesclarDoServidor(novo) {
-		if (!editor) {
-			sessao = novo;
-			return;
+		if (registra) {
+			const locais = Object.fromEntries((sessao.itens || []).map((i) => [i.name, i]));
+			(novo.itens || []).forEach((i) => {
+				const local = locais[i.name];
+				if (local) CAMPOS_DO_REGISTRO.forEach((campo) => (i[campo] = local[campo]));
+			});
+			novo.anotacoes_gerais = sessao.anotacoes_gerais;
+			novo.presentes = sessao.presentes;
+			novo.inscricoes = sessao.inscricoes;
 		}
-		const locais = Object.fromEntries((sessao.itens || []).map((i) => [i.name, i]));
-		(novo.itens || []).forEach((i) => {
-			const local = locais[i.name];
-			if (!local) return;
-			["anotacoes", "resultado", "votos_favor", "votos_contra", "votos_abstencao"].forEach(
-				(campo) => {
-					i[campo] = local[campo];
-				}
-			);
-		});
-		novo.anotacoes_gerais = sessao.anotacoes_gerais;
-		novo.presentes = sessao.presentes;
-		novo.inscricoes = sessao.inscricoes;
 		sessao = novo;
+		estado.modified = novo.modified;
 	}
 
-	if (editor) {
-		salvamento = A.criarSalvamentoAutomatico(estado, {
-			metodo: "sessao.salvar_sessao",
-			aoSalvar(resposta) {
-				mesclarDoServidor(resposta.sessao);
-				desenharBarra();
-				desenharPauta();
-			},
-		});
+	/** O palco só se redesenha quando ninguém está digitando nele. */
+	function palcoLivre() {
+		const ativo = document.activeElement;
+		return !(ativo && ativo.closest("#se-palco") && ativo.matches("input, textarea"));
 	}
-	const salvar = (campos) => salvamento && salvamento.agendar(campos, indicador);
+
+	const salvamento = A.criarSalvamentoAutomatico(estado, {
+		metodo: "sessao.salvar_sessao",
+		aoSalvar(resposta) {
+			mesclarDoServidor(resposta.sessao);
+			desenharBarra();
+			desenharPauta();
+		},
+	});
+	const salvar = (campos) => {
+		ultimaEdicao = Date.now();
+		salvamento.agendar(campos, indicador);
+	};
+
+	let buscando = false;
+	async function atualizar() {
+		if (buscando || document.hidden || salvamento.temPendencia()) return;
+		buscando = true;
+		const inicio = Date.now();
+		try {
+			const resposta = await A.chamar("sessao.ler_sessao", {
+				name: sessao.name,
+				desde: sessao.modified,
+			});
+			// Uma edição feita aqui durante a consulta vale mais que a resposta.
+			if (!resposta.mudou || ultimaEdicao >= inicio - 1500 || salvamento.temPendencia())
+				return;
+			const antes = selecionado;
+			mesclarDoServidor(resposta);
+			if (seguir && !mostrandoGerais) selecionado = sessao.atual;
+			desenharBarra();
+			desenharPauta();
+			if (selecionado !== antes || palcoLivre()) desenharPalco();
+		} catch (erro) {
+			/* tenta de novo na próxima volta */
+		} finally {
+			buscando = false;
+		}
+	}
 
 	// ─────────────────────────── Barra da sessão ───────────────────────────
 
@@ -91,16 +134,15 @@
 		}
 		document.getElementById("se-inicio").textContent = sessao.hora_inicio || "—";
 
-		const presentes = Number(sessao.presentes) || 0;
 		const textoPresentes = document.getElementById("se-presentes-texto");
-		if (textoPresentes) textoPresentes.textContent = presentes || "—";
+		if (textoPresentes) textoPresentes.textContent = presentes() || "—";
 		const quorum = document.getElementById("se-quorum");
 		if (!sessao.votantes) {
 			quorum.textContent = "lista não gerada";
 		} else {
-			const atingido = presentes >= sessao.quorum;
+			const atingido = presentes() >= sessao.quorum;
 			quorum.innerHTML = `${sessao.quorum} de ${sessao.votantes}${
-				presentes
+				presentes()
 					? ` <span class="${
 							atingido ? "badge-secondary asm-selo--ok" : "badge-outline"
 					  }">${atingido ? "atingido" : "não atingido"}</span>`
@@ -140,9 +182,9 @@
 			return chapa ? `${chapa.titulo} eleita` : "";
 		}
 		if (!item.resultado) return "";
-		const votos = item.votos_favor + item.votos_contra + item.votos_abstencao;
-		return votos
-			? `${item.resultado} · ${item.votos_favor}×${item.votos_contra}×${item.votos_abstencao}`
+		return RESULTADOS_COM_VOTOS.includes(item.resultado) &&
+			(item.votos_favor || item.votos_contra)
+			? `${item.resultado} · ${item.votos_favor} a ${item.votos_contra}`
 			: item.resultado;
 	}
 
@@ -192,12 +234,6 @@
 	}
 
 	// ─────────────────────────── Palco ───────────────────────────
-
-	// Rótulo curto no botão; o valor gravado e o title levam o texto inteiro.
-	const ROTULO_CURTO = {
-		"Aprovado por aclamação": "Aclamação",
-		"Retirado de pauta": "Retirado",
-	};
 
 	function segmentos(opcoes, atual, atributo, rotulo) {
 		return `<div class="asm-segmentos" role="group" aria-label="${e(rotulo)}">${opcoes
@@ -250,7 +286,7 @@
 											: ' <small class="text-muted-foreground">registro a regularizar</small>'
 									}</span>
 							${
-								editor
+								registra
 									? `<div class="asm-segmentos asm-segmentos--pequeno" role="group" aria-label="Resultado de ${e(
 											cand.nome
 									  )}">${RESULTADOS_DA_CANDIDATURA.map(
@@ -277,9 +313,7 @@
 		}
 		if (item.finalidade === DIRETORIA) {
 			const chapas = (sessao.inscricoes || {}).chapas || [];
-			if (!chapas.length) {
-				return '<p class="asm-palco__fato">Nenhuma chapa inscrita.</p>';
-			}
+			if (!chapas.length) return '<p class="asm-palco__fato">Nenhuma chapa inscrita.</p>';
 			return `<ul class="asm-eleitos">${chapas
 				.map(
 					(ch) => `<li class="asm-eleito asm-eleito--chapa">
@@ -289,7 +323,7 @@
 						.map((m) => `${e(m.funcao)}: ${e(m.nome)}`)
 						.join(" · ")}</small></span>
 					${
-						editor
+						registra
 							? `<button type="button" class="asm-chapa-eleita" data-chapa="${e(
 									ch.name
 							  )}" aria-pressed="${!!ch.eleita}">${A.icone(
@@ -307,6 +341,29 @@
 		return "";
 	}
 
+	/** Votos só na votação contada: a favor e contra; as abstenções vêm dos presentes. */
+	function votosHtml(item) {
+		if (!RESULTADOS_COM_VOTOS.includes(item.resultado)) return "";
+		const soma = (Number(item.votos_favor) || 0) + (Number(item.votos_contra) || 0);
+		const aviso = !presentes()
+			? "Informe os presentes na barra da sessão para calcular as abstenções."
+			: soma > presentes()
+			? `A favor e contra somam ${soma}, mais que os ${presentes()} presentes.`
+			: "";
+		return `<div class="asm-palco__votos" data-votos>
+			<label class="asm-palco__campo"><span>A favor</span><input type="number" min="0" class="input" data-voto="votos_favor" value="${
+				item.votos_favor || ""
+			}" inputmode="numeric"></label>
+			<label class="asm-palco__campo"><span>Contra</span><input type="number" min="0" class="input" data-voto="votos_contra" value="${
+				item.votos_contra || ""
+			}" inputmode="numeric"></label>
+			<div class="asm-palco__campo"><span>Abstenções</span><output class="asm-palco__calculado" data-abstencoes>${
+				presentes() ? abstencoes(item) : "—"
+			}</output></div>
+		</div>
+		<p class="asm-palco__aviso" data-aviso-votos${aviso ? "" : " hidden"}>${e(aviso)}</p>`;
+	}
+
 	function registroHtml(item) {
 		const eleicao = eleicaoHtml(item);
 		const partes = [];
@@ -315,42 +372,34 @@
 				`<div class="asm-palco__campo"><span>Resultado da eleição</span>${eleicao}</div>`
 			);
 		} else if (item.tem_votacao) {
-			if (editor) {
-				partes.push(`<div class="asm-palco__campo"><span>Resultado</span>${segmentos(
-					RESULTADOS,
-					item.resultado,
-					"data-resultado",
-					"Resultado"
-				)}</div>
-				<div class="asm-palco__votos">
-					${[
-						["votos_favor", "A favor"],
-						["votos_contra", "Contra"],
-						["votos_abstencao", "Abstenções"],
-					]
-						.map(
-							([campo, rotulo]) =>
-								`<label class="asm-palco__campo"><span>${rotulo}</span><input type="number" min="0" class="input" data-voto="${campo}" value="${
-									item[campo] || ""
-								}" placeholder="opcional"></label>`
-						)
-						.join("")}
-				</div>`);
+			if (registra) {
+				partes.push(
+					`<div class="asm-palco__campo"><span>Resultado</span>${segmentos(
+						RESULTADOS,
+						item.resultado,
+						"data-resultado",
+						"Resultado"
+					)}</div><div data-bloco-votos>${votosHtml(item)}</div>`
+				);
 			} else {
-				const votos = item.votos_favor + item.votos_contra + item.votos_abstencao;
+				const comVotos =
+					RESULTADOS_COM_VOTOS.includes(item.resultado) &&
+					(item.votos_favor || item.votos_contra);
 				partes.push(
 					`<p class="asm-palco__fato"><strong>Resultado:</strong> ${e(
 						item.resultado || "ainda não registrado"
 					)}${
-						votos
-							? ` · ${item.votos_favor} a favor, ${item.votos_contra} contra, ${item.votos_abstencao} abstenções`
+						comVotos
+							? ` · ${item.votos_favor} a favor, ${
+									item.votos_contra
+							  } contra, ${abstencoes(item)} abstenções`
 							: ""
 					}</p>`
 				);
 			}
 		}
 		partes.push(
-			editor
+			registra
 				? `<label class="asm-palco__campo"><span>Anotações do item</span><textarea class="textarea asm-palco__anotacoes" data-anotacoes rows="7" placeholder="Quem apresentou, perguntas, como foi a votação.">${e(
 						item.anotacoes
 				  )}</textarea></label>`
@@ -371,12 +420,12 @@
 					"arrow-left"
 			  )}<span>Item ${i}</span></button>`
 			: "<span></span>";
-		if (!editor) {
-			const atual =
-				!seguir && sessao.atual && sessao.atual !== item.name
-					? `<button type="button" class="btn-outline" data-seguir>Ir para o item atual</button>`
+		if (!conduz) {
+			const irAtual =
+				sessao.atual && sessao.atual !== item.name
+					? `<button type="button" class="btn-outline" data-seguir>Ir para o item em andamento</button>`
 					: "";
-			return `${voltar}<div class="asm-acoes">${atual}${
+			return `${voltar}<div class="asm-acoes">${irAtual}${
 				proximo
 					? `<button type="button" class="btn-ghost" data-ir="${e(
 							proximo.name
@@ -407,13 +456,12 @@
 	}
 
 	function desenharGerais() {
-		const palco = document.getElementById("se-palco");
-		palco.innerHTML = `<div class="asm-palco__cabeca">
+		document.getElementById("se-palco").innerHTML = `<div class="asm-palco__cabeca">
 				<h2 class="asm-palco__titulo">Anotações gerais</h2>
 				<p class="asm-palco__meta">O que não é de um item da pauta: chegada de pessoas, questão de ordem, intervalo. Entra na ata pelo horário.</p>
 			</div>
 			${
-				editor
+				registra
 					? `<textarea class="textarea asm-palco__anotacoes" data-gerais-texto rows="14" aria-label="Anotações gerais">${e(
 							sessao.anotacoes_gerais
 					  )}</textarea>`
@@ -479,9 +527,10 @@
 		mostrandoGerais = false;
 		selecionado = nome;
 		const item = itemDe(nome);
-		// Abrir um item ainda não começado, com a sessão aberta, marca o início dele.
-		if (editor && item && sessao.aberta_em && !item.iniciado_em && !item.concluido) {
+		// Quem conduz, ao abrir um item ainda não começado com a sessão aberta, marca o início.
+		if (conduz && item && sessao.aberta_em && !item.iniciado_em && !item.concluido) {
 			item.iniciado_em = agora();
+			sessao.atual = item.name;
 			salvar({ itens: { [nome]: { iniciar: 1 } } });
 		}
 		desenharPauta();
@@ -489,9 +538,16 @@
 		document.getElementById("se-palco").focus({ preventScroll: true });
 	}
 
+	function definirSeguir(valor) {
+		seguir = valor;
+		const chave = A.switchDe("se-seguir");
+		if (chave) chave.checked = valor;
+	}
+
 	function concluir() {
+		if (!conduz || mostrandoGerais) return;
 		const item = itemDe(selecionado);
-		if (!item || item.concluido || mostrandoGerais) return;
+		if (!item || item.concluido) return;
 		const proximo = sessao.itens[indiceDe(item.name) + 1];
 		const campos = { itens: { [item.name]: { concluido: 1 } } };
 		item.concluido = 1;
@@ -510,15 +566,31 @@
 		window.scrollTo({ top: raiz.offsetTop - 80, behavior: "smooth" });
 	}
 
+	function atualizarVotos(item) {
+		const bloco = document.querySelector("[data-bloco-votos]");
+		if (!bloco) return;
+		const saida = bloco.querySelector("[data-abstencoes]");
+		const aviso = bloco.querySelector("[data-aviso-votos]");
+		if (!saida) {
+			bloco.innerHTML = votosHtml(item);
+			return;
+		}
+		const soma = (Number(item.votos_favor) || 0) + (Number(item.votos_contra) || 0);
+		saida.textContent = presentes() ? abstencoes(item) : "—";
+		const texto = !presentes()
+			? "Informe os presentes na barra da sessão para calcular as abstenções."
+			: soma > presentes()
+			? `A favor e contra somam ${soma}, mais que os ${presentes()} presentes.`
+			: "";
+		aviso.textContent = texto;
+		aviso.hidden = !texto;
+	}
+
 	raiz.addEventListener("click", (evento) => {
 		const alvo = evento.target;
 		const item = alvo.closest("[data-item]");
 		if (item) {
-			if (!editor) {
-				seguir = item.dataset.item === sessao.atual;
-				const chave = A.switchDe("se-seguir");
-				if (chave) chave.checked = seguir;
-			}
+			if (!conduz) definirSeguir(item.dataset.item === sessao.atual);
 			irPara(item.dataset.item);
 			return;
 		}
@@ -530,30 +602,30 @@
 		}
 		const ir = alvo.closest("[data-ir]");
 		if (ir) {
+			if (!conduz) definirSeguir(ir.dataset.ir === sessao.atual);
 			irPara(ir.dataset.ir);
 			return;
 		}
 		if (alvo.closest("[data-seguir]")) {
-			seguir = true;
-			const chave = A.switchDe("se-seguir");
-			if (chave) chave.checked = true;
+			definirSeguir(true);
 			irPara(sessao.atual);
 			return;
 		}
-		if (!editor) return;
-		if (alvo.closest("[data-concluir]")) {
+		if (conduz && alvo.closest("[data-concluir]")) {
 			concluir();
 			return;
 		}
-		if (alvo.closest("[data-reabrir]")) {
+		if (conduz && alvo.closest("[data-reabrir]")) {
 			const atual = itemDe(selecionado);
 			atual.concluido = 0;
 			atual.concluido_em = "";
+			sessao.atual = atual.name;
 			salvar({ itens: { [atual.name]: { concluido: 0 } } });
 			desenharPauta();
 			desenharPalco();
 			return;
 		}
+		if (!registra) return;
 		const resultado = alvo.closest("[data-resultado]");
 		if (resultado) {
 			const atual = itemDe(selecionado);
@@ -562,7 +634,16 @@
 			resultado.parentElement.querySelectorAll("[data-resultado]").forEach((b) => {
 				b.setAttribute("aria-pressed", String(b.dataset.resultado === atual.resultado));
 			});
-			salvar({ itens: { [atual.name]: { resultado: atual.resultado } } });
+			const campos = { resultado: atual.resultado };
+			if (!RESULTADOS_COM_VOTOS.includes(atual.resultado)) {
+				// Aclamação e retirada não têm votos.
+				atual.votos_favor = 0;
+				atual.votos_contra = 0;
+				campos.votos_favor = 0;
+				campos.votos_contra = 0;
+			}
+			salvar({ itens: { [atual.name]: campos } });
+			document.querySelector("[data-bloco-votos]").innerHTML = votosHtml(atual);
 			return;
 		}
 		const res = alvo.closest("[data-candidatura]");
@@ -597,15 +678,27 @@
 	});
 
 	raiz.addEventListener("input", (evento) => {
-		if (!editor) return;
+		if (!registra) return;
 		const alvo = evento.target;
 		if (alvo.matches("[data-anotacoes]")) {
 			itemDe(selecionado).anotacoes = alvo.value;
 			salvar({ itens: { [selecionado]: { anotacoes: alvo.value } } });
 		} else if (alvo.matches("[data-voto]")) {
-			const valor = Math.max(parseInt(alvo.value, 10) || 0, 0);
-			itemDe(selecionado)[alvo.dataset.voto] = valor;
-			salvar({ itens: { [selecionado]: { [alvo.dataset.voto]: valor } } });
+			const item = itemDe(selecionado);
+			item[alvo.dataset.voto] = Math.max(parseInt(alvo.value, 10) || 0, 0);
+			atualizarVotos(item);
+			const soma = (item.votos_favor || 0) + (item.votos_contra || 0);
+			// Acima dos presentes o servidor recusa: espera a correção antes de gravar.
+			if (!presentes() || soma <= presentes()) {
+				salvar({
+					itens: {
+						[selecionado]: {
+							votos_favor: item.votos_favor || 0,
+							votos_contra: item.votos_contra || 0,
+						},
+					},
+				});
+			}
 		} else if (alvo.matches("[data-gerais-texto]")) {
 			sessao.anotacoes_gerais = alvo.value;
 			salvar({ ata: { anotacoes_secretario: alvo.value } });
@@ -614,6 +707,8 @@
 			sessao.presentes = Math.max(parseInt(alvo.value, 10) || 0, 0);
 			salvar({ ata: { ata_presentes: sessao.presentes } });
 			desenharBarra();
+			const item = itemDe(selecionado);
+			if (item && !mostrandoGerais) atualizarVotos(item);
 		}
 	});
 
@@ -700,57 +795,35 @@
 	});
 
 	document.addEventListener("keydown", (evento) => {
-		if (!editor || !(evento.ctrlKey || evento.metaKey)) return;
+		if (!(evento.ctrlKey || evento.metaKey)) return;
 		if (document.querySelector("dialog[open]")) return;
-		if (evento.key === "Enter") {
+		if (evento.key === "Enter" && conduz) {
 			evento.preventDefault();
 			concluir();
-		} else if (evento.key === ".") {
+		} else if (evento.key === "." && registra) {
 			evento.preventDefault();
 			abrirAnotacao();
 		}
 	});
 
-	// ─────────────────────────── Leitura ao vivo (presidente) ───────────────────────────
+	A.switchDe("se-seguir")?.addEventListener("change", (evento) => {
+		seguir = evento.target.checked;
+		if (seguir) irPara(sessao.atual);
+	});
 
-	if (!editor) {
-		let buscando = false;
-		const atualizar = async () => {
-			if (buscando || document.hidden) return;
-			buscando = true;
-			try {
-				const resposta = await A.chamar("sessao.ler_sessao", {
-					name: sessao.name,
-					desde: sessao.modified,
-				});
-				if (resposta.mudou) {
-					sessao = resposta;
-					if (seguir && !mostrandoGerais) selecionado = sessao.atual;
-					desenharTudo();
-				}
-			} catch (erro) {
-				/* tenta de novo na próxima volta */
-			} finally {
-				buscando = false;
-			}
-		};
-		setInterval(atualizar, 5000);
-		document.addEventListener("visibilitychange", atualizar);
-		// Com o socket do Frappe disponível, o aviso chega na hora; sem ele, a consulta resolve.
-		try {
-			if (window.frappe && frappe.realtime && frappe.realtime.init) {
-				frappe.realtime.init();
-				frappe.realtime.on(EVENTO, (mensagem) => {
-					if (mensagem && mensagem.name === sessao.name) atualizar();
-				});
-			}
-		} catch (erro) {
-			/* fica a consulta periódica */
+	// Cada tela acompanha a outra: consulta leve a cada 5 s e, com o socket do Frappe
+	// disponível, o aviso chega na hora.
+	setInterval(atualizar, 5000);
+	document.addEventListener("visibilitychange", atualizar);
+	try {
+		if (window.frappe && frappe.realtime && frappe.realtime.init) {
+			frappe.realtime.init();
+			frappe.realtime.on(EVENTO, (mensagem) => {
+				if (mensagem && mensagem.name === sessao.name) atualizar();
+			});
 		}
-		A.switchDe("se-seguir")?.addEventListener("change", (evento) => {
-			seguir = evento.target.checked;
-			if (seguir) irPara(sessao.atual);
-		});
+	} catch (erro) {
+		/* fica a consulta periódica */
 	}
 
 	desenharTudo();

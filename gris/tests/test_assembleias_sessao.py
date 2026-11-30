@@ -86,14 +86,38 @@ class TestQuemEntra(_Base):
 		with self.assertRaises(frappe.PermissionError):
 			self._ler(ESTRANHO)
 
-	def test_presidente_le_e_nao_grava(self):
+	def test_presidente_conduz_e_nao_registra(self):
 		resposta = self._ler(PRESIDENTE)
 		self.assertTrue(resposta["mudou"])
 		self.assertEqual(resposta["papel"], sessao.PAPEL_PRESIDENTE)
-		self.assertFalse(resposta["pode_editar"])
+		self.assertTrue(resposta["pode_conduzir"])
+		self.assertFalse(resposta["pode_registrar"])
 		self.assertEqual(self._ler(PRESIDENTE, desde=resposta["modified"]), {"mudou": False})
-		with self.assertRaises(frappe.PermissionError):
+		item = self._doc().pauta[0].name
+		self._salvar({"abrir": 1, "itens": {item: {"concluido": 1}}}, usuario=PRESIDENTE)
+		self.assertEqual(self._doc().pauta[0].concluido, 1)
+		with self.assertRaisesRegex(frappe.PermissionError, "secretário"):
 			self._salvar({"ata": {"ata_presentes": 10}}, usuario=PRESIDENTE)
+		with self.assertRaisesRegex(frappe.PermissionError, "secretário"):
+			self._salvar({"itens": {item: {"anotacoes": "x"}}}, usuario=PRESIDENTE)
+
+	def test_secretario_registra_e_nao_conclui(self):
+		resposta = self._ler(SECRETARIO)
+		self.assertTrue(resposta["pode_registrar"])
+		self.assertFalse(resposta["pode_conduzir"])
+		item = self._doc().pauta[0].name
+		with self.assertRaisesRegex(frappe.PermissionError, "presidente"):
+			self._salvar({"itens": {item: {"concluido": 1}}}, usuario=SECRETARIO)
+		with self.assertRaisesRegex(frappe.PermissionError, "presidente"):
+			self._salvar({"abrir": 1}, usuario=SECRETARIO)
+
+	def test_presidente_e_secretario_gravam_juntos_sem_conflito(self):
+		item = self._doc().pauta[0].name
+		antigo = str(self._doc().modified)
+		self._salvar({"itens": {item: {"concluido": 1}}}, usuario=PRESIDENTE, modified=antigo)
+		self._salvar({"itens": {item: {"anotacoes": "Mesa eleita"}}}, usuario=SECRETARIO, modified=antigo)
+		linha = self._doc().pauta[0]
+		self.assertEqual((linha.concluido, linha.anotacoes), (1, "Mesa eleita"))
 
 	def test_secretario_nao_troca_a_mesa(self):
 		with self.assertRaises(frappe.PermissionError):
@@ -105,25 +129,48 @@ class TestRegistro(_Base):
 		item = self._doc().pauta[3].name
 		self._salvar(
 			{
+				"ata": {"ata_presentes": 52},
 				"itens": {
 					item: {
 						"anotacoes": "Balanço apresentado; houve oposição.",
 						"resultado": "Aprovado",
 						"votos_favor": 41,
 						"votos_contra": 6,
-						"votos_abstencao": 5,
-						"concluido": 1,
 					}
-				}
+				},
 			},
 			usuario=SECRETARIO,
 		)
+		self._salvar({"itens": {item: {"concluido": 1}}}, usuario=PRESIDENTE)
 		linha = next(i for i in self._doc().pauta if i.name == item)
 		self.assertEqual(linha.resultado, "Aprovado")
+		# Abstenções = presentes menos a favor e contra.
 		self.assertEqual((linha.votos_favor, linha.votos_contra, linha.votos_abstencao), (41, 6, 5))
 		self.assertEqual(linha.concluido, 1)
 		self.assertTrue(linha.concluido_em)
 		self.assertTrue(linha.iniciado_em)
+
+	def test_abstencoes_acompanham_os_presentes(self):
+		item = self._doc().pauta[3].name
+		votos = {"resultado": "Reprovado", "votos_favor": 10, "votos_contra": 30}
+		self._salvar({"ata": {"ata_presentes": 52}, "itens": {item: votos}})
+		self._salvar({"ata": {"ata_presentes": 60}})
+		linha = next(i for i in self._doc().pauta if i.name == item)
+		self.assertEqual(linha.votos_abstencao, 20)
+
+	def test_aclamacao_nao_tem_votos(self):
+		item = self._doc().pauta[3].name
+		votos = {"resultado": "Aprovado", "votos_favor": 40, "votos_contra": 2}
+		self._salvar({"ata": {"ata_presentes": 52}, "itens": {item: votos}})
+		self._salvar({"itens": {item: {"resultado": "Aprovado por aclamação"}}})
+		linha = next(i for i in self._doc().pauta if i.name == item)
+		self.assertEqual((linha.votos_favor, linha.votos_contra, linha.votos_abstencao), (0, 0, 0))
+
+	def test_votos_alem_dos_presentes_sao_recusados(self):
+		item = self._doc().pauta[3].name
+		votos = {"resultado": "Aprovado", "votos_favor": 15, "votos_contra": 6}
+		with self.assertRaisesRegex(frappe.ValidationError, "mais que os 20 presentes"):
+			self._salvar({"ata": {"ata_presentes": 20}, "itens": {item: votos}})
 
 	def test_reabrir_limpa_o_horario_de_conclusao(self):
 		item = self._doc().pauta[0].name
@@ -139,11 +186,11 @@ class TestRegistro(_Base):
 			self._salvar({"itens": {item: {"resultado": "Talvez"}}})
 
 	def test_abrir_e_encerrar(self):
-		self._salvar({"abrir": 1}, usuario=SECRETARIO)
+		self._salvar({"abrir": 1}, usuario=PRESIDENTE)
 		doc = self._doc()
 		self.assertTrue(doc.sessao_aberta_em)
 		self.assertTrue(doc.ata_hora_inicio)
-		self._salvar({"encerrar": 1}, usuario=SECRETARIO)
+		self._salvar({"encerrar": 1}, usuario=PRESIDENTE)
 		self.assertTrue(self._doc().ata_hora_termino)
 
 	def test_item_atual(self):
@@ -196,11 +243,12 @@ class TestRegistro(_Base):
 		with self.assertRaisesRegex(frappe.ValidationError, "não encontrada nesta assembleia"):
 			self._salvar({"candidaturas": {candidatura.name: "Eleito"}})
 
-	def test_conflito_de_modified(self):
-		self.assertEqual(self._salvar({"abrir": 1}, modified="2000-01-01 00:00:00"), {"conflito": True})
-
 	def test_aviso_vai_para_o_presidente(self):
 		self._salvar({"ata": {"ata_presentes": 20}}, usuario=SECRETARIO)
 		usuarios = {chamada.kwargs.get("user") for chamada in self.aviso.call_args_list}
 		self.assertIn(PRESIDENTE, usuarios)
 		self.assertNotIn(SECRETARIO, usuarios)
+		self.aviso.reset_mock()
+		self._salvar({"abrir": 1}, usuario=PRESIDENTE)
+		usuarios = {chamada.kwargs.get("user") for chamada in self.aviso.call_args_list}
+		self.assertIn(SECRETARIO, usuarios)

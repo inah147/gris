@@ -2,15 +2,18 @@
 # For license information, please see license.txt
 """Modo sessão: registro item a item, acesso da mesa eleita e leitura ao vivo (RF-16).
 
-Quem entra na sessão de uma assembleia:
+Quem entra na sessão de uma assembleia, e o que cada um faz:
 
-- quem gerencia as assembleias, sempre, com edição;
-- o secretário da mesa (a pessoa gravada em `secretario`), com edição do registro;
-- o presidente da mesa, só para leitura.
+- o presidente da mesa conduz: abre e encerra a sessão e conclui os itens da pauta;
+- o secretário da mesa registra: resultado, votos, eleitos, anotações e presentes. Ele
+  navega pela pauta, mas não conclui item;
+- quem gerencia as assembleias faz as duas coisas e troca a mesa.
 
-A mesa entra pelo próprio login e perde o acesso quando "Finalizar a ata" é marcado. O
-presidente acompanha por consulta leve (`ler_sessao` com o último `modified`), e o servidor
-avisa pela sala do usuário dele quando o socket estiver disponível.
+A mesa entra pelo próprio login e perde o acesso quando "Finalizar a ata" é marcado.
+Presidente e secretário gravam campos diferentes ao mesmo tempo, então a sessão não recusa
+por `modified` diferente: cada gravação aplica só os campos que vieram sobre o doc atual.
+Cada tela acompanha a outra por consulta leve (`ler_sessao` com o último `modified`), e o
+servidor avisa pela sala do usuário quando o socket estiver disponível.
 """
 
 from __future__ import annotations
@@ -28,11 +31,17 @@ from gris.api.assembleias.permissoes import pode_gerenciar_assembleias
 PAPEL_GESTOR = "gestor"
 PAPEL_SECRETARIO = "secretario"
 PAPEL_PRESIDENTE = "presidente"
-PAPEIS_QUE_EDITAM = frozenset({PAPEL_GESTOR, PAPEL_SECRETARIO})
+PAPEIS_QUE_REGISTRAM = frozenset({PAPEL_GESTOR, PAPEL_SECRETARIO})
+PAPEIS_QUE_CONDUZEM = frozenset({PAPEL_GESTOR, PAPEL_PRESIDENTE})
 
 RESULTADOS_DO_ITEM = ("Aprovado por aclamação", "Aprovado", "Reprovado", "Retirado de pauta")
+# Só a votação contada tem votos; aclamação e retirada de pauta não.
+RESULTADOS_COM_VOTOS = ("Aprovado", "Reprovado")
 RESULTADOS_DA_CANDIDATURA = ("Eleito", "Suplente", "Não eleito")
-CAMPOS_DE_VOTOS = ("votos_favor", "votos_contra", "votos_abstencao")
+CAMPOS_DE_VOTOS = ("votos_favor", "votos_contra")
+# Registro (secretário) e condução (presidente) de cada item.
+CAMPOS_DO_REGISTRO_DO_ITEM = ("anotacoes", "resultado", *CAMPOS_DE_VOTOS)
+CAMPOS_DA_CONDUCAO_DO_ITEM = ("concluido", "iniciar")
 # Da ata, o que a sessão grava. A mesa (presidente e secretário) só quem gerencia troca.
 CAMPOS_DA_ATA_NA_SESSAO = ("ata_hora_inicio", "ata_hora_termino", "ata_presentes", "anotacoes_secretario")
 CAMPOS_DA_MESA = ("presidente", "secretario")
@@ -73,7 +82,7 @@ def papel_na_assembleia(doc, user: str | None = None) -> str | None:
 	return None
 
 
-def _sessao(name: str, editar: bool = False):
+def _sessao(name: str):
 	if not name or not frappe.db.exists(c.DOCTYPE_ASSEMBLEIA, name):
 		frappe.throw(_("Assembleia não encontrada."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, name)
@@ -83,9 +92,30 @@ def _sessao(name: str, editar: bool = False):
 			_("Só a mesa da assembleia e quem gerencia as assembleias abrem a sessão."),
 			frappe.PermissionError,
 		)
-	if editar and papel not in PAPEIS_QUE_EDITAM:
-		frappe.throw(_("O presidente da mesa acompanha a sessão só para leitura."), frappe.PermissionError)
 	return doc, papel
+
+
+def garantir_o_que_o_papel_faz(campos: dict, papel: str) -> None:
+	"""Recusa o que o papel não faz: conduzir é do presidente, registrar é do secretário."""
+	itens = (campos.get("itens") or {}).values()
+	conduz = (
+		cint(campos.get("abrir"))
+		or cint(campos.get("encerrar"))
+		or any(isinstance(v, dict) and any(k in v for k in CAMPOS_DA_CONDUCAO_DO_ITEM) for v in itens)
+	)
+	registra = (
+		bool(campos.get("ata"))
+		or bool(campos.get("candidaturas"))
+		or bool(campos.get("chapas"))
+		or any(isinstance(v, dict) and any(k in v for k in CAMPOS_DO_REGISTRO_DO_ITEM) for v in itens)
+	)
+	if conduz and papel not in PAPEIS_QUE_CONDUZEM:
+		frappe.throw(
+			_("Quem abre, encerra e conclui os itens da sessão é o presidente da mesa."),
+			frappe.PermissionError,
+		)
+	if registra and papel not in PAPEIS_QUE_REGISTRAM:
+		frappe.throw(_("Quem registra a sessão é o secretário da mesa."), frappe.PermissionError)
 
 
 def usuarios_da_pessoa(tipo: str | None, name: str | None) -> list[str]:
@@ -147,7 +177,8 @@ def estado_da_sessao(doc, papel: str) -> dict:
 		"name": doc.name,
 		"modified": str(doc.modified),
 		"papel": papel,
-		"pode_editar": papel in PAPEIS_QUE_EDITAM,
+		"pode_registrar": papel in PAPEIS_QUE_REGISTRAM,
+		"pode_conduzir": papel in PAPEIS_QUE_CONDUZEM,
 		"pode_trocar_mesa": papel == PAPEL_GESTOR,
 		"tipo": doc.tipo,
 		"data": str(doc.data),
@@ -216,6 +247,27 @@ def _aplicar_itens(doc, itens: dict) -> None:
 			item.concluido = concluido
 
 
+def recalcular_votos(doc) -> None:
+	"""Abstenções = presentes menos a favor e contra, em todo item com votação contada.
+
+	Aclamação e retirada de pauta não têm votos. Sem presentes informados, a abstenção fica
+	zerada até eles chegarem; a favor e contra somando mais que os presentes é recusado.
+	"""
+	presentes = cint(doc.ata_presentes)
+	for item in doc.pauta:
+		if item.resultado not in RESULTADOS_COM_VOTOS:
+			item.votos_favor = item.votos_contra = item.votos_abstencao = 0
+			continue
+		votos = cint(item.votos_favor) + cint(item.votos_contra)
+		if presentes and votos > presentes:
+			frappe.throw(
+				_("No item {0}, a favor e contra somam {1}, mais que os {2} presentes.").format(
+					item.idx, votos, presentes
+				)
+			)
+		item.votos_abstencao = presentes - votos if presentes and votos else 0
+
+
 def _aplicar_resultados(doc, candidaturas: dict, chapas: dict) -> None:
 	"""Eleitos marcados na sessão. Só candidaturas e chapas ativas desta assembleia."""
 	for nome, resultado in (candidaturas or {}).items():
@@ -257,6 +309,7 @@ def aplicar_sessao(doc, campos: dict, papel: str) -> None:
 		frappe.throw(_("Só quem gerencia as assembleias troca a mesa."), frappe.PermissionError)
 	aplicar_campos(doc, {campo: valor for campo, valor in ata.items() if campo in permitidos})
 	_aplicar_itens(doc, campos.get("itens") or {})
+	recalcular_votos(doc)
 	_aplicar_resultados(doc, campos.get("candidaturas") or {}, campos.get("chapas") or {})
 
 
@@ -287,14 +340,19 @@ def _carregar(campos) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def salvar_sessao(name: str, campos: str, modified: str) -> dict:
-	"""Gravação automática do modo sessão. Recusa com `conflito` se outra janela gravou."""
-	doc, papel = _sessao(name, editar=True)
-	if str(doc.modified) != str(modified):
-		return {"conflito": True}
-	aplicar_sessao(doc, _carregar(campos), papel)
-	# O secretário não tem permissão no DocType: o acesso foi conferido em `_sessao`, e só os
-	# campos da sessão passam por `aplicar_sessao`.
+def salvar_sessao(name: str, campos: str, modified: str | None = None) -> dict:
+	"""Gravação automática do modo sessão.
+
+	Não recusa por `modified` diferente: presidente e secretário gravam juntos, cada um os
+	seus campos, e só os campos que vieram são aplicados sobre o doc atual.
+	"""
+	doc, papel = _sessao(name)
+	dados = _carregar(campos)
+	garantir_o_que_o_papel_faz(dados, papel)
+	aplicar_sessao(doc, dados, papel)
+	# A mesa não tem permissão no DocType: o acesso foi conferido em `_sessao`, o que cada
+	# papel faz em `garantir_o_que_o_papel_faz`, e só os campos da sessão passam por
+	# `aplicar_sessao`.
 	doc.save(ignore_permissions=True)
 	_avisar_quem_acompanha(doc)
 	return {

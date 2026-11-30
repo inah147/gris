@@ -7,7 +7,8 @@
 
 {% block title %}Sessão{% if encontrada %} · {{ assembleia.titulo | e }}{% endif %}{% endblock %}
 
-{% set pode_editar = papel and sessao.pode_editar %}
+{% set registra = papel and sessao.pode_registrar %}
+{% set conduz = papel and sessao.pode_conduzir %}
 
 {% block page_header %}
 <div class="asm-cabecalho">
@@ -27,10 +28,11 @@
 	</div>
 	{% if encontrada and papel %}
 	<div class="asm-cabecalho__acoes">
-		{% if pode_editar %}
 		<span class="asm-salvamento" data-salvamento="sessao" aria-live="polite"></span>
-		{% else %}
-		<span class="badge-outline">{{ lucide_icon("eye", size="xs") }} Só leitura · atualiza sozinho</span>
+		{% if papel == "presidente" %}
+		<span class="badge-outline">{{ lucide_icon("gavel", size="xs") }} Presidente da mesa · conduz a pauta</span>
+		{% elif papel == "secretario" %}
+		<span class="badge-outline">{{ lucide_icon("notebook-pen", size="xs") }} Secretário da mesa · registra</span>
 		{% endif %}
 	</div>
 	{% endif %}
@@ -62,7 +64,7 @@
 			<div class="asm-sessao__dado"><span>Início</span><strong id="se-inicio">—</strong></div>
 			<div class="asm-sessao__dado">
 				<span>Presentes</span>
-				{% if pode_editar %}
+				{% if registra %}
 				<input type="number" class="input asm-sessao__presentes" id="se-presentes" min="0" value="{{ sessao.presentes or '' }}" aria-label="Presentes, pela lista assinada">
 				{% else %}
 				<strong id="se-presentes-texto">—</strong>
@@ -84,12 +86,14 @@
 			{% endif %}
 		</div>
 		<div class="asm-acoes">
-			{% if pode_editar %}
+			{% if registra %}
 			<button type="button" class="btn-outline" id="se-anotar" aria-keyshortcuts="Control+.">{{ lucide_icon("notebook-pen", size="sm") }}<span>Anotação geral</span></button>
+			{% endif %}
+			{% if conduz %}
 			<button type="button" class="btn-primary" id="se-abrir" hidden>{{ lucide_icon("play", size="sm") }}<span>Abrir sessão</span></button>
 			<button type="button" class="btn-outline" id="se-encerrar" hidden>{{ lucide_icon("square", size="sm") }}<span>Encerrar sessão</span></button>
 			{% else %}
-			{{ switch(checked=true, label="Seguir o secretário", attrs={"id": "se-seguir"}) }}
+			{{ switch(checked=true, label="Seguir o presidente", attrs={"id": "se-seguir"}) }}
 			{% endif %}
 		</div>
 	</div>
@@ -103,7 +107,7 @@
 	</div>
 </div>
 
-{% if pode_editar %}
+{% if registra %}
 {% call dialog(
 	id="dialog-anotacao-geral",
 	title="Anotação geral",

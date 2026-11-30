@@ -1664,8 +1664,23 @@
 
 .asm-sessao__mesa {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(11rem, 14rem));
+	grid-template-columns: repeat(2, minmax(12rem, 18rem));
 	gap: calc(var(--spacing) * 3);
+	min-width: 0;
+}
+
+/* Nome longo da mesa: corta com reticências dentro do seletor, em vez de vazar. */
+.asm-sessao__mesa .select,
+.asm-sessao__mesa .select > button {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.asm-sessao__mesa .select > button > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .asm-sessao__estado {
@@ -1899,6 +1914,23 @@
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: calc(var(--spacing) * 2);
+}
+
+.asm-palco__calculado {
+	display: flex;
+	align-items: center;
+	height: 2.25rem;
+	padding: 0 0.75rem;
+	border-radius: var(--radius-md, var(--radius));
+	background: var(--muted);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-palco__aviso {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
 }
 
 .asm-palco__anotacoes {

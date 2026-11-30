@@ -540,26 +540,32 @@ Cada critério de aceite (CA) tem um teste correspondente na
 ### RF-16 — Modo sessão
 
 - **CA-16.1** `/assembleias/sessao?assembleia=…` abre o modo sessão. Entram quem gerencia as
-  assembleias e a mesa daquela assembleia: o secretário edita e o presidente só lê. A mesa entra
+  assembleias e a mesa daquela assembleia. O presidente conduz: abre e encerra a sessão e conclui
+  os itens. O secretário registra resultado, votos, eleitos, anotações e presentes, e navega pela
+  pauta sem concluir item. Quem gerencia faz as duas coisas e troca a mesa. A mesa entra
   pelo próprio login, depois de gravada, e perde o acesso quando "Finalizar a ata" é marcado.
   Quem não é da mesa vê "Esta sessão é só para a mesa", e os endpoints recusam com
   `PermissionError`.
 - **CA-16.2** A barra da sessão tem o estado (não iniciada, em sessão, encerrada), o início, os
   presentes, o quórum da primeira convocação (maioria absoluta da lista) e a mesa. Só quem
-  gerencia troca a mesa. "Abrir sessão" grava o início e "Encerrar sessão", o término.
+  gerencia troca a mesa. "Abrir sessão" grava o início e "Encerrar sessão", o término; os dois
+  botões são do presidente.
 - **CA-16.3** A pauta é a navegação. Cada item mostra o roteiro da mesa (orientação de condução e
   dados ao vivo) e o registro: resultado (aprovado por aclamação, aprovado, reprovado, retirado de
-  pauta), votos a favor, contra e abstenções, opcionais, e as anotações do item. Nos itens de
+  pauta) e as anotações do item. Votos só na votação contada (aprovado ou reprovado): o secretário
+  preenche a favor e contra, e as abstenções são os presentes menos os dois. A favor e contra acima
+  dos presentes é recusado. Aclamação e retirada de pauta não têm votos. Nos itens de
   eleição, o secretário marca cada candidato como eleito, suplente ou não eleito, e a chapa eleita
   da diretoria (uma só).
-- **CA-16.4** "Concluir e ir para o próximo" (ou Ctrl+Enter) conclui o item e começa o seguinte,
-  com os horários. Um item concluído pode ser reaberto.
+- **CA-16.4** "Concluir e ir para o próximo" (ou Ctrl+Enter), só do presidente, conclui o item e
+  começa o seguinte, com os horários. Um item concluído pode ser reaberto.
 - **CA-16.5** "Anotação geral" (ou Ctrl+.) grava, nas anotações do secretário, uma linha com o
   horário e o item em andamento, para o que não é de um item da pauta.
-- **CA-16.6** Tudo grava sozinho, com conflito de `modified` como na ata (CA-08.3). O presidente
-  vê as mudanças sem recarregar: a tela consulta a cada 5 s só se algo mudou, e o servidor avisa
-  pelo socket do Frappe quando ele estiver disponível. Por padrão a tela dele segue o item em
-  andamento; ele pode navegar e voltar.
+- **CA-16.6** Tudo grava sozinho. Como presidente e secretário gravam campos diferentes ao mesmo
+  tempo, a sessão não recusa por `modified` diferente: cada gravação aplica só os campos que vieram.
+  Cada tela vê as mudanças da outra sem recarregar: consulta a cada 5 s só se algo mudou, e o
+  servidor avisa pelo socket do Frappe quando ele estiver disponível. A tela do secretário segue o
+  item em andamento até ele navegar por conta própria ("Seguir o presidente").
 - **CA-16.7** Campos novos: no item da pauta, `resultado`, `votos_favor`, `votos_contra`,
   `votos_abstencao`, `anotacoes`, `iniciado_em` e `concluido_em`; na candidatura, `resultado`; na
   chapa, `eleita`; na assembleia, `sessao_aberta_em`.

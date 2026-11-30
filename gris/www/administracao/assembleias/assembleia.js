@@ -757,6 +757,8 @@
 		}
 	}
 
+	desenharInscricoes();
+
 	document.getElementById("in-cargos")?.addEventListener("click", (evento) => {
 		const bloco = evento.target.closest("[data-cargo]");
 		if (!bloco) return;

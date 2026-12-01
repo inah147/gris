@@ -8,6 +8,8 @@ filas disputariam o `modified` e acusariam conflito uma da outra (CA-08.3).
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import cint, get_time
@@ -21,6 +23,19 @@ CAMPOS_DE_TEXTO = ("anotacoes_secretario", "ata_texto")
 CAMPOS_DE_HORA = ("ata_hora_inicio", "ata_hora_termino")
 CAMPOS_DE_PESSOA = ("presidente", "secretario")
 LIMITE_DE_TEXTO = 100_000
+
+
+def texto_corrido(texto: str | None) -> str:
+	"""A ata é um texto corrido: um parágrafo só, sem quebras de linha nem listas.
+
+	Tira marcadores de lista do começo das linhas e junta tudo com um espaço.
+	"""
+	linhas = []
+	for linha in (texto or "").splitlines():
+		linha = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", linha).strip()
+		if linha:
+			linhas.append(linha)
+	return " ".join(" ".join(linhas).split())
 
 
 def contar_marcadores(texto: str | None) -> int:

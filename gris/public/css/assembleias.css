@@ -2328,3 +2328,38 @@
 		position: static;
 	}
 }
+
+/* Diálogo de progresso da geração de documentos. */
+.asm-progresso__barra {
+	height: 0.5rem;
+	border-radius: 999px;
+	background: var(--muted);
+	overflow: hidden;
+}
+
+.asm-progresso__barra > span {
+	display: block;
+	height: 100%;
+	width: 0;
+	border-radius: inherit;
+	background: var(--primary);
+	transition: width 250ms ease-out;
+}
+
+.asm-progresso__nota {
+	margin: calc(var(--spacing) * 3) 0 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.asm-progresso__barra > span {
+		transition: none;
+	}
+}
+
+.asm-pendencias {
+	max-height: 18rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}

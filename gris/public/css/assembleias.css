@@ -2502,3 +2502,268 @@
 	flex: none;
 	margin-top: 0.15rem;
 }
+
+/* --- Configurações: linhas de ajuste (o que é à esquerda, controle à direita) --- */
+.tabs.asm-config__abas > [role="tablist"] {
+	max-width: 100%;
+	overflow-x: auto;
+	justify-content: flex-start;
+	scrollbar-width: none;
+}
+
+.asm-ajustes {
+	display: flex;
+	flex-direction: column;
+}
+
+.asm-ajuste {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+	align-items: center;
+	gap: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+	padding: calc(var(--spacing) * 3.5) 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.asm-ajustes > .asm-ajuste:last-child {
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.asm-ajustes > .asm-ajuste:first-child {
+	padding-top: calc(var(--spacing) * 1);
+}
+
+.asm-ajuste--largo {
+	grid-template-columns: minmax(0, 1fr) minmax(14rem, 24rem);
+}
+
+.asm-ajuste--prazo {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.asm-ajuste__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.asm-ajuste__rotulo {
+	font-size: 0.9375rem;
+	font-weight: 500;
+	color: var(--foreground);
+}
+
+.asm-ajuste__descricao {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 400;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+}
+
+.asm-ajuste__controle {
+	display: flex;
+	justify-content: flex-end;
+	min-width: 0;
+}
+
+.asm-ajuste__controle > .input,
+.asm-ajuste__controle > .select {
+	width: 100%;
+}
+
+/* Linha com interruptor: a linha inteira é o rótulo do switch, que fica à direita. */
+.switch.asm-ajuste--interruptor {
+	display: flex;
+	flex-direction: row-reverse;
+	justify-content: space-between;
+	align-items: center;
+	width: 100%;
+	cursor: pointer;
+}
+
+.switch.asm-ajuste--interruptor > span {
+	flex: 1;
+}
+
+/* Campo que depende do interruptor de cima: recuado e inativo quando ele está desligado. */
+.asm-ajuste--dependente {
+	padding-left: calc(var(--spacing) * 6);
+}
+
+.asm-ajuste--dependente.is-inativo .asm-ajuste__rotulo,
+.asm-ajuste--dependente.is-inativo .asm-ajuste__descricao {
+	color: var(--muted-foreground);
+	opacity: 0.7;
+}
+
+.asm-ajuste__aviso {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+	border-radius: var(--radius);
+	background: color-mix(in srgb, var(--warning) 14%, var(--card));
+	font-size: 0.8125rem;
+}
+
+.asm-ajuste__aviso > svg {
+	flex: none;
+	margin-top: 0.15rem;
+}
+
+.asm-ajustes__grupo {
+	margin: calc(var(--spacing) * 5) 0 calc(var(--spacing) * 1);
+	padding-top: calc(var(--spacing) * 3);
+	border-top: 1px solid var(--border);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+
+.asm-ajustes__extra {
+	padding-top: calc(var(--spacing) * 3);
+	border-top: 1px solid var(--border);
+}
+
+.asm-ajustes__extra > summary {
+	cursor: pointer;
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.asm-ajustes__extra[open] > summary {
+	margin-bottom: calc(var(--spacing) * 2);
+}
+
+.asm-ajustes__nota {
+	margin-left: 0.375rem;
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+
+/* Número com unidade: "30 dias", "3 pessoas". */
+.asm-numero {
+	display: inline-flex;
+	align-items: center;
+	gap: calc(var(--spacing) * 2);
+}
+
+.asm-numero[hidden] {
+	display: none;
+}
+
+.asm-numero > .input {
+	width: 5.5rem;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-numero__sufixo {
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+
+.asm-prazo-novo {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: calc(var(--spacing) * 3);
+}
+
+.asm-prazo-novo .asm-segmentos button[aria-pressed="true"] {
+	background: color-mix(in srgb, var(--primary) 12%, var(--card));
+	color: var(--primary);
+}
+
+.asm-momento__conta {
+	font-weight: 400;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-texto-variaveis--alto {
+	min-height: 22rem;
+}
+
+.asm-material {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--card);
+	font-size: 0.875rem;
+}
+
+.asm-material > button {
+	display: inline-grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+
+.asm-material > button:hover {
+	background: var(--muted);
+	color: var(--foreground);
+}
+
+@media (max-width: 640px) {
+	.asm-ajuste,
+	.asm-ajuste--largo,
+	.asm-ajuste--prazo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.asm-ajuste__controle,
+	.asm-prazo-novo {
+		justify-content: flex-start;
+	}
+
+	.asm-ajuste--dependente {
+		padding-left: calc(var(--spacing) * 3);
+	}
+}
+
+/* Prazo "Sem limite": o número some, mas o espaço fica, para as unidades alinharem. */
+.asm-prazo-novo .asm-numero {
+	min-width: 10.5rem;
+}
+
+.asm-prazo-novo .asm-numero[hidden] {
+	display: inline-flex;
+	visibility: hidden;
+}
+
+.asm-ajuste__aviso > .btn-sm-outline {
+	margin-left: auto;
+	flex: none;
+}
+
+@media (max-width: 640px) {
+	.asm-prazo-novo .asm-numero[hidden] {
+		display: none;
+	}
+
+	.asm-ajuste__aviso {
+		flex-wrap: wrap;
+	}
+}
+
+@media (max-width: 640px) {
+	/* As cinco abas cabem em 390 px sem os ícones. */
+	.tabs.asm-config__abas > [role="tablist"] [role="tab"] > svg {
+		display: none;
+	}
+}

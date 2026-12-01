@@ -173,6 +173,11 @@ Cada critério de aceite (CA) tem um teste correspondente na
 
 ### RF-04 — Configurações gerais
 
+- **CA-04.0** A página tem cinco abas, na ordem da assembleia: Edital (convocação, lembretes e
+  textos), Pautas (ordinária e extraordinária), Inscrições (prazos e vagas), Sessão (quem vota,
+  materiais e orientações gerais) e Ata (modelo). Tudo salva sozinho, com o indicador no cabeçalho.
+  Os textos mostram as variáveis como badges, com a mesma paleta da assembleia, e um texto salvo
+  com a assinatura antiga no fim ganha o botão para removê-la.
 - **CA-04.1** Os grupos de campos editáveis no portal são:
 
   | Grupo | Campos |

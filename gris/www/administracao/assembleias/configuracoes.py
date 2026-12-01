@@ -3,7 +3,6 @@ import frappe
 from gris.api.assembleias import constantes as c
 from gris.api.assembleias.endpoints import dados_das_configuracoes
 from gris.api.assembleias.permissoes import pode_gerenciar_assembleias
-from gris.api.assembleias.textos import VARIAVEIS
 from gris.api.portal_access import enrich_context
 from gris.api.portal_cache_utils import get_uel_cached
 
@@ -11,12 +10,13 @@ no_cache = 1
 
 ROTA = "/administracao/assembleias/configuracoes"
 
+# (chave, cargo, o que o estatuto diz). Os prazos contam até a primeira convocação.
 PRAZOS = (
-	("mesa", "Mesa (presidente e secretário)"),
-	("diretoria", "Chapas da diretoria"),
-	("comissao_fiscal", "Comissão fiscal"),
-	("delegado", "Delegados para a Assembleia Regional"),
-	("assuntos_gerais", "Assuntos gerais"),
+	("mesa", "Mesa (presidente e secretário)", "O estatuto não fixa prazo."),
+	("diretoria", "Chapas da diretoria", "Estatuto: 8 dias antes (art. 9, § 3º)."),
+	("comissao_fiscal", "Comissão fiscal", "Estatuto: 8 dias antes (art. 9, § 3º)."),
+	("delegado", "Delegados para a Assembleia Regional", "Estatuto: até 1 hora antes (art. 9, § 4º)."),
+	("assuntos_gerais", "Assuntos gerais", "Estatuto: por escrito até 2 horas antes (art. 5)."),
 )
 
 
@@ -74,7 +74,35 @@ def get_context(context):
 		{"label": unidade, "value": unidade} for unidade in (c.PRAZO_SEM_LIMITE, c.PRAZO_DIAS, c.PRAZO_HORAS)
 	]
 	context.prazos = PRAZOS
-	context.variaveis = sorted(VARIAVEIS)
+	from gris.api.assembleias.textos import ROTULO_DA_VARIAVEL
+
+	# Sem assembleia não há valor: a badge mostra só o nome da variável.
+	context.variaveis = [{"nome": nome, "rotulo": rotulo} for nome, rotulo in ROTULO_DA_VARIAVEL.items()]
+	abrem_formulario = set(c.FINALIDADE_DO_FORMULARIO.values())
+	context.config_json["finalidades"] = [
+		{"label": "Sem finalidade", "value": "", "descricao": c.DESCRICAO_DA_FINALIDADE[""]},
+		*(
+			{
+				"label": f,
+				"value": f,
+				"descricao": c.DESCRICAO_DA_FINALIDADE.get(f, ""),
+				"abre_formulario": f in abrem_formulario,
+			}
+			for f in c.FINALIDADES
+		),
+	]
+	context.config_json["variaveis"] = context.variaveis
+
+	# Textos salvos antes de as assinaturas virarem bloco próprio ainda as trazem no fim.
+	from gris.api.assembleias.ata import sem_assinaturas
+	from gris.api.assembleias.documentos import sem_assinatura_do_edital
+
+	rodape = (dados.get("texto_rodape_edital") or "").strip()
+	modelo = (dados.get("modelo_ata") or "").strip()
+	context.config_json["rodape_sem_assinatura"] = sem_assinatura_do_edital(rodape)
+	context.config_json["modelo_sem_assinatura"] = sem_assinaturas(modelo)
+	context.rodape_com_assinatura = context.config_json["rodape_sem_assinatura"] != rodape
+	context.modelo_com_assinatura = context.config_json["modelo_sem_assinatura"] != modelo
 	context.grupo_items, context.grupo_erro = _grupos_do_whatsapp(dados.get("grupo_diretoria_whatsapp") or "")
 	context.idade_representacao_anos = (dados.get("idade_minima_representacao_meses") or 0) / 12
 	return context

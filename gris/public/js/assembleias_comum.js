@@ -498,6 +498,8 @@
 	 *
 	 * Mesma interface do `criarEditorDePauta`: `{ itens(), adicionar(), sincronizarNomes() }`.
 	 * `opcoes.finalidades`: [{label, value, descricao, abre_formulario}], vazia primeiro.
+	 * `opcoes.comOrientacao`: mostra a orientação de condução na edição (configurações), com
+	 * `opcoes.orientacaoPadrao(finalidade)` sugerindo o texto quando ele está vazio.
 	 */
 	function criarPautaCompacta(container, itensIniciais, opcoes) {
 		const config = opcoes || {};
@@ -582,6 +584,17 @@
 							${switchHtml("Tem votação", !!item.tem_votacao, { data: 'data-campo="tem_votacao"' })}
 						</div>
 					</div>
+					${
+						config.comOrientacao
+							? `<label class="asm-pauta__campo">
+						<span>Orientação de condução</span>
+						<textarea class="textarea" rows="5" data-campo="orientacao_conducao">${escapeHtml(
+							item.orientacao_conducao || ""
+						)}</textarea>
+						<span class="asm-pauta__explica">O roteiro que a mesa vê neste item no modo sessão. Aceita **negrito** e listas com "- ".</span>
+					</label>`
+							: ""
+					}
 					<div class="asm-pauta__rodape">
 						<button type="button" class="btn-sm-ghost asm-pauta__excluir" data-acao="remover">${icone(
 							"trash-2"
@@ -608,6 +621,11 @@
 			li.querySelector("[data-selos]").innerHTML = selosHtml(votacao, finalidade);
 			li.querySelector("[data-explica]").textContent =
 				(porValor[finalidade] || finalidades[0]).descricao || "";
+			// Tipo escolhido num item sem orientação: sugere a orientação daquele tipo.
+			const orientacao = li.querySelector('[data-campo="orientacao_conducao"]');
+			if (orientacao && !orientacao.value.trim() && config.orientacaoPadrao) {
+				orientacao.value = config.orientacaoPadrao(finalidade) || "";
+			}
 		}
 
 		function abrir(li, aberto) {
@@ -698,12 +716,17 @@
 		}
 
 		function itens() {
-			return Array.from(lista.querySelectorAll("[data-item]")).map((li) => ({
-				name: li.dataset.name || "",
-				titulo: (li.querySelector('[data-campo="titulo"]')?.value || "").trim(),
-				tem_votacao: li.querySelector('[data-campo="tem_votacao"]')?.checked ? 1 : 0,
-				finalidade: li.querySelector('.select input[type="hidden"]')?.value || "",
-			}));
+			return Array.from(lista.querySelectorAll("[data-item]")).map((li) => {
+				const item = {
+					name: li.dataset.name || "",
+					titulo: (li.querySelector('[data-campo="titulo"]')?.value || "").trim(),
+					tem_votacao: li.querySelector('[data-campo="tem_votacao"]')?.checked ? 1 : 0,
+					finalidade: li.querySelector('.select input[type="hidden"]')?.value || "",
+				};
+				const orientacao = li.querySelector('[data-campo="orientacao_conducao"]');
+				if (orientacao) item.orientacao_conducao = orientacao.value.trim();
+				return item;
+			});
 		}
 
 		function sincronizarNomes(pauta) {
@@ -764,7 +787,11 @@
 			el.dataset.var = nome;
 			el.draggable = !config.somenteLeitura;
 			el.textContent = v.rotulo;
-			el.title = `{${nome}}: ${v.valor || "sem valor nesta assembleia"}`;
+			// Sem assembleia (nas configurações), mostra só o nome da variável.
+			el.title =
+				v.valor === undefined
+					? `{${nome}}`
+					: `{${nome}}: ${v.valor || "sem valor nesta assembleia"}`;
 			return el;
 		}
 
@@ -952,7 +979,14 @@
 			inserirNo(intervalo, nome);
 		});
 
-		return { inserir, editor };
+		/** Troca o texto inteiro (ex.: tirar a assinatura antiga) e avisa como uma edição. */
+		function definir(texto) {
+			textarea.value = texto;
+			desenhar(texto);
+			textarea.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+
+		return { inserir, editor, definir };
 	}
 
 	/** Liga a paleta (`.asm-var--paleta`) aos editores: arrastar e clicar para inserir. */

@@ -2363,3 +2363,22 @@
 	overflow-y: auto;
 	overscroll-behavior: contain;
 }
+
+/* Página pública: uma seção por cargo, com ou sem candidatos. */
+.asm-publica__sem {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+	border: 1px dashed var(--border);
+	border-radius: var(--radius);
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+
+.asm-publica__chapa {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 3);
+}

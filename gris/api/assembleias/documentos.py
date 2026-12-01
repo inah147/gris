@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import cint
 
 from gris.api.assembleias import constantes as c
-from gris.api.assembleias.ata import texto_corrido
+from gris.api.assembleias.ata import sem_assinaturas, texto_corrido
 from gris.api.assembleias.formularios import LINK_NO_EDITAL, formularios_da_assembleia
 from gris.api.assembleias.padroes import configuracoes, valores_da_assembleia
 from gris.api.assembleias.textos import substituir
@@ -39,6 +39,41 @@ def linhas_de_link(doc, config) -> list[str]:
 	return [c.INTRO_LINKS_EDITAL, *itens] if itens else []
 
 
+def sem_assinatura_do_edital(texto: str | None) -> str:
+	"""Tira a assinatura do fim do texto do edital: a linha de sublinhado, ou o parágrafo
+	final com `{diretor_presidente}`. O documento acrescenta a assinatura num bloco próprio."""
+	texto = sem_assinaturas(texto).rstrip()
+	paragrafos = texto.split("\n\n")
+	if paragrafos and "{diretor_presidente}" in paragrafos[-1]:
+		paragrafos.pop()
+	return "\n\n".join(paragrafos).rstrip()
+
+
+def bloco_de_assinatura_do_edital(valores: dict) -> str:
+	return f"@@assinaturas: {_celula(valores.get('diretor_presidente') or '')}|Diretor(a) Presidente"
+
+
+def markdown_para_previa(markdown: str) -> str:
+	"""O bloco de assinaturas vira HTML na prévia da tela (no documento, vira tabela e
+	parágrafos centralizados)."""
+	from frappe.utils import escape_html
+
+	from gris.utils.docs_conteudo import LINHA_DE_ASSINATURA, blocos
+
+	saida = []
+	for linha in markdown.split("\n"):
+		if not linha.startswith("@@assinaturas:"):
+			saida.append(linha)
+			continue
+		pessoas = blocos(linha)[0]["pessoas"]
+		celulas = "".join(
+			f"<p>{LINHA_DE_ASSINATURA}<br>{escape_html(p['nome'])}<br>{escape_html(p['cargo'])}</p>"
+			for p in pessoas
+		)
+		saida.append(f'<div class="asm-previa-assinaturas">{celulas}</div>')
+	return "\n".join(saida)
+
+
 def conteudo_do_edital(doc, config=None) -> str:
 	config = config or configuracoes()
 	valores = valores_da_assembleia(doc, config)
@@ -54,7 +89,8 @@ def conteudo_do_edital(doc, config=None) -> str:
 			# A abertura é um parágrafo; os itens, uma lista só com marcador.
 			partes.append(linhas[0])
 			partes.append("\n".join(linhas[1:]))
-	partes.append(substituir(doc.edital_texto_rodape or "", valores))
+	partes.append(substituir(sem_assinatura_do_edital(doc.edital_texto_rodape), valores))
+	partes.append(bloco_de_assinatura_do_edital(valores))
 	return "\n\n".join(parte.strip() for parte in partes if parte and parte.strip())
 
 

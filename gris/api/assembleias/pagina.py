@@ -506,7 +506,9 @@ def previa_edital(name: str, payload: str | None = None) -> dict:
 	doc = _assembleia(name)
 	if payload and not cint(doc.edital_publicado):
 		_aplicar_edital(doc, _carregar(payload))
-	return {"html": markdown_em_html(conteudo_do_edital(doc))}
+	from gris.api.assembleias.documentos import markdown_para_previa
+
+	return {"html": markdown_em_html(markdown_para_previa(conteudo_do_edital(doc)))}
 
 
 @frappe.whitelist(methods=["POST"])

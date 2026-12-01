@@ -2443,3 +2443,19 @@
 	margin: 0 0.0625rem;
 	cursor: grab;
 }
+
+/* Assinaturas na prévia do edital: centralizadas, como no documento. */
+.asm-previa-assinaturas {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 1.5rem 2rem;
+	margin-top: 2.5rem;
+	text-align: center;
+}
+
+.asm-previa-assinaturas p {
+	flex: 0 1 14rem;
+	margin: 0;
+	overflow-wrap: anywhere;
+}

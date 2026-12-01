@@ -284,6 +284,9 @@ Cada critério de aceite (CA) tem um teste correspondente na
   Com a opção marcada, o documento ganha, entre a pauta e o texto final, uma frase de abertura e
   uma lista com um link clicável para cada formulário previsto (ver
   [textos.md](textos.md#lista-de-formulários-gerada)).
+- **CA-06.3a** A assinatura do diretor presidente não faz parte do texto depois da pauta: o
+  edital termina com um bloco centralizado de linha, nome e cargo, como a ata (CA-08.8). Uma
+  linha de sublinhado ou um parágrafo final com `{diretor_presidente}` no texto são cortados.
 - **CA-06.4** "Gerar PDF" gera o rascunho no timbrado (RF-11), sem publicar.
 - **CA-06.5** "Marcar como publicado":
   1. pede confirmação;

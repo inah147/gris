@@ -424,6 +424,35 @@ class TestConteudoDocumentos(_Base):
 		self.assertTrue(texto.startswith("# ATA DA REUNIÃO ORDINÁRIA"))
 		self.assertIn("No dia **05**", texto)
 
+	def test_edital_assina_num_bloco_proprio(self):
+		doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, self.name)
+		for rodape in (
+			"Participe.\n\n{cidade}, {data_publicacao}.\n\n______________\n{diretor_presidente}\nDiretor Presidente",
+			"Participe.\n\n{cidade}, {data_publicacao}.\n\n{diretor_presidente}\nDiretor Presidente",
+		):
+			doc.edital_texto_rodape = rodape
+			texto = documentos.conteudo_do_edital(doc)
+			corpo, assinatura = texto.rsplit("\n\n", 1)
+			self.assertNotIn("Diretor Presidente", corpo)
+			self.assertNotIn("____", corpo)
+			self.assertTrue(assinatura.startswith("@@assinaturas: "))
+			self.assertTrue(assinatura.endswith("|Diretor(a) Presidente"))
+
+	def test_diretor_no_meio_do_texto_fica(self):
+		self.assertEqual(
+			documentos.sem_assinatura_do_edital("O {diretor_presidente} convoca.\n\nSanto André."),
+			"O {diretor_presidente} convoca.\n\nSanto André.",
+		)
+
+	def test_previa_mostra_o_bloco_de_assinatura(self):
+		html = documentos.markdown_para_previa("Texto.\n\n@@assinaturas: Ana <b>|Diretor(a) Presidente")
+		self.assertIn('<div class="asm-previa-assinaturas">', html)
+		self.assertIn("Ana &lt;b&gt;", html)
+		self.assertNotIn("@@assinaturas", html)
+		resposta = pagina.previa_edital(self.name)
+		self.assertIn("asm-previa-assinaturas", resposta["html"])
+		self.assertNotIn("@@assinaturas", resposta["html"])
+
 	def test_ata_com_bloco_de_assinaturas_e_sem_as_linhas_do_texto(self):
 		doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, self.name)
 		doc.ata_texto = (

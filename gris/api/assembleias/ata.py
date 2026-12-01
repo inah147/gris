@@ -27,13 +27,26 @@ CAMPOS_DE_PESSOA = ("presidente", "secretario")
 LIMITE_DE_TEXTO = 100_000
 
 
+# Linha de assinatura: cinco ou mais "_", inclusive escapados ("\\_") como o editor grava.
+_LINHA_DE_ASSINATURA = re.compile(r"(?:\\?_){5,}")
+
+
+def sem_assinaturas(texto: str | None) -> str:
+	"""Corta as linhas de assinatura do fim do texto: no PDF elas vêm num bloco próprio,
+	com os nomes da mesa e do diretor presidente."""
+	texto = texto or ""
+	achado = _LINHA_DE_ASSINATURA.search(texto)
+	return texto[: achado.start()].rstrip() if achado else texto
+
+
 def texto_corrido(texto: str | None) -> str:
 	"""A ata é um texto corrido: um parágrafo só, sem quebras de linha nem listas.
 
-	Tira marcadores de lista do começo das linhas e junta tudo com um espaço.
+	Tira as linhas de assinatura e os marcadores de lista do começo das linhas e junta
+	tudo com um espaço.
 	"""
 	linhas = []
-	for linha in (texto or "").splitlines():
+	for linha in sem_assinaturas(texto).splitlines():
 		linha = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", linha).strip()
 		if linha:
 			linhas.append(linha)

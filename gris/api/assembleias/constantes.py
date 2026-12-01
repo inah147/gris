@@ -302,16 +302,7 @@ MODELO_ATA = """No dia [DIA] de [MÊS] de [ANO], às [HORA INÍCIO], reuniram-se
 
 [PARA CADA ITEM SEGUINTE DA PAUTA, UM PARÁGRAFO QUE COMEÇA COM "**Em atendimento ao item N do edital de convocação (TÍTULO DO ITEM)**", com quem apresentou, os questionamentos relevantes e o resultado da votação — por aclamação, ou com votos a favor, abstenções e votos contrários. Nas eleições: candidatos, forma de votação, eleitos e suplentes, com a ordem de suplência.]
 
-Por fim, o(a) presidente eleito(a) da mesa, [NOME DO PRESIDENTE DA MESA], encerrou a reunião [ordinária / extraordinária] da Assembleia de Grupo às [HORÁRIO DE TÉRMINO POR EXTENSO] e eu, [NOME DO SECRETÁRIO], redigi e assino a presente ata.
-
-_____________________________________
-[NOME PRESIDENTE ASSEMBLEIA]
-
-_____________________________________
-[NOME SECRETÁRIO ASSEMBLEIA]
-
-_____________________________________
-[NOME DIRETOR PRESIDENTE]"""
+Por fim, o(a) presidente eleito(a) da mesa, [NOME DO PRESIDENTE DA MESA], encerrou a reunião [ordinária / extraordinária] da Assembleia de Grupo às [HORÁRIO DE TÉRMINO POR EXTENSO] e eu, [NOME DO SECRETÁRIO], redigi e assino a presente ata."""
 
 # --------------------------------------------------------------------------------------
 # Lembrete do edital (WhatsApp)

@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import cint, get_datetime
 
 from gris.api.assembleias import constantes as c
-from gris.api.assembleias.ata import contar_marcadores, dados_da_ata, texto_corrido
+from gris.api.assembleias.ata import contar_marcadores, dados_da_ata, sem_assinaturas, texto_corrido
 from gris.api.assembleias.padroes import configuracoes, data_por_extenso, hora, valores_da_assembleia
 from gris.api.assembleias.pagina import _assembleia
 from gris.api.assembleias.pessoas import nome_da_pessoa, ocupante_atual
@@ -40,7 +40,8 @@ Regras:
 5. Escreva horários e datas por extenso quando o modelo pedir.
 6. Responda apenas com o texto da ata, em português, com **negrito** onde o modelo pede. Sem títulos, sem comentários, sem explicações antes ou depois.
 7. O REGISTRO DA SESSÃO de cada item (resultado, votos, eleitos, horários e anotações do item) é a fonte principal do parágrafo daquele item. Use os números de votos exatamente como registrados.
-8. As ANOTAÇÕES GERAIS trazem fatos fora da pauta, com o horário: inclua cada um no ponto da ata em que aconteceu."""
+8. As ANOTAÇÕES GERAIS trazem fatos fora da pauta, com o horário: inclua cada um no ponto da ata em que aconteceu.
+9. A ata termina em "redigi e assino a presente ata.". NÃO escreva linhas de assinatura nem nomes depois disso: o documento acrescenta as assinaturas."""
 
 
 RESULTADO_POR_EXTENSO = {"Eleito": "eleito(a)", "Suplente": "suplente", "Não eleito": "não eleito(a)"}
@@ -113,7 +114,8 @@ def montar_prompt(doc, config=None) -> str:
 	"""O pedido ao modelo: modelo de ata, dados e anotações."""
 	config = config or configuracoes()
 	valores = valores_da_assembleia(doc, config)
-	modelo = substituir(config.modelo_ata or c.MODELO_ATA, valores)
+	# O modelo salvo nas configurações pode ter as linhas de assinatura: o PDF as monta à parte.
+	modelo = sem_assinaturas(substituir(config.modelo_ata or c.MODELO_ATA, valores))
 
 	diretoria = []
 	for funcao in frappe.get_all(

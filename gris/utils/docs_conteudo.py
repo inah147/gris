@@ -39,6 +39,10 @@ _ITEM_NUMERADO = re.compile(r"^\s*\d+[.)]\s+(.*)$")
 _ITEM_MARCADOR = re.compile(r"^\s*[-*]\s+(.*)$")
 _LINHA_SEPARADORA_DE_TABELA = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$")
 _ASSINATURA = re.compile(r"^_{5,}")
+# Bloco de assinaturas: "@@assinaturas: Nome|Cargo || Nome|Cargo || Nome|Cargo". As duas
+# primeiras ficam lado a lado, numa tabela sem bordas; as demais, centralizadas embaixo.
+_BLOCO_DE_ASSINATURAS = re.compile(r"^@@assinaturas:\s*(.*)$")
+LINHA_DE_ASSINATURA = "_" * 34
 
 
 def unidades(texto: str) -> int:
@@ -132,6 +136,16 @@ def blocos(markdown: str) -> list[dict]:
 
 	for linha in (markdown or "").replace("\r\n", "\n").split("\n"):
 		bruta = linha.rstrip()
+		bloco_de_assinaturas = _BLOCO_DE_ASSINATURAS.match(bruta.strip())
+		if bloco_de_assinaturas:
+			fechar_texto()
+			fechar_tabela()
+			pessoas = []
+			for parte in bloco_de_assinaturas.group(1).split("||"):
+				nome, _, cargo = parte.partition("|")
+				pessoas.append({"nome": nome.strip(), "cargo": cargo.strip()})
+			resultado.append({"tipo": "assinaturas", "pessoas": pessoas})
+			continue
 		if bruta.strip().startswith("|"):
 			fechar_texto()
 			if not _LINHA_SEPARADORA_DE_TABELA.match(bruta.strip()):
@@ -179,6 +193,8 @@ def _estilo_de_paragrafo(estilo: str, lista: str | None) -> dict:
 	elif estilo == "assinatura":
 		# Espaço acima para assinar: a linha não pode ficar colada no texto.
 		base.update(alignment="START", spaceAbove={"magnitude": 40, "unit": "PT"})
+	elif estilo == "assinatura_centro":
+		base.update(alignment="CENTER", spaceAbove={"magnitude": 40, "unit": "PT"})
 	else:
 		base.update(alignment="JUSTIFIED")
 	if lista:
@@ -260,6 +276,58 @@ def requests_de_texto(paragrafos: list[dict], inicio: int) -> tuple[list[dict], 
 # --------------------------------------------------------------------------------------
 # Tabelas
 # --------------------------------------------------------------------------------------
+
+
+def texto_de_assinatura(pessoa: dict) -> str:
+	"""Linha para assinar, o nome embaixo e o cargo embaixo do nome."""
+	return "\n".join(
+		parte for parte in (LINHA_DE_ASSINATURA, pessoa.get("nome"), pessoa.get("cargo")) if parte
+	)
+
+
+def paragrafos_de_assinatura(pessoas: list[dict]) -> list[dict]:
+	"""Assinaturas centralizadas, uma embaixo da outra (as que não cabem lado a lado)."""
+	return [{"texto": texto_de_assinatura(p), "estilo": "assinatura_centro", "lista": None} for p in pessoas]
+
+
+def requests_de_estilo_das_assinaturas(elemento: dict, largura: float) -> list[dict]:
+	"""Tabela das assinaturas lado a lado: duas colunas iguais, sem borda nem fundo, com
+	espaço acima para assinar."""
+	inicio = {"index": elemento["startIndex"]}
+	sem_borda = _borda(0)
+	requests = [
+		{
+			"updateTableColumnProperties": {
+				"tableStartLocation": inicio,
+				"columnIndices": [coluna],
+				"tableColumnProperties": {
+					"widthType": "FIXED_WIDTH",
+					"width": {"magnitude": round(largura / 2, 1), "unit": "PT"},
+				},
+				"fields": "widthType,width",
+			}
+		}
+		for coluna in (0, 1)
+	]
+	requests.append(
+		{
+			"updateTableCellStyle": {
+				"tableStartLocation": inicio,
+				"tableCellStyle": {
+					"borderLeft": sem_borda,
+					"borderRight": sem_borda,
+					"borderTop": sem_borda,
+					"borderBottom": sem_borda,
+					"paddingTop": {"magnitude": 40, "unit": "PT"},
+					"paddingBottom": {"magnitude": 4, "unit": "PT"},
+					"paddingLeft": {"magnitude": 8, "unit": "PT"},
+					"paddingRight": {"magnitude": 8, "unit": "PT"},
+				},
+				"fields": "borderLeft,borderRight,borderTop,borderBottom,paddingTop,paddingBottom,paddingLeft,paddingRight",
+			}
+		}
+	)
+	return requests
 
 
 def requests_de_tabela(linhas: list[list[str]]) -> dict:
@@ -361,10 +429,17 @@ def requests_de_estilo_da_tabela(elemento: dict, linhas: int, colunas: int, larg
 	return requests
 
 
-def requests_de_preenchimento(tabela: dict, linhas: list[list[str]]) -> list[dict]:
+def requests_de_preenchimento(
+	tabela: dict,
+	linhas: list[list[str]],
+	cabecalho: bool = True,
+	centralizar: bool = False,
+	tamanho: int = TAMANHO_TABELA,
+) -> list[dict]:
 	"""Texto de cada célula, do fim para o começo, para os índices não andarem.
 
-	A primeira linha é o cabeçalho e sai em negrito. Aceita a marcação inline.
+	Com `cabecalho`, a primeira linha sai em negrito. Aceita a marcação inline; uma quebra
+	de linha vira um parágrafo novo dentro da célula. `centralizar` centraliza o texto.
 	"""
 	alvos = []
 	for r, linha in enumerate(tabela.get("tableRows") or []):
@@ -373,21 +448,31 @@ def requests_de_preenchimento(tabela: dict, linhas: list[list[str]]) -> list[dic
 				continue
 			conteudo = celula.get("content") or []
 			if conteudo:
-				alvos.append((conteudo[0]["startIndex"], linhas[r][col], r == 0))
+				alvos.append((conteudo[0]["startIndex"], linhas[r][col], cabecalho and r == 0))
 	requests = []
-	for inicio, texto, cabecalho in sorted(alvos, key=lambda alvo: alvo[0], reverse=True):
+	for inicio, texto, negrito in sorted(alvos, key=lambda alvo: alvo[0], reverse=True):
 		limpo, trechos = inline(texto)
 		fim = inicio + unidades(limpo)
 		requests.append({"insertText": {"location": {"index": inicio}, "text": limpo}})
 		base = {
 			"weightedFontFamily": {"fontFamily": FONTE},
-			"fontSize": {"magnitude": TAMANHO_TABELA, "unit": "PT"},
+			"fontSize": {"magnitude": tamanho, "unit": "PT"},
 			# Sem realce: o texto herdava o fundo do estilo do timbrado.
 			"backgroundColor": {},
 		}
-		if cabecalho:
+		if negrito:
 			base["bold"] = True
 		requests.append(_estilo_de_texto(inicio, fim, base))
+		if centralizar:
+			requests.append(
+				{
+					"updateParagraphStyle": {
+						"range": {"startIndex": inicio, "endIndex": fim},
+						"paragraphStyle": {"alignment": "CENTER"},
+						"fields": "alignment",
+					}
+				}
+			)
 		for a, b, estilo in trechos:
 			requests.append(_estilo_de_texto(inicio + a, inicio + b, estilo))
 	return requests

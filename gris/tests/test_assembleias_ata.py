@@ -155,6 +155,16 @@ class TestAtaIA(_Base):
 			"No dia 5, **Em atendimento ao item 1**, a mesa foi eleita. Item solto Outro",
 		)
 
+	def test_assinaturas_saem_do_texto_e_do_modelo(self):
+		from gris.api.assembleias.ata import sem_assinaturas
+
+		self.assertEqual(sem_assinaturas("presente ata.\n\n_______\nFulano"), "presente ata.")
+		self.assertEqual(sem_assinaturas("presente ata. \\_\\_\\_\\_\\_ Fulano"), "presente ata.")
+		self.assertEqual(sem_assinaturas("sem assinatura"), "sem assinatura")
+		modelo = ata_ia.montar_prompt(self._doc()).split("DADOS DA ASSEMBLEIA:")[0]
+		self.assertNotIn("_____", modelo)
+		self.assertIn("redigi e assino a presente ata.", modelo)
+
 	def test_marcador_na_forma_curta_tambem_conta(self):
 		from gris.api.assembleias.ata import contar_marcadores
 

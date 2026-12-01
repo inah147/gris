@@ -27,13 +27,15 @@
 
 {# Tarefas do checklist que pertencem a uma etapa. A lista é desenhada no JS. #}
 {% macro tarefas(titulo, chaves, id=None) -%}
-<section class="asm-tarefas"{% if id %} id="{{ id }}"{% endif %} aria-label="{{ titulo }}">
-	<div class="asm-tarefas__topo">
-		<h2 class="asm-tarefas__titulo">{{ titulo }}</h2>
-		<span class="asm-tarefas__progresso" data-progresso></span>
-	</div>
-	<ul class="asm-tarefas__lista" data-tarefas="{{ chaves | join(',') }}"></ul>
-</section>
+<article class="card asm-bloco asm-tarefas"{% if id %} id="{{ id }}"{% endif %}>
+	<section aria-label="{{ titulo }}">
+		<div class="asm-bloco__topo">
+			<h2 class="asm-bloco__titulo">{{ titulo }}</h2>
+			<span class="asm-tarefas__progresso" data-progresso></span>
+		</div>
+		<ul class="asm-tarefas__lista" data-tarefas="{{ chaves | join(',') }}"></ul>
+	</section>
+</article>
 {%- endmacro %}
 
 {% block page_header %}
@@ -363,19 +365,21 @@
 		{% endcall %}
 
 		<aside class="asm-ata__lado" aria-label="Revisão e fechamento da ata">
-			<section class="asm-tarefas" aria-labelledby="at-pendencias-titulo">
-				<div class="asm-tarefas__topo">
-					<h2 class="asm-tarefas__titulo" id="at-pendencias-titulo">Revisar antes do PDF</h2>
-					<span class="asm-tarefas__progresso" id="at-pendencias-total"></span>
-				</div>
-				<ol class="asm-pendencias" id="at-pendencias"></ol>
-			</section>
-			<section class="asm-tarefas" aria-labelledby="at-fontes-titulo">
-				<div class="asm-tarefas__topo">
-					<h2 class="asm-tarefas__titulo" id="at-fontes-titulo">O que a IA recebe</h2>
-				</div>
-				<ul class="asm-fontes" id="at-fontes"></ul>
-			</section>
+			<article class="card asm-bloco">
+				<section aria-labelledby="at-pendencias-titulo">
+					<div class="asm-bloco__topo">
+						<h2 class="asm-bloco__titulo" id="at-pendencias-titulo">Revisar antes do PDF</h2>
+						<span class="asm-tarefas__progresso" id="at-pendencias-total"></span>
+					</div>
+					<ol class="asm-pendencias" id="at-pendencias"></ol>
+				</section>
+			</article>
+			<article class="card asm-bloco">
+				<section aria-labelledby="at-fontes-titulo">
+					<h2 class="asm-bloco__titulo" id="at-fontes-titulo">O que a IA recebe</h2>
+					<ul class="asm-fontes" id="at-fontes"></ul>
+				</section>
+			</article>
 			{{ tarefas("Depois da assembleia", ["finalizar_ata", "assinar_ata", "registrar_cartorio", "alterar_banco", "alterar_receita"], id="at-tarefas") }}
 		</aside>
 	</div>

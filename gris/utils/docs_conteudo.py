@@ -24,11 +24,11 @@ TAMANHO_CORPO = 11
 TAMANHO_TABELA = 10
 TAMANHO_TITULO = {"titulo1": 14, "titulo2": 12}
 COR_DO_LINK = {"red": 0.067, "green": 0.333, "blue": 0.8}
-COR_DO_CABECALHO = {"red": 0.886, "green": 0.906, "blue": 0.925}
-COR_DA_LINHA_PAR = {"red": 0.957, "green": 0.965, "blue": 0.973}
 COR_DA_BORDA = {"red": 0.82, "green": 0.835, "blue": 0.859}
-# Proporção das colunas da lista de presença: Nome | Representado por | Assinatura.
-PROPORCAO_DAS_COLUNAS = {3: (0.42, 0.30, 0.28)}
+COR_DA_BORDA_DO_CABECALHO = {"red": 0.35, "green": 0.37, "blue": 0.4}
+# Proporção das colunas da lista de presença: Nome | Representado por | Assinatura. As duas
+# últimas recebem escrita à mão e precisam de espaço.
+PROPORCAO_DAS_COLUNAS = {3: (0.36, 0.32, 0.32)}
 
 _INLINE = re.compile(
 	r"\*\*(?P<negrito>.+?)\*\*"
@@ -287,14 +287,15 @@ def largura_util(documento: dict) -> float:
 	return max(pagina - esquerda - direita, 200)
 
 
-def _borda(largura: float) -> dict:
-	return {"width": {"magnitude": largura, "unit": "PT"}, "dashStyle": "SOLID", "color": _cor(COR_DA_BORDA)}
+def _borda(largura: float, cor: dict = COR_DA_BORDA) -> dict:
+	return {"width": {"magnitude": largura, "unit": "PT"}, "dashStyle": "SOLID", "color": _cor(cor)}
 
 
 def requests_de_estilo_da_tabela(elemento: dict, linhas: int, colunas: int, largura: float) -> list[dict]:
-	"""Visual da tabela: largura útil inteira, só linhas horizontais, cabeçalho e linhas
-	pares sombreados, cabeçalho repetido a cada página e nenhuma linha partida entre
-	páginas (antes, nomes ficavam cortados na quebra)."""
+	"""Visual da tabela: largura útil inteira, só linhas horizontais e nenhum fundo colorido
+	(o cabeçalho se distingue pelo negrito e por uma linha mais escura embaixo), cabeçalho
+	repetido a cada página e nenhuma linha partida entre páginas (antes, nomes ficavam
+	cortados na quebra)."""
 	inicio = {"index": elemento["startIndex"]}
 	requests = []
 	proporcoes = PROPORCAO_DAS_COLUNAS.get(colunas) or tuple(1 / colunas for _ in range(colunas))
@@ -332,26 +333,19 @@ def requests_de_estilo_da_tabela(elemento: dict, linhas: int, colunas: int, larg
 			}
 		}
 	)
-	for linha in range(linhas):
-		if linha == 0 or linha % 2 == 0:
-			cor = COR_DO_CABECALHO if linha == 0 else COR_DA_LINHA_PAR
-			requests.append(
-				{
-					"updateTableCellStyle": {
-						"tableRange": {
-							"tableCellLocation": {
-								"tableStartLocation": inicio,
-								"rowIndex": linha,
-								"columnIndex": 0,
-							},
-							"rowSpan": 1,
-							"columnSpan": colunas,
-						},
-						"tableCellStyle": {"backgroundColor": _cor(cor)},
-						"fields": "backgroundColor",
-					}
-				}
-			)
+	requests.append(
+		{
+			"updateTableCellStyle": {
+				"tableRange": {
+					"tableCellLocation": {"tableStartLocation": inicio, "rowIndex": 0, "columnIndex": 0},
+					"rowSpan": 1,
+					"columnSpan": colunas,
+				},
+				"tableCellStyle": {"borderBottom": _borda(1, COR_DA_BORDA_DO_CABECALHO)},
+				"fields": "borderBottom",
+			}
+		}
+	)
 	requests.append(
 		{
 			"updateTableRowStyle": {
@@ -388,6 +382,8 @@ def requests_de_preenchimento(tabela: dict, linhas: list[list[str]]) -> list[dic
 		base = {
 			"weightedFontFamily": {"fontFamily": FONTE},
 			"fontSize": {"magnitude": TAMANHO_TABELA, "unit": "PT"},
+			# Sem realce: o texto herdava o fundo do estilo do timbrado.
+			"backgroundColor": {},
 		}
 		if cabecalho:
 			base["bold"] = True
@@ -395,6 +391,16 @@ def requests_de_preenchimento(tabela: dict, linhas: list[list[str]]) -> list[dic
 		for a, b, estilo in trechos:
 			requests.append(_estilo_de_texto(inicio + a, inicio + b, estilo))
 	return requests
+
+
+def requests_de_limpeza(documento: dict) -> list[dict]:
+	"""Apaga o corpo da cópia do timbrado, que deve trazer só cabeçalho e rodapé.
+
+	Texto de exemplo deixado no timbrado (um "Lorem ipsum", por exemplo) iria para todo
+	documento gerado antes do conteúdo.
+	"""
+	fim = fim_do_corpo(documento)
+	return [{"deleteContentRange": {"range": {"startIndex": 1, "endIndex": fim}}}] if fim > 1 else []
 
 
 def fim_do_corpo(documento: dict) -> int:

@@ -343,6 +343,14 @@
 	["ed-topo", "ed-rodape"].forEach((id) =>
 		document.getElementById(id)?.addEventListener("input", agendarEdital)
 	);
+	// Textos com as variáveis em badges; o textarea segue guardando o texto com chaves.
+	const variaveis = A.lerJson(raiz.dataset.variaveis, []);
+	const editoresDeTexto = ["ed-topo", "ed-rodape"]
+		.map((id) => document.getElementById(id))
+		.filter(Boolean)
+		.map((campo) => A.criarEditorDeVariaveis(campo, { variaveis, somenteLeitura: publicado }));
+	const paleta = document.querySelector(".asm-paleta");
+	if (paleta) A.ligarPaletaDeVariaveis(paleta, editoresDeTexto);
 	A.switchDe("ed-links")?.addEventListener("change", agendarEdital);
 	document
 		.getElementById("ed-data-publicacao")

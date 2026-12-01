@@ -481,3 +481,10 @@ class TestEtapas(_Base):
 
 	def test_data_por_extenso(self):
 		self.assertEqual(pagina.data_por_extenso("2026-12-05"), "sábado, 5 de dezembro de 2026")
+
+
+class TestPaletaDeVariaveis(FrappeTestCase):
+	def test_todo_rotulo_e_uma_variavel_e_toda_variavel_tem_rotulo(self):
+		from gris.api.assembleias.textos import ROTULO_DA_VARIAVEL, VARIAVEIS
+
+		self.assertEqual(set(ROTULO_DA_VARIAVEL), set(VARIAVEIS))

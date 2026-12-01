@@ -150,6 +150,18 @@
 			<button type="button" class="btn-sm-ghost" id="ed-restaurar-textos">{{ lucide_icon("rotate-ccw", size="sm") }}<span>Restaurar textos padrão</span></button>
 			{% endif %}
 		</div>
+		{% if not publicado %}
+		<div class="asm-paleta" role="group" aria-labelledby="ed-paleta-titulo">
+			<p class="asm-paleta__dica" id="ed-paleta-titulo">
+				Variáveis: arraste para o ponto do texto, clique para inserir onde está o cursor ou digite entre chaves, como <code>{data}</code>.
+			</p>
+			<div class="asm-paleta__lista">
+				{% for v in variaveis %}
+				<button type="button" class="asm-var asm-var--paleta" draggable="true" data-var="{{ v.nome }}" title="{{ ('{' ~ v.nome ~ '}: ' ~ (v.valor or 'sem valor nesta assembleia')) | e }}">{{ v.rotulo | e }}</button>
+				{% endfor %}
+			</div>
+		</div>
+		{% endif %}
 		{% call field(label="Texto antes da pauta") %}
 			{{ textarea(value=(dados.edital.texto_topo | e), attrs={"id": "ed-topo", "rows": "7", "class": "asm-textarea-alta"} if not publicado else {"id": "ed-topo", "rows": "7", "class": "asm-textarea-alta", "readonly": "readonly"}) }}
 		{% endcall %}
@@ -375,6 +387,7 @@
 
 <div class="asm-pagina asm-assembleia"
      data-dados="{{ dados | tojson | forceescape }}"
+     data-variaveis="{{ variaveis | tojson | forceescape }}"
      data-finalidades="{{ finalidades | tojson | forceescape }}"
      data-lista="{{ lista | tojson | forceescape }}"
      data-ata="{{ ata | tojson | forceescape }}"

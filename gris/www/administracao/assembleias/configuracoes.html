@@ -2,14 +2,47 @@
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, field, input, switch, textarea %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/tabs.html.jinja" import tabs %}
 {% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
 
 {% block title %}Configurações de assembleias{% endblock %}
 
 {% set active_link = "/administracao/assembleias" %}
 
-{% macro numero(id, valor, minimo=0, passo=1) %}
-{{ input(type="number", value=valor, attrs={"id": id, "min": minimo|string, "step": passo|string, "inputmode": "numeric"}) }}
+{# Linha de configuração: o que é e por quê à esquerda, o controle à direita. #}
+{% macro ajuste(rotulo, descricao=None, para=None, classe="") %}
+<div class="asm-ajuste {{ classe }}">
+	<div class="asm-ajuste__texto">
+		{% if para %}<label class="asm-ajuste__rotulo" for="{{ para }}">{{ rotulo }}</label>{% else %}<span class="asm-ajuste__rotulo">{{ rotulo }}</span>{% endif %}
+		{% if descricao %}<p class="asm-ajuste__descricao">{{ descricao }}</p>{% endif %}
+	</div>
+	<div class="asm-ajuste__controle">{{ caller() }}</div>
+</div>
+{% endmacro %}
+
+{# Linha com interruptor: a linha inteira liga e desliga. #}
+{% macro interruptor(id, ligado, rotulo, descricao=None, classe="") %}
+{{ switch(checked=ligado, label='<span class="asm-ajuste__texto"><span class="asm-ajuste__rotulo">' ~ rotulo ~ '</span>' ~ ('<span class="asm-ajuste__descricao">' ~ descricao ~ '</span>' if descricao else '') ~ '</span>', attrs={"id": id, "class": "asm-ajuste asm-ajuste--interruptor " ~ classe}) }}
+{% endmacro %}
+
+{% macro numero(id, valor, sufixo, minimo=0, passo=1) %}
+<span class="asm-numero">
+	{{ input(type="number", value=valor, attrs={"id": id, "min": minimo|string, "step": passo|string, "inputmode": "decimal"}) }}
+	<span class="asm-numero__sufixo">{{ sufixo }}</span>
+</span>
+{% endmacro %}
+
+{% macro paleta(id) %}
+<div class="asm-paleta" role="group" aria-labelledby="{{ id }}-titulo" data-paleta="{{ id }}">
+	<p class="asm-paleta__dica" id="{{ id }}-titulo">
+		Variáveis: arraste para o ponto do texto, clique para inserir onde está o cursor ou digite entre chaves, como <code>{data}</code>. Cada assembleia troca pelo valor dela.
+	</p>
+	<div class="asm-paleta__lista">
+		{% for v in variaveis %}
+		<button type="button" class="asm-var asm-var--paleta" draggable="true" data-var="{{ v.nome }}" title="{{ ('{' ~ v.nome ~ '}') | e }}">{{ v.rotulo | e }}</button>
+		{% endfor %}
+	</div>
+</div>
 {% endmacro %}
 
 {% block page_header %}
@@ -17,149 +50,192 @@
 	<div class="flex flex-col gap-2 max-w-3xl">
 		<a class="text-sm text-muted-foreground" href="/administracao/assembleias">{{ lucide_icon("arrow-left", size="xs") }} Assembleias</a>
 		<h1 class="m-0 text-3xl font-semibold leading-tight text-foreground">Configurações de assembleias</h1>
-		<p class="m-0 text-base leading-relaxed text-muted-foreground">
-			Os padrões que cada assembleia nova copia. Mudar aqui não altera as assembleias já criadas.
-		</p>
+		<p class="asm-cabecalho__sub">Os padrões que cada assembleia nova copia. Mudar aqui não altera as assembleias já criadas.</p>
+	</div>
+	<div class="asm-cabecalho__acoes">
+		<span class="asm-salvamento" data-salvamento="config" aria-live="polite">Tudo salva sozinho</span>
 	</div>
 </div>
 {% endblock %}
 
 {% block main %}
 {% include "gris/templates/includes/assembleias_comum.html" %}
-<div class="asm-pagina asm-config" data-config="{{ config_json | tojson | forceescape }}">
+
+{# ───────────────────────────── Edital ───────────────────────────── #}
+{% set painel_edital %}
+<div class="asm-aba">
+	{% call card(attrs={"class": "asm-bloco"}) %}
+	<section>
+		<h2 class="asm-bloco__titulo">Convocação</h2>
+		<div class="asm-ajustes">
+			{% call ajuste("Antecedência mínima do edital", "O estatuto exige 30 dias. O prazo do edital e os lembretes contam a partir daqui.", "cfg-dias-limite") %}
+				{{ numero("cfg-dias-limite", config.dias_limite_edital, "dias", 1) }}
+			{% endcall %}
+			{% call ajuste("Local padrão", "Sugerido ao criar uma assembleia. Aceita um link, se for remota ou híbrida.", "cfg-local", "asm-ajuste--largo") %}
+				{{ input(type="text", value=(config.local_padrao | e), attrs={"id": "cfg-local", "maxlength": "140"}) }}
+			{% endcall %}
+			{% call ajuste("Cidade", "Vai no fecho do edital: \"Santo André, 5 de novembro de 2026\".", "cfg-cidade") %}
+				{{ input(type="text", value=(config.cidade | e), attrs={"id": "cfg-cidade", "maxlength": "80"}) }}
+			{% endcall %}
+		</div>
+	</section>
+	{% endcall %}
 
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
-		<h2 class="asm-bloco__titulo">Edital de convocação</h2>
-		<div class="asm-campos">
-			{% call field(label="Antecedência mínima (dias)", hint="O estatuto exige 30 dias. Os lembretes à Diretoria contam até esta data.") %}
-				{{ numero("cfg-dias-limite", config.dias_limite_edital, 1) }}
-			{% endcall %}
-			{% call field(label="Local padrão", hint="Sugerido ao criar uma assembleia.") %}
-				{{ input(value=(config.local_padrao | e), attrs={"id": "cfg-local", "maxlength": "140"}) }}
-			{% endcall %}
-			{% call field(label="Cidade", hint="Usada no fecho do edital e na ata.") %}
-				{{ input(value=(config.cidade | e), attrs={"id": "cfg-cidade", "maxlength": "80"}) }}
-			{% endcall %}
-			{% call field(label="Grupo da Diretoria no WhatsApp", hint=(grupo_erro or "Recebe os lembretes do prazo do edital.")) %}
-				{{ select(id="cfg-grupo", items=grupo_items, selected=config.grupo_diretoria_whatsapp or "") }}
+		<h2 class="asm-bloco__titulo">Lembretes do prazo</h2>
+		<div class="asm-ajustes">
+			{% call ajuste("Grupo da Diretoria no WhatsApp", "Recebe os lembretes 60, 30, 25 e 7 dias antes do prazo do edital, até ele ser publicado.", None, "asm-ajuste--largo") %}
+				{{ select(id="cfg-grupo", items=grupo_items, selected=config.grupo_diretoria_whatsapp or "", trigger_attrs={"class": "w-full"}) }}
 			{% endcall %}
 		</div>
+		{% if grupo_erro %}
+		<div class="asm-ajuste__aviso">{{ lucide_icon("triangle-alert", size="xs") }}<span>{{ grupo_erro | e }}</span></div>
+		{% endif %}
+	</section>
+	{% endcall %}
+
+	{% call card(attrs={"class": "asm-bloco"}) %}
+	<section>
+		<h2 class="asm-bloco__titulo">Textos do edital</h2>
+		{{ paleta("cfg-paleta-edital") }}
 		{% call field(label="Texto antes da pauta") %}
-			{{ textarea(value=(config.texto_topo_edital | e), attrs={"id": "cfg-topo", "rows": "7", "class": "asm-textarea-alta"}) }}
+			{{ textarea(value=(config.texto_topo_edital | e), attrs={"id": "cfg-topo", "rows": "7"}) }}
 		{% endcall %}
-		{% call field(label="Texto depois da pauta") %}
-			{{ textarea(value=(config.texto_rodape_edital | e), attrs={"id": "cfg-rodape", "rows": "7", "class": "asm-textarea-alta"}) }}
+		{% if rodape_com_assinatura %}
+		<div class="asm-ajuste__aviso" data-aviso-assinatura="rodape">
+			{{ lucide_icon("info", size="xs") }}
+			<span>O texto depois da pauta ainda termina com a assinatura do diretor presidente. Ela é ignorada no edital, que monta a assinatura no fim.</span>
+			<button type="button" class="btn-sm-outline" data-remover-assinatura="rodape">Remover assinatura do texto</button>
+		</div>
+		{% endif %}
+		{% call field(label="Texto depois da pauta", hint="A assinatura do diretor presidente não entra aqui: o edital a acrescenta no fim, com linha, nome e cargo.") %}
+			{{ textarea(value=(config.texto_rodape_edital | e), attrs={"id": "cfg-rodape", "rows": "7"}) }}
 		{% endcall %}
-		<p class="asm-bloco__descricao">
-			Variáveis aceitas nos textos, nos títulos da pauta e no modelo de ata:
-			{% for v in variaveis %}<code>{{ "{" ~ v ~ "}" }}</code>{{ ", " if not loop.last else "." }}{% endfor %}
-			Use <code>**negrito**</code> e linhas começando com <code>- </code> para listas.
-		</p>
 	</section>
 	{% endcall %}
+</div>
+{% endset %}
 
-	{% for chave, titulo in [("pauta_ordinaria", "Pauta padrão — reunião ordinária"), ("pauta_extraordinaria", "Pauta padrão — reunião extraordinária")] %}
+{# ───────────────────────────── Pautas ───────────────────────────── #}
+{% set painel_pautas %}
+<div class="asm-aba">
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
-		<h2 class="asm-bloco__titulo">{{ titulo }}</h2>
-		<p class="asm-bloco__descricao">
-			A finalidade liga o item aos formulários de candidatura, ao checklist e às orientações de condução.
-			Sem o item de eleição da diretoria, a assembleia não abre chapas nem os passos de cartório e banco.
-		</p>
-		<div data-pauta="{{ chave }}"></div>
-		<div class="asm-pauta-adicionar">
-			<button type="button" class="btn-sm-outline" data-adicionar-item="{{ chave }}">
-				{{ lucide_icon("plus", size="sm") }}<span>Adicionar item</span>
-			</button>
+		<div class="asm-bloco__topo">
+			<div class="asm-momentos" role="group" aria-label="Tipo de reunião">
+				<button type="button" class="asm-momento" data-pauta-tipo="pauta_ordinaria" aria-pressed="true"><span>Ordinária</span> <span class="asm-momento__conta" data-conta="pauta_ordinaria"></span></button>
+				<button type="button" class="asm-momento" data-pauta-tipo="pauta_extraordinaria" aria-pressed="false"><span>Extraordinária</span> <span class="asm-momento__conta" data-conta="pauta_extraordinaria"></span></button>
+			</div>
+			<button type="button" class="btn-sm-outline" id="cfg-adicionar-item">{{ lucide_icon("plus", size="sm") }}<span>Item</span></button>
 		</div>
-	</section>
-	{% endcall %}
-	{% endfor %}
-
-	{% call card(attrs={"class": "asm-bloco"}) %}
-	<section>
-		<h2 class="asm-bloco__titulo">Orientações gerais de condução</h2>
-		<p class="asm-bloco__descricao">Aparecem no topo da aba Auxílio para condução de toda assembleia.</p>
-		{{ textarea(value=(config.orientacoes_gerais | e), attrs={"id": "cfg-orientacoes", "rows": "10", "class": "asm-textarea-alta", "aria-label": "Orientações gerais"}) }}
-	</section>
-	{% endcall %}
-
-	{% call card(attrs={"class": "asm-bloco"}) %}
-	<section>
-		<h2 class="asm-bloco__titulo">Quem vota</h2>
 		<p class="asm-bloco__descricao">
-			O padrão segue o art. 9º do estatuto: beneficiários a partir de 16 anos; de 6,5 a 15 anos,
-			representados por um responsável legal; demais associados com registro ativo.
+			Cada assembleia nova copia a pauta do seu tipo. Clique no item para editar: o tipo diz o que ele abre
+			(formulários, passos do checklist e roteiro da sessão), e a orientação é o roteiro que a mesa vê no modo sessão.
+			Sem um item de eleição da diretoria, a assembleia não abre chapas nem os passos de cartório e banco.
 		</p>
-		<div class="asm-campos">
-			<div class="flex flex-col gap-3">
-				{{ switch(checked=config.voto_escotistas, label="Escotistas", attrs={"id": "cfg-voto-escotistas"}) }}
-				{{ switch(checked=config.voto_dirigentes, label="Dirigentes", attrs={"id": "cfg-voto-dirigentes"}) }}
-				{{ switch(checked=config.voto_demais_associados, label="Demais associados (contribuintes, colaboradores e outras categorias adultas)", attrs={"id": "cfg-voto-demais"}) }}
-				{{ switch(checked=config.exigir_registro_ativo, label="Exigir registro ativo na data da assembleia", attrs={"id": "cfg-registro-ativo"}) }}
-			</div>
-			<div class="flex flex-col gap-3">
-				{{ switch(checked=config.voto_jovens, label="Jovens votam", attrs={"id": "cfg-voto-jovens"}) }}
-				{% call field(label="A partir de (anos)") %}
-					{{ numero("cfg-idade-voto", config.idade_minima_voto_jovem, 1) }}
-				{% endcall %}
-				{{ switch(checked=config.voto_representado_por_responsavel, label="Responsável legal representa o jovem mais novo", attrs={"id": "cfg-representacao"}) }}
-				{% call field(label="Representação a partir de (anos)", hint="Aceita meio ano: 6,5 é seis anos e meio. Abaixo disso o jovem não tem voto nem representação.") %}
-					{{ input(type="number", value=idade_representacao_anos, attrs={"id": "cfg-idade-representacao", "min": "0", "step": "0.5"}) }}
-				{% endcall %}
-			</div>
-			<div class="flex flex-col gap-3">
-				<p class="asm-bloco__descricao">
-					Voto por equipe: cada matilha ou patrulha ganha uma linha de representante, além das linhas dos jovens.
-					O estatuto não prevê esse voto.
-				</p>
-				{{ switch(checked=config.voto_por_matilha, label="Uma linha por matilha (Lobinho)", attrs={"id": "cfg-matilha"}) }}
-				{{ switch(checked=config.voto_por_patrulha_escoteiro, label="Uma linha por patrulha (Escoteiro)", attrs={"id": "cfg-patrulha-escoteiro"}) }}
-				{{ switch(checked=config.voto_por_patrulha_senior, label="Uma linha por patrulha (Sênior)", attrs={"id": "cfg-patrulha-senior"}) }}
-			</div>
-		</div>
+		<div data-pauta="pauta_ordinaria"></div>
+		<div data-pauta="pauta_extraordinaria" hidden></div>
 	</section>
 	{% endcall %}
+</div>
+{% endset %}
 
+{# ───────────────────────────── Inscrições ───────────────────────────── #}
+{% set painel_inscricoes %}
+<div class="asm-aba">
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
 		<h2 class="asm-bloco__titulo">Prazos de inscrição</h2>
-		<p class="asm-bloco__descricao">
-			Contados até a primeira convocação. O estatuto fixa 8 dias para diretoria e comissão fiscal,
-			1 hora para delegados e 2 horas para assuntos gerais.
-		</p>
-		<div class="asm-campos">
-			{% for chave, rotulo in prazos %}
-			{% call field(label=rotulo) %}
-				<div class="asm-prazo">
-					{{ select(id="cfg-prazo-" ~ chave ~ "-unidade", items=unidade_items, selected=config["prazo_" ~ chave ~ "_unidade"] or "Sem limite") }}
-					{{ numero("cfg-prazo-" ~ chave ~ "-valor", config["prazo_" ~ chave ~ "_valor"] or 0) }}
+		<p class="asm-bloco__descricao">Até quanto tempo antes da primeira convocação cada formulário fica aberto. Os formulários abrem com a publicação do edital.</p>
+		<div class="asm-ajustes">
+			{% for chave, rotulo, estatuto in prazos %}
+			{% set unidade = config["prazo_" ~ chave ~ "_unidade"] or "Sem limite" %}
+			{% call ajuste(rotulo, estatuto, None, "asm-ajuste--prazo") %}
+				<div class="asm-prazo-novo" data-prazo="{{ chave }}">
+					<div class="asm-segmentos asm-segmentos--pequeno" role="group" aria-label="Prazo de {{ rotulo }}">
+						{% for u in ("Sem limite", "Dias", "Horas") %}
+						<button type="button" data-unidade="{{ u }}" aria-pressed="{{ 'true' if u == unidade else 'false' }}">{{ u }}</button>
+						{% endfor %}
+					</div>
+					<span class="asm-numero" data-valor-prazo {% if unidade == "Sem limite" %}hidden{% endif %}>
+						{{ input(type="number", value=(config["prazo_" ~ chave ~ "_valor"] or 1), attrs={"id": "cfg-prazo-" ~ chave ~ "-valor", "min": "1", "inputmode": "numeric", "aria-label": "Quantidade"}) }}
+						<span class="asm-numero__sufixo" data-sufixo>{{ "dias antes" if unidade == "Dias" else "horas antes" }}</span>
+					</span>
 				</div>
 			{% endcall %}
 			{% endfor %}
+			{{ interruptor("cfg-manter-aberto", config.manter_aberto_sem_candidatos, "Manter aberto quando faltar candidato", "Depois do prazo, o formulário segue aberto até o início da assembleia enquanto faltar candidato (art. 9, § 5º).") }}
 		</div>
-		{{ switch(checked=config.manter_aberto_sem_candidatos, label="Manter o formulário aberto até a assembleia quando faltar candidato (art. 9, § 5º)", attrs={"id": "cfg-manter-aberto"}) }}
 	</section>
 	{% endcall %}
 
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
 		<h2 class="asm-bloco__titulo">Vagas</h2>
-		<div class="asm-campos">
-			{% call field(label="Titulares da comissão fiscal") %}{{ numero("cfg-vagas-cf", config.vagas_comissao_fiscal) }}{% endcall %}
-			{% call field(label="Suplentes da comissão fiscal") %}{{ numero("cfg-suplentes-cf", config.suplentes_comissao_fiscal) }}{% endcall %}
-			{% call field(label="Associados por vaga de delegado", hint="Uma vaga para cada fração deste número de associados com registro ativo.") %}{{ numero("cfg-por-delegado", config.associados_por_delegado, 1) }}{% endcall %}
+		<div class="asm-ajustes">
+			{% call ajuste("Comissão fiscal: titulares", "O estatuto prevê 3 titulares (art. 14).", "cfg-vagas-cf") %}
+				{{ numero("cfg-vagas-cf", config.vagas_comissao_fiscal, "pessoas") }}
+			{% endcall %}
+			{% call ajuste("Comissão fiscal: suplentes", "O estatuto prevê 3 suplentes.", "cfg-suplentes-cf") %}
+				{{ numero("cfg-suplentes-cf", config.suplentes_comissao_fiscal, "pessoas") }}
+			{% endcall %}
+			{% call ajuste("Associados por vaga de delegado", "Uma vaga para cada fração deste número de associados com registro ativo, calculada ao criar a assembleia.", "cfg-por-delegado") %}
+				{{ numero("cfg-por-delegado", config.associados_por_delegado, "associados", 1) }}
+			{% endcall %}
 		</div>
+	</section>
+	{% endcall %}
+</div>
+{% endset %}
+
+{# ───────────────────────────── Sessão ───────────────────────────── #}
+{% set painel_sessao %}
+<div class="asm-aba">
+	{% call card(attrs={"class": "asm-bloco"}) %}
+	<section>
+		<h2 class="asm-bloco__titulo">Quem vota</h2>
+		<p class="asm-bloco__descricao">Monta a lista de presença. O padrão segue o art. 9º do estatuto.</p>
+
+		<h3 class="asm-ajustes__grupo">Adultos</h3>
+		<div class="asm-ajustes">
+			{{ interruptor("cfg-voto-escotistas", config.voto_escotistas, "Escotistas") }}
+			{{ interruptor("cfg-voto-dirigentes", config.voto_dirigentes, "Dirigentes") }}
+			{{ interruptor("cfg-voto-demais", config.voto_demais_associados, "Demais associados", "Contribuintes, colaboradores e outras categorias adultas.") }}
+			{{ interruptor("cfg-registro-ativo", config.exigir_registro_ativo, "Exigir registro ativo", "Na data da assembleia. Quem estiver com o registro vencido fica fora da lista.") }}
+		</div>
+
+		<h3 class="asm-ajustes__grupo">Jovens</h3>
+		<div class="asm-ajustes">
+			{{ interruptor("cfg-voto-jovens", config.voto_jovens, "Jovens votam", "Beneficiários a partir da idade abaixo votam por si.") }}
+			{% call ajuste("Idade para votar", None, "cfg-idade-voto", "asm-ajuste--dependente") %}
+				{{ numero("cfg-idade-voto", config.idade_minima_voto_jovem, "anos", 1) }}
+			{% endcall %}
+			{{ interruptor("cfg-representacao", config.voto_representado_por_responsavel, "Responsável representa os mais novos", "Um responsável legal vota pelo jovem entre as duas idades.") }}
+			{% call ajuste("Representação a partir de", "Aceita meio ano: 6,5 é seis anos e meio. Mais novos não têm voto nem representação.", "cfg-idade-representacao", "asm-ajuste--dependente") %}
+				{{ numero("cfg-idade-representacao", idade_representacao_anos, "anos", 0, 0.5) }}
+			{% endcall %}
+		</div>
+
+		<details class="asm-ajustes__extra" {% if config.voto_por_matilha or config.voto_por_patrulha_escoteiro or config.voto_por_patrulha_senior %}open{% endif %}>
+			<summary>Voto por equipe <span class="asm-ajustes__nota">o estatuto não prevê</span></summary>
+			<p class="asm-bloco__descricao">Cada matilha ou patrulha ganha uma linha de representante na lista, além das linhas dos jovens.</p>
+			<div class="asm-ajustes">
+				{{ interruptor("cfg-matilha", config.voto_por_matilha, "Uma linha por matilha", "Ramo Lobinho.") }}
+				{{ interruptor("cfg-patrulha-escoteiro", config.voto_por_patrulha_escoteiro, "Uma linha por patrulha", "Ramo Escoteiro.") }}
+				{{ interruptor("cfg-patrulha-senior", config.voto_por_patrulha_senior, "Uma linha por patrulha", "Ramo Sênior.") }}
+			</div>
+		</details>
 	</section>
 	{% endcall %}
 
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
 		<h2 class="asm-bloco__titulo">Materiais do dia</h2>
+		<p class="asm-bloco__descricao">A lista da tarefa "Separar os materiais", na preparação da sessão.</p>
 		<ul class="asm-materiais" id="cfg-materiais"></ul>
 		<div class="asm-adicionar">
-			{{ input(attrs={"id": "cfg-novo-material", "placeholder": "Novo material", "maxlength": "140"}) }}
+			{{ input(type="text", attrs={"id": "cfg-novo-material", "placeholder": "Novo material", "maxlength": "140", "aria-label": "Novo material"}) }}
 			<button type="button" class="btn-sm-outline" id="cfg-adicionar-material">{{ lucide_icon("plus", size="sm") }}<span>Adicionar</span></button>
 		</div>
 	</section>
@@ -167,19 +243,52 @@
 
 	{% call card(attrs={"class": "asm-bloco"}) %}
 	<section>
-		<h2 class="asm-bloco__titulo">Modelo de ata</h2>
-		<p class="asm-bloco__descricao">
-			Base da geração da ata por IA. Os marcadores <code>[ENTRE COLCHETES]</code> são preenchidos com os dados
-			da assembleia e as anotações do secretário; o que faltar fica como <code>[A CONFIRMAR: …]</code>.
-		</p>
-		{{ textarea(value=(config.modelo_ata | e), attrs={"id": "cfg-modelo-ata", "rows": "16", "class": "asm-textarea-alta", "aria-label": "Modelo de ata"}) }}
+		<h2 class="asm-bloco__titulo">Orientações gerais de condução</h2>
+		<p class="asm-bloco__descricao">Aparecem no modo sessão, em "Tipos de votação e lembretes do estatuto". Aceita **negrito** e listas com "- ".</p>
+		{{ textarea(value=(config.orientacoes_gerais | e), attrs={"id": "cfg-orientacoes", "rows": "12", "class": "asm-textarea-alta", "aria-label": "Orientações gerais de condução"}) }}
 	</section>
 	{% endcall %}
+</div>
+{% endset %}
 
-	<div class="asm-barra-salvar">
-		<a class="btn-outline" href="/administracao/assembleias">Voltar</a>
-		<button type="button" class="btn-primary" id="cfg-salvar">{{ lucide_icon("save", size="sm") }}<span>Salvar configurações</span></button>
-	</div>
+{# ───────────────────────────── Ata ───────────────────────────── #}
+{% set painel_ata %}
+<div class="asm-aba">
+	{% call card(attrs={"class": "asm-bloco"}) %}
+	<section>
+		<h2 class="asm-bloco__titulo">Modelo de ata</h2>
+		<p class="asm-bloco__descricao">
+			A base da ata gerada por IA. Os marcadores <code>[ENTRE COLCHETES]</code> são preenchidos com o registro da
+			sessão; o que faltar fica como <code>[A CONFIRMAR: …]</code>. A ata sai em texto corrido, e as assinaturas
+			(presidente e secretário da assembleia e diretor presidente) são acrescentadas no PDF.
+		</p>
+		{% if modelo_com_assinatura %}
+		<div class="asm-ajuste__aviso" data-aviso-assinatura="modelo">
+			{{ lucide_icon("info", size="xs") }}
+			<span>O modelo ainda tem linhas de assinatura no fim. Elas são ignoradas na geração.</span>
+			<button type="button" class="btn-sm-outline" data-remover-assinatura="modelo">Remover do modelo</button>
+		</div>
+		{% endif %}
+		{{ paleta("cfg-paleta-ata") }}
+		{{ textarea(value=(config.modelo_ata | e), attrs={"id": "cfg-modelo-ata", "rows": "16", "aria-label": "Modelo de ata"}) }}
+	</section>
+	{% endcall %}
+</div>
+{% endset %}
+
+<div class="asm-pagina asm-config" data-config="{{ config_json | tojson | forceescape }}">
+	{{ tabs(
+		id="cfg-abas",
+		tabsets=[
+			{"id": "edital", "tab": lucide_icon("scroll-text", size="sm") ~ "<span>Edital</span>", "panel": painel_edital, "tab_attrs": {"data-aba": "edital"}},
+			{"id": "pautas", "tab": lucide_icon("list-ordered", size="sm") ~ "<span>Pautas</span>", "panel": painel_pautas, "tab_attrs": {"data-aba": "pautas"}},
+			{"id": "inscricoes", "tab": lucide_icon("user-plus", size="sm") ~ "<span>Inscrições</span>", "panel": painel_inscricoes, "tab_attrs": {"data-aba": "inscricoes"}},
+			{"id": "sessao", "tab": lucide_icon("gavel", size="sm") ~ "<span>Sessão</span>", "panel": painel_sessao, "tab_attrs": {"data-aba": "sessao"}},
+			{"id": "ata", "tab": lucide_icon("file-text", size="sm") ~ "<span>Ata</span>", "panel": painel_ata, "tab_attrs": {"data-aba": "ata"}},
+		],
+		main_attrs={"class": "asm-config__abas"},
+		tablist_attrs={"aria-label": "Seções das configurações"}
+	) }}
 </div>
 
 {{ toaster() }}

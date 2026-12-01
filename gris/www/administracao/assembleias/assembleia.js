@@ -141,6 +141,11 @@
 	});
 	const etapaDaUrl = window.location.hash.slice(1);
 	if (ETAPAS.includes(etapaDaUrl)) irParaEtapa(etapaDaUrl);
+	// Link para outra etapa, ou voltar no histórico, troca a etapa sem recarregar.
+	window.addEventListener("hashchange", () => {
+		const etapa = window.location.hash.slice(1);
+		if (ETAPAS.includes(etapa)) irParaEtapa(etapa);
+	});
 
 	raiz.addEventListener("click", (evento) => {
 		const botao = evento.target.closest("[data-ir-etapa]");

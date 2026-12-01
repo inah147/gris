@@ -137,12 +137,38 @@ class TestFormatacao(FrappeTestCase):
 		self.assertTrue(
 			any(r.get("pinTableHeaderRows", {}).get("pinnedHeaderRowsCount") == 1 for r in requests)
 		)
-		sombreadas = [
-			r["updateTableCellStyle"]["tableRange"]["tableCellLocation"]["rowIndex"]
-			for r in requests
-			if "tableRange" in r.get("updateTableCellStyle", {})
+		# Nenhum fundo colorido: o cabeçalho só ganha a linha de baixo mais escura.
+		self.assertFalse(
+			any(
+				"backgroundColor" in r.get("updateTableCellStyle", {}).get("tableCellStyle", {})
+				for r in requests
+			)
+		)
+		cabecalho = [
+			r["updateTableCellStyle"] for r in requests if "tableRange" in r.get("updateTableCellStyle", {})
 		]
-		self.assertEqual(sombreadas, [0, 2, 4])
+		self.assertEqual([c["tableRange"]["tableCellLocation"]["rowIndex"] for c in cabecalho], [0])
+		self.assertEqual(cabecalho[0]["fields"], "borderBottom")
+
+	def test_texto_da_tabela_sem_realce(self):
+		tabela = {"tableRows": [{"tableCells": [{"content": [{"startIndex": 10}]}]}]}
+		estilos = [
+			r["updateTextStyle"]
+			for r in dc.requests_de_preenchimento(tabela, [["Nome"]])
+			if "updateTextStyle" in r
+		]
+		self.assertEqual(estilos[0]["textStyle"]["backgroundColor"], {})
+		self.assertIn("backgroundColor", estilos[0]["fields"])
+
+	def test_limpa_o_corpo_do_timbrado(self):
+		documento = {"body": {"content": [{"endIndex": 1}, {"endIndex": 11770}]}}
+		self.assertEqual(
+			dc.requests_de_limpeza(documento),
+			[{"deleteContentRange": {"range": {"startIndex": 1, "endIndex": 11769}}}],
+		)
+		self.assertEqual(
+			dc.requests_de_limpeza({"body": {"content": [{"endIndex": 1}, {"endIndex": 2}]}}), []
+		)
 
 	def test_largura_util(self):
 		documento = {
@@ -333,6 +359,8 @@ class TestConteudoDocumentos(_Base):
 		self.assertNotIn("Removida", texto)
 		self.assertLess(texto.index("| Ana |"), texto.index("Bia / Souza"))
 		self.assertIn("Bia / Souza<br>_representado por seu responsável legal_ | Responsável:", texto)
+		# Quem vota por si tem um traço em "Representado por".
+		self.assertIn("| Ana | — |", texto)
 		tabela = next(b for b in dc.blocos(texto) if b["tipo"] == "tabela")
 		self.assertEqual(len(tabela["linhas"]), 3)
 

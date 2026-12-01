@@ -174,8 +174,16 @@ def _pasta_id(doc) -> str:
 
 
 def escrever_conteudo(docs, documento_id: str, markdown: str) -> None:
-	"""Escreve o markdown no fim do corpo do Doc: texto em uma request por bloco,
-	tabelas criadas e depois preenchidas com os índices reais."""
+	"""Escreve o markdown no corpo do Doc: texto em uma request por bloco, tabelas criadas
+	e depois preenchidas com os índices reais. Antes, apaga o corpo copiado do timbrado."""
+	inicial = _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
+	limpeza = docs_conteudo.requests_de_limpeza(inicial)
+	if limpeza:
+		_execute_with_retry(
+			lambda: (
+				docs.documents().batchUpdate(documentId=documento_id, body={"requests": limpeza}).execute()
+			)
+		)
 	for bloco in docs_conteudo.blocos(markdown):
 		atual = _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
 		if bloco["tipo"] == "texto":

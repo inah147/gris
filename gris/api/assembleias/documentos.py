@@ -59,9 +59,11 @@ def conteudo_do_edital(doc, config=None) -> str:
 
 
 ROTULO_DA_COLUNA_REPRESENTANTE = {
-	c.LINHA_JOVEM_REPRESENTADO: "Responsável:<br>____________________________",
-	c.LINHA_EQUIPE: "Representante:<br>____________________________",
+	c.LINHA_JOVEM_REPRESENTADO: "Responsável:<br>______________________",
+	c.LINHA_EQUIPE: "Representante:<br>______________________",
 }
+# Quem vota por si: um traço deixa claro que ninguém representa.
+SEM_REPRESENTANTE = "—"
 
 
 def _celula(texto: str) -> str:
@@ -87,7 +89,8 @@ def conteudo_da_lista(doc, config=None) -> str:
 		nome = _celula(linha["nome"])
 		if linha["tipo_linha"] == c.LINHA_JOVEM_REPRESENTADO:
 			nome = f"{nome}<br>_representado por seu responsável legal_"
-		tabela.append(f"| {nome} | {ROTULO_DA_COLUNA_REPRESENTANTE.get(linha['tipo_linha'], '')} |  |")
+		representante = ROTULO_DA_COLUNA_REPRESENTANTE.get(linha["tipo_linha"], SEM_REPRESENTANTE)
+		tabela.append(f"| {nome} | {representante} |  |")
 	uel = " - ".join(parte for parte in (valores["nome_uel"], valores["numeral"]) if parte)
 	return "\n\n".join(
 		parte

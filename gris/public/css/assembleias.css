@@ -474,30 +474,7 @@
 	font-weight: 500;
 }
 
-/* Tarefas do checklist dentro de cada etapa. */
-.asm-tarefas {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--spacing) * 3);
-	padding: calc(var(--spacing) * 4);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg, var(--radius));
-	background: var(--card);
-}
-
-.asm-tarefas__topo {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: calc(var(--spacing) * 3);
-}
-
-.asm-tarefas__titulo {
-	margin: 0;
-	font-size: 0.9375rem;
-	font-weight: 600;
-}
-
+/* Tarefas do checklist dentro de cada etapa: um card como os outros. */
 .asm-tarefas__progresso {
 	font-size: 0.8125rem;
 	color: var(--muted-foreground);
@@ -587,7 +564,8 @@
 	display: grid;
 	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 	gap: calc(var(--spacing) * 5);
-	align-items: start;
+	/* Cards lado a lado com a mesma altura. */
+	align-items: stretch;
 }
 
 .asm-incluir {
@@ -731,7 +709,7 @@
 	gap: calc(var(--spacing) * 2);
 	padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
 	border: 1px solid var(--border);
-	border-radius: var(--radius-lg, var(--radius));
+	border-radius: var(--radius-xl, var(--radius));
 	background: var(--card);
 	font: inherit;
 	text-align: left;
@@ -1629,10 +1607,11 @@
 	align-items: center;
 	flex-wrap: wrap;
 	gap: calc(var(--spacing) * 4);
-	padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+	padding: calc(var(--spacing) * 4) calc(var(--spacing) * 6);
 	border: 1px solid var(--border);
-	border-radius: var(--radius-lg, var(--radius));
+	border-radius: var(--radius-xl, var(--radius));
 	background: var(--card);
+	box-shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a;
 }
 
 .asm-sessao__dados {
@@ -1727,8 +1706,9 @@
 	display: grid;
 	grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr);
 	border: 1px solid var(--border);
-	border-radius: var(--radius-lg, var(--radius));
+	border-radius: var(--radius-xl, var(--radius));
 	background: var(--card);
+	box-shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a;
 	min-height: 32rem;
 }
 

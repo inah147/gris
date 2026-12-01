@@ -346,9 +346,11 @@ Cada critério de aceite (CA) tem um teste correspondente na
 - **CA-08.2** Todo campo é salvo sozinho cerca de 1 s depois da última alteração. Um
   indicador mostra "Salvando…", "Salvo às HH:MM" ou "Não foi possível salvar — tentar de novo".
   Sair da página com alteração pendente pede confirmação.
-- **CA-08.3** Se outra aba ou outra pessoa salvou a ata depois do carregamento, o salvamento é
-  recusado com "A ata foi alterada em outra janela. Recarregue para continuar", e nada é
-  sobrescrito sem aviso.
+- **CA-08.3** Se outra aba ou outra pessoa mudou o texto da ata (ou o edital) depois que a tela o
+  carregou, o salvamento daquela seção é recusado com "O texto da ata foi alterado em outra
+  janela. Recarregue a página para continuar", e nada é sobrescrito sem aviso. A trava compara a
+  assinatura da seção gravada, não o documento inteiro: o modo sessão em outra aba, a geração da
+  ata por IA e as tarefas não conflitam entre si.
 - **CA-08.4** "Gerar ata com IA" preenche o [modelo de ata](textos.md#6-modelo-de-ata) com:
   - as anotações;
   - os dados da assembleia: data, tipo, local, horários, data de publicação do edital e

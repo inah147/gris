@@ -8,6 +8,8 @@ filas disputariam o `modified` e acusariam conflito uma da outra (CA-08.3).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 
 import frappe
@@ -38,6 +40,16 @@ def texto_corrido(texto: str | None) -> str:
 	return " ".join(" ".join(linhas).split())
 
 
+def assinatura(*partes) -> str:
+	"""Impressão digital curta de um conteúdo, para saber se ele mudou em outra janela."""
+	bruto = json.dumps(partes, ensure_ascii=False, default=str, sort_keys=True)
+	return hashlib.sha1(bruto.encode()).hexdigest()[:16]
+
+
+def assinatura_da_ata(doc) -> str:
+	return assinatura(doc.ata_texto or "")
+
+
 def contar_marcadores(texto: str | None) -> int:
 	return (texto or "").count(MARCADOR_A_CONFIRMAR)
 
@@ -53,6 +65,7 @@ def dados_da_ata(doc) -> dict:
 		"anotacoes": doc.anotacoes_secretario or "",
 		"texto": doc.ata_texto or "",
 		"marcadores": contar_marcadores(doc.ata_texto),
+		"assinatura_texto": assinatura_da_ata(doc),
 		"status_geracao": doc.ata_status_geracao or "",
 		"erro_geracao": doc.ata_erro_geracao or "",
 		"doc_link": doc.ata_doc_link or "",

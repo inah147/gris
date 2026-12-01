@@ -488,3 +488,59 @@ class TestPaletaDeVariaveis(FrappeTestCase):
 		from gris.api.assembleias.textos import ROTULO_DA_VARIAVEL, VARIAVEIS
 
 		self.assertEqual(set(ROTULO_DA_VARIAVEL), set(VARIAVEIS))
+
+
+class TestConflitoPorSecao(_Base):
+	"""A trava de outra janela vale só para a seção gravada: edital ou texto da ata."""
+
+	def _salvar(self, doc, campos, assinaturas, modified="2000-01-01 00:00:00"):
+		return pagina.salvar_campos(doc.name, json.dumps(campos), modified, json.dumps(assinaturas))
+
+	def test_sessao_em_outra_aba_nao_conflita_com_a_pagina(self):
+		from gris.api.assembleias import sessao
+
+		doc = self._doc()
+		conhecidas = pagina.dados_da_pagina(doc)["assinaturas"]
+		with patch("gris.api.assembleias.sessao.frappe.publish_realtime"):
+			sessao.salvar_sessao(doc.name, json.dumps({"ata": {"ata_presentes": 30}}))
+		resposta = self._salvar(doc, {"checklist": {"imprimir_lista": 1}}, conhecidas)
+		self.assertNotIn("conflito", resposta)
+		self.assertEqual(resposta["assinaturas"], conhecidas)
+
+	def test_texto_da_ata_mudado_em_outra_janela_conflita(self):
+		doc = self._doc()
+		conhecidas = pagina.dados_da_pagina(doc)["assinaturas"]
+		self._salvar(doc, {"ata": {"ata_texto": "Versão da outra janela"}}, conhecidas)
+		resposta = self._salvar(doc, {"ata": {"ata_texto": "Versão desta janela"}}, conhecidas)
+		self.assertEqual(resposta, {"conflito": True, "secao": "ata_texto"})
+		# Mas o resto grava normalmente.
+		self.assertNotIn("conflito", self._salvar(doc, {"checklist": {"imprimir_lista": 1}}, conhecidas))
+
+	def test_a_resposta_traz_a_assinatura_nova(self):
+		doc = self._doc()
+		conhecidas = pagina.dados_da_pagina(doc)["assinaturas"]
+		resposta = self._salvar(doc, {"ata": {"ata_texto": "Primeira versão"}}, conhecidas)
+		resposta = self._salvar(doc, {"ata": {"ata_texto": "Segunda versão"}}, resposta["assinaturas"])
+		self.assertNotIn("conflito", resposta)
+
+	def test_edital_mudado_em_outra_janela_conflita(self):
+		doc = self._doc()
+		conhecidas = pagina.dados_da_pagina(doc)["assinaturas"]
+		edital = json.loads(self._payload_do_edital(doc, texto_topo="Outra janela"))
+		self._salvar(doc, {"edital": edital}, conhecidas)
+		doc.reload()
+		edital = json.loads(self._payload_do_edital(doc, texto_topo="Esta janela"))
+		self.assertEqual(
+			self._salvar(doc, {"edital": edital}, conhecidas), {"conflito": True, "secao": "edital"}
+		)
+
+	def test_gerar_ata_por_ia_nao_bloqueia_a_pagina(self):
+		from gris.api.assembleias import ata_ia
+
+		doc = self._doc()
+		doc.anotacoes_secretario = "Anotações"
+		doc.save()
+		conhecidas = pagina.dados_da_pagina(doc)["assinaturas"]
+		with patch("frappe.enqueue"):
+			ata_ia.solicitar_ata_ia(doc.name)
+		self.assertNotIn("conflito", self._salvar(doc, {"checklist": {"imprimir_lista": 1}}, conhecidas))

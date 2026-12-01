@@ -345,6 +345,7 @@ def dados_da_pagina(doc, config=None) -> dict:
 		"materiais": [m.item for m in config.materiais],
 		"formularios": formularios,
 		"orientacoes_gerais_html": markdown_em_html(config.orientacoes_gerais),
+		"assinaturas": assinaturas_das_secoes(doc),
 		"etapas": etapas_da_assembleia(doc, config, formularios, checklist),
 	}
 
@@ -597,19 +598,58 @@ def aplicar_conducao(doc, itens: dict) -> None:
 			item.orientacao_conducao = str(valores["orientacao_conducao"] or "").strip()
 
 
+def assinaturas_das_secoes(doc) -> dict:
+	"""O que pode ser sobrescrito por outra janela: o edital inteiro e o texto da ata.
+
+	Cada gravação manda a assinatura que a tela conhece da seção que está gravando; se a
+	do banco for outra, alguém mudou aquela seção e a gravação é recusada. O resto (tarefas,
+	vagas, credenciamento) e o modo sessão, que grava outros campos, não conflitam.
+	"""
+	from gris.api.assembleias.ata import assinatura, assinatura_da_ata
+
+	return {
+		"edital": assinatura(
+			[(item.titulo, cint(item.tem_votacao), item.finalidade or "") for item in doc.pauta],
+			doc.edital_texto_topo or "",
+			doc.edital_texto_rodape or "",
+			str(doc.data_publicacao_edital or ""),
+			cint(doc.edital_incluir_links),
+		),
+		"ata_texto": assinatura_da_ata(doc),
+	}
+
+
+def _secao_em_conflito(doc, dados: dict, conhecidas: dict) -> str | None:
+	atuais = assinaturas_das_secoes(doc)
+	if "edital" in dados and conhecidas.get("edital") != atuais["edital"]:
+		return "edital"
+	if "ata_texto" in (dados.get("ata") or {}) and conhecidas.get("ata_texto") != atuais["ata_texto"]:
+		return "ata_texto"
+	return None
+
+
 @frappe.whitelist(methods=["POST"])
-def salvar_campos(name: str, campos: str, modified: str) -> dict:
+def salvar_campos(
+	name: str, campos: str, modified: str | None = None, assinaturas: str | None = None
+) -> dict:
 	"""Gravação automática da página inteira.
 
 	Chaves aceitas: `dados` (convocação, credenciamento e vagas, parciais), `edital` (a
 	etapa Edital inteira), `checklist`, `pauta` (concluído e orientação da condução) e
 	`ata`. Com `dados` ou `edital`, a resposta traz a página atualizada e diz se a tela
 	precisa recarregar.
+
+	Conflito (CA-08.3): com `assinaturas`, só recusa se a seção gravada (edital ou texto
+	da ata) mudou em outro lugar; sem elas, vale o `modified` do documento inteiro.
 	"""
 	doc = _assembleia(name)
-	if str(doc.modified) != str(modified):
-		return {"conflito": True}
 	dados = _carregar(campos)
+	if assinaturas:
+		secao = _secao_em_conflito(doc, dados, _carregar(assinaturas))
+		if secao:
+			return {"conflito": True, "secao": secao}
+	elif str(doc.modified) != str(modified):
+		return {"conflito": True}
 	recarregar = False
 	if "dados" in dados:
 		recarregar = aplicar_dados(doc, dados["dados"] or {})
@@ -631,6 +671,7 @@ def salvar_campos(name: str, campos: str, modified: str) -> dict:
 
 	resposta = {
 		"modified": str(doc.modified),
+		"assinaturas": assinaturas_das_secoes(doc),
 		"salvo_em": now_datetime().strftime("%H:%M"),
 		"pauta": {item.name: markdown_em_html(item.orientacao_conducao) for item in doc.pauta},
 		"marcadores": contar_marcadores(doc.ata_texto),

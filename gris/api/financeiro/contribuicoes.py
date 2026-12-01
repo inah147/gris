@@ -294,6 +294,7 @@ CAMPOS_CONTRIBUINTE = (
 	"categoria",
 	"secao",
 	"tipo_registro",
+	"validade_registro",
 	"inicio_do_pagamento",
 	"valor_contribuicao",
 	"status_no_grupo",
@@ -376,6 +377,29 @@ def resolver_inicio_do_pagamento(
 	return getdate(add_months(primeiro_dia_do_mes(getdate(ingresso)), carencia))
 
 
+def mes_do_registro(validade_registro) -> datetime.date | None:
+	"""Mês em que o registro foi feito: a validade menos um ano.
+
+	O registro anual vale até o fim do mesmo mês do ano seguinte, e o sistema
+	externo só informa a validade. Numa renovação a validade avança, então este é o
+	mês do último registro, não necessariamente o da entrada no grupo.
+	"""
+	if not validade_registro:
+		return None
+	return primeiro_dia_do_mes(getdate(add_months(getdate(validade_registro), -12)))
+
+
+def inicio_pelo_registro(
+	validade_registro, parametros: ParametrosContribuicao | None = None
+) -> datetime.date | None:
+	"""Primeira contribuição de quem acabou de se registrar: mês do registro + carência."""
+	registro = mes_do_registro(validade_registro)
+	if registro is None:
+		return None
+	parametros = parametros or ParametrosContribuicao()
+	return getdate(add_months(registro, meses_de_carencia(parametros)))
+
+
 def motivos_de_carencia(
 	contribuinte: dict,
 	parametros: ParametrosContribuicao,
@@ -386,16 +410,22 @@ def motivos_de_carencia(
 	Serve para a tela não mostrar um "não aplicável" mudo nos primeiros meses: o
 	mês tem, sim, uma cobrança — registro, uniforme —, só não é a contribuição
 	mensal.
-	"""
-	ingresso = contribuinte.get("data_de_ingresso")
-	if not ingresso:
-		return {}
 
+	A carência conta do mês do registro (validade menos um ano) quando o início do
+	pagamento saiu dele; senão, do mês do ingresso.
+	"""
 	carencia = meses_de_carencia(parametros)
 	if carencia <= 0:
 		return {}
 
-	ingresso_mes = primeiro_dia_do_mes(getdate(ingresso))
+	ingresso = contribuinte.get("data_de_ingresso")
+	pelo_registro = inicio_pelo_registro(contribuinte.get("validade_registro"), parametros)
+	if inicio is not None and pelo_registro == primeiro_dia_do_mes(getdate(inicio)):
+		ingresso_mes = mes_do_registro(contribuinte.get("validade_registro"))
+	elif ingresso:
+		ingresso_mes = primeiro_dia_do_mes(getdate(ingresso))
+	else:
+		return {}
 
 	motivos: dict[str, str] = {}
 	for indice in range(carencia):

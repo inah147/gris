@@ -83,6 +83,59 @@ class TestGeracaoMensalCarencia(FrappeTestCase):
 		self.assertTrue(_gerado(associado))
 
 
+class TestInicioPeloRegistro(FrappeTestCase):
+	"""O início da contribuição sai da validade do registro menos um ano, mais a carência."""
+
+	def setUp(self):
+		frappe.db.set_single_value("Configuracoes Contribuicao Mensal", {"meses_carencia": 2})
+
+	def _inicio(self, nome: str):
+		return frappe.db.get_value("Associado", nome, "inicio_do_pagamento")
+
+	def test_novo_associado_grava_o_inicio(self):
+		# Validade 30/09/2027 → registro em setembro/2026 → uniforme em outubro →
+		# primeira contribuição em novembro.
+		nome = _criar_associado("99000000431", "2026-08-08", validade_registro="2027-09-30")
+		self.assertEqual(str(self._inicio(nome)), "2026-11-01")
+
+	def test_validade_que_chega_depois_grava_o_inicio(self):
+		nome = _criar_associado("99000000432", "2026-08-08")
+		self.assertIsNone(self._inicio(nome))
+		doc = frappe.get_doc("Associado", nome)
+		doc.validade_registro = "2027-10-31"
+		doc.save(ignore_permissions=True)
+		self.assertEqual(str(self._inicio(nome)), "2026-12-01")
+
+	def test_renovacao_de_quem_ja_contribuia_nao_grava(self):
+		nome = _criar_associado("99000000433", "2024-03-10")
+		frappe.get_doc(
+			{
+				"doctype": "Pagamento Contribuicao Mensal",
+				"associado": nome,
+				"mes_de_referencia": "2026-05-01",
+				"status": "Pago",
+				"valor": 60,
+			}
+		).insert(ignore_permissions=True)
+		doc = frappe.get_doc("Associado", nome)
+		doc.validade_registro = "2027-09-30"
+		doc.save(ignore_permissions=True)
+		self.assertIsNone(self._inicio(nome))
+
+	def test_inicio_manual_nao_e_sobrescrito(self):
+		nome = _criar_associado(
+			"99000000434", None, validade_registro="2027-09-30", inicio_do_pagamento="2026-10-01"
+		)
+		self.assertEqual(str(self._inicio(nome)), "2026-10-01")
+
+	def test_salvar_sem_mudar_a_validade_nao_grava(self):
+		nome = _criar_associado("99000000435", None)
+		frappe.db.set_value("Associado", nome, "validade_registro", "2027-09-30")
+		doc = frappe.get_doc("Associado", nome)
+		doc.save(ignore_permissions=True)
+		self.assertIsNone(self._inicio(nome))
+
+
 class TestGeracaoAntecipada(FrappeTestCase):
 	"""O mês seguinte passa a existir a partir do dia configurado (padrão 20)."""
 

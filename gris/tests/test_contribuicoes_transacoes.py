@@ -23,6 +23,8 @@ from gris.api.financeiro.contribuicoes import (
 	calcular_vencimento,
 	chave_mes,
 	construir_meses,
+	inicio_pelo_registro,
+	mes_do_registro,
 	montar_grade,
 	normalizar_meses,
 	resolver_inicio_do_pagamento,
@@ -367,6 +369,46 @@ class TestCarenciaDeRegistro(FrappeTestCase):
 		grade = self._grade({"valor_contribuicao": VALOR})
 		self.assertEqual(grade["meses_devidos"], 6)
 		self.assertIsNone(grade["inicio_do_pagamento"])
+
+	def test_rotulos_partem_do_registro_quando_o_inicio_saiu_dele(self):
+		# Visita em março, registro em abril (validade 04/2027), início em junho.
+		grade = self._grade(
+			{
+				"valor_contribuicao": VALOR,
+				"data_de_ingresso": "2026-03-15",
+				"validade_registro": "2027-04-30",
+				"inicio_do_pagamento": "2026-06-01",
+			}
+		)
+		self.assertEqual(self._motivos(grade), {"2026-04": "Registro", "2026-05": "Uniforme"})
+
+	def test_rotulos_pelo_registro_mesmo_sem_ingresso(self):
+		grade = self._grade(
+			{
+				"valor_contribuicao": VALOR,
+				"validade_registro": "2027-04-30",
+				"inicio_do_pagamento": "2026-06-01",
+			}
+		)
+		self.assertEqual(self._motivos(grade), {"2026-04": "Registro", "2026-05": "Uniforme"})
+
+	def test_validade_de_renovacao_nao_mexe_nos_rotulos(self):
+		# Início manual que não bate com a validade: vale o ingresso, como antes.
+		grade = self._grade(
+			{
+				"valor_contribuicao": VALOR,
+				"data_de_ingresso": "2026-03-15",
+				"validade_registro": "2027-02-28",
+				"inicio_do_pagamento": "2026-05-01",
+			}
+		)
+		self.assertEqual(self._motivos(grade), {"2026-03": "Registro", "2026-04": "Uniforme"})
+
+	def test_mes_do_registro_e_a_validade_menos_um_ano(self):
+		self.assertEqual(mes_do_registro("2027-09-30"), datetime.date(2026, 9, 1))
+		self.assertEqual(mes_do_registro("2028-02-29"), datetime.date(2027, 2, 1))
+		self.assertIsNone(mes_do_registro(None))
+		self.assertEqual(inicio_pelo_registro("2027-11-30", PARAMETROS), datetime.date(2027, 1, 1))
 
 	def test_resolver_inicio_conta_a_carencia_a_partir_do_mes_do_ingresso(self):
 		# O dia não importa: o sistema de registro grava o último dia do mês.

@@ -264,6 +264,7 @@ class Associado(Document):
 		self._set_status()
 		self._fix_phones()
 		self._fix_names()
+		self._fixar_inicio_do_pagamento()
 
 		old_doc = self.get_doc_before_save()
 		old_funcao_categoria = (
@@ -285,6 +286,40 @@ class Associado(Document):
 		old_hist = self._serialize_hist(getattr(old_doc, "historico_no_grupo", []) if old_doc else [])
 		new_hist = self._serialize_hist(getattr(self, "historico_no_grupo", []))
 		self.flags.historico_no_grupo_changed = old_hist != new_hist
+
+	def _fixar_inicio_do_pagamento(self):
+		"""Grava o início da contribuição de quem acabou de se registrar.
+
+		O mês do registro é a validade menos um ano, e a contribuição começa depois da
+		carência (registro, uniforme). O cálculo é gravado no cadastro, e não refeito a
+		cada apuração, porque a validade avança a cada renovação anual: refeito, o
+		associado antigo ganharia de novo os meses de carência todo ano.
+
+		Só entra quando a validade chega ou muda, o início está vazio e não há cobrança
+		anterior ao mês do registro — quem já contribuía antes está renovando.
+		"""
+		if self.inicio_do_pagamento or not self.validade_registro:
+			return
+
+		from gris.api.financeiro.contribuicoes import (
+			get_parametros,
+			inicio_pelo_registro,
+			mes_do_registro,
+		)
+
+		old_doc = self.get_doc_before_save()
+		validade_anterior = getattr(old_doc, "validade_registro", None) if old_doc else None
+		if validade_anterior and getdate(validade_anterior) == getdate(self.validade_registro):
+			return
+
+		registro = mes_do_registro(self.validade_registro)
+		if not self.flags.in_insert and frappe.db.exists(
+			"Pagamento Contribuicao Mensal",
+			{"associado": self.name, "mes_de_referencia": ["<", registro]},
+		):
+			return
+
+		self.inicio_do_pagamento = inicio_pelo_registro(self.validade_registro, get_parametros())
 
 	def after_insert(self):
 		self._handle_novo_associado_post()

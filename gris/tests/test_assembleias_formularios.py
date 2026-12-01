@@ -66,6 +66,15 @@ def _responsavel(sufixo, usuario=None) -> str:
 	return doc.name
 
 
+def _dia_livre(minimo: int, maximo: int):
+	"""Uma data entre `minimo` e `maximo` dias à frente sem outra assembleia (a data é única)."""
+	for dias in range(minimo, maximo + 1):
+		data = add_days(getdate(), dias)
+		if not frappe.db.exists(c.DOCTYPE_ASSEMBLEIA, {"data": data}):
+			return data
+	raise AssertionError("nenhum dia livre para a assembleia de teste")
+
+
 class _Base(FrappeTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -154,8 +163,8 @@ class TestEnvios(_Base):
 			f.enviar_assunto_geral(self.name, "Assunto", 1)
 
 	def test_prazo_encerrado(self):
-		# Diretoria e comissão fiscal fecham 8 dias antes; a assembleia é daqui a 5.
-		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "data", add_days(getdate(), 5))
+		# Diretoria e comissão fiscal fecham 8 dias antes; a assembleia é em menos de 8 dias.
+		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "data", _dia_livre(2, 7))
 		config = frappe.get_single(c.DOCTYPE_CONFIGURACOES)
 		config.manter_aberto_sem_candidatos = 0
 		config.save()
@@ -165,7 +174,7 @@ class TestEnvios(_Base):
 			f.enviar_candidatura(self.name, c.CARGO_COMISSAO_FISCAL, 1)
 
 	def test_reaberto_sem_candidatos(self):
-		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "data", add_days(getdate(), 5))
+		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "data", _dia_livre(2, 7))
 		_associado("RA", usuario="zz-asm-ra@example.com")
 		self._como("zz-asm-ra@example.com")
 		f.enviar_candidatura(self.name, c.CARGO_COMISSAO_FISCAL, 1)
@@ -260,6 +269,15 @@ class TestInscricoesEPublica(_Base):
 		self._como(_usuario("zz-asm-x@example.com"))
 		with self.assertRaises(frappe.PermissionError):
 			f.retirar_inscricao("candidatura", "qualquer", "motivo")
+
+	def test_pagina_publica_mostra_cada_cargo_mesmo_sem_candidatos(self):
+		frappe.set_user("Guest")
+		html = self._renderizar(f"/assembleias/candidaturas?assembleia={self.name}")
+		for titulo in ("Presidente da mesa", "Secretário da mesa", "Comissão fiscal", "Diretoria"):
+			self.assertIn(titulo, html)
+		self.assertIn("Nenhum candidato até agora.", html)
+		self.assertIn("Nenhuma chapa inscrita até agora.", html)
+		self.assertIn("Inscrições abertas até", html)
 
 	def test_pagina_publica_escapa_html(self):
 		_associado("ESC", usuario="zz-asm-esc@example.com")

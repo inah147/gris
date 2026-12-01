@@ -999,6 +999,11 @@
 	 * `opcoes.metodo` é o endpoint (`pagina.salvar_campos` ou `ata.salvar_campos`);
 	 * `opcoes.aoSalvar(resposta)` recebe o retorno.
 	 */
+	const SECAO_EM_CONFLITO = {
+		edital: "O edital foi alterado",
+		ata_texto: "O texto da ata foi alterado",
+	};
+
 	function criarSalvamentoAutomatico(estado, opcoes) {
 		let pendente = {};
 		const indicadores = new Set();
@@ -1028,21 +1033,24 @@
 			let falhou = false;
 			indicar("Salvando…", "salvando");
 			try {
-				const resposta = await chamar(opcoes.metodo, {
+				const argumentos = {
 					name: estado.name,
 					campos: JSON.stringify(campos),
 					modified: estado.modified,
-				});
+				};
+				// Com assinaturas, o conflito é só da seção gravada (edital ou texto da ata).
+				if (estado.assinaturas)
+					argumentos.assinaturas = JSON.stringify(estado.assinaturas);
+				const resposta = await chamar(opcoes.metodo, argumentos);
 				if (resposta && resposta.conflito) {
 					conflito = true;
+					const oque = SECAO_EM_CONFLITO[resposta.secao] || "A assembleia foi alterada";
 					indicar("Alterada em outra janela — recarregue a página", "erro");
-					toast(
-						"error",
-						"A assembleia foi alterada em outra janela. Recarregue a página para continuar."
-					);
+					toast("error", `${oque} em outra janela. Recarregue a página para continuar.`);
 					return;
 				}
 				estado.modified = resposta.modified;
+				if (resposta.assinaturas) estado.assinaturas = resposta.assinaturas;
 				indicar(`Salvo às ${resposta.salvo_em}`, "salvo");
 				if (opcoes.aoSalvar) opcoes.aoSalvar(resposta);
 			} catch (erro) {

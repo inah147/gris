@@ -10,7 +10,7 @@
 	const publicado = !!(dados.edital && dados.edital.publicado);
 
 	// Estado compartilhado pelas gravações: cada uma devolve o `modified` novo.
-	const estado = { name: dados.name, modified: dados.modified };
+	const estado = { name: dados.name, modified: dados.modified, assinaturas: dados.assinaturas };
 	const indicador = document.querySelector('[data-salvamento="pagina"]');
 
 	// Aviso guardado antes de recarregar (ex.: edital publicado sem o PDF final).
@@ -1308,6 +1308,7 @@
 	}
 
 	let timerDasPendencias = null;
+	let aplicandoDoServidor = false;
 
 	async function iniciarEditorDaAta() {
 		const host = document.getElementById("at-editor");
@@ -1319,6 +1320,8 @@
 				toolbarItems: [["bold", "italic"], ["ul", "ol"], ["hr"]],
 			});
 			editorAta.on("change", () => {
+				// Texto que veio do servidor (a ata gerada) não é edição de quem está na tela.
+				if (aplicandoDoServidor) return;
 				const texto = String(editorAta.getMarkdown() || "");
 				ata.marcadores = (texto.match(/\[A CONFIRM/g) || []).length;
 				agendarAta({ ata_texto: texto });
@@ -1341,8 +1344,12 @@
 				if (resposta.status_geracao === "Gerando") return;
 				clearInterval(acompanhamento);
 				ata = resposta;
+				// A geração grava o texto da ata: a tela passa a conhecer a versão nova.
+				if (estado.assinaturas) estado.assinaturas.ata_texto = resposta.assinatura_texto;
 				if (editorAta && resposta.status_geracao === "Concluída") {
+					aplicandoDoServidor = true;
 					editorAta.setMarkdown(resposta.texto || "", false);
+					aplicandoDoServidor = false;
 					desenharPendencias();
 					A.toast("success", "Ata gerada. Revise o que ficou marcado ao lado.");
 				}

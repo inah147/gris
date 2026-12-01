@@ -319,7 +319,10 @@
 
 	function contarPauta() {
 		const contagem = document.getElementById("ed-contagem");
-		const n = editorPauta.itens().filter((i) => i.titulo).length;
+		// Publicado, a pauta é só leitura e não tem campos de título para contar.
+		const n = publicado
+			? (dados.pauta || []).length
+			: editorPauta.itens().filter((i) => i.titulo).length;
 		if (contagem) contagem.textContent = `· ${n} ${n === 1 ? "item" : "itens"}`;
 	}
 

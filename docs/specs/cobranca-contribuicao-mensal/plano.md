@@ -72,7 +72,8 @@ Arquivo: `gris/api/financeiro/monthly_payments.py`.
 - `generate_monthly_payments` pula o associado cujo início do pagamento é posterior ao mês de
   referência. O início sai de `resolver_inicio_do_pagamento`
   (`gris/api/financeiro/contribuicoes.py`): `inicio_do_pagamento` do cadastro ou ingresso mais
-  a carência do tipo de registro (provisório 2 meses, definitivo 1).
+  a carência (2 meses para todos desde 2026-12: mês do registro, mês do uniforme e só então a
+  contribuição; antes era provisório 2 meses, definitivo 1).
 - As datas de ingresso vêm de `get_datas_de_ingresso` numa consulta só, e os parâmetros de
   `get_parametros`.
 - Sem ingresso e sem início no cadastro, o registro continua sendo gerado, como hoje.

@@ -97,7 +97,7 @@ def gerar_contribuicoes_do_mes(month_ref: datetime.date) -> int:
 	associates = frappe.get_all(
 		"Associado",
 		filters={"status_no_grupo": "Ativo", "categoria": "Beneficiário"},
-		fields=["name", "valor_contribuicao", "tipo_registro", "inicio_do_pagamento"],
+		fields=["name", "valor_contribuicao", "inicio_do_pagamento"],
 	)
 	if not associates:
 		logger.warning("Nenhum associado ativo beneficiario encontrado — nada a gerar.")
@@ -125,7 +125,6 @@ def gerar_contribuicoes_do_mes(month_ref: datetime.date) -> int:
 		inicio = resolver_inicio_do_pagamento(
 			{
 				"inicio_do_pagamento": a.inicio_do_pagamento,
-				"tipo_registro": a.tipo_registro,
 				"data_de_ingresso": ingressos.get(a.name),
 			},
 			parametros,

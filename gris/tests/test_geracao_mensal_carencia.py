@@ -41,7 +41,7 @@ class TestGeracaoMensalCarencia(FrappeTestCase):
 	def setUp(self):
 		frappe.db.set_single_value(
 			"Configuracoes Contribuicao Mensal",
-			{"meses_carencia_provisorio": 2, "meses_carencia_definitivo": 1},
+			{"meses_carencia": 2},
 		)
 		patcher = mock.patch.object(monthly_payments, "_first_day_of_month", return_value=MES)
 		patcher.start()
@@ -50,17 +50,18 @@ class TestGeracaoMensalCarencia(FrappeTestCase):
 	def _gerar(self) -> None:
 		monthly_payments.generate_monthly_payments()
 
-	def test_provisorio_dentro_da_carencia_nao_gera(self):
-		# Ingresso em agosto + 2 meses = início em outubro; setembro ainda é carência.
-		dentro = _criar_associado("99000000401", "2026-09-15", tipo_registro="Provisório")
-		fora = _criar_associado("99000000402", "2026-08-15", tipo_registro="Provisório")
+	def test_dentro_e_fora_da_carencia(self):
+		# Ingresso em agosto + 2 meses = início em outubro; setembro (uniforme) ainda é
+		# carência. O fim do mês é a data que o sistema de registro grava.
+		dentro = _criar_associado("99000000401", "2026-09-30", tipo_registro="Definitivo")
+		fora = _criar_associado("99000000402", "2026-08-31", tipo_registro="Definitivo")
 		self._gerar()
 		self.assertFalse(_gerado(dentro))
 		self.assertTrue(_gerado(fora))
 
-	def test_definitivo_dentro_e_fora_da_carencia(self):
-		dentro = _criar_associado("99000000403", "2026-10-05", tipo_registro="Definitivo")
-		fora = _criar_associado("99000000404", "2026-09-05", tipo_registro="Definitivo")
+	def test_provisorio_tem_a_mesma_carencia(self):
+		dentro = _criar_associado("99000000403", "2026-09-15", tipo_registro="Provisório")
+		fora = _criar_associado("99000000404", "2026-08-15", tipo_registro="Provisório")
 		self._gerar()
 		self.assertFalse(_gerado(dentro))
 		self.assertTrue(_gerado(fora))
@@ -90,7 +91,7 @@ class TestGeracaoAntecipada(FrappeTestCase):
 	def setUp(self):
 		frappe.db.set_single_value(
 			"Configuracoes Contribuicao Mensal",
-			{"meses_carencia_provisorio": 2, "meses_carencia_definitivo": 1, "dia_geracao_antecipada": 20},
+			{"meses_carencia": 2, "dia_geracao_antecipada": 20},
 		)
 		cpf = "99000000421"
 		existente = hashlib.md5(cpf.encode("utf-8")).hexdigest()
@@ -141,12 +142,10 @@ class TestGeracaoAntecipada(FrappeTestCase):
 		self.assertFalse(self._tem_dezembro())
 
 	def test_carencia_vale_para_o_mes_seguinte(self):
-		# Definitivo com ingresso em novembro: início em dezembro, então dezembro já gera.
-		# Com início manual em janeiro, dezembro ainda é carência.
-		em_dezembro = _criar_associado("99000000422", "2026-11-05", tipo_registro="Definitivo")
-		em_janeiro = _criar_associado(
-			"99000000423", "2026-11-05", tipo_registro="Definitivo", inicio_do_pagamento="2027-01-01"
-		)
+		# Ingresso em outubro: início em dezembro, então dezembro já gera. Ingresso em
+		# novembro: início em janeiro, dezembro ainda é carência (uniforme).
+		em_dezembro = _criar_associado("99000000422", "2026-10-31", tipo_registro="Definitivo")
+		em_janeiro = _criar_associado("99000000423", "2026-11-30", tipo_registro="Definitivo")
 		monthly_payments.gerar_contribuicoes_antecipadas("2026-11-20")
 		gerados = set(
 			frappe.get_all(

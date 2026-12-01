@@ -10,9 +10,7 @@
   "column_break_eone",
   "valor_atraso",
   "carencia_section",
-  "meses_carencia_provisorio",
-  "column_break_carencia",
-  "meses_carencia_definitivo",
+  "meses_carencia",
   "acrescimo_section",
   "acrescimo_automatico_desde",
   "geracao_section",
@@ -61,22 +59,10 @@
   },
   {
    "default": "2",
-   "description": "1\u00ba m\u00eas: registro provis\u00f3rio. 2\u00ba m\u00eas: registro definitivo + uniforme. 3\u00ba m\u00eas: primeira contribui\u00e7\u00e3o mensal.",
-   "fieldname": "meses_carencia_provisorio",
+   "description": "1\u00ba m\u00eas: registro. 2\u00ba m\u00eas: uniforme. 3\u00ba m\u00eas: primeira contribui\u00e7\u00e3o mensal. O m\u00eas do registro conta inteiro, qualquer que seja o dia.",
+   "fieldname": "meses_carencia",
    "fieldtype": "Int",
-   "label": "Meses de car\u00eancia (registro provis\u00f3rio)",
-   "non_negative": 1
-  },
-  {
-   "fieldname": "column_break_carencia",
-   "fieldtype": "Column Break"
-  },
-  {
-   "default": "1",
-   "description": "1\u00ba m\u00eas: registro definitivo. 2\u00ba m\u00eas: primeira contribui\u00e7\u00e3o mensal.",
-   "fieldname": "meses_carencia_definitivo",
-   "fieldtype": "Int",
-   "label": "Meses de car\u00eancia (registro definitivo)",
+   "label": "Meses de car\u00eancia",
    "non_negative": 1
   },
   {
@@ -167,7 +153,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-29 10:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Configuracoes Contribuicao Mensal",

@@ -621,8 +621,7 @@ def seed_singles_financeiro(_creds: dict):
 			"dia_vencimento": 10,
 			# Valor cheio do mês que vence sem quitação (não é um acréscimo solto).
 			"valor_atraso": 70.0,
-			"meses_carencia_provisorio": 2,
-			"meses_carencia_definitivo": 1,
+			"meses_carencia": 2,
 		},
 	)
 	print("  → Configuracoes Contribuicao Mensal atualizado")

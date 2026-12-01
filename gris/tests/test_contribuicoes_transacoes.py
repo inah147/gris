@@ -220,8 +220,7 @@ PARAMETROS = ParametrosContribuicao(
 	valor_base=VALOR,
 	valor_atraso=VALOR_ATRASO,
 	dia_vencimento=10,
-	carencia_provisorio=2,
-	carencia_definitivo=1,
+	carencia=2,
 )
 
 
@@ -323,14 +322,8 @@ class TestCarenciaDeRegistro(FrappeTestCase):
 	def _motivos(self, grade):
 		return {linha["ym"]: linha["motivo"] for linha in grade["linhas"] if linha["motivo"]}
 
-	def test_provisorio_so_contribui_no_terceiro_mes(self):
-		grade = self._grade(
-			{
-				"valor_contribuicao": VALOR,
-				"tipo_registro": "Provisório",
-				"data_de_ingresso": "2026-03-15",
-			}
-		)
+	def test_so_contribui_no_terceiro_mes(self):
+		grade = self._grade({"valor_contribuicao": VALOR, "data_de_ingresso": "2026-03-15"})
 		status = {linha["ym"]: linha["status"] for linha in grade["linhas"]}
 		self.assertEqual(status["2026-03"], STATUS_NAO_APLICAVEL)
 		self.assertEqual(status["2026-04"], STATUS_NAO_APLICAVEL)
@@ -339,38 +332,27 @@ class TestCarenciaDeRegistro(FrappeTestCase):
 		self.assertEqual(grade["inicio_do_pagamento"], "2026-05-01")
 		self.assertTrue(grade["inicio_calculado"])
 
-	def test_provisorio_explica_o_que_se_paga_na_carencia(self):
-		grade = self._grade(
-			{
-				"valor_contribuicao": VALOR,
-				"tipo_registro": "Provisório",
-				"data_de_ingresso": "2026-03-15",
-			}
-		)
-		self.assertEqual(
-			self._motivos(grade),
-			{"2026-03": "Registro provisório", "2026-04": "Registro definitivo + uniforme"},
-		)
+	def test_explica_o_que_se_paga_na_carencia(self):
+		grade = self._grade({"valor_contribuicao": VALOR, "data_de_ingresso": "2026-03-15"})
+		self.assertEqual(self._motivos(grade), {"2026-03": "Registro", "2026-04": "Uniforme"})
 
-	def test_definitivo_contribui_a_partir_do_segundo_mes(self):
-		grade = self._grade(
-			{
-				"valor_contribuicao": VALOR,
-				"tipo_registro": "Definitivo",
-				"data_de_ingresso": "2026-03-15",
-			}
-		)
-		status = {linha["ym"]: linha["status"] for linha in grade["linhas"]}
-		self.assertEqual(status["2026-03"], STATUS_NAO_APLICAVEL)
-		self.assertEqual(status["2026-04"], STATUS_ATRASADO)
-		self.assertEqual(grade["meses_devidos"], 5)
-		self.assertEqual(self._motivos(grade), {"2026-03": "Registro definitivo"})
+	def test_tipo_de_registro_nao_muda_a_carencia(self):
+		for tipo in ("Provisório", "Definitivo", None):
+			with self.subTest(tipo=tipo):
+				grade = self._grade(
+					{
+						"valor_contribuicao": VALOR,
+						"tipo_registro": tipo,
+						"data_de_ingresso": "2026-03-15",
+					}
+				)
+				self.assertEqual(grade["inicio_do_pagamento"], "2026-05-01")
+				self.assertEqual(grade["meses_devidos"], 4)
 
 	def test_inicio_do_cadastro_prevalece_sobre_a_carencia(self):
 		grade = self._grade(
 			{
 				"valor_contribuicao": VALOR,
-				"tipo_registro": "Provisório",
 				"data_de_ingresso": "2026-03-15",
 				"inicio_do_pagamento": "2026-04-01",
 			}
@@ -379,22 +361,21 @@ class TestCarenciaDeRegistro(FrappeTestCase):
 		self.assertFalse(grade["inicio_calculado"])
 		self.assertEqual(grade["meses_devidos"], 5)
 		# O mês já cobrado não recebe rótulo de carência.
-		self.assertEqual(self._motivos(grade), {"2026-03": "Registro provisório"})
+		self.assertEqual(self._motivos(grade), {"2026-03": "Registro"})
 
 	def test_sem_ingresso_e_sem_inicio_todos_os_meses_sao_devidos(self):
-		grade = self._grade({"valor_contribuicao": VALOR, "tipo_registro": "Definitivo"})
+		grade = self._grade({"valor_contribuicao": VALOR})
 		self.assertEqual(grade["meses_devidos"], 6)
 		self.assertIsNone(grade["inicio_do_pagamento"])
 
 	def test_resolver_inicio_conta_a_carencia_a_partir_do_mes_do_ingresso(self):
-		provisorio = resolver_inicio_do_pagamento(
-			{"tipo_registro": "Provisório", "data_de_ingresso": "2026-03-31"}, PARAMETROS
-		)
-		definitivo = resolver_inicio_do_pagamento(
-			{"tipo_registro": "Definitivo", "data_de_ingresso": "2026-03-01"}, PARAMETROS
-		)
-		self.assertEqual(provisorio, datetime.date(2026, 5, 1))
-		self.assertEqual(definitivo, datetime.date(2026, 4, 1))
+		# O dia não importa: o sistema de registro grava o último dia do mês.
+		for ingresso in ("2026-03-01", "2026-03-10", "2026-03-11", "2026-03-31"):
+			with self.subTest(ingresso=ingresso):
+				self.assertEqual(
+					resolver_inicio_do_pagamento({"data_de_ingresso": ingresso}, PARAMETROS),
+					datetime.date(2026, 5, 1),
+				)
 
 
 class TestQuitacaoRetroativa(FrappeTestCase):

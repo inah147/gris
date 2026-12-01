@@ -91,20 +91,17 @@ def arredondar_centavos_quebrados(valor: float) -> float:
 
 
 # Carência padrão, em meses cheios contados do ingresso, antes da primeira
-# contribuição mensal:
+# contribuição mensal: no 1º mês o associado paga o registro, no 2º compra o
+# uniforme e só no 3º começa a contribuição. O mês do ingresso conta inteiro,
+# qualquer que seja o dia — o sistema de registro externo grava a data no fim do
+# mês, então o dia não diz nada.
 #
-# - Provisório: 1º mês paga o registro provisório, 2º o registro definitivo mais
-#   o uniforme e só no 3º começa a contribuição mensal (carência de 2 meses).
-# - Definitivo: 1º mês paga o registro definitivo e no 2º começa a contribuição
-#   mensal (carência de 1 mês).
-#
-# Ambas são parametrizáveis em `Configuracoes Contribuicao Mensal`.
-CARENCIA_PROVISORIO = 2
-CARENCIA_DEFINITIVO = 1
+# Vale para todo associado: o registro provisório deixou de existir na regra da
+# contribuição. Parametrizável em `Configuracoes Contribuicao Mensal`.
+CARENCIA_MESES = 2
 
 # O que se paga em cada mês de carência, na ordem em que eles acontecem.
-MOTIVOS_CARENCIA_PROVISORIO = ("Registro provisório", "Registro definitivo + uniforme")
-MOTIVOS_CARENCIA_DEFINITIVO = ("Registro definitivo",)
+MOTIVOS_CARENCIA = ("Registro", "Uniforme")
 MOTIVO_CARENCIA_GENERICO = "Carência de registro"
 
 # Janela padrão de apuração, em meses (inclui o mês corrente).
@@ -215,8 +212,7 @@ class ParametrosContribuicao:
 	valor_base: float = 0.0
 	valor_atraso: float = 0.0
 	dia_vencimento: int = 10
-	carencia_provisorio: int = CARENCIA_PROVISORIO
-	carencia_definitivo: int = CARENCIA_DEFINITIVO
+	carencia: int = CARENCIA_MESES
 
 	@property
 	def acrescimo_atraso(self) -> float:
@@ -247,19 +243,13 @@ def get_parametros() -> ParametrosContribuicao:
 	valor_base = 0.0
 	valor_atraso = 0.0
 	dia = 10
-	carencia_provisorio = CARENCIA_PROVISORIO
-	carencia_definitivo = CARENCIA_DEFINITIVO
+	carencia = CARENCIA_MESES
 	try:
 		config = frappe.get_single("Configuracoes Contribuicao Mensal")
 		valor_base = float(getattr(config, "valor_base", 0) or 0)
 		valor_atraso = float(getattr(config, "valor_atraso", 0) or 0)
 		dia = int(getattr(config, "dia_vencimento", 10) or 10)
-		carencia_provisorio = int(
-			getattr(config, "meses_carencia_provisorio", CARENCIA_PROVISORIO) or CARENCIA_PROVISORIO
-		)
-		carencia_definitivo = int(
-			getattr(config, "meses_carencia_definitivo", CARENCIA_DEFINITIVO) or CARENCIA_DEFINITIVO
-		)
+		carencia = int(getattr(config, "meses_carencia", CARENCIA_MESES) or CARENCIA_MESES)
 	except Exception:
 		pass
 	if dia < 1 or dia > 28:
@@ -271,8 +261,7 @@ def get_parametros() -> ParametrosContribuicao:
 		valor_base=valor_base,
 		valor_atraso=valor_atraso,
 		dia_vencimento=dia,
-		carencia_provisorio=max(0, carencia_provisorio),
-		carencia_definitivo=max(0, carencia_definitivo),
+		carencia=max(0, carencia),
 	)
 
 
@@ -360,15 +349,9 @@ def primeiro_dia_do_mes(data: datetime.date) -> datetime.date:
 	return datetime.date(data.year, data.month, 1)
 
 
-def _e_provisorio(tipo_registro) -> bool:
-	return (tipo_registro or "").strip().lower().startswith("provis")
-
-
-def meses_de_carencia(tipo_registro, parametros: ParametrosContribuicao) -> int:
+def meses_de_carencia(parametros: ParametrosContribuicao) -> int:
 	"""Meses entre o ingresso e a primeira contribuição mensal."""
-	if _e_provisorio(tipo_registro):
-		return max(0, int(parametros.carencia_provisorio))
-	return max(0, int(parametros.carencia_definitivo))
+	return max(0, int(parametros.carencia))
 
 
 def resolver_inicio_do_pagamento(
@@ -377,8 +360,8 @@ def resolver_inicio_do_pagamento(
 	"""Primeiro mês em que o associado deve a contribuição mensal.
 
 	O cadastro manda quando `inicio_do_pagamento` está preenchido. Sem ele, a data
-	sai do ingresso mais a carência do tipo de registro — é o que evita cobrar
-	contribuição de quem ainda está pagando registro e uniforme.
+	sai do mês do ingresso mais a carência — é o que evita cobrar contribuição de
+	quem ainda está pagando registro e uniforme.
 	"""
 	parametros = parametros or ParametrosContribuicao()
 	inicio = contribuinte.get("inicio_do_pagamento")
@@ -389,7 +372,7 @@ def resolver_inicio_do_pagamento(
 	if not ingresso:
 		return None
 
-	carencia = meses_de_carencia(contribuinte.get("tipo_registro"), parametros)
+	carencia = meses_de_carencia(parametros)
 	return getdate(add_months(primeiro_dia_do_mes(getdate(ingresso)), carencia))
 
 
@@ -401,22 +384,17 @@ def motivos_de_carencia(
 	"""O que o associado paga em cada mês antes da primeira contribuição.
 
 	Serve para a tela não mostrar um "não aplicável" mudo nos primeiros meses: o
-	mês tem, sim, uma cobrança — registro provisório, registro definitivo, uniforme
-	—, só não é a contribuição mensal.
+	mês tem, sim, uma cobrança — registro, uniforme —, só não é a contribuição
+	mensal.
 	"""
 	ingresso = contribuinte.get("data_de_ingresso")
 	if not ingresso:
 		return {}
 
-	carencia = meses_de_carencia(contribuinte.get("tipo_registro"), parametros)
+	carencia = meses_de_carencia(parametros)
 	if carencia <= 0:
 		return {}
 
-	rotulos = (
-		MOTIVOS_CARENCIA_PROVISORIO
-		if _e_provisorio(contribuinte.get("tipo_registro"))
-		else MOTIVOS_CARENCIA_DEFINITIVO
-	)
 	ingresso_mes = primeiro_dia_do_mes(getdate(ingresso))
 
 	motivos: dict[str, str] = {}
@@ -426,7 +404,9 @@ def motivos_de_carencia(
 		# mês já cobrado não recebe rótulo de carência.
 		if inicio is not None and mes >= primeiro_dia_do_mes(inicio):
 			break
-		motivos[chave_mes(mes)] = rotulos[indice] if indice < len(rotulos) else MOTIVO_CARENCIA_GENERICO
+		motivos[chave_mes(mes)] = (
+			MOTIVOS_CARENCIA[indice] if indice < len(MOTIVOS_CARENCIA) else MOTIVO_CARENCIA_GENERICO
+		)
 	return motivos
 
 
@@ -919,9 +899,8 @@ def montar_grade(
 	   quita com o valor em dia: `esperado` é o que se cobra e `minimo` é o que
 	   fecha o mês.
 	2. **Carência de registro.** Os primeiros meses depois do ingresso não têm
-	   contribuição mensal: quem entra como provisório paga o registro provisório,
-	   depois o definitivo mais o uniforme, e só então começa a contribuir; quem
-	   entra como definitivo paga o registro e contribui a partir do mês seguinte.
+	   contribuição mensal: no mês do ingresso o associado paga o registro, no
+	   seguinte compra o uniforme e só então começa a contribuir.
 	3. **Quitação retroativa.** Pagamento de carteira retroativa (InfinitePay) em
 	   múltiplo de mensalidade quita primeiro os meses anteriores em aberto; só o
 	   que sobra depois disso fica no mês da transação e, aí sim, vira crédito para

@@ -34,7 +34,7 @@ def listar() -> list[dict]:
 		for a in frappe.get_all(
 			"Associado",
 			filters={"name": ["in", nomes]},
-			fields=["name", "nome_completo", "tipo_registro", "inicio_do_pagamento"],
+			fields=["name", "nome_completo", "inicio_do_pagamento"],
 			limit_page_length=0,
 		)
 	}

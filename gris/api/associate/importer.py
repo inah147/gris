@@ -13,19 +13,239 @@ from gris.api.users.roles import add_user_roles
 from gris.utils.documento import id_por_cpf, ids_possiveis_por_cpf, localizar_associado_por_cpf
 
 
-def _extract_text_from_pdf(pdf_path: str) -> str:
-	"""Extrai texto completo do PDF utilizando pdfplumber"""
+def _texto_das_paginas(pages) -> str:
+	"""Texto corrido de todas as páginas, na ordem do pdfplumber."""
 	text = ""
-	with pdfplumber.open(pdf_path) as pdf:
-		for page in pdf.pages:
-			page_text = page.extract_text()
-			if page_text:
-				text += page_text + "\n"
+	for page in pages:
+		page_text = page.extract_text()
+		if page_text:
+			text += page_text + "\n"
 	return text
 
 
-# Valores que o relatório usa para campo vazio.
-_VALORES_VAZIOS = {"não se aplica", "não informado", ""}
+def _ler_relatorio(pdf_path: str) -> tuple[str, list[dict]]:
+	"""Texto do PDF e os registros de associado que ele traz, no layout que vier."""
+	with pdfplumber.open(pdf_path) as pdf:
+		text = _texto_das_paginas(pdf.pages)
+		elementos = _elementos_das_paginas(pdf.pages)
+	return text, _registros_do_relatorio(text, elementos)
+
+
+def _registros_do_relatorio(text: str, elementos: list[tuple]) -> list[dict]:
+	"""Layout em tabela (2026-12) primeiro; sem registro nenhum, os layouts de `Rótulo: valor`."""
+	return _registros_do_layout_em_tabela(elementos) or _parse_scout_data(text)
+
+
+# Valores que o relatório usa para campo vazio. "/" é o "RG / órgão expedidor" sem nenhum dos dois.
+_VALORES_VAZIOS = {"não se aplica", "não informado", "", "/"}
+
+# Todos os campos de um registro, vazios. Os dois parsers devolvem este mesmo formato.
+_CAMPOS_DO_REGISTRO = (
+	"Nome",
+	"Registro",
+	"Endereco_completo",
+	"Unidade_escoteira_local",
+	"Categoria_1_Funcao",
+	"Funcao_1_Funcao",
+	"Ramo_1_Funcao",
+	"Nivel_1_Funcao",
+	"Fone_Residencial",
+	"Celular",
+	"Email",
+	"RG",
+	"CPF",
+	"Data_Nascimento",
+	"Cidade",
+	"Numero_da_UEL",
+	"Sexo",
+	"Raca_ou_Cor",
+	"Validade_Registro",
+	"Nome_responsavel",
+	"Profissao_responsavel",
+	"Escolaridade_responsavel",
+	"Telefone_Residencial_responsavel",
+	"Celular_responsavel",
+	"Email_responsavel",
+	"CPF_responsavel",
+	"id_escoteiro",
+	"Secao",
+	"Equipe",
+)
+
+
+def _registro_vazio() -> dict:
+	return dict.fromkeys(_CAMPOS_DO_REGISTRO, "")
+
+
+# ---------------------------------------------------------------------------
+# Layout em tabela (2026-12): uma caixa com o nome e "Registro: N", as faixas "Dados pessoais"
+# e "Dados responsável" e, abaixo de cada uma, uma tabela de duas colunas em que cada célula
+# traz o rótulo numa linha e o valor na de baixo. O texto corrido junta as duas colunas numa
+# linha só ("Endereço completo Unidade escoteira local"), então aqui a leitura é por célula.
+# ---------------------------------------------------------------------------
+
+# Rótulo normalizado (`_chave_do_rotulo`) → campo do registro.
+_CELULAS_PESSOAIS = {
+	"endereco completo": "Endereco_completo",
+	"unidade escoteira local": "Unidade_escoteira_local",
+	"categoria 1 funcao": "Categoria_1_Funcao",
+	"funcao 1 funcao": "Funcao_1_Funcao",
+	"ramo 1 funcao": "Ramo_1_Funcao",
+	"nivel 1 funcao": "Nivel_1_Funcao",
+	"telefone residencial": "Fone_Residencial",
+	"fone residencial": "Fone_Residencial",
+	"celular": "Celular",
+	"e mail": "Email",
+	"email": "Email",
+	"rg orgao expedidor": "RG",
+	"rg": "RG",
+	"cpf": "CPF",
+	"nascimento": "Data_Nascimento",
+	"data nascimento": "Data_Nascimento",
+	"data de nascimento": "Data_Nascimento",
+	"cidade": "Cidade",
+	"numero da uel": "Numero_da_UEL",
+	"sexo": "Sexo",
+	"raca ou cor": "Raca_ou_Cor",
+	"validade do registro": "Validade_Registro",
+	"validade registro": "Validade_Registro",
+	"secao": "Secao",
+	"equipe": "Equipe",
+	"id@escoteiro": "id_escoteiro",
+	"id@escoteiros": "id_escoteiro",
+	"id escoteiro": "id_escoteiro",
+	"id escoteiros": "id_escoteiro",
+}
+
+_CELULAS_RESPONSAVEL = {
+	"nome": "Nome_responsavel",
+	"profissao": "Profissao_responsavel",
+	"escolaridade": "Escolaridade_responsavel",
+	"telefone residencial": "Telefone_Residencial_responsavel",
+	"fone residencial": "Telefone_Residencial_responsavel",
+	"celular": "Celular_responsavel",
+	"e mail": "Email_responsavel",
+	"email": "Email_responsavel",
+	"cpf": "CPF_responsavel",
+}
+
+# "Registro: 336036" da caixa do nome. O cabeçalho ("Emitido por … · Registro 336036") não
+# tem dois-pontos e não abre registro.
+_LINHA_REGISTRO = re.compile(r"^Registro:\s*(\S.*)$", re.IGNORECASE)
+_EMAIL_ESCOTEIROS = re.compile(r"^\S+@escoteiros\.org\.br$", re.IGNORECASE)
+
+
+def _chave_do_rotulo(rotulo: str) -> str:
+	"""`Categoria · 1ª função` e `Categoria - 1º Função` viram a mesma chave: `categoria 1 funcao`."""
+	texto = unicodedata.normalize("NFKD", rotulo)
+	texto = "".join(char for char in texto if not unicodedata.combining(char)).lower()
+	texto = re.sub(r"(\d)\s*[ao]\b", r"\1", texto)  # 1ª / 1º (NFKD já trocou por a / o)
+	texto = re.sub(r"[·:/\-]", " ", texto)
+	return re.sub(r"\s+", " ", texto).strip()
+
+
+def _e_linha_de_estrutura(linha: str) -> bool:
+	return bool(
+		_LINHA_REGISTRO.match(linha) or _INICIO_REGISTRO.match(linha) or _INICIO_RESPONSAVEL.match(linha)
+	)
+
+
+def _elementos_da_celula(texto: str | None) -> list[tuple]:
+	"""Célula da tabela → `("celula", rótulo, valor)`, ou as suas linhas soltas.
+
+	A faixa de seção (e, conforme o desenho, a caixa do nome) encosta na tabela e o pdfplumber
+	a lê como uma linha a mais dela: `['Dados pessoais', None]`. Essas células voltam como
+	`("linha", …)`, igual ao texto fora da tabela.
+	"""
+	linhas = [linha.strip() for linha in (texto or "").splitlines() if linha.strip()]
+	if not linhas:
+		return []
+	if len(linhas) == 1 or any(_e_linha_de_estrutura(linha) for linha in linhas):
+		return [("linha", linha) for linha in linhas]
+	return [("celula", linhas[0], " ".join(linhas[1:]))]
+
+
+def _elementos_da_pagina(page) -> list[tuple]:
+	"""Linhas de texto e células de tabela de uma página, de cima para baixo."""
+	posicionados = []
+	fora_das_tabelas = page
+	for table in page.find_tables():
+		fora_das_tabelas = fora_das_tabelas.outside_bbox(table.bbox)
+		for row, celulas in zip(table.rows, table.extract(), strict=False):
+			# Na mesma linha da tabela, a coluna da esquerda vem antes.
+			for coluna, texto in enumerate(celulas):
+				for elemento in _elementos_da_celula(texto):
+					posicionados.append((row.bbox[1], coluna, elemento))
+
+	for linha in fora_das_tabelas.extract_text_lines():
+		texto = linha["text"].strip()
+		if texto:
+			posicionados.append((linha["top"], 0, ("linha", texto)))
+
+	# `sorted` é estável: as linhas de uma mesma célula mantêm a ordem.
+	return [elemento for _top, _coluna, elemento in sorted(posicionados, key=lambda p: (p[0], p[1]))]
+
+
+def _elementos_das_paginas(pages) -> list[tuple]:
+	elementos = []
+	for page in pages:
+		elementos.extend(_elementos_da_pagina(page))
+	return elementos
+
+
+def _valor_da_celula(valor: str) -> str:
+	valor = (valor or "").strip()
+	return "" if valor.lower() in _VALORES_VAZIOS else valor
+
+
+def _registros_do_layout_em_tabela(elementos: list[tuple]) -> list[dict]:
+	"""Monta os registros a partir das linhas e células do PDF, na ordem de leitura.
+
+	`Registro: N` abre um registro novo, e o nome é a linha logo antes dele (a caixa do nome).
+	Cada célula vai para o bloco em que está — pessoal ou do responsável —, porque os dois têm
+	`CPF`, `Celular` e `E-mail`. A tabela que atravessa a quebra de página continua no mesmo bloco.
+
+	Sem nenhuma célula o PDF não é deste layout: os anteriores também têm linhas `Registro: N`,
+	e abrir registros por elas deixaria o parser de texto sem a vez.
+	"""
+	if not any(elemento[0] == "celula" for elemento in elementos):
+		return []
+
+	registros = []
+	atual = None
+	mapa = _CELULAS_PESSOAIS
+	linha_anterior = ""
+
+	for elemento in elementos:
+		if elemento[0] == "linha":
+			texto = elemento[1]
+			registro = _LINHA_REGISTRO.match(texto)
+			if registro:
+				atual = _registro_vazio()
+				atual["Nome"] = "" if _e_linha_de_estrutura(linha_anterior) else linha_anterior
+				atual["Registro"] = registro.group(1).strip()
+				registros.append(atual)
+				mapa = _CELULAS_PESSOAIS
+			elif _INICIO_REGISTRO.match(texto):
+				mapa = _CELULAS_PESSOAIS
+			elif _INICIO_RESPONSAVEL.match(texto):
+				mapa = _CELULAS_RESPONSAVEL
+			linha_anterior = texto
+			continue
+
+		linha_anterior = ""
+		if atual is None:
+			continue
+		campo = mapa.get(_chave_do_rotulo(elemento[1]))
+		valor = _valor_da_celula(elemento[2])
+		if not campo or not valor or atual[campo]:
+			continue
+		if campo == "id_escoteiro" and not _EMAIL_ESCOTEIROS.match(valor):
+			continue
+		atual[campo] = valor
+
+	return registros
+
 
 # Rótulos dos dados pessoais. Cada um casa só no início da linha: o valor de um campo nunca
 # vira rótulo de outro. Onde o SIGUE já alternou entre a grafia com e sem acento, o padrão
@@ -102,37 +322,7 @@ def _extract_scout_info(record: str) -> dict | None:
 	do responsável.
 	"""
 	try:
-		data = {
-			"Nome": "",
-			"Registro": "",
-			"Endereco_completo": "",
-			"Unidade_escoteira_local": "",
-			"Categoria_1_Funcao": "",
-			"Funcao_1_Funcao": "",
-			"Ramo_1_Funcao": "",
-			"Nivel_1_Funcao": "",
-			"Fone_Residencial": "",
-			"Celular": "",
-			"Email": "",
-			"RG": "",
-			"CPF": "",
-			"Data_Nascimento": "",
-			"Cidade": "",
-			"Numero_da_UEL": "",
-			"Sexo": "",
-			"Raca_ou_Cor": "",
-			"Validade_Registro": "",
-			"Nome_responsavel": "",
-			"Profissao_responsavel": "",
-			"Escolaridade_responsavel": "",
-			"Telefone_Residencial_responsavel": "",
-			"Celular_responsavel": "",
-			"Email_responsavel": "",
-			"CPF_responsavel": "",
-			"id_escoteiro": "",
-			"Secao": "",
-			"Equipe": "",
-		}
+		data = _registro_vazio()
 
 		divisao = _INICIO_RESPONSAVEL.search(record)
 		bloco_pessoal = record[: divisao.start()] if divisao else record
@@ -570,8 +760,7 @@ def parse_associates_report(path_pdf: str) -> dict:
 	if not os.path.exists(file_path):
 		frappe.throw(f"Arquivo não encontrado: {path_pdf}")
 
-	text = _extract_text_from_pdf(file_path)
-	scouts = _parse_scout_data(text)
+	text, scouts = _ler_relatorio(file_path)
 
 	# Arquivo ilegível ou sem nenhum registro aproveitável: nada é gravado — nem o Log, que
 	# marca a data da última atualização (carimbo da lista e lembrete de WhatsApp).

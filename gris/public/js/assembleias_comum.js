@@ -119,6 +119,68 @@
 		setTimeout(() => URL.revokeObjectURL(url), 10000);
 	}
 
+	/**
+	 * Diálogo com barra de progresso enquanto `acao()` roda (geração no Google Docs e PDF).
+	 *
+	 * O Drive não informa o andamento: a barra avança por estimativa, em etapas, sem passar
+	 * de 92% até a resposta chegar, e completa quando ela chega. Devolve o que `acao` devolver.
+	 */
+	const ETAPAS_DO_DOCUMENTO = [
+		[0, "Copiando o papel timbrado para a pasta da assembleia…"],
+		[30, "Escrevendo o documento no Google Docs…"],
+		[62, "Exportando o PDF…"],
+		[85, "Quase pronto…"],
+	];
+
+	async function comProgresso(titulo, acao) {
+		let dialog = document.getElementById("asm-progresso");
+		if (!dialog) {
+			document.body.insertAdjacentHTML(
+				"beforeend",
+				`<dialog id="asm-progresso" class="dialog asm-progresso" aria-labelledby="asm-progresso-titulo" aria-describedby="asm-progresso-etapa">
+					<div>
+						<header><h2 id="asm-progresso-titulo"></h2><p id="asm-progresso-etapa"></p></header>
+						<section>
+							<div class="asm-progresso__barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="asm-progresso-titulo"><span></span></div>
+							<p class="asm-progresso__nota">O documento editável fica na pasta da assembleia no Drive.</p>
+						</section>
+					</div>
+				</dialog>`
+			);
+			dialog = document.getElementById("asm-progresso");
+			// Não fecha com Esc no meio da geração.
+			dialog.addEventListener("cancel", (evento) => evento.preventDefault());
+		}
+		const barra = dialog.querySelector(".asm-progresso__barra");
+		const preenchido = barra.querySelector("span");
+		const etapa = dialog.querySelector("#asm-progresso-etapa");
+		let progresso = 0;
+		const mostrar = () => {
+			const valor = Math.round(progresso);
+			preenchido.style.width = `${valor}%`;
+			barra.setAttribute("aria-valuenow", String(valor));
+			etapa.textContent = ETAPAS_DO_DOCUMENTO.filter(([limite]) => valor >= limite).pop()[1];
+		};
+		dialog.querySelector("#asm-progresso-titulo").textContent = titulo;
+		mostrar();
+		dialog.showModal();
+		const timer = setInterval(() => {
+			progresso += (92 - progresso) * 0.05;
+			mostrar();
+		}, 250);
+		try {
+			const resultado = await acao();
+			progresso = 100;
+			mostrar();
+			etapa.textContent = "Pronto.";
+			await new Promise((pronto) => setTimeout(pronto, 400));
+			return resultado;
+		} finally {
+			clearInterval(timer);
+			dialog.close();
+		}
+	}
+
 	function lerJson(texto, padrao) {
 		try {
 			return JSON.parse(texto || "");
@@ -809,6 +871,7 @@
 		toast,
 		chamar,
 		baixarPdf,
+		comProgresso,
 		lerJson,
 		dataBR,
 		diaDaSemana,

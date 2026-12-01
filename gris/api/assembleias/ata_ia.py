@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import cint, get_datetime
 
 from gris.api.assembleias import constantes as c
-from gris.api.assembleias.ata import contar_marcadores, dados_da_ata
+from gris.api.assembleias.ata import contar_marcadores, dados_da_ata, texto_corrido
 from gris.api.assembleias.padroes import configuracoes, data_por_extenso, hora, valores_da_assembleia
 from gris.api.assembleias.pagina import _assembleia
 from gris.api.assembleias.pessoas import nome_da_pessoa, ocupante_atual
@@ -35,10 +35,10 @@ PROMPT_DE_SISTEMA = """Você é o(a) secretário(a) de uma Assembleia de Grupo d
 Regras:
 1. Siga o MODELO DE ATA fornecido: mesma estrutura, mesmo tom formal e mesma redação dos trechos fixos.
 2. Substitua cada marcador [ENTRE COLCHETES] pelos DADOS DA ASSEMBLEIA e pelas ANOTAÇÕES DO SECRETÁRIO.
-3. Para cada item da pauta escreva um parágrafo que começa com "**Em atendimento ao item N do edital de convocação (TÍTULO DO ITEM)**", na ordem da pauta.
+3. A ata é um TEXTO CORRIDO, num único parágrafo: sem quebras de linha, sem parágrafos separados e sem listas. Cada item da pauta, na ordem, começa com "**Em atendimento ao item N do edital de convocação (TÍTULO DO ITEM)**" e continua na mesma linha do anterior.
 4. NUNCA invente votos, nomes, números, decisões ou horários. Se a informação não estiver nos dados nem nas anotações, escreva [A CONFIRMAR: o que falta].
 5. Escreva horários e datas por extenso quando o modelo pedir.
-6. Responda apenas com o texto da ata, em português, em markdown simples: parágrafos e **negrito**. Sem títulos, sem comentários, sem explicações antes ou depois.
+6. Responda apenas com o texto da ata, em português, com **negrito** onde o modelo pede. Sem títulos, sem comentários, sem explicações antes ou depois.
 7. O REGISTRO DA SESSÃO de cada item (resultado, votos, eleitos, horários e anotações do item) é a fonte principal do parágrafo daquele item. Use os números de votos exatamente como registrados.
 8. As ANOTAÇÕES GERAIS trazem fatos fora da pauta, com o horário: inclua cada um no ponto da ata em que aconteceu."""
 
@@ -224,7 +224,7 @@ def gerar_ata(assembleia: str) -> None:
 	frappe.db.set_value(
 		c.DOCTYPE_ASSEMBLEIA,
 		assembleia,
-		{"ata_texto": texto.strip(), "ata_status_geracao": STATUS_CONCLUIDA, "ata_erro_geracao": ""},
+		{"ata_texto": texto_corrido(texto), "ata_status_geracao": STATUS_CONCLUIDA, "ata_erro_geracao": ""},
 		# Sem mexer no `modified`: a tela aberta continua gravando sem acusar conflito.
 		update_modified=False,
 	)

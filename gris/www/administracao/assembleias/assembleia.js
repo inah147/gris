@@ -442,10 +442,16 @@
 		try {
 			// Grava o que estiver na tela antes de travar.
 			await salvamento.gravarAgora();
-			const resposta = await A.chamar("pagina.marcar_edital_publicado", {
-				name: dados.name,
-				fora_do_prazo: foraDoPrazo ? 1 : 0,
-			});
+			const publicar = () =>
+				A.chamar("pagina.marcar_edital_publicado", {
+					name: dados.name,
+					fora_do_prazo: foraDoPrazo ? 1 : 0,
+				});
+			// Com o prazo vencido, a primeira resposta só pede a confirmação: sem barra.
+			const vaiGerar = !dados.prazo_vencido || foraDoPrazo;
+			const resposta = vaiGerar
+				? await A.comProgresso("Publicando o edital e gerando o PDF final", publicar)
+				: await publicar();
 			if (resposta.precisa_confirmar) {
 				foraDoPrazo = true;
 				const aviso = document.getElementById("publicar-aviso-prazo");
@@ -1376,24 +1382,28 @@
 
 	const NOMES_DE_ARQUIVO = { edital: "edital", lista: "lista-de-presenca", ata: "ata" };
 
+	const TITULO_DO_PDF = {
+		edital: "Gerando o edital no papel timbrado",
+		lista: "Gerando a lista de presença no papel timbrado",
+		ata: "Gerando a ata no papel timbrado",
+	};
+
 	async function baixar(tipo, botao) {
-		const rotulo = botao.querySelector("span");
-		const original = rotulo.textContent;
 		botao.disabled = true;
-		rotulo.textContent = "Gerando no Drive…";
 		try {
 			await salvamento.gravarAgora();
-			await A.baixarPdf(
-				"documentos.baixar_pdf",
-				{ name: dados.name, tipo },
-				`${NOMES_DE_ARQUIVO[tipo]}-${dados.name}.pdf`
+			await A.comProgresso(TITULO_DO_PDF[tipo], () =>
+				A.baixarPdf(
+					"documentos.baixar_pdf",
+					{ name: dados.name, tipo },
+					`${NOMES_DE_ARQUIVO[tipo]}-${dados.name}.pdf`
+				)
 			);
 			A.toast("success", "PDF gerado. O documento editável ficou na pasta da assembleia.");
 		} catch (erro) {
 			A.toast("error", erro.message);
 		} finally {
 			botao.disabled = false;
-			rotulo.textContent = original;
 		}
 	}
 

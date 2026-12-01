@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import cint
 
 from gris.api.assembleias import constantes as c
+from gris.api.assembleias.ata import texto_corrido
 from gris.api.assembleias.formularios import LINK_NO_EDITAL, formularios_da_assembleia
 from gris.api.assembleias.padroes import configuracoes, valores_da_assembleia
 from gris.api.assembleias.textos import substituir
@@ -107,7 +108,8 @@ def conteudo_da_ata(doc, config=None) -> str:
 	return "\n\n".join(
 		[
 			f"# ATA DA REUNIÃO {valores['tipo']} DA ASSEMBLEIA DE GRUPO",
-			(doc.ata_texto or "").strip(),
+			# A ata é texto corrido, mesmo que alguém tenha quebrado linha ao editar.
+			texto_corrido(doc.ata_texto),
 		]
 	)
 

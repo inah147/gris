@@ -336,11 +336,14 @@
 		<section>
 			<div class="asm-bloco__topo">
 				<h2 class="asm-bloco__titulo">Texto da ata</h2>
-				<button type="button" class="btn-outline" id="at-gerar-ia">{{ lucide_icon("sparkles", size="sm") }}<span>Gerar ata com IA</span></button>
+				<div class="asm-acoes">
+					<button type="button" class="btn-outline" id="at-gerar-ia">{{ lucide_icon("sparkles", size="sm") }}<span>Gerar ata com IA</span></button>
+					<button type="button" class="btn-primary" data-baixar-pdf="ata">{{ lucide_icon("file-down", size="sm") }}<span>Gerar PDF no timbrado</span></button>
+				</div>
 			</div>
 			<p class="asm-bloco__descricao">
 				A IA preenche o modelo de ata com o registro da sessão: resultado, votos, eleitos e anotações de
-				cada item. O que faltar fica como <code>[A CONFIRMAR: …]</code>, listado ao lado.
+				cada item, em texto corrido, como pede a ata. O que faltar fica como <code>[A CONFIRMAR: …]</code>, listado ao lado.
 			</p>
 			<div id="at-status" aria-live="polite"></div>
 			<div id="at-editor" class="asm-editor"></div>
@@ -361,7 +364,6 @@
 				</div>
 				<ul class="asm-fontes" id="at-fontes"></ul>
 			</section>
-			<button type="button" class="btn-primary asm-ata__pdf" data-baixar-pdf="ata">{{ lucide_icon("file-down", size="sm") }}<span>Gerar PDF da versão final</span></button>
 			{{ tarefas("Depois da assembleia", ["finalizar_ata", "assinar_ata", "registrar_cartorio", "alterar_banco", "alterar_receita"], id="at-tarefas") }}
 		</aside>
 	</div>

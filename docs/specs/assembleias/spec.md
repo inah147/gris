@@ -392,6 +392,12 @@ Cada critério de aceite (CA) tem um teste correspondente na
   são precisos. Escolher um bloco mostra os inscritos dele, o prazo e o link do formulário. As vagas
   de delegado se editam no bloco de delegados. "Copiar convite com os links" copia uma mensagem
   com data, local, os formulários e a página pública.
+- **CA-09.0a** Quem gerencia (na etapa Inscrições) e o secretário da mesa (no modo sessão, nos itens de
+  eleição) incluem candidaturas à mão, e quem gerencia inclui chapas, uma pessoa por função eleita.
+  Valem as regras de elegibilidade e duplicidade dos formulários, não o prazo: o estatuto aceita
+  inscrição até a eleição quando faltam candidatos. Fica o registro da inclusão manual: origem
+  "Manual", quem incluiu, quando, a observação e um comentário na linha do tempo do documento. As
+  listas de gestão e o modo sessão mostram que a inscrição foi incluída à mão.
 - **CA-09.1** A etapa lista as candidaturas ativas de cada cargo (presidente da mesa, secretário da
   mesa, delegado, comissão fiscal), com nome, registro escoteiro, motivação e biografia.
   Candidatos sem registro ativo aparecem com o aviso "registro a regularizar até a posse".

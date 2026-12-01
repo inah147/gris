@@ -284,6 +284,10 @@
 										cand.registro_ativo
 											? ""
 											: ' <small class="text-muted-foreground">registro a regularizar</small>'
+									}${
+										cand.origem === "Manual"
+											? ' <small class="text-muted-foreground">incluído manualmente</small>'
+											: ""
 									}</span>
 							${
 								registra
@@ -371,6 +375,10 @@
 			partes.push(
 				`<div class="asm-palco__campo"><span>Resultado da eleição</span>${eleicao}</div>`
 			);
+			// Inscrição na hora (estatuto: aceita até a eleição quando faltam candidatos).
+			if (registra && CARGOS_DA_ELEICAO[item.finalidade]) {
+				partes.push("<div data-lugar-incluir></div>");
+			}
 		} else if (item.tem_votacao) {
 			if (registra) {
 				partes.push(
@@ -472,7 +480,77 @@
 			}`;
 	}
 
+	// ─── Inclusão de candidato na hora ───
+
+	const formIncluir = document.getElementById("se-incluir");
+	const guardaIncluir = document.getElementById("se-incluir-guarda");
+	let cargoIncluir = null;
+
+	/** Põe o formulário no item de eleição aberto, com os cargos daquele item. */
+	function posicionarInclusao(item) {
+		if (!formIncluir) return;
+		const lugar = document.querySelector("#se-palco [data-lugar-incluir]");
+		if (!lugar || !item) return;
+		const cargos = CARGOS_DA_ELEICAO[item.finalidade] || [];
+		if (!cargos.includes(cargoIncluir)) cargoIncluir = cargos[0];
+		const seletor = document.getElementById("se-incluir-cargos");
+		seletor.hidden = cargos.length < 2;
+		seletor.innerHTML = cargos
+			.map(
+				(cargo) =>
+					`<button type="button" data-cargo-incluir="${e(cargo)}" aria-pressed="${
+						cargo === cargoIncluir
+					}">${e(cargo)}</button>`
+			)
+			.join("");
+		lugar.appendChild(formIncluir);
+	}
+
+	formIncluir?.addEventListener("click", (evento) => {
+		const botao = evento.target.closest("[data-cargo-incluir]");
+		if (!botao) return;
+		cargoIncluir = botao.dataset.cargoIncluir;
+		formIncluir.querySelectorAll("[data-cargo-incluir]").forEach((b) => {
+			b.setAttribute("aria-pressed", String(b === botao));
+		});
+	});
+
+	formIncluir?.addEventListener("submit", async (evento) => {
+		evento.preventDefault();
+		const pessoa = A.valorDoSelect("se-incluir-pessoa");
+		if (!pessoa) {
+			A.toast("error", "Escolha a pessoa.");
+			return;
+		}
+		const botao = document.getElementById("se-incluir-enviar");
+		botao.disabled = true;
+		try {
+			const resposta = await A.chamar("formularios.adicionar_inscricao", {
+				assembleia: sessao.name,
+				cargo: cargoIncluir,
+				pessoa,
+				observacao: document.getElementById("se-incluir-observacao").value.trim(),
+			});
+			// A lista de candidatos vem do servidor; o resto do que se digitou aqui fica.
+			const novo = await A.chamar("sessao.ler_sessao", { name: sessao.name });
+			const inscricoes = novo.inscricoes;
+			mesclarDoServidor(novo);
+			sessao.inscricoes = inscricoes;
+			A.definirComponente("se-incluir-pessoa", "");
+			desenharPauta();
+			desenharPalco();
+			A.toast("success", "Candidato incluído. Fica registrado que a inclusão foi manual.");
+			if (resposta.aviso) A.toast("warning", resposta.aviso);
+		} catch (erro) {
+			A.toast("error", erro.message);
+		} finally {
+			botao.disabled = false;
+		}
+	});
+
 	function desenharPalco() {
+		// O formulário de inclusão sai do palco antes de ele ser redesenhado.
+		if (formIncluir && guardaIncluir) guardaIncluir.appendChild(formIncluir);
 		if (mostrandoGerais) {
 			desenharGerais();
 			return;
@@ -513,6 +591,7 @@
 				</section>
 			</div>
 			<div class="asm-palco__rodape">${rodapeHtml(item)}</div>`;
+		posicionarInclusao(item);
 	}
 
 	function desenharTudo() {

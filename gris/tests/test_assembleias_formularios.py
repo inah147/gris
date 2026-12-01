@@ -310,3 +310,106 @@ class TestInscricoesEPublica(_Base):
 			return get_response(rota.lstrip("/")).get_data(as_text=True)
 		finally:
 			frappe.local.request = anterior
+
+
+class TestInclusaoManual(_Base):
+	"""Candidatura incluída à mão, fora do prazo, com o registro de quem incluiu."""
+
+	def _fechar_prazos(self):
+		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "data", _dia_livre(2, 7))
+		config = frappe.get_single(c.DOCTYPE_CONFIGURACOES)
+		config.manter_aberto_sem_candidatos = 0
+		config.save()
+
+	def test_gestor_inclui_fora_do_prazo_e_fica_o_log(self):
+		self._fechar_prazos()
+		pessoa = _associado("MAN")
+		resposta = f.adicionar_inscricao(
+			self.name, c.CARGO_COMISSAO_FISCAL, f"Associado::{pessoa}", observacao="Inscrição feita na sessão"
+		)
+		cand = frappe.get_all(
+			c.DOCTYPE_CANDIDATURA,
+			filters={"assembleia": self.name, "candidato": pessoa},
+			fields=["name", "origem", "incluida_por", "incluida_em", "observacao_inclusao"],
+		)[0]
+		self.assertEqual((cand.origem, cand.incluida_por), ("Manual", "Administrator"))
+		self.assertTrue(cand.incluida_em)
+		self.assertEqual(cand.observacao_inclusao, "Inscrição feita na sessão")
+		comentario = frappe.get_all(
+			"Comment",
+			filters={"reference_doctype": c.DOCTYPE_CANDIDATURA, "reference_name": cand.name},
+			pluck="content",
+		)
+		self.assertTrue(any("adicionada manualmente" in texto for texto in comentario))
+		listada = next(g for g in resposta["cargos"] if g["cargo"] == c.CARGO_COMISSAO_FISCAL)[
+			"candidaturas"
+		][0]
+		self.assertEqual(listada["origem"], "Manual")
+		self.assertTrue(listada["incluida_por_nome"])
+
+	def test_formulario_marca_a_origem(self):
+		_associado("FO", usuario="zz-asm-fo@example.com")
+		self._como("zz-asm-fo@example.com")
+		f.enviar_candidatura(self.name, c.CARGO_PRESIDENTE_MESA, 1)
+		frappe.set_user("Administrator")
+		origem = frappe.db.get_value(c.DOCTYPE_CANDIDATURA, {"assembleia": self.name}, "origem")
+		self.assertEqual(origem, "Formulário")
+
+	def test_inclusao_manual_respeita_elegibilidade_e_duplicidade(self):
+		vencido = _associado("VEN", status="Vencido")
+		with self.assertRaisesRegex(frappe.ValidationError, "registro ativo"):
+			f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{vencido}")
+		pessoa = _associado("DUP")
+		f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{pessoa}")
+		with self.assertRaisesRegex(frappe.ValidationError, "já é candidato"):
+			f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{pessoa}")
+
+	def test_cargo_fora_da_pauta_e_recusado(self):
+		frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, self.name, "edital_publicado", 0)
+		doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, self.name)
+		doc.set("pauta", [i for i in doc.pauta if i.finalidade != c.FINALIDADE_DELEGADOS])
+		doc.save()
+		with self.assertRaisesRegex(frappe.ValidationError, "não tem eleição"):
+			f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{_associado('FP2')}")
+
+	def test_quem_nao_gerencia_nem_secretaria_nao_inclui(self):
+		alvo = _associado("ALV")
+		_associado("NAO", usuario="zz-asm-nao@example.com")
+		self._como("zz-asm-nao@example.com")
+		with self.assertRaises(frappe.PermissionError):
+			f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{alvo}")
+
+	def test_secretario_da_mesa_inclui(self):
+		secretario = _associado("SEC", usuario="zz-asm-sec2@example.com")
+		frappe.db.set_value(
+			c.DOCTYPE_ASSEMBLEIA, self.name, {"secretario_tipo": "Associado", "secretario": secretario}
+		)
+		alvo = _associado("NAHORA")
+		self._como("zz-asm-sec2@example.com")
+		f.adicionar_inscricao(self.name, c.CARGO_DELEGADO, f"Associado::{alvo}", observacao="Na hora")
+		frappe.set_user("Administrator")
+		incluida_por = frappe.db.get_value(c.DOCTYPE_CANDIDATURA, {"candidato": alvo}, "incluida_por")
+		self.assertEqual(incluida_por, "zz-asm-sec2@example.com")
+
+	def test_chapa_manual(self):
+		funcoes = f.funcoes_eleitas()
+		if len(funcoes) < 2:
+			self.skipTest("o site precisa de ao menos duas funções eleitas")
+		pessoas = [_associado(f"CM{i}") for i in range(len(funcoes))]
+		membros = json.dumps(
+			[
+				{"funcao": funcao, "pessoa": f"Associado::{p}"}
+				for funcao, p in zip(funcoes, pessoas, strict=False)
+			]
+		)
+		f.adicionar_inscricao(
+			self.name, c.FORMULARIO_DIRETORIA, membros=membros, observacao="Chapa na sessão"
+		)
+		chapa = frappe.get_all(
+			c.DOCTYPE_CHAPA,
+			filters={"assembleia": self.name},
+			fields=["name", "origem", "responsavel_pessoa", "observacao_inclusao"],
+		)[0]
+		self.assertEqual(chapa.origem, "Manual")
+		self.assertFalse(chapa.responsavel_pessoa)
+		self.assertEqual(chapa.observacao_inclusao, "Chapa na sessão")

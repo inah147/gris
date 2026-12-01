@@ -35,7 +35,8 @@ def get_context(context):
 		return context
 	context.sessao = estado_da_sessao(doc, context.papel)
 	context.e_gestor = context.papel == PAPEL_GESTOR
-	context.pessoas_16 = opcoes_de_pessoas(16, doc.data) if context.e_gestor else []
+	# Mesa (só quem gerencia troca) e inclusão de candidato na hora (quem registra).
+	context.pessoas_16 = opcoes_de_pessoas(16, doc.data) if context.sessao["pode_registrar"] else []
 	if context.e_gestor:
 		context.active_link = "/administracao/assembleias"
 	return context

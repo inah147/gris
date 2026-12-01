@@ -146,6 +146,15 @@ class TestAtaIA(_Base):
 		).insert(ignore_permissions=True)
 		self.assertIn("Fulana de Tal (eleito(a))", ata_ia.montar_prompt(self._doc()))
 
+	def test_ata_e_texto_corrido(self):
+		from gris.api.assembleias.ata import texto_corrido
+
+		texto = "No dia 5,\n\n**Em atendimento ao item 1**, a mesa foi eleita.\n- Item solto\n2. Outro"
+		self.assertEqual(
+			texto_corrido(texto),
+			"No dia 5, **Em atendimento ao item 1**, a mesa foi eleita. Item solto Outro",
+		)
+
 	def test_marcador_na_forma_curta_tambem_conta(self):
 		from gris.api.assembleias.ata import contar_marcadores
 

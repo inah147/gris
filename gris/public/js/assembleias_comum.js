@@ -727,6 +727,255 @@
 		};
 	}
 
+	// ───────────────────────── Texto com variáveis ─────────────────────────
+
+	/**
+	 * Troca um <textarea> por um editor em que as variáveis `{nome}` aparecem como badges.
+	 *
+	 * O textarea continua sendo o dono do valor: o editor escreve nele, com as chaves, a cada
+	 * mudança e dispara `input`, então salvamento e prévia não mudam. Variáveis entram
+	 * arrastadas da paleta (`.asm-var--paleta[data-var]`), clicadas nela (no cursor) ou
+	 * digitadas entre chaves. Só nomes conhecidos viram badge; o resto fica como texto e o
+	 * servidor recusa ao salvar, dizendo qual variável não existe.
+	 *
+	 * `opcoes.variaveis`: [{nome, rotulo, valor}]. `opcoes.somenteLeitura`: sem edição.
+	 */
+	function criarEditorDeVariaveis(textarea, opcoes) {
+		const config = opcoes || {};
+		const porNome = Object.fromEntries((config.variaveis || []).map((v) => [v.nome, v]));
+		const padrao = /\{(\w+)\}/g;
+
+		const editor = document.createElement("div");
+		editor.className = "asm-texto-variaveis";
+		editor.contentEditable = config.somenteLeitura ? "false" : "true";
+		editor.setAttribute("role", "textbox");
+		editor.setAttribute("aria-multiline", "true");
+		const rotulo = textarea.closest(".field, [data-field]")?.querySelector("label");
+		editor.setAttribute("aria-label", rotulo ? rotulo.textContent.trim() : "Texto");
+		if (config.somenteLeitura) editor.setAttribute("aria-readonly", "true");
+		textarea.hidden = true;
+		textarea.insertAdjacentElement("afterend", editor);
+
+		function badge(nome) {
+			const v = porNome[nome];
+			const el = document.createElement("span");
+			el.className = "asm-var";
+			el.contentEditable = "false";
+			el.dataset.var = nome;
+			el.draggable = !config.somenteLeitura;
+			el.textContent = v.rotulo;
+			el.title = `{${nome}}: ${v.valor || "sem valor nesta assembleia"}`;
+			return el;
+		}
+
+		function desenhar(texto) {
+			editor.textContent = "";
+			String(texto || "")
+				.split("\n")
+				.forEach((linha, i) => {
+					if (i) editor.appendChild(document.createElement("br"));
+					let ultimo = 0;
+					for (const achado of linha.matchAll(padrao)) {
+						if (!porNome[achado[1]]) continue;
+						if (achado.index > ultimo) {
+							editor.appendChild(
+								document.createTextNode(linha.slice(ultimo, achado.index))
+							);
+						}
+						editor.appendChild(badge(achado[1]));
+						ultimo = achado.index + achado[0].length;
+					}
+					if (ultimo < linha.length)
+						editor.appendChild(document.createTextNode(linha.slice(ultimo)));
+				});
+			// Uma quebra no fim só aparece com um <br> sobrando depois dela.
+			if (String(texto || "").endsWith("\n"))
+				editor.appendChild(document.createElement("br"));
+		}
+
+		function serializar(no) {
+			let texto = "";
+			no.childNodes.forEach((filho, i) => {
+				if (filho.nodeType === Node.TEXT_NODE) {
+					texto += filho.textContent;
+				} else if (filho.nodeName === "BR") {
+					texto += "\n";
+				} else if (filho.dataset && filho.dataset.var) {
+					texto += `{${filho.dataset.var}}`;
+				} else {
+					// <div>/<p> que o navegador cria ao colar ou quebrar linha.
+					if (i > 0 && /^(DIV|P)$/.test(filho.nodeName)) texto += "\n";
+					texto += serializar(filho);
+				}
+			});
+			return texto.replace(/\u00a0/g, " ");
+		}
+
+		function sincronizar() {
+			const valor = serializar(editor).replace(/\n$/, "");
+			if (valor === textarea.value) return;
+			textarea.value = valor;
+			textarea.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+
+		/** `{nome}` digitado vira badge no lugar, com o cursor logo depois dele. */
+		function converterDigitadas() {
+			const selecao = window.getSelection();
+			const caminho = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+			const nos = [];
+			while (caminho.nextNode()) nos.push(caminho.currentNode);
+			nos.forEach((no) => {
+				let atual = no;
+				let achado;
+				padrao.lastIndex = 0;
+				while ((achado = padrao.exec(atual.textContent))) {
+					if (!porNome[achado[1]]) continue;
+					const cursorAqui = selecao.anchorNode === atual ? selecao.anchorOffset : -1;
+					const meio = atual.splitText(achado.index);
+					const depois = meio.splitText(achado[0].length);
+					const novo = badge(achado[1]);
+					meio.replaceWith(novo);
+					if (cursorAqui >= achado.index + achado[0].length) {
+						const intervalo = document.createRange();
+						intervalo.setStart(depois, cursorAqui - achado.index - achado[0].length);
+						intervalo.collapse(true);
+						selecao.removeAllRanges();
+						selecao.addRange(intervalo);
+					}
+					atual = depois;
+					padrao.lastIndex = 0;
+				}
+			});
+		}
+
+		// Onde inserir pelo clique na paleta: o último cursor dentro do editor.
+		let ultimoCursor = null;
+		document.addEventListener("selectionchange", () => {
+			const selecao = window.getSelection();
+			if (selecao.rangeCount && editor.contains(selecao.anchorNode)) {
+				ultimoCursor = selecao.getRangeAt(0).cloneRange();
+			}
+		});
+
+		function inserirNo(intervalo, nome) {
+			const novo = badge(nome);
+			intervalo.deleteContents();
+			intervalo.insertNode(novo);
+			// Um espaço depois, se não houver, para o cursor ter onde ficar.
+			const proximo = novo.nextSibling;
+			if (
+				!proximo ||
+				(proximo.nodeType === Node.TEXT_NODE && !/^\s/.test(proximo.textContent))
+			) {
+				novo.after(document.createTextNode(" "));
+			}
+			const depois = document.createRange();
+			depois.setStart(novo.nextSibling, Math.min(1, novo.nextSibling.textContent.length));
+			depois.collapse(true);
+			const selecao = window.getSelection();
+			selecao.removeAllRanges();
+			selecao.addRange(depois);
+			ultimoCursor = depois.cloneRange();
+			sincronizar();
+		}
+
+		function inserir(nome) {
+			if (config.somenteLeitura || !porNome[nome]) return;
+			editor.focus();
+			let intervalo = ultimoCursor;
+			if (!intervalo || !editor.contains(intervalo.startContainer)) {
+				intervalo = document.createRange();
+				intervalo.selectNodeContents(editor);
+				intervalo.collapse(false);
+			}
+			inserirNo(intervalo, nome);
+		}
+
+		function intervaloNoPonto(x, y) {
+			if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+			const posicao =
+				document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+			if (!posicao) return null;
+			const intervalo = document.createRange();
+			intervalo.setStart(posicao.offsetNode, posicao.offset);
+			intervalo.collapse(true);
+			return intervalo;
+		}
+
+		desenhar(textarea.value);
+		if (config.somenteLeitura) return { inserir() {}, editor };
+
+		editor.addEventListener("input", () => {
+			converterDigitadas();
+			sincronizar();
+		});
+		editor.addEventListener("keydown", (evento) => {
+			if (evento.key === "Enter") {
+				evento.preventDefault();
+				document.execCommand("insertLineBreak");
+			}
+		});
+		editor.addEventListener("paste", (evento) => {
+			evento.preventDefault();
+			const texto = (evento.clipboardData || window.clipboardData).getData("text/plain");
+			document.execCommand("insertText", false, texto);
+		});
+
+		// Arrastar: da paleta (copia) ou de dentro do próprio texto (move).
+		let arrastado = null;
+		editor.addEventListener("dragstart", (evento) => {
+			const el = evento.target.closest && evento.target.closest(".asm-var");
+			if (!el) return;
+			arrastado = el;
+			evento.dataTransfer.setData("application/x-gris-variavel", el.dataset.var);
+			evento.dataTransfer.setData("text/plain", `{${el.dataset.var}}`);
+			evento.dataTransfer.effectAllowed = "move";
+		});
+		editor.addEventListener("dragend", () => {
+			arrastado = null;
+		});
+		editor.addEventListener("dragover", (evento) => {
+			if (evento.dataTransfer.types.includes("application/x-gris-variavel")) {
+				evento.preventDefault();
+				evento.dataTransfer.dropEffect = arrastado ? "move" : "copy";
+			}
+		});
+		editor.addEventListener("drop", (evento) => {
+			const nome = evento.dataTransfer.getData("application/x-gris-variavel");
+			if (!nome) return;
+			evento.preventDefault();
+			const intervalo = intervaloNoPonto(evento.clientX, evento.clientY);
+			if (!intervalo || !editor.contains(intervalo.startContainer)) return;
+			if (arrastado) arrastado.remove();
+			arrastado = null;
+			editor.focus();
+			inserirNo(intervalo, nome);
+		});
+
+		return { inserir, editor };
+	}
+
+	/** Liga a paleta (`.asm-var--paleta`) aos editores: arrastar e clicar para inserir. */
+	function ligarPaletaDeVariaveis(paleta, editores) {
+		let ultimoEditor = editores[0];
+		editores.forEach((ed) =>
+			ed.editor.addEventListener("focus", () => {
+				ultimoEditor = ed;
+			})
+		);
+		paleta.addEventListener("dragstart", (evento) => {
+			const el = evento.target.closest("[data-var]");
+			if (!el) return;
+			evento.dataTransfer.setData("application/x-gris-variavel", el.dataset.var);
+			evento.dataTransfer.setData("text/plain", `{${el.dataset.var}}`);
+			evento.dataTransfer.effectAllowed = "copy";
+		});
+		paleta.addEventListener("click", (evento) => {
+			const el = evento.target.closest("[data-var]");
+			if (el && ultimoEditor) ultimoEditor.inserir(el.dataset.var);
+		});
+	}
+
 	// ───────────────────────── Salvamento automático ─────────────────────────
 
 	function mesclar(destino, origem) {
@@ -884,6 +1133,8 @@
 		switchHtml,
 		criarEditorDePauta,
 		criarPautaCompacta,
+		criarEditorDeVariaveis,
+		ligarPaletaDeVariaveis,
 		criarSalvamentoAutomatico,
 	};
 })();

@@ -57,6 +57,15 @@ def get_context(context):
 		"titulares_cf": config.vagas_comissao_fiscal or 0,
 		"suplentes_cf": config.suplentes_comissao_fiscal or 0,
 	}
+	# Paleta de variáveis do edital, com o valor que cada uma tem nesta assembleia.
+	from gris.api.assembleias.padroes import valores_da_assembleia
+	from gris.api.assembleias.textos import ROTULO_DA_VARIAVEL
+
+	valores = valores_da_assembleia(doc, config)
+	context.variaveis = [
+		{"nome": nome, "rotulo": rotulo, "valor": str(valores.get(nome) or "")}
+		for nome, rotulo in ROTULO_DA_VARIAVEL.items()
+	]
 	abrem_formulario = set(c.FINALIDADE_DO_FORMULARIO.values())
 	context.finalidades = [
 		{"label": "Sem finalidade", "value": "", "descricao": c.DESCRICAO_DA_FINALIDADE[""]},

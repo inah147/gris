@@ -39,6 +39,29 @@ VARIAVEIS = frozenset(
 	}
 )
 
+# Nome de cada variável para quem escreve o edital, na ordem em que aparecem na paleta.
+ROTULO_DA_VARIAVEL = {
+	"nome_uel": "Nome da UEL",
+	"numeral": "Numeral da UEL",
+	"tipo": "Tipo (maiúsculas)",
+	"tipo_minusculo": "Tipo",
+	"data": "Data por extenso",
+	"data_curta": "Data",
+	"hora_primeira": "1ª convocação",
+	"hora_segunda": "2ª convocação",
+	"local": "Local",
+	"cidade": "Cidade",
+	"endereco_sede": "Endereço da sede",
+	"cnpj": "CNPJ",
+	"data_publicacao": "Data de publicação",
+	"diretor_presidente": "Diretor presidente",
+	"ano": "Ano",
+	"ano_anterior": "Ano anterior",
+	"gestao": "Gestão",
+	"exercicio": "Exercício",
+	"data_assembleia_anterior": "Data da assembleia anterior",
+}
+
 _VARIAVEL = re.compile(r"\{(\w+)\}")
 _CODIGO_DE_TEMPLATE = re.compile(r"\{\{|\}\}|\{%|%\}")
 

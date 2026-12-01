@@ -232,12 +232,50 @@
 	<section>
 		<div class="asm-bloco__topo">
 			<h2 class="asm-bloco__titulo" id="in-detalhe-titulo"></h2>
-			<div class="asm-vagas" id="in-vagas" hidden>
-				<label for="vg-vagas-delegados">Vagas</label>
-				{{ input(type="number", value=dados.vagas_delegados, attrs={"id": "vg-vagas-delegados", "min": "0", "class": "asm-vagas__campo"}) }}
+			<div class="asm-acoes">
+				<div class="asm-vagas" id="in-vagas" hidden>
+					<label for="vg-vagas-delegados">Vagas</label>
+					{{ input(type="number", value=dados.vagas_delegados, attrs={"id": "vg-vagas-delegados", "min": "0", "class": "asm-vagas__campo"}) }}
+				</div>
+				<button type="button" class="btn-sm-outline" id="in-incluir-abrir" aria-expanded="false" aria-controls="in-incluir">{{ lucide_icon("user-plus", size="sm") }}<span>Adicionar manualmente</span></button>
 			</div>
 		</div>
 		<p class="asm-bloco__descricao" id="in-detalhe-descricao"></p>
+
+		<form class="asm-incluir-manual" id="in-incluir" hidden novalidate>
+			<p class="asm-incluir-manual__titulo" id="in-incluir-titulo"></p>
+			<p class="asm-bloco__descricao">Para inscrições fora do formulário, como as feitas na sessão quando faltam candidatos. Valem as regras de elegibilidade, não o prazo. Fica registrado que a inclusão foi manual, por quem e quando.</p>
+			<div class="asm-incluir-manual__pessoa" data-modo="pessoa">
+				{% call field(label="Pessoa", hint="Associados ativos e responsáveis.") %}
+					{{ select(id="in-incluir-pessoa", items=pessoas_16, is_combobox=true, search_placeholder="Buscar pelo nome", trigger_attrs={"class": "w-full"}) }}
+				{% endcall %}
+			</div>
+			<div class="asm-incluir-manual__chapa" data-modo="chapa" hidden>
+				{% for funcao in funcoes_eleitas %}
+				<div data-funcao="{{ funcao | e }}">
+				{% call field(label=funcao) %}
+					{{ select(id="in-incluir-funcao-" ~ loop.index, items=pessoas_18, is_combobox=true, search_placeholder="Buscar pelo nome", trigger_attrs={"class": "w-full"}) }}
+				{% endcall %}
+				</div>
+				{% endfor %}
+			</div>
+			<div class="asm-campos" data-modo="pessoa">
+				{% call field(label="Biografia (opcional)") %}
+					{{ textarea(attrs={"id": "in-incluir-biografia", "rows": "2", "maxlength": "2000"}) }}
+				{% endcall %}
+				{% call field(label="Motivação (opcional)") %}
+					{{ textarea(attrs={"id": "in-incluir-motivacao", "rows": "2", "maxlength": "2000"}) }}
+				{% endcall %}
+			</div>
+			{% call field(label="Observação", hint="Por que a inscrição foi incluída à mão. Fica no registro.") %}
+				{{ input(type="text", attrs={"id": "in-incluir-observacao", "maxlength": "2000", "placeholder": "Ex.: inscrição feita na sessão, por falta de candidatos"}) }}
+			{% endcall %}
+			<div class="asm-acoes">
+				<button type="button" class="btn-ghost" id="in-incluir-cancelar">Cancelar</button>
+				<button type="submit" class="btn-primary" id="in-incluir-enviar">{{ lucide_icon("user-plus", size="sm") }}<span>Adicionar</span></button>
+			</div>
+		</form>
+
 		<div id="cd-inscricoes"></div>
 	</section>
 	{% endcall %}

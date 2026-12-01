@@ -2459,3 +2459,46 @@
 	margin: 0;
 	overflow-wrap: anywhere;
 }
+
+/* Inclusão manual de candidatura, dentro do card do cargo. */
+.asm-incluir-manual {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 3);
+	padding: calc(var(--spacing) * 4);
+	border-radius: var(--radius);
+	background: var(--muted);
+}
+
+.asm-incluir-manual[hidden] {
+	display: none;
+}
+
+.asm-incluir-manual__titulo {
+	margin: 0;
+	font-weight: 600;
+}
+
+.asm-incluir-manual__chapa {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: calc(var(--spacing) * 3);
+}
+
+.asm-inscrito__manual {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 0.375rem;
+	align-self: flex-start;
+	margin: calc(var(--spacing) * 1) 0 0;
+	padding: 0.125rem 0.5rem;
+	border-radius: var(--radius-md, var(--radius));
+	background: color-mix(in srgb, var(--warning) 14%, var(--card));
+	font-size: 0.75rem;
+	color: var(--foreground);
+}
+
+.asm-inscrito__manual > svg {
+	flex: none;
+	margin-top: 0.15rem;
+}

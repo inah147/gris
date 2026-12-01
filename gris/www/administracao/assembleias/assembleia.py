@@ -6,7 +6,7 @@ from frappe.utils import get_url
 from gris.api.assembleias import constantes as c
 from gris.api.assembleias.ata import dados_da_ata
 from gris.api.assembleias.endpoints import contagem_de_inscricoes
-from gris.api.assembleias.formularios import listar_inscricoes
+from gris.api.assembleias.formularios import funcoes_eleitas, listar_inscricoes
 from gris.api.assembleias.padroes import configuracoes
 from gris.api.assembleias.pagina import dados_da_pagina
 from gris.api.assembleias.permissoes import pode_gerenciar_assembleias
@@ -49,6 +49,7 @@ def get_context(context):
 	context.pessoas_todas = opcoes_de_pessoas(0, doc.data)
 	context.lista = dados_da_lista(doc)
 	context.pessoas_16 = opcoes_de_pessoas(16, doc.data)
+	context.funcoes_eleitas = funcoes_eleitas()
 	context.ata = dados_da_ata(doc)
 	config = configuracoes()
 	context.inscricoes_dados = {

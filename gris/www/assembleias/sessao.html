@@ -108,6 +108,23 @@
 </div>
 
 {% if registra %}
+{# Formulário de inclusão na hora: o JS o põe dentro do item de eleição que estiver aberto. #}
+<div id="se-incluir-guarda" hidden>
+	<form class="asm-incluir-manual" id="se-incluir" novalidate>
+		<p class="asm-incluir-manual__titulo">Incluir candidato na hora</p>
+		<div class="asm-segmentos asm-segmentos--pequeno" id="se-incluir-cargos" role="group" aria-label="Cargo"></div>
+		{% call field(label="Pessoa") %}
+			{{ select(id="se-incluir-pessoa", items=pessoas_16, is_combobox=true, search_placeholder="Buscar pelo nome", trigger_attrs={"class": "w-full"}) }}
+		{% endcall %}
+		{% call field(label="Observação") %}
+			{{ input(type="text", value="Inscrição feita na sessão", attrs={"id": "se-incluir-observacao", "maxlength": "2000"}) }}
+		{% endcall %}
+		<div class="asm-acoes">
+			<button type="submit" class="btn-sm-primary" id="se-incluir-enviar">{{ lucide_icon("user-plus", size="sm") }}<span>Incluir</span></button>
+		</div>
+	</form>
+</div>
+
 {% call dialog(
 	id="dialog-anotacao-geral",
 	title="Anotação geral",

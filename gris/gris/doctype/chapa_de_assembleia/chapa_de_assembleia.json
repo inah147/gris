@@ -14,6 +14,12 @@
   "responsavel_usuario",
   "responsavel_pessoa_tipo",
   "responsavel_pessoa",
+  "inclusao_section",
+  "origem",
+  "incluida_por",
+  "inclusao_col",
+  "incluida_em",
+  "observacao_inclusao",
   "membros_section",
   "membros"
  ],
@@ -80,6 +86,42 @@
    "options": "responsavel_pessoa_tipo"
   },
   {
+   "fieldname": "inclusao_section",
+   "fieldtype": "Section Break",
+   "label": "Inclusão"
+  },
+  {
+   "description": "Manual: incluída por quem gerencia ou pela mesa, fora do formulário.",
+   "fieldname": "origem",
+   "fieldtype": "Select",
+   "label": "Origem",
+   "options": "\nFormulário\nManual",
+   "read_only": 1
+  },
+  {
+   "fieldname": "incluida_por",
+   "fieldtype": "Link",
+   "label": "Incluída por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "inclusao_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "incluida_em",
+   "fieldtype": "Datetime",
+   "label": "Incluída em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "observacao_inclusao",
+   "fieldtype": "Small Text",
+   "label": "Observação da inclusão",
+   "read_only": 1
+  },
+  {
    "fieldname": "membros_section",
    "fieldtype": "Section Break",
    "label": "Membros"
@@ -94,7 +136,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 18:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Chapa de Assembleia",

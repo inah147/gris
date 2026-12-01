@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_datetime, get_time, get_url, getdate
+from frappe.utils import cint, get_datetime, get_time, get_url, getdate, now_datetime
 
 from gris.api.assembleias import constantes as c
 
@@ -377,6 +377,54 @@ def enviar_candidatura(
 	_confirmado(confirmacao)
 	_garantir_aberto(doc, chave)
 	pessoa = pessoa_do_usuario()
+	_candidatura, regra = _registrar_candidatura(doc, cargo, pessoa, biografia, motivacao)
+	return {"ok": True, "cargo": cargo, "nome": pessoa.nome, "aviso": regra["aviso"]}
+
+
+ORIGEM_FORMULARIO = "Formulário"
+ORIGEM_MANUAL = "Manual"
+
+
+def _campos_da_inclusao(inclusao: dict | None) -> dict:
+	"""Quem incluiu, quando e por quê. Sem `inclusao`, veio do formulário."""
+	if not inclusao:
+		return {
+			"origem": ORIGEM_FORMULARIO,
+			"incluida_por": frappe.session.user,
+			"incluida_em": now_datetime(),
+		}
+	return {
+		"origem": ORIGEM_MANUAL,
+		"incluida_por": inclusao["por"],
+		"incluida_em": now_datetime(),
+		"observacao_inclusao": inclusao.get("observacao") or "",
+	}
+
+
+def _registrar_log_da_inclusao(doctype: str, name: str, inclusao: dict) -> None:
+	"""Comentário na linha do tempo do documento: fica no histórico, visível no Desk."""
+	from frappe.utils import escape_html, get_fullname
+
+	texto = _("Inscrição adicionada manualmente por {0}").format(get_fullname(inclusao["por"]))
+	texto += f": {inclusao['observacao']}" if inclusao.get("observacao") else "."
+	frappe.get_doc(
+		{
+			"doctype": "Comment",
+			"comment_type": "Info",
+			"reference_doctype": doctype,
+			"reference_name": name,
+			"content": escape_html(texto),
+		}
+	).insert(ignore_permissions=True)
+
+
+def _registrar_candidatura(doc, cargo: str, pessoa, biografia=None, motivacao=None, inclusao=None):
+	"""Grava a candidatura depois de conferir elegibilidade e duplicidade.
+
+	Serve ao formulário (quem está logado) e à inclusão manual (`inclusao` com quem incluiu
+	e a observação). O prazo é conferido por quem chama: a inclusão manual não tem prazo.
+	"""
+	chave = CARGO_PARA_FORMULARIO[cargo]
 	regra = elegibilidade(chave, pessoa, doc.data)
 	if not regra["ok"]:
 		frappe.throw(regra["erro"])
@@ -390,6 +438,8 @@ def enviar_candidatura(
 			"status": "Ativa",
 		},
 	):
+		if inclusao:
+			frappe.throw(_("{0} já é candidato(a) a {1} nesta assembleia.").format(pessoa.nome, cargo))
 		frappe.throw(_("Você já se candidatou a {0} nesta assembleia.").format(cargo))
 
 	candidatura = frappe.get_doc(
@@ -406,12 +456,15 @@ def enviar_candidatura(
 			"motivacao": _texto_livre(motivacao, _("A motivação")),
 			"usuario": frappe.session.user,
 			"status": "Ativa",
+			**_campos_da_inclusao(inclusao),
 		}
 	)
 	# ignore_permissions: quem se candidata não tem permissão no DocType; login, prazo,
-	# elegibilidade e duplicidade foram conferidos acima.
+	# elegibilidade e duplicidade foram conferidos acima e por quem chama.
 	candidatura.insert(ignore_permissions=True)
-	return {"ok": True, "cargo": cargo, "nome": pessoa.nome, "aviso": regra["aviso"]}
+	if inclusao:
+		_registrar_log_da_inclusao(c.DOCTYPE_CANDIDATURA, candidatura.name, inclusao)
+	return candidatura, regra
 
 
 def funcoes_eleitas() -> list[str]:
@@ -428,21 +481,29 @@ def funcoes_eleitas() -> list[str]:
 @frappe.whitelist(methods=["POST"])
 def enviar_chapa(assembleia: str, membros: str, confirmacao: int | str = 0) -> dict:
 	"""Chapa da diretoria: uma pessoa para cada função eleita (CA-12.8)."""
-	import json
-
 	doc = assembleia_para_formulario(assembleia)
 	_confirmado(confirmacao)
 	_garantir_aberto(doc, c.FORMULARIO_DIRETORIA)
 	responsavel = pessoa_do_usuario()
 	if not responsavel:
 		frappe.throw(_("Seu usuário não está ligado a um cadastro do grupo."))
+	return _registrar_chapa(doc, _linhas_da_chapa(membros), responsavel)
+
+
+def _linhas_da_chapa(membros) -> list:
+	import json
 
 	try:
-		linhas = json.loads(membros or "[]")
+		linhas = json.loads(membros or "[]") if isinstance(membros, str) else (membros or [])
 	except ValueError:
 		frappe.throw(_("Dados inválidos."))
 	if not isinstance(linhas, list):
 		frappe.throw(_("Dados inválidos."))
+	return linhas
+
+
+def _registrar_chapa(doc, linhas: list, responsavel=None, inclusao=None) -> dict:
+	"""Grava a chapa: uma pessoa por função eleita, sem repetir pessoa nem chapa (art. 9, § 2º)."""
 
 	funcoes = funcoes_eleitas()
 	por_funcao = {str(linha.get("funcao") or ""): linha for linha in linhas if isinstance(linha, dict)}
@@ -507,13 +568,16 @@ def enviar_chapa(assembleia: str, membros: str, confirmacao: int | str = 0) -> d
 			"titulo": f"Chapa {numero}",
 			"status": "Ativa",
 			"responsavel_usuario": frappe.session.user,
-			"responsavel_pessoa_tipo": responsavel.tipo,
-			"responsavel_pessoa": responsavel.name,
+			"responsavel_pessoa_tipo": responsavel.tipo if responsavel else None,
+			"responsavel_pessoa": responsavel.name if responsavel else None,
 			"membros": registros,
+			**_campos_da_inclusao(inclusao),
 		}
 	)
 	# ignore_permissions: idem enviar_candidatura.
 	chapa.insert(ignore_permissions=True)
+	if inclusao:
+		_registrar_log_da_inclusao(c.DOCTYPE_CHAPA, chapa.name, inclusao)
 	aviso = f"{', '.join(avisos)}: {AVISO_REGISTRAR_ATE_A_POSSE}" if avisos else ""
 	return {
 		"ok": True,
@@ -521,6 +585,53 @@ def enviar_chapa(assembleia: str, membros: str, confirmacao: int | str = 0) -> d
 		"membros": [(r["funcao"], r["nome"]) for r in registros],
 		"aviso": aviso,
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def adicionar_inscricao(
+	assembleia: str,
+	cargo: str,
+	pessoa: str | None = None,
+	membros: str | None = None,
+	biografia: str | None = None,
+	motivacao: str | None = None,
+	observacao: str | None = None,
+) -> dict:
+	"""Inclusão manual de candidatura (ou de chapa, com `cargo` = "diretoria").
+
+	Para quem gerencia e para o secretário na sessão: o estatuto aceita inscrição até a
+	eleição quando faltam candidatos. Valem elegibilidade e duplicidade, não o prazo. Fica o
+	registro de que foi manual: origem, quem incluiu, quando, a observação e um comentário
+	na linha do tempo do documento.
+	"""
+	from gris.api.assembleias.sessao import PAPEIS_QUE_REGISTRAM, papel_na_assembleia
+
+	doc = assembleia_para_formulario(assembleia)
+	if papel_na_assembleia(doc) not in PAPEIS_QUE_REGISTRAM:
+		frappe.throw(
+			_("Só quem gerencia as assembleias e o secretário da mesa incluem candidaturas."),
+			frappe.PermissionError,
+		)
+	inclusao = {"por": frappe.session.user, "observacao": _texto_livre(observacao, _("A observação"))}
+	chave = c.FORMULARIO_DIRETORIA if cargo == c.FORMULARIO_DIRETORIA else CARGO_PARA_FORMULARIO.get(cargo)
+	if not chave:
+		frappe.throw(_("Cargo inválido."))
+	if not situacao_agora(doc, chave)["previsto"]:
+		frappe.throw(_("A pauta desta assembleia não tem eleição para este cargo."))
+
+	if chave == c.FORMULARIO_DIRETORIA:
+		resultado = _registrar_chapa(doc, _linhas_da_chapa(membros), None, inclusao)
+		aviso = resultado["aviso"]
+	else:
+		alvo = pessoa_por_chave(pessoa)
+		if not alvo:
+			frappe.throw(_("Escolha a pessoa da candidatura."))
+		_candidatura, regra = _registrar_candidatura(doc, cargo, alvo, biografia, motivacao, inclusao)
+		aviso = regra["aviso"]
+
+	# Avisa as telas da sessão (que comparam o `modified` da assembleia) de que há candidato novo.
+	frappe.db.set_value(c.DOCTYPE_ASSEMBLEIA, doc.name, "modified", now_datetime(), update_modified=False)
+	return {**listar_inscricoes(doc.name), "aviso": aviso}
 
 
 def _chapas_ativas(assembleia: str) -> list[str]:
@@ -567,6 +678,25 @@ ORDEM_DOS_CARGOS = (
 )
 
 
+def _nomes_de_quem_incluiu(linhas: list) -> None:
+	"""Nome de quem incluiu à mão, numa consulta só, e datas em texto."""
+	usuarios = {
+		linha.incluida_por for linha in linhas if linha.get("origem") == ORIGEM_MANUAL and linha.incluida_por
+	}
+	nomes = (
+		dict(
+			frappe.get_all(
+				"User", filters={"name": ["in", list(usuarios)]}, fields=["name", "full_name"], as_list=True
+			)
+		)
+		if usuarios
+		else {}
+	)
+	for linha in linhas:
+		linha.incluida_em = str(linha.get("incluida_em") or "")
+		linha.incluida_por_nome = nomes.get(linha.get("incluida_por")) or linha.get("incluida_por") or ""
+
+
 def listar_inscricoes(assembleia: str, somente_ativas: bool = False) -> dict:
 	"""Candidaturas por cargo, chapas com membros e assuntos, em quatro consultas."""
 	filtros = {"assembleia": assembleia}
@@ -586,10 +716,15 @@ def listar_inscricoes(assembleia: str, somente_ativas: bool = False) -> dict:
 			"status",
 			"motivo_retirada",
 			"resultado",
+			"origem",
+			"incluida_por",
+			"incluida_em",
+			"observacao_inclusao",
 			"creation",
 		],
 		order_by="creation asc",
 	)
+	_nomes_de_quem_incluiu(candidaturas)
 	por_cargo = {cargo: [] for cargo in ORDEM_DOS_CARGOS}
 	for cand in candidaturas:
 		cand.creation = str(cand.creation)
@@ -604,6 +739,10 @@ def listar_inscricoes(assembleia: str, somente_ativas: bool = False) -> dict:
 			"status",
 			"motivo_retirada",
 			"eleita",
+			"origem",
+			"incluida_por",
+			"incluida_em",
+			"observacao_inclusao",
 			"responsavel_pessoa_tipo",
 			"responsavel_pessoa",
 			"creation",
@@ -628,6 +767,7 @@ def listar_inscricoes(assembleia: str, somente_ativas: bool = False) -> dict:
 			order_by="idx asc",
 		):
 			membros.setdefault(m.parent, []).append(m)
+	_nomes_de_quem_incluiu(chapas)
 	responsaveis = {}
 	for ch in chapas:
 		ch.creation = str(ch.creation)

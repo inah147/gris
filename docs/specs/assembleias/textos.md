@@ -255,10 +255,9 @@ da assembleia e as anotações do secretário. O que não puder ser preenchido c
 > Por fim, o(a) presidente eleito(a) da mesa, [NOME DO PRESIDENTE DA MESA], encerrou a reunião
 > [ordinária / extraordinária] da Assembleia de Grupo às [HORÁRIO DE TÉRMINO POR EXTENSO] e eu,
 > [NOME DO SECRETÁRIO], redigi e assino a presente ata.
->
-> \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_ [NOME PRESIDENTE ASSEMBLEIA]
-> \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_ [NOME SECRETÁRIO ASSEMBLEIA]
-> \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_ [NOME DIRETOR PRESIDENTE]
+
+As assinaturas (presidente e secretário da assembleia e diretor presidente) não fazem parte do
+modelo: o PDF da ata as acrescenta num bloco próprio.
 
 ## 7. Lembrete do prazo do edital (WhatsApp)
 

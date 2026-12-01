@@ -175,47 +175,72 @@ def _pasta_id(doc) -> str:
 
 def escrever_conteudo(docs, documento_id: str, markdown: str) -> None:
 	"""Escreve o markdown no corpo do Doc: texto em uma request por bloco, tabelas criadas
-	e depois preenchidas com os índices reais. Antes, apaga o corpo copiado do timbrado."""
-	inicial = _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
-	limpeza = docs_conteudo.requests_de_limpeza(inicial)
-	if limpeza:
-		_execute_with_retry(
-			lambda: (
-				docs.documents().batchUpdate(documentId=documento_id, body={"requests": limpeza}).execute()
-			)
-		)
-	for bloco in docs_conteudo.blocos(markdown):
-		atual = _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
-		if bloco["tipo"] == "texto":
-			requests, _comprimento = docs_conteudo.requests_de_texto(
-				bloco["paragrafos"], docs_conteudo.fim_do_corpo(atual)
-			)
-		else:
-			_execute_with_retry(
-				lambda b=bloco: (
-					docs.documents()
-					.batchUpdate(
-						documentId=documento_id,
-						body={"requests": [docs_conteudo.requests_de_tabela(b["linhas"])]},
-					)
-					.execute()
-				)
-			)
-			atual = _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
-			elemento = docs_conteudo.ultima_tabela(atual)
-			if not elemento:
-				continue
-			linhas = bloco["linhas"]
-			colunas = max(len(linha) for linha in linhas)
-			# Estilo antes do texto: os índices da tabela não mudam com ele.
-			requests = docs_conteudo.requests_de_estilo_da_tabela(
-				elemento, len(linhas), colunas, docs_conteudo.largura_util(atual)
-			) + docs_conteudo.requests_de_preenchimento(elemento["table"], linhas)
+	e depois preenchidas com os índices reais. Antes, apaga o corpo copiado do timbrado.
+
+	O bloco de assinaturas põe as duas primeiras lado a lado, numa tabela sem bordas, e as
+	demais centralizadas embaixo.
+	"""
+
+	def ler():
+		return _execute_with_retry(lambda: docs.documents().get(documentId=documento_id).execute())
+
+	def enviar(requests):
 		if requests:
 			_execute_with_retry(
 				lambda r=requests: (
 					docs.documents().batchUpdate(documentId=documento_id, body={"requests": r}).execute()
 				)
+			)
+
+	def criar_tabela(linhas):
+		enviar([docs_conteudo.requests_de_tabela(linhas)])
+		atual = ler()
+		return atual, docs_conteudo.ultima_tabela(atual)
+
+	enviar(docs_conteudo.requests_de_limpeza(ler()))
+	for bloco in docs_conteudo.blocos(markdown):
+		if bloco["tipo"] == "texto":
+			requests, _comprimento = docs_conteudo.requests_de_texto(
+				bloco["paragrafos"], docs_conteudo.fim_do_corpo(ler())
+			)
+			enviar(requests)
+		elif bloco["tipo"] == "assinaturas":
+			pessoas = bloco["pessoas"]
+			lado_a_lado, embaixo = (pessoas[:2], pessoas[2:]) if len(pessoas) >= 2 else ([], pessoas)
+			if lado_a_lado:
+				celulas = [[docs_conteudo.texto_de_assinatura(p) for p in lado_a_lado]]
+				atual, elemento = criar_tabela(celulas)
+				if elemento:
+					enviar(
+						docs_conteudo.requests_de_estilo_das_assinaturas(
+							elemento, docs_conteudo.largura_util(atual)
+						)
+						+ docs_conteudo.requests_de_preenchimento(
+							elemento["table"],
+							celulas,
+							cabecalho=False,
+							centralizar=True,
+							# Mesmo tamanho das assinaturas de baixo, que são texto do corpo.
+							tamanho=docs_conteudo.TAMANHO_CORPO,
+						)
+					)
+			if embaixo:
+				requests, _comprimento = docs_conteudo.requests_de_texto(
+					docs_conteudo.paragrafos_de_assinatura(embaixo), docs_conteudo.fim_do_corpo(ler())
+				)
+				enviar(requests)
+		else:
+			atual, elemento = criar_tabela(bloco["linhas"])
+			if not elemento:
+				continue
+			linhas = bloco["linhas"]
+			colunas = max(len(linha) for linha in linhas)
+			# Estilo antes do texto: os índices da tabela não mudam com ele.
+			enviar(
+				docs_conteudo.requests_de_estilo_da_tabela(
+					elemento, len(linhas), colunas, docs_conteudo.largura_util(atual)
+				)
+				+ docs_conteudo.requests_de_preenchimento(elemento["table"], linhas)
 			)
 
 

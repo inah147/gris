@@ -170,6 +170,59 @@ class TestFormatacao(FrappeTestCase):
 			dc.requests_de_limpeza({"body": {"content": [{"endIndex": 1}, {"endIndex": 2}]}}), []
 		)
 
+	def test_bloco_de_assinaturas(self):
+		blocos = dc.blocos("Texto.\n\n@@assinaturas: Ana|Presidente || Bia|Secretária || Caio|Diretor")
+		self.assertEqual([b["tipo"] for b in blocos], ["texto", "assinaturas"])
+		self.assertEqual(
+			blocos[1]["pessoas"],
+			[
+				{"nome": "Ana", "cargo": "Presidente"},
+				{"nome": "Bia", "cargo": "Secretária"},
+				{"nome": "Caio", "cargo": "Diretor"},
+			],
+		)
+		self.assertEqual(
+			dc.texto_de_assinatura({"nome": "Ana", "cargo": "Presidente"}).split("\n")[1:],
+			["Ana", "Presidente"],
+		)
+		# A terceira fica embaixo, centralizada e com espaço para assinar.
+		estilo = dc._estilo_de_paragrafo("assinatura_centro", None)
+		self.assertEqual(estilo["alignment"], "CENTER")
+		self.assertGreaterEqual(estilo["spaceAbove"]["magnitude"], 30)
+
+	def test_tabela_das_assinaturas_sem_borda_e_centralizada(self):
+		requests = dc.requests_de_estilo_das_assinaturas({"startIndex": 10}, largura=460)
+		larguras = [
+			r["updateTableColumnProperties"]["tableColumnProperties"]["width"]["magnitude"]
+			for r in requests
+			if "updateTableColumnProperties" in r
+		]
+		self.assertEqual(larguras, [230, 230])
+		celula = next(
+			r["updateTableCellStyle"]["tableCellStyle"] for r in requests if "updateTableCellStyle" in r
+		)
+		for lado in ("borderLeft", "borderRight", "borderTop", "borderBottom"):
+			self.assertEqual(celula[lado]["width"]["magnitude"], 0)
+		tabela = {
+			"tableRows": [
+				{"tableCells": [{"content": [{"startIndex": 20}]}, {"content": [{"startIndex": 40}]}]}
+			]
+		}
+		preenchimento = dc.requests_de_preenchimento(
+			tabela, [["A\nAna", "B\nBia"]], cabecalho=False, centralizar=True
+		)
+		self.assertFalse(
+			any(r.get("updateTextStyle", {}).get("textStyle", {}).get("bold") for r in preenchimento)
+		)
+		self.assertEqual(
+			sum(
+				1
+				for r in preenchimento
+				if r.get("updateParagraphStyle", {}).get("paragraphStyle") == {"alignment": "CENTER"}
+			),
+			2,
+		)
+
 	def test_largura_util(self):
 		documento = {
 			"documentStyle": {
@@ -370,3 +423,19 @@ class TestConteudoDocumentos(_Base):
 		texto = documentos.conteudo_da_ata(doc)
 		self.assertTrue(texto.startswith("# ATA DA REUNIÃO ORDINÁRIA"))
 		self.assertIn("No dia **05**", texto)
+
+	def test_ata_com_bloco_de_assinaturas_e_sem_as_linhas_do_texto(self):
+		doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, self.name)
+		doc.ata_texto = (
+			"redigi e assino a presente ata. \\_\\_\\_\\_\\_\\_\\_ Fulano, Presidente da Assembleia;"
+			" \\_\\_\\_\\_\\_\\_ Beltrano, Secretário"
+		)
+		texto = documentos.conteudo_da_ata(doc)
+		corpo, assinaturas = texto.rsplit("\n\n", 1)
+		self.assertTrue(corpo.endswith("redigi e assino a presente ata."))
+		self.assertNotIn("Fulano", corpo)
+		self.assertTrue(assinaturas.startswith("@@assinaturas: "))
+		cargos = [p["cargo"] for p in dc.blocos(assinaturas)[0]["pessoas"]]
+		self.assertEqual(
+			cargos, ["Presidente da Assembleia", "Secretário(a) da Assembleia", "Diretor(a) Presidente"]
+		)

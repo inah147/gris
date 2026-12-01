@@ -105,6 +105,18 @@ def conteudo_da_lista(doc, config=None) -> str:
 	)
 
 
+def bloco_de_assinaturas_da_ata(doc, valores: dict) -> str:
+	"""Presidente e secretário da assembleia lado a lado, o diretor presidente embaixo."""
+	from gris.api.assembleias.pessoas import nome_da_pessoa
+
+	pessoas = (
+		(nome_da_pessoa(doc.presidente_tipo, doc.presidente), "Presidente da Assembleia"),
+		(nome_da_pessoa(doc.secretario_tipo, doc.secretario), "Secretário(a) da Assembleia"),
+		(valores.get("diretor_presidente") or "", "Diretor(a) Presidente"),
+	)
+	return "@@assinaturas: " + " || ".join(f"{_celula(nome or '')}|{cargo}" for nome, cargo in pessoas)
+
+
 def conteudo_da_ata(doc, config=None) -> str:
 	config = config or configuracoes()
 	valores = valores_da_assembleia(doc, config)
@@ -113,6 +125,7 @@ def conteudo_da_ata(doc, config=None) -> str:
 			f"# ATA DA REUNIÃO {valores['tipo']} DA ASSEMBLEIA DE GRUPO",
 			# A ata é texto corrido, mesmo que alguém tenha quebrado linha ao editar.
 			texto_corrido(doc.ata_texto),
+			bloco_de_assinaturas_da_ata(doc, valores),
 		]
 	)
 

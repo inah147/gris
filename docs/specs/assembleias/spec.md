@@ -376,8 +376,10 @@ Cada critério de aceite (CA) tem um teste correspondente na
   novo com o "Texto da ata" já preenchido pede confirmação antes de substituir.
 - **CA-08.7** O LLM recebe só nomes, cargos, horários e as anotações. CPF, telefone e e-mail não
   são enviados.
-- **CA-08.8** "Gerar PDF da versão final" gera a ata no timbrado a partir do "Texto da ata" (RF-11),
-  com as linhas de assinatura do presidente da assembleia, do secretário e do diretor presidente.
+- **CA-08.8** "Gerar PDF no timbrado" gera a ata no timbrado a partir do "Texto da ata" (RF-11), em
+  texto corrido. As assinaturas não fazem parte do texto: o PDF acrescenta um bloco com linha, nome e
+  cargo do presidente e do secretário da assembleia, lado a lado, e do diretor presidente,
+  centralizado embaixo. Linhas de assinatura que estejam no texto ou no modelo de ata são cortadas.
   Com o texto vazio, ou com marcador `[A CONFIRMAR` restante, o botão avisa e pede confirmação.
 
 ### RF-09 — Candidaturas e assuntos gerais (etapa Inscrições)

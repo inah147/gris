@@ -3,7 +3,7 @@ from __future__ import annotations
 import frappe
 
 from gris.api.gestao_de_projetos.avaliacao_tap_service import gerar_avaliacao_tap
-from gris.api.llm.errors import LLMRequestError
+from gris.api.llm.errors import LLMBudgetError, LLMRequestError
 
 
 def processar_avaliacao_tap(projeto_name: str):
@@ -19,7 +19,9 @@ def processar_avaliacao_tap(projeto_name: str):
 		)
 
 		error_text = str(exc)
-		if "HTTP 429" in error_text:
+		if isinstance(exc, LLMBudgetError):
+			user_message = error_text
+		elif "HTTP 429" in error_text:
 			user_message = "Serviço de IA temporariamente indisponível por limite de uso (HTTP 429). Tente novamente em alguns minutos."
 		else:
 			user_message = "Não foi possível gerar a avaliação por IA no momento. Verifique a configuração do provedor e tente novamente."

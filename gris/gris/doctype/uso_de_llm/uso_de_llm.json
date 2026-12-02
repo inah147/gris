@@ -1,0 +1,172 @@
+{
+ "actions": [],
+ "creation": "2026-12-01 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "usuario",
+  "provedor",
+  "funcionalidade",
+  "assistant",
+  "status",
+  "coluna_principal",
+  "custo",
+  "custo_conhecido",
+  "custo_parcial",
+  "secao_tokens",
+  "input_tokens",
+  "output_tokens",
+  "coluna_tokens",
+  "chamadas",
+  "secao_rastreio",
+  "conversation_id",
+  "request_id",
+  "coluna_rastreio",
+  "erro"
+ ],
+ "fields": [
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Usuário",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "provedor",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Provedor",
+   "options": "OpenRouter\nAxon",
+   "read_only": 1
+  },
+  {
+   "fieldname": "funcionalidade",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Funcionalidade",
+   "options": "Chat\nResumo de festa\nRevisão do TAP\nAvaliação de projeto\nEntrevista por competências\nAta de assembleia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "assistant",
+   "fieldtype": "Data",
+   "label": "Assistant ou modelo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Sucesso\nErro",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_principal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "custo",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Custo (USD)",
+   "precision": "6",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "custo_conhecido",
+   "fieldtype": "Check",
+   "label": "Custo conhecido",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "O Axon não tinha preço para parte das chamadas; o custo é parcial.",
+   "fieldname": "custo_parcial",
+   "fieldtype": "Check",
+   "label": "Custo parcial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_tokens",
+   "fieldtype": "Section Break",
+   "label": "Tokens"
+  },
+  {
+   "fieldname": "input_tokens",
+   "fieldtype": "Int",
+   "label": "Tokens de entrada",
+   "read_only": 1
+  },
+  {
+   "fieldname": "output_tokens",
+   "fieldtype": "Int",
+   "label": "Tokens de saída",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_tokens",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "chamadas",
+   "fieldtype": "Int",
+   "label": "Chamadas de modelo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_rastreio",
+   "fieldtype": "Section Break",
+   "label": "Rastreio"
+  },
+  {
+   "fieldname": "conversation_id",
+   "fieldtype": "Data",
+   "label": "Conversa",
+   "read_only": 1
+  },
+  {
+   "fieldname": "request_id",
+   "fieldtype": "Data",
+   "label": "Request id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_rastreio",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "erro",
+   "fieldtype": "Small Text",
+   "label": "Erro",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-01 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Uso de LLM",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "delete": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "in_create": 1
+}

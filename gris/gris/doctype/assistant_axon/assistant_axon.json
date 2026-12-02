@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "creation": "2026-12-01 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "assistant",
+  "descricao",
+  "modelo_geracao",
+  "coluna_principal",
+  "ativo",
+  "sincronizado_em"
+ ],
+ "fields": [
+  {
+   "fieldname": "assistant",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Assistant",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "descricao",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Descrição",
+   "read_only": 1
+  },
+  {
+   "fieldname": "modelo_geracao",
+   "fieldtype": "Data",
+   "label": "Modelo de geração",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_principal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "ativo",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Disponível",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sincronizado_em",
+   "fieldtype": "Datetime",
+   "label": "Sincronizado em",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-01 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Assistant Axon",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:assistant",
+ "naming_rule": "By fieldname",
+ "title_field": "assistant",
+ "show_title_field_in_link": 0
+}

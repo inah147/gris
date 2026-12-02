@@ -9,7 +9,7 @@ from gris.api.festas.avaliacao_service import (
 	gerar_resumo_avaliacoes_convidados_festa,
 	gerar_resumo_avaliacoes_individuais_festa,
 )
-from gris.api.llm.errors import LLMRequestError
+from gris.api.llm.errors import LLMBudgetError, LLMRequestError
 
 _ERROR_429 = (
 	"Serviço de IA temporariamente indisponível por limite de uso (HTTP 429). "
@@ -31,7 +31,11 @@ def _processar(avaliacao_name: str, campo: str, gerar: Callable[[str], str]) -> 
 		frappe.log_error(
 			message=frappe.get_traceback(), title=f"Falha ao gerar {campo} da avaliação {avaliacao_name}"
 		)
-		resumo = _ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC
+		resumo = (
+			str(exc)
+			if isinstance(exc, LLMBudgetError)
+			else (_ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC)
+		)
 	except Exception:
 		frappe.log_error(
 			message=frappe.get_traceback(), title=f"Falha ao gerar {campo} da avaliação {avaliacao_name}"

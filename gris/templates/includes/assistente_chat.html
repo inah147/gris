@@ -1,0 +1,123 @@
+{#
+	Chat do Assistente (provedor Axon).
+
+	Incluído pelo `web_sidebar_base.html` só quando `assistente_habilitado` (hook
+	`gris.api.assistente.chat.contexto_portal`): sessão autenticada, provedor Axon com
+	assistant de chat e o papel do assistente. O backend confere tudo de novo a cada chamada.
+
+	Abre como aba lateral pelo botão `[data-assistente-gatilho]` da barra superior (também no
+	`web_sidebar_base.html`, depois das tarefas). O painel não é um <dialog> modal: `showModal()` deixaria o resto da página inerte e
+	esconderia os modais do Frappe. Comportamento em `/assets/gris/js/assistente_chat.js`.
+#}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+<div class="assistente" data-assistente>
+	<section
+		id="assistente-painel"
+		class="assistente__painel"
+		role="dialog"
+		aria-modal="false"
+		aria-labelledby="assistente-titulo"
+		data-assistente-painel
+		hidden
+	>
+		<header class="assistente__topo">
+			<button
+				type="button"
+				class="btn-icon-ghost assistente__voltar"
+				data-assistente-acao="voltar"
+				aria-label="Voltar para a conversa"
+				hidden
+			>
+				{{ lucide_icon("arrow-left", size="sm") }}
+			</button>
+			<span class="assistente__avatar" aria-hidden="true">
+				<img src="/assets/gris/images/gris-character/gris-assistente-avatar.webp" alt="" width="40" height="40" />
+			</span>
+			<div class="assistente__identidade">
+				<h2 id="assistente-titulo" data-assistente-titulo>Assistente</h2>
+				<p>{{ assistente.subtitulo | e }}</p>
+			</div>
+			<div class="assistente__acoes">
+				<button type="button" class="btn-icon-ghost" data-assistente-acao="historico" aria-label="Conversas anteriores" title="Conversas anteriores">
+					{{ lucide_icon("history", size="sm") }}
+				</button>
+				<button type="button" class="btn-icon-ghost" data-assistente-acao="nova" aria-label="Nova conversa" title="Nova conversa">
+					{{ lucide_icon("square-pen", size="sm") }}
+				</button>
+				<button type="button" class="btn-icon-ghost assistente__expandir" data-assistente-acao="expandir" aria-label="Expandir" aria-pressed="false" title="Expandir">
+					<span class="assistente__icone-expandir">{{ lucide_icon("maximize-2", size="sm") }}</span>
+					<span class="assistente__icone-recolher">{{ lucide_icon("minimize-2", size="sm") }}</span>
+				</button>
+				<button type="button" class="btn-icon-ghost" data-assistente-acao="fechar" aria-label="Fechar o assistente" title="Fechar">
+					{{ lucide_icon("x", size="sm") }}
+				</button>
+			</div>
+		</header>
+
+		{# Conversa #}
+		<div class="assistente__corpo" data-assistente-vista="conversa">
+			<div class="assistente__inicio" data-assistente-inicio>
+				{% call empty(
+					title="Como posso ajudar?",
+					description=(assistente.subtitulo | e),
+					image="/assets/gris/images/gris-character/gris-assistente.webp",
+					image_alt="Gris, o mascote, com uma ideia",
+					image_size="sm",
+					attrs={"class": "assistente__vazio"}
+				) %}
+					{% if assistente.sugestoes %}
+					<ul class="assistente__sugestoes" aria-label="Sugestões de pergunta">
+						{% for sugestao in assistente.sugestoes %}
+						<li>
+							<button type="button" class="assistente__sugestao" data-assistente-sugestao="{{ sugestao | e }}">{{ sugestao | e }}</button>
+						</li>
+						{% endfor %}
+					</ul>
+					{% endif %}
+				{% endcall %}
+			</div>
+
+			<ol class="assistente__mensagens" data-assistente-mensagens aria-live="polite" aria-label="Mensagens" hidden></ol>
+		</div>
+
+		{# Histórico #}
+		<div class="assistente__corpo assistente__historico" data-assistente-vista="historico" hidden>
+			<div class="assistente__carregando" data-assistente-historico-carregando hidden>
+				{{ lucide_icon("loader-circle", size="sm", class_name="assistente__girando") }}
+				<span>Carregando conversas…</span>
+			</div>
+			<ul class="assistente__lista" data-assistente-lista aria-label="Conversas anteriores"></ul>
+			<div data-assistente-historico-vazio hidden>
+				{{ empty(
+					title="Nenhuma conversa ainda",
+					description="As conversas com o assistente aparecem aqui.",
+					image="/assets/gris/images/gris-character/gris-sad.png",
+					image_alt="Gris, o mascote, triste",
+					image_size="sm"
+				) }}
+			</div>
+			<p class="assistente__erro" data-assistente-historico-erro role="alert" hidden></p>
+		</div>
+
+		<form class="assistente__compositor" data-assistente-form>
+			<p class="assistente__aviso-orcamento" data-assistente-orcamento role="status" hidden></p>
+			<label class="assistente__sr" for="assistente-entrada">Mensagem para o assistente</label>
+			<textarea
+				id="assistente-entrada"
+				class="assistente__entrada"
+				rows="1"
+				maxlength="4000"
+				placeholder="Pergunte o que precisar…"
+				data-assistente-entrada
+			></textarea>
+			<div class="assistente__rodape">
+				<p>A IA pode errar. Confira os números importantes.</p>
+				<button type="submit" class="assistente__enviar" data-assistente-enviar aria-label="Enviar mensagem" disabled>
+					{{ lucide_icon("arrow-up", size="sm") }}
+				</button>
+			</div>
+		</form>
+	</section>
+</div>

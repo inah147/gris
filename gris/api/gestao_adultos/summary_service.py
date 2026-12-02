@@ -73,4 +73,5 @@ def gerar_resumo_entrevista(entrevista_name: str) -> str:
 	return gerar_resposta_modelo(
 		system_prompt=PROMPT_SISTEMA_AVALIACAO_ENTREVISTA,
 		user_prompt=user_prompt,
+		funcionalidade="entrevista",
 	)

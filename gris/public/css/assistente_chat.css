@@ -1,0 +1,920 @@
+/*
+ * Chat do Assistente (provedor Axon). Markup em templates/includes/assistente_chat.html.
+ *
+ * Cartão flutuante, não modal, aberto pelo botão da barra superior (depois das tarefas). No
+ * desktop ele paira logo abaixo da barra (o JS mede a altura em --assistente-topo), afastado
+ * das bordas e com cantos do tema, para o botão continuar à vista e fechá-lo; abaixo de 640px
+ * ocupa a tela toda. A partir de 1024px o cartão empurra o conteúdo da página (a barra superior
+ * não encolhe, para o botão não sair do lugar); abaixo disso não há espaço para dividir a
+ * tela e ele flutua por cima. Cores sempre por token do tema; misturas em srgb (oklch puxa
+ * para o rosa).
+ */
+
+/* Na raiz: o conteúdo da página (fora do .assistente) reserva a mesma largura do cartão. */
+:root {
+	--assistente-margem: 0.75rem;
+	--assistente-largura: min(26rem, calc(100vw - 2 * var(--assistente-margem)));
+	/* Saída forte para o que entra; in-out para o que muda de tamanho já na tela. */
+	--assistente-curva: cubic-bezier(0.23, 1, 0.32, 1);
+	--assistente-curva-tamanho: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root.assistente-expandido {
+	--assistente-largura: min(48rem, calc(100vw - 4rem));
+}
+
+.assistente {
+	--assistente-raio: var(--radius-3xl, 1.375rem);
+	--assistente-tinta-sombra: var(--foreground);
+	--assistente-sombra:
+		0 1px 2px color-mix(in srgb, var(--assistente-tinta-sombra) 5%, transparent),
+		0 12px 28px -10px color-mix(in srgb, var(--assistente-tinta-sombra) 16%, transparent),
+		0 32px 64px -28px color-mix(in srgb, var(--assistente-tinta-sombra) 22%, transparent);
+}
+
+/* No escuro, a sombra clara do texto viraria brilho: sombra é sempre escura. */
+.dark .assistente {
+	--assistente-tinta-sombra: oklch(0 0 0);
+}
+
+/* ------------------------------------------------------------ botão na barra superior */
+
+.portal-assistente-trigger[aria-expanded="true"] {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+
+/* ------------------------------------------------------------ cartão */
+
+.assistente__painel {
+	position: fixed;
+	top: calc(var(--assistente-topo, 4rem) + var(--assistente-margem));
+	right: var(--assistente-margem);
+	bottom: var(--assistente-margem);
+	/* Acima da barra inferior do mobile (30) e abaixo do menu lateral aberto no mobile. */
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	width: var(--assistente-largura);
+	border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+	border-radius: var(--assistente-raio);
+	background: var(--card);
+	color: var(--card-foreground);
+	box-shadow: var(--assistente-sombra);
+	/* O conteúdo rola por dentro e respeita os cantos. */
+	overflow: hidden;
+	/* Nasce do botão, que fica acima e à direita. */
+	transform-origin: top right;
+	transition: width 320ms var(--assistente-curva-tamanho);
+}
+
+.assistente[data-aberto] .assistente__painel {
+	animation: assistente-entrar 280ms var(--assistente-curva);
+}
+
+/* A saída é mais curta que a entrada: quem fecha já decidiu. */
+.assistente[data-fechando] .assistente__painel {
+	animation: assistente-sair 160ms var(--assistente-curva) forwards;
+	pointer-events: none;
+}
+
+/* Restaurado ao trocar de página: já estava aberto, então aparece sem animar. */
+.assistente[data-instantaneo] .assistente__painel {
+	animation: none;
+}
+
+/* ------------------------------------------------------------ conteúdo empurrado */
+
+@media (min-width: 1024px) {
+	.page-container {
+		transition: padding-right 300ms var(--assistente-curva);
+	}
+
+	html.assistente-aberto .page-container {
+		padding-right: calc(1rem + var(--assistente-largura) + var(--assistente-margem));
+	}
+
+	html.assistente-instantaneo .page-container {
+		transition: none;
+	}
+}
+
+@keyframes assistente-entrar {
+	from {
+		opacity: 0;
+		transform: translateY(-0.5rem) scale(0.97);
+	}
+}
+
+@keyframes assistente-sair {
+	to {
+		opacity: 0;
+		transform: translateY(-0.25rem) scale(0.98);
+	}
+}
+
+@media (max-width: 639px) {
+	.assistente__painel {
+		inset: 0;
+		z-index: 130;
+		width: 100%;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		transform-origin: bottom center;
+	}
+
+	.assistente__expandir {
+		display: none;
+	}
+}
+
+/* ------------------------------------------------------------ cabeçalho */
+
+.assistente__topo {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.875rem 0.75rem 0.5rem 1rem;
+}
+
+.assistente__avatar {
+	flex: none;
+	width: 2.375rem;
+	height: 2.375rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--primary) 10%, var(--card));
+	overflow: hidden;
+}
+
+.assistente__avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.assistente__voltar:not([hidden]) + .assistente__avatar {
+	display: none;
+}
+
+.assistente__identidade {
+	flex: 1;
+	min-width: 0;
+}
+
+.assistente__identidade h2 {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+/* Duas linhas no máximo: o subtítulo é configurável e cortar no meio da frase confunde. */
+.assistente__identidade p {
+	display: -webkit-box;
+	margin: 0.0625rem 0 0;
+	overflow: hidden;
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	line-height: 1.35;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.assistente__acoes {
+	display: flex;
+	flex: none;
+	align-self: flex-start;
+	gap: 0;
+}
+
+/* Botões de 32px: o subtítulo ganha espaço para caber em duas linhas. */
+.assistente__acoes .btn-icon-ghost,
+.assistente__voltar {
+	width: 2rem;
+	height: 2rem;
+	color: var(--muted-foreground);
+	transition:
+		background-color 150ms ease,
+		color 150ms ease,
+		transform 120ms var(--assistente-curva);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.assistente__acoes .btn-icon-ghost:hover,
+	.assistente__voltar:hover {
+		color: var(--foreground);
+	}
+}
+
+.assistente__acoes .btn-icon-ghost:active,
+.assistente__voltar:active {
+	transform: scale(0.94);
+}
+
+.assistente__icone-recolher,
+.assistente[data-expandido] .assistente__icone-expandir {
+	display: none;
+}
+
+.assistente[data-expandido] .assistente__icone-recolher {
+	display: contents;
+}
+
+/* ------------------------------------------------------------ corpo */
+
+/* As mensagens somem suavemente sob o cabeçalho e sobre o compositor, sem linha divisória. */
+.assistente__corpo {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0.75rem 1.25rem;
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent);
+}
+
+.assistente__corpo[hidden] {
+	display: none;
+}
+
+.assistente__inicio {
+	display: grid;
+	min-height: 100%;
+	place-items: center;
+	padding: 1rem 0;
+}
+
+.assistente__inicio[hidden] {
+	display: none;
+}
+
+.assistente__vazio {
+	border: 0;
+	padding: 0;
+}
+
+/* Escala do cartão, não da página: título discreto, descrição em corpo pequeno. */
+.assistente__vazio > h2 {
+	margin-top: 0.75rem;
+	font-size: 1.0625rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.assistente__vazio > p {
+	max-width: 30ch;
+	margin-top: 0.25rem;
+	font-size: 0.875rem;
+	line-height: 1.45;
+	text-wrap: balance;
+}
+
+.assistente__sugestoes {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistente__sugestao {
+	padding: 0.5rem 1rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--card);
+	color: var(--foreground);
+	font: inherit;
+	font-size: 0.8125rem;
+	line-height: 1.3;
+	cursor: pointer;
+	transition:
+		background-color 150ms ease-out,
+		transform 120ms ease-out;
+}
+
+@media (hover: hover) {
+	.assistente__sugestao:hover {
+		background: var(--accent);
+	}
+}
+
+.assistente__sugestao:active {
+	transform: scale(0.97);
+}
+
+.assistente__sugestao:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------ mensagens */
+
+.assistente__mensagens {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	margin: 0;
+	padding: 0.5rem 0 1rem;
+	list-style: none;
+}
+
+.assistente__mensagens[hidden] {
+	display: none;
+}
+
+.assistente__msg {
+	font-size: 0.875rem;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+
+.assistente__msg--user {
+	align-self: flex-end;
+	max-width: 85%;
+	padding: 0.5rem 0.875rem;
+	border-radius: 1.125rem 1.125rem 0.375rem 1.125rem;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	white-space: pre-wrap;
+}
+
+.assistente__msg--assistant {
+	align-self: stretch;
+	color: var(--foreground);
+}
+
+.assistente__msg--assistant > :first-child {
+	margin-top: 0;
+}
+
+.assistente__msg--assistant > :last-child {
+	margin-bottom: 0;
+}
+
+.assistente__msg--assistant p,
+.assistente__msg--assistant ul,
+.assistente__msg--assistant ol,
+.assistente__msg--assistant pre {
+	margin: 0.5rem 0;
+}
+
+.assistente__msg--assistant ul,
+.assistente__msg--assistant ol {
+	padding-left: 1.25rem;
+}
+
+/* O reset do tema tira os marcadores das listas. */
+.assistente__msg--assistant ul {
+	list-style: disc;
+}
+
+.assistente__msg--assistant ol {
+	list-style: decimal;
+}
+
+.assistente__msg--assistant li + li {
+	margin-top: 0.25rem;
+}
+
+.assistente__msg--assistant h3 {
+	margin: 0.875rem 0 0.375rem;
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.assistente__msg--assistant code {
+	padding: 0.1rem 0.3rem;
+	border-radius: 0.25rem;
+	background: var(--muted);
+	font-size: 0.8125rem;
+}
+
+.assistente__msg--assistant pre {
+	padding: 0.75rem;
+	border-radius: var(--radius);
+	background: var(--muted);
+	overflow-x: auto;
+}
+
+.assistente__msg--assistant pre code {
+	padding: 0;
+	background: none;
+}
+
+.assistente__msg--assistant a {
+	color: var(--primary);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.assistente__msg--erro {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--destructive);
+}
+
+.assistente__pensando {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+
+.assistente__pontos {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.assistente__pontos span {
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: currentColor;
+	animation: assistente-ponto 1.2s ease-in-out infinite;
+}
+
+.assistente__pontos span:nth-child(2) {
+	animation-delay: 0.15s;
+}
+
+.assistente__pontos span:nth-child(3) {
+	animation-delay: 0.3s;
+}
+
+@keyframes assistente-ponto {
+	0%,
+	80%,
+	100% {
+		opacity: 0.3;
+	}
+	40% {
+		opacity: 1;
+	}
+}
+
+/* ------------------------------------------------------------ fontes */
+
+/* Marca [n] no texto: selo pequeno com o número, que abre o original na página citada. */
+.assistente__ref {
+	display: inline-grid;
+	place-items: center;
+	min-width: 1.125rem;
+	height: 1.125rem;
+	margin: 0 0.0625rem;
+	padding: 0 0.3125rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--primary) 10%, var(--card));
+	color: var(--primary);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	text-decoration: none;
+	vertical-align: 0.125em;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
+}
+
+span.assistente__ref {
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+
+.assistente__msg--assistant a.assistente__ref {
+	text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	a.assistente__ref:hover {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
+}
+
+a.assistente__ref:focus-visible,
+.assistente__fonte:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.assistente__fontes {
+	margin-top: 0.75rem;
+}
+
+.assistente__fontes > summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.3125rem 0.625rem 0.3125rem 0.5rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.2;
+	list-style: none;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease,
+		transform 120ms var(--assistente-curva);
+}
+
+.assistente__fontes > summary::-webkit-details-marker {
+	display: none;
+}
+
+.assistente__fontes > summary .ds-lucide {
+	width: 0.875rem;
+	height: 0.875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.assistente__fontes > summary:hover {
+		background: var(--accent);
+		color: var(--foreground);
+	}
+}
+
+.assistente__fontes > summary:active {
+	transform: scale(0.97);
+}
+
+.assistente__fontes > summary:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.assistente__fontes-seta {
+	transition: transform 200ms var(--assistente-curva);
+}
+
+.assistente__fontes[open] .assistente__fontes-seta {
+	transform: rotate(180deg);
+}
+
+.assistente__msg--assistant .assistente__fontes ol {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistente__msg--assistant .assistente__fontes li + li {
+	margin-top: 0;
+}
+
+.assistente__fonte {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+	padding: 0.5rem 0.625rem;
+	border-radius: var(--radius);
+	color: var(--foreground);
+	text-decoration: none;
+	transition: background-color 150ms ease;
+}
+
+.assistente__msg--assistant a.assistente__fonte {
+	color: var(--foreground);
+	text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	a.assistente__fonte:hover {
+		background: var(--accent);
+	}
+
+	a.assistente__fonte:hover .assistente__fonte-sair {
+		opacity: 1;
+	}
+}
+
+/* Mesmo selo das marcas do texto, para o número da lista bater com o [n] lido acima. */
+.assistente__fonte .assistente__ref {
+	flex: none;
+	background: color-mix(in srgb, var(--primary) 10%, var(--card));
+	color: var(--primary);
+	margin: 0.0625rem 0 0;
+	vertical-align: baseline;
+}
+
+.assistente__fonte-corpo {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	gap: 0.0625rem;
+}
+
+.assistente__fonte-documento {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+.assistente__fonte-detalhe {
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	line-height: 1.35;
+}
+
+.assistente__fonte-sair {
+	flex: none;
+	width: 0.875rem;
+	height: 0.875rem;
+	margin-top: 0.125rem;
+	color: var(--muted-foreground);
+	opacity: 0.6;
+	transition: opacity 150ms ease;
+}
+
+/* ------------------------------------------------------------ histórico */
+
+.assistente__lista {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0.25rem 0 1rem;
+	list-style: none;
+}
+
+.assistente__item {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	border-radius: var(--radius);
+}
+
+@media (hover: hover) {
+	.assistente__item:hover {
+		background: var(--accent);
+	}
+}
+
+.assistente__item[aria-current="true"] {
+	background: var(--accent);
+}
+
+.assistente__item-abrir {
+	flex: 1;
+	min-width: 0;
+	padding: 0.625rem 0.75rem;
+	border: 0;
+	background: none;
+	color: var(--foreground);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.assistente__item-abrir:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+	border-radius: var(--radius);
+}
+
+.assistente__item-titulo {
+	display: block;
+	overflow: hidden;
+	font-size: 0.875rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistente__item-data {
+	display: block;
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+}
+
+.assistente__item .btn-icon-ghost {
+	flex: none;
+	color: var(--muted-foreground);
+}
+
+.assistente__carregando {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 2rem 0;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+
+.assistente__carregando[hidden] {
+	display: none;
+}
+
+.assistente__girando {
+	animation: assistente-girar 900ms linear infinite;
+}
+
+@keyframes assistente-girar {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.assistente__erro {
+	margin: 1rem 0;
+	color: var(--destructive);
+	font-size: 0.8125rem;
+	text-align: center;
+}
+
+/* ------------------------------------------------------------ compositor */
+
+.assistente__compositor {
+	flex: none;
+	margin: 0.25rem 0.75rem 0.75rem;
+	padding: 0.875rem 0.625rem 0.625rem 1rem;
+	border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+	border-radius: var(--radius-2xl, 1.125rem);
+	background: var(--card);
+	box-shadow:
+		0 1px 2px color-mix(in srgb, var(--assistente-tinta-sombra) 4%, transparent),
+		0 6px 20px -8px color-mix(in srgb, var(--assistente-tinta-sombra) 14%, transparent);
+	transition:
+		border-color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+/* O compositor já abre focado: o foco é o estado normal e precisa ser discreto. */
+.assistente__compositor:focus-within {
+	border-color: color-mix(in srgb, var(--ring) 35%, var(--border));
+	box-shadow:
+		0 0 0 3px color-mix(in srgb, var(--ring) 10%, transparent),
+		0 6px 20px -8px color-mix(in srgb, var(--assistente-tinta-sombra) 14%, transparent);
+}
+
+.assistente__entrada {
+	display: block;
+	width: 100%;
+	min-height: 1.5rem;
+	max-height: 10rem;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--foreground);
+	font: inherit;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	resize: none;
+	outline: none;
+}
+
+.assistente__entrada::placeholder {
+	color: var(--muted-foreground);
+}
+
+.assistente__entrada:disabled {
+	cursor: not-allowed;
+}
+
+.assistente__rodape {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-top: 0.5rem;
+}
+
+.assistente__rodape p {
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.6875rem;
+	line-height: 1.3;
+}
+
+.assistente__enviar {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	cursor: pointer;
+	transition:
+		background-color 150ms ease-out,
+		transform 120ms ease-out;
+}
+
+.assistente__enviar:active:not(:disabled) {
+	transform: scale(0.92);
+}
+
+.assistente__enviar:disabled {
+	background: color-mix(in srgb, var(--primary) 18%, var(--card));
+	color: color-mix(in srgb, var(--primary) 45%, var(--card));
+	cursor: not-allowed;
+}
+
+.assistente__enviar:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.assistente__aviso-orcamento {
+	margin: 0 0 0.5rem;
+	padding: 0.5rem 0.75rem;
+	border-radius: var(--radius);
+	background: color-mix(in srgb, var(--destructive) 10%, var(--card));
+	color: var(--destructive);
+	font-size: 0.8125rem;
+}
+
+.assistente__aviso-orcamento[hidden] {
+	display: none;
+}
+
+/* ------------------------------------------------------------ movimento reduzido */
+
+@media (prefers-reduced-motion: reduce) {
+	.assistente__fontes-seta,
+	.assistente__fontes > summary,
+	.page-container,
+	.assistente__painel,
+	.assistente__sugestao,
+	.assistente__enviar {
+		transition: none;
+	}
+
+	/* Menos movimento, não nenhum: o cartão só aparece e some, sem deslocar. */
+	.assistente[data-aberto] .assistente__painel {
+		animation: assistente-surgir 160ms ease;
+	}
+
+	.assistente[data-fechando] .assistente__painel {
+		animation: assistente-surgir 120ms ease reverse forwards;
+	}
+
+	.assistente__pontos span,
+	.assistente__girando {
+		animation: none;
+	}
+
+	.assistente__pontos span {
+		opacity: 0.6;
+	}
+}
+
+@keyframes assistente-surgir {
+	from {
+		opacity: 0;
+	}
+}
+
+/* ------------------------------------------------------------ utilidades */
+
+/* Classes do Basecoat (.btn-icon-ghost etc.) definem display e venceriam o atributo hidden. */
+.assistente [hidden] {
+	display: none !important;
+}
+
+/* Só para leitor de tela (o .sr-only do tema não chega até aqui). */
+.assistente__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* No histórico, o subtítulo do assistente não descreve a tela. */
+.assistente[data-vista="historico"] .assistente__identidade p {
+	display: none;
+}
+
+/* Em tela cheia (mobile), a página atrás não rola junto. */
+@media (max-width: 639px) {
+	html.assistente-aberto,
+	html.assistente-aberto body {
+		overflow: hidden;
+	}
+}

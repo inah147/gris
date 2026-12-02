@@ -4,7 +4,7 @@
 {% set body_class = ((body_class ~ " ") if body_class else "") ~ "gris-portal-sidebar-page" %}
 {% endif %}
 
-{% set sidebar_shell_asset_version = "20261002-sidebar-shell-27" %}
+{% set sidebar_shell_asset_version = "20261201-sidebar-shell-31" %}
 {% set sidebar_breakpoint = 768 %}
 {% set sidebar_desktop_state_storage_key = "gris-portal-sidebar-desktop-state" %}
 {% set is_portal_user = frappe.session.user and frappe.session.user != "Guest" %}
@@ -31,6 +31,23 @@
 <link rel="stylesheet" href="/assets/gris/css/web_sidebar_base.css?v={{ sidebar_shell_asset_version }}" />
 {% if is_portal_user %}
 <link rel="stylesheet" href="/assets/gris/css/portal_busca.css?v={{ sidebar_shell_asset_version }}" />
+{% endif %}
+{% if assistente_habilitado %}
+<link rel="stylesheet" href="/assets/gris/css/assistente_chat.css?v={{ sidebar_shell_asset_version }}" />
+<script>
+	// O chat aberto empurra o conteúdo. Aplicar antes da primeira pintura evita que a página
+	// apareça larga e "pule" a cada navegação; o assistente_chat.js (defer) assume depois.
+	(function () {
+		try {
+			const salvo = JSON.parse(window.sessionStorage.getItem("gris.assistente") || "{}") || {};
+			const root = document.documentElement;
+			if (salvo.aberto) root.classList.add("assistente-aberto", "assistente-instantaneo");
+			if (salvo.expandido) root.classList.add("assistente-expandido");
+		} catch (error) {
+			// Sem sessionStorage: o chat começa fechado.
+		}
+	})();
+</script>
 {% endif %}
 {% endblock %}
 
@@ -245,6 +262,19 @@ menu=sidebar_menu
 						<a href="/gestao_tarefas/tarefas" class="btn-sm-outline">Abrir minhas tarefas</a>
 					</footer>
 				{% endcall %}
+				{% if assistente_habilitado %}
+				<button
+					type="button"
+					class="portal-tarefas-trigger btn-ghost portal-assistente-trigger"
+					data-assistente-gatilho
+					aria-controls="assistente-painel"
+					aria-expanded="false"
+					aria-label="Abrir o assistente"
+					title="Assistente"
+				>
+					<span class="portal-tarefas-trigger__icon">{{ lucide_icon("messages-square", size="sm") }}</span>
+				</button>
+				{% endif %}
 			</div>
 			{% endif %}
 		</div>
@@ -277,6 +307,9 @@ menu=sidebar_menu
 {% include "gris/templates/includes/bottom_bar.html" %}
 {% if is_portal_user %}
 {% include "gris/templates/includes/portal_busca.html" %}
+{% endif %}
+{% if assistente_habilitado %}
+{% include "gris/templates/includes/assistente_chat.html" %}
 {% endif %}
 {% endblock %}
 
@@ -782,6 +815,9 @@ menu=sidebar_menu
 </script>
 {% if is_portal_user %}
 <script src="/assets/gris/js/portal_busca.js?v={{ sidebar_shell_asset_version }}" defer></script>
+{% endif %}
+{% if assistente_habilitado %}
+<script src="/assets/gris/js/assistente_chat.js?v={{ sidebar_shell_asset_version }}" defer></script>
 {% endif %}
 {% block extra_script %}{% endblock %}
 {% endblock %}

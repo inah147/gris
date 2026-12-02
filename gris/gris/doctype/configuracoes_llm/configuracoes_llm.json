@@ -1,31 +1,320 @@
 {
  "actions": [],
- "allow_rename": 1,
  "creation": "2026-03-09 13:31:10.329894",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "tab_geral",
+  "provedor",
+  "tab_openrouter",
+  "secao_openrouter",
   "api_key",
-  "modelo"
+  "modelo",
+  "openrouter_modelo_fallback",
+  "tab_axon",
+  "secao_axon_conexao",
+  "axon_base_url",
+  "axon_api_key",
+  "coluna_axon_conexao",
+  "axon_timeout",
+  "axon_timeout_tarefas",
+  "secao_axon_usuarios",
+  "axon_papel_usuarios",
+  "coluna_axon_usuarios",
+  "axon_grupo",
+  "secao_axon_orcamento",
+  "axon_modo_limite",
+  "axon_orcamento_mensal",
+  "axon_ratear_orcamento",
+  "axon_limite_por_usuario",
+  "coluna_axon_orcamento",
+  "axon_bloquear_sem_orcamento",
+  "axon_alerta_percentual",
+  "axon_mensagem_sem_orcamento",
+  "axon_ultimo_alerta_mes",
+  "secao_axon_resumo",
+  "axon_resumo_mes",
+  "secao_axon_assistants",
+  "axon_assistant_chat",
+  "axon_assistant_resumo_festa",
+  "axon_assistant_revisao_tap",
+  "coluna_axon_assistants",
+  "axon_assistant_avaliacao_projeto",
+  "axon_assistant_entrevista",
+  "axon_assistant_ata",
+  "secao_axon_reserva",
+  "axon_fallback_openrouter",
+  "secao_axon_chat",
+  "axon_chat_subtitulo",
+  "coluna_axon_chat",
+  "axon_chat_sugestoes"
  ],
  "fields": [
+  {
+   "fieldname": "tab_geral",
+   "fieldtype": "Tab Break",
+   "label": "Geral"
+  },
+  {
+   "default": "OpenRouter",
+   "description": "Provedor usado por todas as funcionalidades de IA do Gris.",
+   "fieldname": "provedor",
+   "fieldtype": "Select",
+   "label": "Provedor",
+   "options": "OpenRouter\nAxon",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tab_openrouter",
+   "fieldtype": "Tab Break",
+   "label": "OpenRouter"
+  },
+  {
+   "fieldname": "secao_openrouter",
+   "fieldtype": "Section Break",
+   "label": "Conexão"
+  },
   {
    "fieldname": "api_key",
    "fieldtype": "Password",
    "label": "API Key"
   },
   {
-     "default": "openai/gpt-4o-mini",
+   "default": "openai/gpt-4o-mini",
    "fieldname": "modelo",
    "fieldtype": "Data",
-     "label": "Modelo"
+   "label": "Modelo"
+  },
+  {
+   "default": "openai/gpt-4o-mini",
+   "description": "Usado numa segunda tentativa quando o modelo principal responde 429.",
+   "fieldname": "openrouter_modelo_fallback",
+   "fieldtype": "Data",
+   "label": "Modelo de reserva"
+  },
+  {
+   "fieldname": "tab_axon",
+   "fieldtype": "Tab Break",
+   "label": "Axon"
+  },
+  {
+   "fieldname": "secao_axon_conexao",
+   "fieldtype": "Section Break",
+   "label": "Conexão"
+  },
+  {
+   "description": "Endereço da API do Axon, sem barra no fim. Ex.: http://axon:8000",
+   "fieldname": "axon_base_url",
+   "fieldtype": "Data",
+   "label": "URL base"
+  },
+  {
+   "description": "Chave de sistema (svc:gris) emitida na console do Axon com os escopos inference, keys e users, no grupo do Gris. Com keys ela emite a chave delegada user:gris/<pessoa> de cada usuário.",
+   "fieldname": "axon_api_key",
+   "fieldtype": "Password",
+   "label": "API Key"
+  },
+  {
+   "fieldname": "coluna_axon_conexao",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "60",
+   "description": "Espera máxima entre um pedaço e outro da resposta do chat e nas consultas de configuração.",
+   "fieldname": "axon_timeout",
+   "fieldtype": "Int",
+   "label": "Timeout do chat (s)"
+  },
+  {
+   "default": "240",
+   "description": "Resumos, revisão do TAP, entrevista e ata rodam em segundo plano e o Axon só responde quando termina: com assistants que raciocinam, passa de um minuto.",
+   "fieldname": "axon_timeout_tarefas",
+   "fieldtype": "Int",
+   "label": "Timeout das tarefas (s)"
+  },
+  {
+   "fieldname": "secao_axon_usuarios",
+   "fieldtype": "Section Break",
+   "label": "Usuários",
+   "description": "Cada usuário do Gris com o papel abaixo ganha uma conta e uma chave própria no Axon, criadas no primeiro uso."
+  },
+  {
+   "default": "Usuário Assistente IA",
+   "fieldname": "axon_papel_usuarios",
+   "fieldtype": "Link",
+   "label": "Papel com acesso ao assistente",
+   "options": "Role"
+  },
+  {
+   "fieldname": "coluna_axon_usuarios",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "gris",
+   "description": "Grupo do Axon em que as contas entram. Use group:gris no auth.allow dos assistants.",
+   "fieldname": "axon_grupo",
+   "fieldtype": "Data",
+   "label": "Grupo no Axon"
+  },
+  {
+   "fieldname": "secao_axon_orcamento",
+   "fieldtype": "Section Break",
+   "label": "Orçamento mensal (USD)",
+   "description": "Valores em dólar, a moeda em que o Axon informa o custo. O mês é o calendário."
+  },
+  {
+   "default": "Limite total",
+   "description": "Limite total: bloqueia quando o gasto de todos chega ao orçamento. Limite por usuário: cada pessoa tem o seu limite.",
+   "fieldname": "axon_modo_limite",
+   "fieldtype": "Select",
+   "label": "Limite seguido",
+   "options": "Limite total\nLimite por usuário"
+  },
+  {
+   "fieldname": "axon_orcamento_mensal",
+   "fieldtype": "Float",
+   "label": "Orçamento mensal",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "description": "Divide o orçamento mensal igualmente entre as contas ativas.",
+   "fieldname": "axon_ratear_orcamento",
+   "fieldtype": "Check",
+   "label": "Ratear o orçamento entre os usuários"
+  },
+  {
+   "depends_on": "eval:!doc.axon_ratear_orcamento",
+   "fieldname": "axon_limite_por_usuario",
+   "fieldtype": "Float",
+   "label": "Limite por usuário",
+   "precision": "2"
+  },
+  {
+   "fieldname": "coluna_axon_orcamento",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Desligado, o gasto acima do limite só é registrado e avisado.",
+   "fieldname": "axon_bloquear_sem_orcamento",
+   "fieldtype": "Check",
+   "label": "Parar de responder sem orçamento"
+  },
+  {
+   "default": "80",
+   "description": "Avisa os System Managers uma vez por mês quando o gasto total passar deste percentual. 0 desliga.",
+   "fieldname": "axon_alerta_percentual",
+   "fieldtype": "Int",
+   "label": "Alerta de gasto (%)"
+  },
+  {
+   "default": "O orçamento de IA deste mês acabou. O assistente volta no próximo mês.",
+   "fieldname": "axon_mensagem_sem_orcamento",
+   "fieldtype": "Small Text",
+   "label": "Mensagem sem orçamento"
+  },
+  {
+   "description": "Mês (AAAA-MM) do último alerta de gasto enviado.",
+   "fieldname": "axon_ultimo_alerta_mes",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Último alerta de gasto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_axon_resumo",
+   "fieldtype": "Section Break",
+   "label": "Gasto do mês"
+  },
+  {
+   "fieldname": "axon_resumo_mes",
+   "fieldtype": "HTML",
+   "label": "Resumo do mês"
+  },
+  {
+   "fieldname": "secao_axon_assistants",
+   "fieldtype": "Section Break",
+   "label": "Assistants por funcionalidade",
+   "description": "Use o botão Sincronizar assistants para trazer a lista do Axon."
+  },
+  {
+   "fieldname": "axon_assistant_chat",
+   "fieldtype": "Link",
+   "label": "Chat do portal",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "axon_assistant_resumo_festa",
+   "fieldtype": "Link",
+   "label": "Resumos de avaliação de festa",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "axon_assistant_revisao_tap",
+   "fieldtype": "Link",
+   "label": "Revisão do TAP",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "coluna_axon_assistants",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "axon_assistant_avaliacao_projeto",
+   "fieldtype": "Link",
+   "label": "Avaliação de projeto",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "axon_assistant_entrevista",
+   "fieldtype": "Link",
+   "label": "Entrevista por competências",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "axon_assistant_ata",
+   "fieldtype": "Link",
+   "label": "Ata de assembleia",
+   "options": "Assistant Axon"
+  },
+  {
+   "fieldname": "secao_axon_reserva",
+   "fieldtype": "Section Break",
+   "label": "Reserva"
+  },
+  {
+   "default": "0",
+   "description": "Se o Axon estiver fora do ar (conexão, 5xx ou 424), os resumos e a ata usam o OpenRouter. O chat nunca usa a reserva.",
+   "fieldname": "axon_fallback_openrouter",
+   "fieldtype": "Check",
+   "label": "Usar OpenRouter quando o Axon falhar"
+  },
+  {
+   "fieldname": "secao_axon_chat",
+   "fieldtype": "Section Break",
+   "label": "Chat do portal"
+  },
+  {
+   "default": "Escotismo, associados, o que precisar saber, é só perguntar!",
+   "fieldname": "axon_chat_subtitulo",
+   "fieldtype": "Data",
+   "label": "Subtítulo"
+  },
+  {
+   "fieldname": "coluna_axon_chat",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Uma sugestão por linha. Aparecem como atalhos na tela vazia do chat.",
+   "fieldname": "axon_chat_sugestoes",
+   "fieldtype": "Small Text",
+   "label": "Sugestões",
+   "default": "Qual o marco simbólico do Ramo Lobinho?\nQuantos jovens ativos o grupo tem?\nQual o valor da contribuição mensal?\nQuando meu registro vai vencer?"
   }
  ],
- "grid_page_length": 50,
- "index_web_pages_for_search": 1,
- "issingle": 1,
  "links": [],
- "modified": "2026-03-09 13:52:51.846972",
+ "modified": "2026-12-02 11:11:37.893556",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Configuracoes LLM",
@@ -45,5 +334,8 @@
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "issingle": 1,
+ "allow_rename": 1,
+ "grid_page_length": 50
 }

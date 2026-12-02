@@ -194,18 +194,24 @@ def gerar_ata(assembleia: str) -> None:
 	Sem commit manual: o worker do Frappe confirma a transação quando o job termina.
 	"""
 	from gris.api.llm import gerar_resposta_modelo
-	from gris.api.llm.errors import LLMConfigurationError, LLMRequestError
+	from gris.api.llm.errors import LLMBudgetError, LLMConfigurationError, LLMRequestError
 
 	if not frappe.db.exists(c.DOCTYPE_ASSEMBLEIA, assembleia):
 		return
 	doc = frappe.get_doc(c.DOCTYPE_ASSEMBLEIA, assembleia)
 	try:
 		texto = gerar_resposta_modelo(
-			system_prompt=PROMPT_DE_SISTEMA, user_prompt=montar_prompt(doc), temperature=0.2
+			system_prompt=PROMPT_DE_SISTEMA,
+			user_prompt=montar_prompt(doc),
+			temperature=0.2,
+			funcionalidade="ata",
 		)
 	except (LLMConfigurationError, LLMRequestError) as erro:
 		frappe.log_error(frappe.get_traceback(), f"Ata por IA: {assembleia}")
-		mensagem = ERRO_LIMITE if "429" in str(erro) else ERRO_GENERICO
+		if isinstance(erro, LLMBudgetError):
+			mensagem = str(erro)
+		else:
+			mensagem = ERRO_LIMITE if "429" in str(erro) else ERRO_GENERICO
 		frappe.db.set_value(
 			c.DOCTYPE_ASSEMBLEIA,
 			assembleia,

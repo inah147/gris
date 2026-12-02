@@ -46,6 +46,10 @@
   border-left-color: var(--color-destructive);
 }
 
+.ficha-mensagem.is-na-fila {
+  border-left-color: var(--color-muted-foreground);
+}
+
 .ficha-mensagem__topo {
   display: flex;
   align-items: center;
@@ -68,6 +72,10 @@
 
 .ficha-mensagem.is-falhou .ficha-mensagem__status {
   color: var(--color-destructive);
+}
+
+.ficha-mensagem.is-na-fila .ficha-mensagem__status {
+  color: var(--color-muted-foreground);
 }
 
 .ficha-mensagem__situacao {

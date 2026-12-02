@@ -22,3 +22,10 @@ class WhatsAppNumberNotFoundError(Exception):
 	"""Raised when the destination number is not registered on WhatsApp."""
 
 	pass
+
+
+class WhatsAppTalvezEntregueError(WhatsAppRequestError):
+	"""O pedido chegou à Evolution e a resposta não voltou: a mensagem pode ter saído.
+
+	A fila não repete o envio nesse caso, para não mandar a mesma mensagem duas vezes.
+	"""

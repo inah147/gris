@@ -14,9 +14,32 @@
   "nome_instancia",
   "section_break_alerta",
   "emails_alerta_desconexao",
+  "section_break_ritmo",
+  "hora_inicio_envio",
+  "hora_fim_envio",
+  "teto_por_hora",
+  "teto_frios_por_hora",
+  "teto_por_dia",
+  "teto_frios_por_dia",
+  "column_break_ritmo",
+  "intervalo_quente_min",
+  "intervalo_quente_max",
+  "intervalo_frio_min",
+  "intervalo_frio_max",
+  "pausa_a_cada",
+  "pausa_min_minutos",
+  "pausa_max_minutos",
+  "section_break_controle",
+  "aquecimento_ate",
+  "pausado_ate",
+  "column_break_controle",
+  "motivo_pausa",
+  "desconectado_desde",
   "section_break_observabilidade",
   "ultimo_envio_em",
-  "ultimo_erro"
+  "ultimo_erro",
+  "sorteio_intervalo",
+  "envios_desde_pausa"
  ],
  "fields": [
   {
@@ -90,13 +113,147 @@
    "fieldtype": "Small Text",
    "label": "Último erro",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_break_ritmo",
+   "fieldtype": "Section Break",
+   "label": "Ritmo de envio",
+   "description": "O WhatsApp desvincula o número quando vê muitas mensagens seguidas para contatos que nunca falaram com o GRIS (aconteceu em 24/10 e 01/12/2026). Toda mensagem espera a vez numa fila que respeita estes limites. Campo com 0 usa o padrão indicado. Contato frio: número que não leu nenhuma mensagem do GRIS nos últimos 120 dias e não recebeu nenhuma nas últimas 6 horas."
+  },
+  {
+   "fieldname": "hora_inicio_envio",
+   "fieldtype": "Int",
+   "label": "Começa a enviar às (hora)",
+   "description": "Padrão: 8."
+  },
+  {
+   "fieldname": "hora_fim_envio",
+   "fieldtype": "Int",
+   "label": "Para de enviar às (hora)",
+   "description": "Padrão: 20."
+  },
+  {
+   "fieldname": "teto_por_hora",
+   "fieldtype": "Int",
+   "label": "Mensagens por hora",
+   "description": "Padrão: 40."
+  },
+  {
+   "fieldname": "teto_frios_por_hora",
+   "fieldtype": "Int",
+   "label": "Contatos frios por hora",
+   "description": "Padrão: 15."
+  },
+  {
+   "fieldname": "teto_por_dia",
+   "fieldtype": "Int",
+   "label": "Mensagens por dia",
+   "description": "Padrão: 150."
+  },
+  {
+   "fieldname": "teto_frios_por_dia",
+   "fieldtype": "Int",
+   "label": "Contatos frios por dia",
+   "description": "Padrão: 50."
+  },
+  {
+   "fieldname": "column_break_ritmo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "intervalo_quente_min",
+   "fieldtype": "Int",
+   "label": "Intervalo mínimo, contato conhecido (s)",
+   "description": "Padrão: 20."
+  },
+  {
+   "fieldname": "intervalo_quente_max",
+   "fieldtype": "Int",
+   "label": "Intervalo máximo, contato conhecido (s)",
+   "description": "Padrão: 40."
+  },
+  {
+   "fieldname": "intervalo_frio_min",
+   "fieldtype": "Int",
+   "label": "Intervalo mínimo, contato frio (s)",
+   "description": "Padrão: 60."
+  },
+  {
+   "fieldname": "intervalo_frio_max",
+   "fieldtype": "Int",
+   "label": "Intervalo máximo, contato frio (s)",
+   "description": "Padrão: 150."
+  },
+  {
+   "fieldname": "pausa_a_cada",
+   "fieldtype": "Int",
+   "label": "Pausa longa a cada (mensagens)",
+   "description": "Padrão: 15."
+  },
+  {
+   "fieldname": "pausa_min_minutos",
+   "fieldtype": "Int",
+   "label": "Pausa longa mínima (min)",
+   "description": "Padrão: 5."
+  },
+  {
+   "fieldname": "pausa_max_minutos",
+   "fieldtype": "Int",
+   "label": "Pausa longa máxima (min)",
+   "description": "Padrão: 10."
+  },
+  {
+   "fieldname": "section_break_controle",
+   "fieldtype": "Section Break",
+   "label": "Controle da fila"
+  },
+  {
+   "fieldname": "aquecimento_ate",
+   "fieldtype": "Date",
+   "label": "Aquecimento até",
+   "description": "Até esta data os tetos caem para 40% e os intervalos dobram. Preenchido sozinho com 7 dias quando a instância volta depois de uma desconexão."
+  },
+  {
+   "fieldname": "pausado_ate",
+   "fieldtype": "Datetime",
+   "label": "Fila pausada até",
+   "description": "Nada sai antes deste horário. Preenchido sozinho quando a maioria das mensagens recentes fica sem confirmação de entrega (sinal de bloqueio do WhatsApp). Apague para retomar."
+  },
+  {
+   "fieldname": "column_break_controle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "motivo_pausa",
+   "fieldtype": "Small Text",
+   "label": "Motivo da última pausa",
+   "read_only": 1
+  },
+  {
+   "fieldname": "desconectado_desde",
+   "fieldtype": "Datetime",
+   "label": "Desconectado desde",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sorteio_intervalo",
+   "fieldtype": "Float",
+   "label": "Sorteio do próximo intervalo",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "envios_desde_pausa",
+   "fieldtype": "Int",
+   "label": "Envios desde a última pausa",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-09 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Configuracoes WhatsApp",

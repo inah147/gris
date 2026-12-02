@@ -128,7 +128,7 @@ class TestReenvioConvite(FrappeTestCase):
 		resposta = convites.reenviar_convite_convidado(row.name)
 
 		self.assertTrue(resposta["ok"])
-		self.assertEqual(resposta["mensagem"], "Convite reenviado pelo WhatsApp.")
+		self.assertEqual(resposta["mensagem"], "Convite na fila do WhatsApp; sai em alguns minutos.")
 		self.assertEqual(self._jobs(JOB_WHATSAPP)[0].kwargs["convidado_row_name"], row.name)
 
 	def test_portaria_reenvia_convidado_que_so_tem_telefone(self):
@@ -143,7 +143,7 @@ class TestReenvioConvite(FrappeTestCase):
 		resposta = portaria.reenviar_convite(entrada)
 
 		self.assertTrue(resposta["ok"])
-		self.assertEqual(resposta["mensagem"], "Convite reenviado pelo WhatsApp.")
+		self.assertEqual(resposta["mensagem"], "Convite na fila do WhatsApp; sai em alguns minutos.")
 		self.assertEqual(self._jobs(JOB_EMAIL), [])
 		self.assertEqual(self._jobs(JOB_WHATSAPP)[0].kwargs["convidado_row_name"], row.name)
 

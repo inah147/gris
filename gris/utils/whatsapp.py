@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import random
+import json
 import re
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from datetime import timedelta
 
 import frappe
 import requests
@@ -16,6 +16,7 @@ from .whatsapp_errors import (
 	WhatsAppDesconectadoError,
 	WhatsAppNumberNotFoundError,
 	WhatsAppRequestError,
+	WhatsAppTalvezEntregueError,
 )
 
 SETTINGS_DOCTYPE = "Configuracoes WhatsApp"
@@ -38,20 +39,19 @@ MAX_RETRIES = 3
 # repetir o POST mandaria a mesma mensagem duas vezes.
 RETRYABLE_STATUS_CODES = {429, 502, 503, 504}
 
-# ─── Cadência ─────────────────────────────────────────────────────────────────
-# Todo envio do GRIS sai pelo mesmo número. Em 24/10/2026 uma rajada de ~150 PDFs em dois
-# minutos (lembrete da festa) foi seguida da remoção do aparelho pelo WhatsApp, e nada mais
-# saiu por 16 dias. Daí a fila única: um envio por vez, com um intervalo aleatório desde o
-# último, valendo para os dois workers e para os envios síncronos.
-INTERVALO_MIN = 4.0
-INTERVALO_MAX = 6.0
+# ─── Fila de envio ────────────────────────────────────────────────────────────
+# Todo envio do GRIS sai pelo mesmo número, e o WhatsApp já o desvinculou duas vezes depois de
+# rajadas: em 24/10/2026 (~150 PDFs em dois minutos) e em 01/12/2026 (101 mensagens em nove
+# minutos, com 4-6 s entre elas, para 80 números que nunca tinham conversado com o GRIS). Por
+# isso nada sai na hora: `enviar_*` grava a mensagem "Na fila" no Log de Mensagem, e o
+# drenador (`gris.utils.whatsapp_fila.drenar_fila`) manda uma por vez, dentro dos tetos por
+# hora e por dia e do intervalo configurados em Configuracoes WhatsApp.
 LOCK_ENVIO = "gris_whatsapp_envio"
-# Num job, esperar a vez é melhor do que falhar. Numa requisição web, quem clicou não pode
-# ficar minutos parado: depois deste tempo a mensagem volta como falha.
-LOCK_TIMEOUT_JOB = 240
-LOCK_TIMEOUT_REQUISICAO = 25
-# Os jobs de envio esperam a vez na fila antes do POST.
-TIMEOUT_JOB_ENVIO = 300
+# Quanto uma mensagem pode esperar na fila. Um lembrete de "amanhã" que sai três dias depois
+# confunde mais do que ajuda, e uma fila que represou dias de WhatsApp fora do ar não pode
+# despejar tudo de uma vez quando a conexão volta.
+VALIDADE_PADRAO = timedelta(hours=72)
+PRIORIDADE_MANUAL = 10
 
 ESTADO_CONECTADO = "open"
 
@@ -142,7 +142,7 @@ def _post(
 			)
 		except requests.ReadTimeout as exc:
 			# O pedido chegou e a resposta não veio: repetir pode duplicar a mensagem.
-			raise WhatsAppRequestError(
+			raise WhatsAppTalvezEntregueError(
 				f"A Evolution API não respondeu em {DEFAULT_TIMEOUT}s; a mensagem pode ter sido entregue."
 			) from exc
 		except requests.RequestException as exc:
@@ -281,11 +281,7 @@ def _explicar_falha(erro: Exception, config: dict | None, numero: str) -> Except
 	)
 
 
-# ─── Fila única de envio ──────────────────────────────────────────────────────
-
-
-def _lock_timeout() -> int:
-	return LOCK_TIMEOUT_REQUISICAO if getattr(frappe.local, "request", None) else LOCK_TIMEOUT_JOB
+# ─── Último envio ─────────────────────────────────────────────────────────────
 
 
 def _ultimo_envio_em():
@@ -305,49 +301,61 @@ def _ultimo_envio_em():
 	return get_datetime(linha[0][0]) if linha and linha[0][0] else None
 
 
-def _aguardar_intervalo() -> None:
-	"""Dorme o que falta para o intervalo mínimo desde o último envio bem-sucedido."""
-	ultimo = _ultimo_envio_em()
-	if not ultimo:
-		return
-
-	decorrido = (now_datetime() - ultimo).total_seconds()
-	espera = random.uniform(INTERVALO_MIN, INTERVALO_MAX) - decorrido
-	if espera > 0:
-		time.sleep(espera)
-
-
-@contextmanager
-def _vez_de_enviar() -> Iterator[None]:
-	"""Um envio por vez em todo o site, e nunca dois colados.
-
-	O lock nomeado do MariaDB é da conexão, não da transação: vale entre os workers, não
-	some com o commit que o envio faz e é solto no ``finally`` mesmo quando o POST falha.
-	"""
-	timeout = _lock_timeout()
-	obtido = frappe.db.sql("SELECT GET_LOCK(%s, %s)", (LOCK_ENVIO, timeout))
-	if not obtido or obtido[0][0] != 1:
-		raise WhatsAppRequestError(
-			f"A fila de envio do WhatsApp ficou ocupada por mais de {timeout}s; a mensagem não foi enviada."
-		)
-	try:
-		_aguardar_intervalo()
-		yield
-	finally:
-		frappe.db.sql("SELECT RELEASE_LOCK(%s)", (LOCK_ENVIO,))
-
-
 # ─── Log de mensagens ─────────────────────────────────────────────────────────
 
 LOG_DOCTYPE = "Log de Mensagem"
 
 TIPO_NAO_IDENTIFICADO = "Não identificado"
 
+STATUS_NA_FILA = "Na fila"
 STATUS_ENVIADA = "Enviada"
 STATUS_FALHOU = "Falhou"
+STATUS_CANCELADA = "Cancelada"
 
 ENTREGA_AGUARDANDO = "Aguardando confirmação"
 ENTREGA_GRUPO = "Não rastreável (grupo)"
+
+ENVIO_TEXTO = "Texto"
+ENVIO_MIDIA = "Mídia"
+ENVIO_GRUPO = "Grupo"
+ENVIO_BOTOES = "Botões"
+ENVIO_PARTICIPANTES = "Participantes"
+
+# O que o chamador quer saber quando a mensagem sai (ou desiste de sair): nome → função que
+# recebe ``(referencia_name, resultado)``. Por nome, e não por caminho livre, porque o drenador
+# chama o que estiver gravado na linha.
+RETORNOS: dict[str, str] = {
+	"cobranca": "gris.api.financeiro.cobranca_contribuicao.retorno_whatsapp_cobranca",
+	"convite_festa": "gris.festas.doctype.convite_festa.convite_festa.retorno_whatsapp_convite",
+}
+
+
+def _campos_do_contexto(contexto: dict | None) -> dict:
+	"""As colunas do log que vêm do chamador, com o tipo do destinatário validado.
+
+	Um tipo fora das opções do Select reprovaria o insert, e a mensagem se perderia por um
+	rótulo: vira "Não identificado".
+	"""
+	contexto = contexto or {}
+	tipo = contexto.get("destinatario_tipo") or TIPO_NAO_IDENTIFICADO
+	opcoes = (frappe.get_meta(LOG_DOCTYPE).get_field("destinatario_tipo").options or "").split("\n")
+	if tipo not in opcoes:
+		tipo = TIPO_NAO_IDENTIFICADO
+	return {
+		"novo_associado": contexto.get("novo_associado"),
+		"associado": contexto.get("associado"),
+		"assunto": contexto.get("assunto"),
+		"destinatario_tipo": tipo,
+		"destinatario_nome": contexto.get("destinatario_nome") or "",
+	}
+
+
+def _destino(numero: str) -> str:
+	"""Número no formato da Evolution (ou o JID do grupo): é a identidade do contato na fila."""
+	try:
+		return _normalize_phone(numero or "")
+	except Exception:
+		return numero or ""
 
 
 def _registrar_log(
@@ -360,8 +368,14 @@ def _registrar_log(
 	id_mensagem: str | None = None,
 	jid_destino: str | None = None,
 	entrega: str | None = None,
+	log_name: str | None = None,
 ) -> None:
-	"""Grava a linha do ``Log de Mensagem``.
+	"""Grava o desfecho no ``Log de Mensagem``.
+
+	Com ``log_name`` (o envio veio da fila), atualiza a linha que já estava "Na fila". Quando a
+	mensagem sai, apaga o ``payload``: o arquivo em base64 de um convite não tem por que ficar
+	guardado. Numa falha ele fica, porque a fila pode tentar de novo. Sem ``log_name``, cria a
+	linha.
 
 	``contexto`` é o que o chamador sabe e o transporte não: de qual jovem (``novo_associado``)
 	ou associado (``associado``) a mensagem fala,
@@ -380,24 +394,28 @@ def _registrar_log(
 	Nunca deixa uma falha do log derrubar o envio: a mensagem já foi (ou não foi) entregue, e
 	perder o registro é menos grave do que transformar isso em erro para o chamador.
 	"""
-	contexto = contexto or {}
+	desfecho = {
+		"enviada_em": now_datetime(),
+		"status": status,
+		"erro": erro[:2000] if erro else "",
+		"id_mensagem": id_mensagem or "",
+		"jid_destino": jid_destino or "",
+		"entrega": entrega or "",
+	}
 	try:
+		if log_name:
+			if status == STATUS_ENVIADA:
+				desfecho["payload"] = None
+			frappe.db.set_value(LOG_DOCTYPE, log_name, desfecho, update_modified=False)
+			return
 		frappe.get_doc(
 			{
 				"doctype": LOG_DOCTYPE,
-				"enviada_em": now_datetime(),
-				"status": status,
-				"novo_associado": contexto.get("novo_associado"),
-				"associado": contexto.get("associado"),
-				"assunto": contexto.get("assunto"),
-				"destinatario_tipo": contexto.get("destinatario_tipo") or TIPO_NAO_IDENTIFICADO,
-				"destinatario_nome": contexto.get("destinatario_nome") or "",
+				**desfecho,
+				**_campos_do_contexto(contexto),
 				"destinatario_numero": numero,
+				"destino": _destino(numero),
 				"conteudo": conteudo,
-				"erro": erro[:2000] if erro else "",
-				"id_mensagem": id_mensagem or "",
-				"jid_destino": jid_destino or "",
-				"entrega": entrega or "",
 			}
 		).insert(ignore_permissions=True)
 	except Exception:
@@ -420,7 +438,7 @@ def _registrar_erro(contexto: str) -> None:
 	frappe.db.commit()  # nosemgrep
 
 
-# ─── Funções síncronas (chamadas diretamente ou via enqueue) ──────────────────
+# ─── Transporte (chamado pelo drenador da fila) ───────────────────────────────
 
 
 def _enviar(
@@ -431,30 +449,38 @@ def _enviar(
 	conteudo: str,
 	contexto: dict | None,
 	rotulo: str,
+	log_name: str | None = None,
 ) -> dict:
-	"""Caminho único de toda mensagem: monta, espera a vez, envia e registra.
+	"""Uma tentativa de envio: monta, envia e registra o desfecho.
 
-	Tudo o que pode falhar fica dentro do ``try`` — configuração, montagem do payload, a fila
-	e o POST —, para que nenhuma mensagem se perca sem deixar a linha "Falhou" no log.
+	Não espera vez nem intervalo: quem chama é o drenador da fila, que já segura o lock de
+	envio e decide quando cada mensagem pode sair.
+
+	Tudo o que pode falhar fica dentro do ``try`` — configuração, montagem do payload e o
+	POST —, para que nenhuma mensagem se perca sem deixar a linha "Falhou" no log.
 	"""
 	config: dict | None = None
 	enviado = False
 	try:
 		config = _get_config()
 		payload = montar_payload()
-		with _vez_de_enviar():
-			result = _post(f"{rota}/{config['nome_instancia']}", payload, config=config)
-			enviado = True
-			# Ainda com a vez: o próximo da fila lê `ultimo_envio_em` para saber quanto esperar,
-			# e só enxerga este envio depois do commit de `_registrar_sucesso`.
-			_registrar_enviada(result, numero=numero, conteudo=conteudo, contexto=contexto)
-			_registrar_sucesso()
+		result = _post(f"{rota}/{config['nome_instancia']}", payload, config=config)
+		enviado = True
+		_registrar_enviada(result, numero=numero, conteudo=conteudo, contexto=contexto, log_name=log_name)
+		_registrar_sucesso()
 	except Exception as erro:
 		if enviado:
 			# A mensagem saiu; o que falhou foi só o registro. Não é um "Falhou".
 			raise
 		explicado = _explicar_falha(erro, config, numero)
-		_registrar_log(contexto, numero=numero, conteudo=conteudo, status=STATUS_FALHOU, erro=str(explicado))
+		_registrar_log(
+			contexto,
+			numero=numero,
+			conteudo=conteudo,
+			status=STATUS_FALHOU,
+			erro=str(explicado),
+			log_name=log_name,
+		)
 		_registrar_erro(rotulo)
 		if explicado is erro:
 			raise
@@ -463,7 +489,9 @@ def _enviar(
 	return result
 
 
-def _registrar_enviada(result, *, numero: str, conteudo: str, contexto: dict | None) -> None:
+def _registrar_enviada(
+	result, *, numero: str, conteudo: str, contexto: dict | None, log_name: str | None = None
+) -> None:
 	chave = (result.get("key") if isinstance(result, dict) else None) or {}
 	id_mensagem = chave.get("id")
 	if _e_grupo(numero):
@@ -478,10 +506,13 @@ def _registrar_enviada(result, *, numero: str, conteudo: str, contexto: dict | N
 		id_mensagem=id_mensagem,
 		jid_destino=chave.get("remoteJid"),
 		entrega=entrega,
+		log_name=log_name,
 	)
 
 
-def _enviar_texto_sync(numero: str, mensagem: str, contexto: dict | None = None) -> dict:
+def _enviar_texto_sync(
+	numero: str, mensagem: str, contexto: dict | None = None, *, log_name: str | None = None
+) -> dict:
 	result = _enviar(
 		"/message/sendText",
 		lambda: {"number": _normalize_phone(numero), "text": mensagem},
@@ -489,12 +520,18 @@ def _enviar_texto_sync(numero: str, mensagem: str, contexto: dict | None = None)
 		conteudo=mensagem,
 		contexto=contexto,
 		rotulo=f"enviar_texto:{numero}",
+		log_name=log_name,
 	)
 	_logger().info(f"Mensagem de texto enviada para {numero}.")
 	return result
 
 
 _TIPOS_DE_MIDIA = {"image", "document", "audio", "video"}
+
+
+def _conteudo_da_midia(caption: str, nome_arquivo: str, tipo: str) -> str:
+	# O log guarda a legenda e o nome do arquivo, nunca o conteúdo em base64.
+	return "\n".join(parte for parte in (caption, f"[anexo: {nome_arquivo or tipo}]") if parte)
 
 
 def _enviar_midia_sync(
@@ -506,6 +543,7 @@ def _enviar_midia_sync(
 	nome_arquivo: str = "",
 	mimetype: str = "",
 	contexto: dict | None = None,
+	log_name: str | None = None,
 ) -> dict:
 	def montar() -> dict:
 		if tipo not in _TIPOS_DE_MIDIA:
@@ -526,15 +564,14 @@ def _enviar_midia_sync(
 			payload["mimetype"] = mimetype
 		return payload
 
-	# O log guarda a legenda e o nome do arquivo, nunca o conteúdo em base64.
-	conteudo_log = "\n".join(parte for parte in (caption, f"[anexo: {nome_arquivo or tipo}]") if parte)
 	result = _enviar(
 		"/message/sendMedia",
 		montar,
 		numero=numero,
-		conteudo=conteudo_log,
+		conteudo=_conteudo_da_midia(caption, nome_arquivo, tipo),
 		contexto=contexto,
 		rotulo=f"enviar_midia:{numero}:{tipo}",
+		log_name=log_name,
 	)
 	_logger().info(f"Mídia ({tipo}) enviada para {numero}.")
 	return result
@@ -547,6 +584,7 @@ def _enviar_para_grupo_sync(
 	mencionar_todos: bool = False,
 	mencionar: list[str] | None = None,
 	contexto: dict | None = None,
+	log_name: str | None = None,
 ) -> dict:
 	def montar() -> dict:
 		payload: dict = {"number": grupo_jid, "text": mensagem}
@@ -567,36 +605,65 @@ def _enviar_para_grupo_sync(
 		conteudo=mensagem,
 		contexto=contexto,
 		rotulo=f"enviar_para_grupo:{grupo_jid}",
+		log_name=log_name,
 	)
 	_logger().info(f"Mensagem enviada para grupo {grupo_jid}.")
 	return result
 
 
-def _adicionar_participantes_no_grupo_sync(grupo_jid: str, numeros: list[str]) -> dict:
+def _participantes(numeros: list[str]) -> list[str]:
+	participantes = [_normalize_phone(numero) for numero in numeros or [] if (numero or "").strip()]
+	return list(dict.fromkeys(participantes))
+
+
+def _adicionar_participantes_no_grupo_sync(
+	grupo_jid: str, numeros: list[str], *, log_name: str | None = None
+) -> dict:
 	config = _get_config()
-	participantes = [_normalize_phone(numero) for numero in numeros if (numero or "").strip()]
-	participantes = list(dict.fromkeys(participantes))
+	participantes = _participantes(numeros)
 	if not participantes:
 		raise WhatsAppRequestError("Nenhum número válido para adicionar ao grupo.")
 
+	conteudo = _conteudo_dos_participantes(participantes)
 	enviado = False
 	try:
-		with _vez_de_enviar():
-			result = _post(
-				f"/group/updateParticipant/{config['nome_instancia']}",
-				{"action": "add", "participants": participantes},
-				params={"groupJid": grupo_jid},
-				config=config,
+		result = _post(
+			f"/group/updateParticipant/{config['nome_instancia']}",
+			{"action": "add", "participants": participantes},
+			params={"groupJid": grupo_jid},
+			config=config,
+		)
+		enviado = True
+		if log_name:
+			_registrar_log(
+				None,
+				numero=grupo_jid,
+				conteudo=conteudo,
+				status=STATUS_ENVIADA,
+				entrega=ENTREGA_GRUPO,
+				log_name=log_name,
 			)
-			enviado = True
-			_registrar_sucesso()
-	except Exception:
+		_registrar_sucesso()
+	except Exception as erro:
 		if not enviado:
+			if log_name:
+				_registrar_log(
+					None,
+					numero=grupo_jid,
+					conteudo=conteudo,
+					status=STATUS_FALHOU,
+					erro=str(erro),
+					log_name=log_name,
+				)
 			_registrar_erro(f"adicionar_participantes_no_grupo:{grupo_jid}")
 		raise
 
 	_logger().info(f"{len(participantes)} participante(s) adicionado(s) ao grupo {grupo_jid}.")
 	return result
+
+
+def _conteudo_dos_participantes(participantes: list[str]) -> str:
+	return f"[adicionar ao grupo: {', '.join(participantes)}]"
 
 
 def _enviar_mensagem_formatada_sync(
@@ -605,6 +672,8 @@ def _enviar_mensagem_formatada_sync(
 	descricao: str,
 	botoes: list[dict] | None = None,
 	contexto: dict | None = None,
+	*,
+	log_name: str | None = None,
 ) -> dict:
 	def montar() -> dict:
 		payload: dict = {
@@ -616,17 +685,85 @@ def _enviar_mensagem_formatada_sync(
 			payload["buttons"] = botoes
 		return payload
 
-	conteudo = f"*{titulo}*\n{descricao}" if titulo else descricao
 	result = _enviar(
 		"/message/sendButtons",
 		montar,
 		numero=numero,
-		conteudo=conteudo,
+		conteudo=_conteudo_formatado(titulo, descricao),
 		contexto=contexto,
 		rotulo=f"enviar_mensagem_formatada:{numero}",
+		log_name=log_name,
 	)
 	_logger().info(f"Mensagem formatada enviada para {numero}.")
 	return result
+
+
+def _conteudo_formatado(titulo: str, descricao: str) -> str:
+	return f"*{titulo}*\n{descricao}" if titulo else descricao
+
+
+# ─── Entrada na fila ──────────────────────────────────────────────────────────
+
+
+def _enfileirar(
+	tipo_envio: str,
+	*,
+	numero: str,
+	conteudo: str,
+	argumentos: dict,
+	contexto: dict | None,
+	enqueue: bool,
+	prioridade: int = 0,
+	nao_antes_de=None,
+	expira_em=None,
+	chave_agrupamento: str | None = None,
+	retorno: str | None = None,
+	referencia: tuple[str, str] | None = None,
+) -> str | None:
+	"""Grava a mensagem "Na fila" e devolve o nome da linha do log.
+
+	A linha entra na transação de quem chamou: se ela for desfeita, a mensagem some junto,
+	como acontecia com o ``enqueue_after_commit`` de antes.
+
+	Com a integração desligada ou incompleta nada entra na fila (sairia de uma vez quando
+	alguém a ligasse): a linha nasce "Falhou". ``enqueue=False`` é de quem precisa saber disso
+	na hora — recebe a ``WhatsAppConfigurationError``. O envio em si sempre passa pela fila.
+	"""
+	if retorno and retorno not in RETORNOS:
+		raise ValueError(f"Retorno de WhatsApp desconhecido: {retorno}")
+
+	try:
+		_get_config()
+	except WhatsAppConfigurationError as erro:
+		_registrar_log(contexto, numero=numero, conteudo=conteudo, status=STATUS_FALHOU, erro=str(erro))
+		if not enqueue:
+			raise
+		_logger().warning(f"Mensagem para {numero} não entrou na fila: {erro}")
+		return None
+
+	agora = now_datetime()
+	referencia_doctype, referencia_name = referencia or (None, None)
+	doc = frappe.get_doc(
+		{
+			"doctype": LOG_DOCTYPE,
+			"status": STATUS_NA_FILA,
+			"enviada_em": agora,
+			**_campos_do_contexto(contexto),
+			"destinatario_numero": numero,
+			"destino": _destino(numero),
+			"conteudo": conteudo,
+			"tipo_envio": tipo_envio,
+			"payload": json.dumps(argumentos, ensure_ascii=False),
+			"prioridade": int(prioridade or 0),
+			"nao_antes_de": get_datetime(nao_antes_de) if nao_antes_de else agora,
+			"expira_em": get_datetime(expira_em) if expira_em else agora + VALIDADE_PADRAO,
+			"chave_agrupamento": chave_agrupamento or "",
+			"retorno": retorno or "",
+			"referencia_doctype": referencia_doctype,
+			"referencia_name": referencia_name,
+		}
+	).insert(ignore_permissions=True)
+	return doc.name
 
 
 # ─── API Pública ──────────────────────────────────────────────────────────────
@@ -702,37 +839,42 @@ def listar_grupos_whatsapp_para_select(
 
 
 def enviar_texto(
-	numero: str, mensagem: str, *, enqueue: bool = True, contexto: dict | None = None
-) -> dict | None:
-	"""Envia mensagem de texto para um número WhatsApp.
+	numero: str,
+	mensagem: str,
+	*,
+	enqueue: bool = True,
+	contexto: dict | None = None,
+	**fila,
+) -> str | None:
+	"""Põe na fila uma mensagem de texto para um número WhatsApp.
 
 	Args:
 		numero: Número no formato internacional (ex.: "5511999999999", "+55 11 99999-9999").
 		mensagem: Texto a enviar.
-		enqueue: Se True (padrão), processa em background. Se False, executa de forma síncrona.
+		enqueue: ``False`` faz a integração desligada subir como ``WhatsAppConfigurationError``
+			na hora. A mensagem entra na fila do mesmo jeito.
 		contexto: O que o transporte não sabe e a ficha de registro precisa: de qual jovem
 			a mensagem fala (``novo_associado``), que mensagem é essa (``assunto``) e quem
 			recebe (``destinatario_tipo``, ``destinatario_nome``). Ver ``_registrar_log``.
+		**fila: Opções da fila, valem para todas as funções ``enviar_*``:
+			``prioridade`` (maior sai antes; ``PRIORIDADE_MANUAL`` para quem clicou num botão),
+			``nao_antes_de``, ``expira_em`` (depois disso é cancelada sem sair; padrão 72 h),
+			``chave_agrupamento`` (textos com a mesma chave saem juntos, numa mensagem só),
+			``retorno`` (nome em ``RETORNOS``, chamado quando a mensagem sai ou desiste) e
+			``referencia`` (``(doctype, name)`` que o retorno recebe).
 
 	Returns:
-		Resposta da Evolution API (dict) no modo síncrono, ou None quando enfileirado.
-
-	Raises:
-		WhatsAppConfigurationError: Integração desabilitada ou configuração incompleta.
-		WhatsAppRequestError: Falha de rede ou HTTP ao chamar a Evolution API (modo síncrono).
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
 	"""
-	if enqueue:
-		frappe.enqueue(
-			"gris.utils.whatsapp._enviar_texto_sync",
-			queue="short",
-			timeout=TIMEOUT_JOB_ENVIO,
-			enqueue_after_commit=True,
-			numero=numero,
-			mensagem=mensagem,
-			contexto=contexto,
-		)
-		return None
-	return _enviar_texto_sync(numero, mensagem, contexto=contexto)
+	return _enfileirar(
+		ENVIO_TEXTO,
+		numero=numero,
+		conteudo=mensagem,
+		argumentos={"numero": numero, "mensagem": mensagem},
+		contexto=contexto,
+		enqueue=enqueue,
+		**fila,
+	)
 
 
 def enviar_midia(
@@ -743,53 +885,46 @@ def enviar_midia(
 	caption: str = "",
 	nome_arquivo: str = "",
 	mimetype: str = "",
+	texto_alternativo: str = "",
 	enqueue: bool = True,
 	contexto: dict | None = None,
-) -> dict | None:
-	"""Envia mídia (imagem, documento, áudio ou vídeo) para um número WhatsApp.
+	**fila,
+) -> str | None:
+	"""Põe na fila uma mídia (imagem, documento, áudio ou vídeo) para um número WhatsApp.
 
 	Args:
 		numero: Número no formato internacional.
 		tipo: Tipo de mídia. Um de: "image", "document", "audio", "video".
-		url_ou_base64: URL pública da mídia ou string base64 do arquivo.
+		url_ou_base64: URL pública da mídia ou string base64 do arquivo. O base64 fica na fila
+			só até a mensagem sair.
 		caption: Legenda opcional (suportada para imagem, documento e vídeo).
 		nome_arquivo: Nome com que o documento aparece na conversa (ex.: "convite.pdf").
 		mimetype: Tipo do arquivo (ex.: "application/pdf"). Junto com ``nome_arquivo``,
 			é o que faz o celular reconhecer e abrir o documento.
-		enqueue: Se True (padrão), processa em background. Para arquivos em base64, prefira
-			False dentro de um job, para não levar o arquivo inteiro para a fila.
+		texto_alternativo: Se a mídia for recusada, sai este texto no lugar (ex.: o link do
+			convite).
+		enqueue: Mesmo papel que em ``enviar_texto``.
 		contexto: Mesmo papel que em ``enviar_texto``. Ver ``_registrar_log``.
 
 	Returns:
-		Resposta da Evolution API (dict) no modo síncrono, ou None quando enfileirado.
-
-	Raises:
-		WhatsAppConfigurationError: Integração desabilitada ou configuração incompleta.
-		WhatsAppRequestError: Tipo inválido, falha de rede ou HTTP (modo síncrono).
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
 	"""
-	if enqueue:
-		frappe.enqueue(
-			"gris.utils.whatsapp._enviar_midia_sync",
-			queue="short",
-			timeout=TIMEOUT_JOB_ENVIO,
-			enqueue_after_commit=True,
-			numero=numero,
-			tipo=tipo,
-			url_ou_base64=url_ou_base64,
-			caption=caption,
-			nome_arquivo=nome_arquivo,
-			mimetype=mimetype,
-			contexto=contexto,
-		)
-		return None
-	return _enviar_midia_sync(
-		numero,
-		tipo,
-		url_ou_base64,
-		caption,
-		nome_arquivo=nome_arquivo,
-		mimetype=mimetype,
+	return _enfileirar(
+		ENVIO_MIDIA,
+		numero=numero,
+		conteudo=_conteudo_da_midia(caption, nome_arquivo, tipo),
+		argumentos={
+			"numero": numero,
+			"tipo": tipo,
+			"url_ou_base64": url_ou_base64,
+			"caption": caption,
+			"nome_arquivo": nome_arquivo,
+			"mimetype": mimetype,
+			"texto_alternativo": texto_alternativo,
+		},
 		contexto=contexto,
+		enqueue=enqueue,
+		**fila,
 	)
 
 
@@ -801,8 +936,9 @@ def enviar_para_grupo(
 	mencionar: list[str] | None = None,
 	enqueue: bool = True,
 	contexto: dict | None = None,
-) -> dict | None:
-	"""Envia mensagem de texto para um grupo WhatsApp.
+	**fila,
+) -> str | None:
+	"""Põe na fila uma mensagem de texto para um grupo WhatsApp.
 
 	Args:
 		grupo_jid: JID do grupo no formato Evolution API (ex.: "5511999999999-1234567890@g.us").
@@ -810,37 +946,25 @@ def enviar_para_grupo(
 		mencionar_todos: Quando True, envia com menção geral para todos os participantes do grupo.
 		mencionar: Números a mencionar individualmente. O corpo da mensagem precisa conter
 			``@<números>`` para o WhatsApp desenhar a menção.
-		enqueue: Se True (padrão), processa em background.
-		contexto: O que o transporte não sabe e a ficha de registro precisa: de qual jovem
-			a mensagem fala (``novo_associado``), que mensagem é essa (``assunto``) e quem
-			recebe (``destinatario_tipo``, ``destinatario_nome``). Ver ``_registrar_log``.
+		enqueue: Mesmo papel que em ``enviar_texto``.
+		contexto: Mesmo papel que em ``enviar_texto``. Ver ``_registrar_log``.
 
 	Returns:
-		Resposta da Evolution API (dict) no modo síncrono, ou None quando enfileirado.
-
-	Raises:
-		WhatsAppConfigurationError: Integração desabilitada ou configuração incompleta.
-		WhatsAppRequestError: Falha de rede ou HTTP ao chamar a Evolution API (modo síncrono).
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
 	"""
-	if enqueue:
-		frappe.enqueue(
-			"gris.utils.whatsapp._enviar_para_grupo_sync",
-			queue="short",
-			timeout=TIMEOUT_JOB_ENVIO,
-			enqueue_after_commit=True,
-			grupo_jid=grupo_jid,
-			mensagem=mensagem,
-			mencionar_todos=mencionar_todos,
-			mencionar=mencionar,
-			contexto=contexto,
-		)
-		return None
-	return _enviar_para_grupo_sync(
-		grupo_jid,
-		mensagem,
-		mencionar_todos=mencionar_todos,
-		mencionar=mencionar,
+	return _enfileirar(
+		ENVIO_GRUPO,
+		numero=grupo_jid,
+		conteudo=mensagem,
+		argumentos={
+			"grupo_jid": grupo_jid,
+			"mensagem": mensagem,
+			"mencionar_todos": bool(mencionar_todos),
+			"mencionar": list(mencionar or []),
+		},
 		contexto=contexto,
+		enqueue=enqueue,
+		**fila,
 	)
 
 
@@ -849,8 +973,9 @@ def adicionar_participantes_no_grupo(
 	numeros: list[str],
 	*,
 	enqueue: bool = True,
-) -> dict | None:
-	"""Adiciona participantes a um grupo WhatsApp.
+	**fila,
+) -> str | None:
+	"""Põe na fila a adição de participantes a um grupo WhatsApp.
 
 	A adição pode ser recusada pela configuração de privacidade de quem seria adicionado —
 	nesse caso a Evolution responde com o status por participante, sem erro de HTTP. Quem
@@ -859,26 +984,26 @@ def adicionar_participantes_no_grupo(
 	Args:
 		grupo_jid: JID do grupo no formato Evolution API (ex.: "1203630000000000@g.us").
 		numeros: Telefones a adicionar, em qualquer formato aceito por ``_normalize_phone``.
-		enqueue: Se True (padrão), processa em background.
+		enqueue: Mesmo papel que em ``enviar_texto``, assim como ``**fila``.
 
 	Returns:
-		Resposta da Evolution API (dict) no modo síncrono, ou None quando enfileirado.
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
 
 	Raises:
-		WhatsAppConfigurationError: Integração desabilitada ou configuração incompleta.
-		WhatsAppRequestError: Nenhum número válido, falha de rede ou HTTP (modo síncrono).
+		WhatsAppRequestError: Nenhum número válido.
 	"""
-	if enqueue:
-		frappe.enqueue(
-			"gris.utils.whatsapp._adicionar_participantes_no_grupo_sync",
-			queue="short",
-			timeout=TIMEOUT_JOB_ENVIO,
-			enqueue_after_commit=True,
-			grupo_jid=grupo_jid,
-			numeros=numeros,
-		)
-		return None
-	return _adicionar_participantes_no_grupo_sync(grupo_jid, numeros)
+	participantes = _participantes(numeros)
+	if not participantes:
+		raise WhatsAppRequestError("Nenhum número válido para adicionar ao grupo.")
+	return _enfileirar(
+		ENVIO_PARTICIPANTES,
+		numero=grupo_jid,
+		conteudo=_conteudo_dos_participantes(participantes),
+		argumentos={"grupo_jid": grupo_jid, "numeros": participantes},
+		contexto=None,
+		enqueue=enqueue,
+		**fila,
+	)
 
 
 def enviar_mensagem_formatada(
@@ -889,8 +1014,9 @@ def enviar_mensagem_formatada(
 	*,
 	enqueue: bool = True,
 	contexto: dict | None = None,
-) -> dict | None:
-	"""Envia mensagem com título, descrição e botões interativos.
+	**fila,
+) -> str | None:
+	"""Põe na fila uma mensagem com título, descrição e botões interativos.
 
 	Evite: fora da API oficial do WhatsApp os botões não aparecem de forma confiável. No
 	histórico da Evolution, um terço dos lembretes de visita enviados assim nunca teve
@@ -902,29 +1028,18 @@ def enviar_mensagem_formatada(
 		descricao: Descrição/corpo da mensagem.
 		botoes: Lista de botões conforme Evolution API v2.
 		        Exemplo: [{"buttonId": "1", "buttonText": {"displayText": "Confirmar"}, "type": "reply"}]
-		enqueue: Se True (padrão), processa em background.
-		contexto: O que o transporte não sabe e a ficha de registro precisa: de qual jovem
-			a mensagem fala (``novo_associado``), que mensagem é essa (``assunto``) e quem
-			recebe (``destinatario_tipo``, ``destinatario_nome``). Ver ``_registrar_log``.
+		enqueue: Mesmo papel que em ``enviar_texto``.
+		contexto: Mesmo papel que em ``enviar_texto``. Ver ``_registrar_log``.
 
 	Returns:
-		Resposta da Evolution API (dict) no modo síncrono, ou None quando enfileirado.
-
-	Raises:
-		WhatsAppConfigurationError: Integração desabilitada ou configuração incompleta.
-		WhatsAppRequestError: Falha de rede ou HTTP ao chamar a Evolution API (modo síncrono).
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
 	"""
-	if enqueue:
-		frappe.enqueue(
-			"gris.utils.whatsapp._enviar_mensagem_formatada_sync",
-			queue="short",
-			timeout=TIMEOUT_JOB_ENVIO,
-			enqueue_after_commit=True,
-			numero=numero,
-			titulo=titulo,
-			descricao=descricao,
-			botoes=botoes,
-			contexto=contexto,
-		)
-		return None
-	return _enviar_mensagem_formatada_sync(numero, titulo, descricao, botoes, contexto=contexto)
+	return _enfileirar(
+		ENVIO_BOTOES,
+		numero=numero,
+		conteudo=_conteudo_formatado(titulo, descricao),
+		argumentos={"numero": numero, "titulo": titulo, "descricao": descricao, "botoes": botoes},
+		contexto=contexto,
+		enqueue=enqueue,
+		**fila,
+	)

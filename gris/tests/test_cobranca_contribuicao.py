@@ -12,7 +12,7 @@ from unittest import mock
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, add_months, getdate
+from frappe.utils import add_days, add_months, getdate, now_datetime
 
 from gris.api.financeiro.cobranca_contribuicao import (
 	FINALIDADE_CONTRIBUICAO,
@@ -32,6 +32,7 @@ from gris.api.financeiro.cobranca_contribuicao import (
 	montar_cobranca,
 	montar_mensagem,
 	on_cobranca_atualizada,
+	retorno_whatsapp_cobranca,
 )
 from gris.api.financeiro.contribuicoes import (
 	CATEGORIA_CONTRIBUICAO,
@@ -607,6 +608,55 @@ class TestBaixaDaCobranca(FrappeTestCase):
 		self.assertIn(
 			"Não enviado",
 			frappe.db.get_value("Cobranca Infinitepay", cobranca.name, "resultado_ultimo_envio"),
+		)
+
+	def test_retorno_da_fila_registra_o_desfecho(self):
+		"""A mensagem do mês que não sai da fila perde o carimbo e o job tenta de novo."""
+		cobranca = self._criar_cobranca("2026-06")
+		frappe.db.set_value("Cobranca Infinitepay", cobranca.name, "ultimo_envio_whatsapp", now_datetime())
+
+		retorno_whatsapp_cobranca(cobranca.name, {"enviado": False, "erro": "Número não existe."})
+
+		registrado = frappe.db.get_value(
+			"Cobranca Infinitepay",
+			cobranca.name,
+			["ultimo_envio_whatsapp", "resultado_ultimo_envio"],
+			as_dict=True,
+		)
+		self.assertFalse(registrado.ultimo_envio_whatsapp)
+		self.assertIn("Número não existe", registrado.resultado_ultimo_envio)
+
+		retorno_whatsapp_cobranca(cobranca.name, {"enviado": True, "numero": "11999990000"})
+		self.assertEqual(
+			frappe.db.get_value("Cobranca Infinitepay", cobranca.name, "resultado_ultimo_envio"),
+			"Enviado para 11999990000.",
+		)
+
+	def test_lembrete_que_nao_sai_nao_desfaz_o_carimbo(self):
+		cobranca = self._criar_cobranca("2026-06")
+		frappe.db.set_value(
+			"Cobranca Infinitepay",
+			cobranca.name,
+			{"ultimo_envio_whatsapp": now_datetime(), "lembretes_enviados": 1},
+		)
+
+		retorno_whatsapp_cobranca(cobranca.name, {"enviado": False, "erro": "Cancelada."})
+
+		self.assertTrue(frappe.db.get_value("Cobranca Infinitepay", cobranca.name, "ultimo_envio_whatsapp"))
+
+	def test_envio_entra_na_fila_com_prazo_e_retorno(self):
+		cobranca = self._criar_cobranca("2026-06")
+
+		with mock.patch("gris.utils.whatsapp.enviar_texto") as enviar:
+			resultado = enviar_cobranca(cobranca.name, manual=True)
+
+		self.assertTrue(resultado["na_fila"])
+		kwargs = enviar.call_args.kwargs
+		self.assertEqual(kwargs["retorno"], "cobranca")
+		self.assertEqual(kwargs["referencia"], ("Cobranca Infinitepay", cobranca.name))
+		self.assertEqual(kwargs["prioridade"], 10)
+		self.assertIn(
+			"fila", frappe.db.get_value("Cobranca Infinitepay", cobranca.name, "resultado_ultimo_envio")
 		)
 
 	# ── conciliação com o fechamento importado ──

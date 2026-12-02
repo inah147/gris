@@ -37,7 +37,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, now_datetime
+from frappe.utils import add_days, cint, getdate, now_datetime
 
 from gris.api.financeiro.contribuicao_token import url_publica
 from gris.api.financeiro.contribuicoes import (
@@ -752,7 +752,7 @@ def gerar_cobranca(
 
 	resultado = {"success": True, "cobranca": cobranca, "whatsapp": None}
 	if frappe.utils.cint(enviar_whatsapp):
-		resultado["whatsapp"] = enviar_cobranca(cobranca["name"])
+		resultado["whatsapp"] = enviar_cobranca(cobranca["name"], manual=True)
 	return resultado
 
 
@@ -760,7 +760,7 @@ def gerar_cobranca(
 def enviar_cobranca_whatsapp(name: str):
 	"""Reenvia pelo WhatsApp o link de uma cobrança já emitida."""
 	_assert_gestor()
-	return {"success": True, "whatsapp": enviar_cobranca(name)}
+	return {"success": True, "whatsapp": enviar_cobranca(name, manual=True)}
 
 
 def _dados_da_cobranca(cobranca) -> dict:
@@ -778,14 +778,21 @@ def _dados_da_cobranca(cobranca) -> dict:
 
 
 def enviar_cobranca(
-	name: str, *, lembrete: bool = False, tipo: str | None = None, hoje: datetime.date | None = None
+	name: str,
+	*,
+	lembrete: bool = False,
+	tipo: str | None = None,
+	hoje: datetime.date | None = None,
+	manual: bool = False,
 ) -> dict:
-	"""Manda o link do GRIS de uma cobrança pelo WhatsApp e registra o resultado.
+	"""Põe na fila do WhatsApp o link do GRIS de uma cobrança e registra o resultado.
 
-	Serve ao gestor (envio e reenvio) e ao job (envio do mês e lembretes). O
-	carimbo `ultimo_envio_whatsapp` só é gravado quando a mensagem sai — é por ele
-	que o job sabe quem ainda precisa receber. `tipo` escolhe o texto (mês, vencimento,
-	atraso, semanal); sem ele, `lembrete` pede o semanal e o padrão é a mensagem do mês.
+	Serve ao gestor (envio e reenvio, ``manual=True``: passa na frente na fila) e ao job
+	(envio do mês e lembretes). O carimbo `ultimo_envio_whatsapp` é gravado quando a mensagem
+	entra na fila — é por ele que o job sabe quem ainda precisa receber. Se ela não sair
+	(`retorno_whatsapp_cobranca`), o carimbo da mensagem do mês é desfeito e o job tenta de
+	novo. `tipo` escolhe o texto (mês, vencimento, atraso, semanal); sem ele, `lembrete` pede
+	o semanal e o padrão é a mensagem do mês.
 	"""
 	cobranca = frappe.get_doc("Cobranca Infinitepay", name)
 	if cobranca.finalidade != FINALIDADE_CONTRIBUICAO:
@@ -800,15 +807,15 @@ def enviar_cobranca(
 	mensagem = montar_mensagem(
 		dados, nome, tipo=tipo, contexto=contexto_da_mensagem(cobranca.associado, hoje)
 	)
-	resultado = _enviar_whatsapp(dados, cobranca.associado, mensagem)
+	resultado = _enviar_whatsapp(dados, cobranca.associado, mensagem, manual=manual, retorno=True)
 
 	if resultado["enviado"]:
 		valores: dict = {
 			"ultimo_envio_whatsapp": now_datetime(),
-			"resultado_ultimo_envio": _("Enviado para {0}.").format(resultado.get("telefone")),
+			"resultado_ultimo_envio": _("Na fila do WhatsApp para {0}.").format(resultado.get("telefone")),
 		}
 		if e_lembrete:
-			valores["resultado_ultimo_envio"] = _("Lembrete enviado para {0}.").format(
+			valores["resultado_ultimo_envio"] = _("Lembrete na fila do WhatsApp para {0}.").format(
 				resultado.get("telefone")
 			)
 			if tipo == MENSAGEM_VENCIMENTO:
@@ -821,16 +828,28 @@ def enviar_cobranca(
 	return resultado
 
 
-def _enviar_whatsapp(cobranca: dict, associado: str, mensagem: str | None = None) -> dict:
-	"""Envia o link e devolve o que aconteceu, sem derrubar a geração da cobrança.
+# Com os tetos da fila (50 contatos novos por dia), as ~90 cobranças do dia 1 levam dois
+# dias para sair; no aquecimento depois de uma reconexão, uns cinco.
+VALIDADE_DA_COBRANCA_NA_FILA_DIAS = 10
 
-	O envio é síncrono (`enqueue=False`) porque quem clicou no botão precisa saber
-	na hora se a mensagem saiu, e o job precisa registrar na cobrança quem não
-	recebeu — enfileirar engoliria a falha num job que ninguém acompanha. A falha
-	volta como resultado, não como exceção: a cobrança e o link continuam válidos e
-	a tela oferece o envio manual.
+
+def _enviar_whatsapp(
+	cobranca: dict,
+	associado: str,
+	mensagem: str | None = None,
+	*,
+	manual: bool = False,
+	retorno: bool = False,
+) -> dict:
+	"""Põe o link na fila do WhatsApp e devolve o que aconteceu, sem derrubar a cobrança.
+
+	``enqueue=False`` faz a integração desligada aparecer na hora, como resultado: quem
+	clicou no botão vê o motivo, e o job registra na cobrança quem não recebeu. A mensagem em
+	si sai pela fila, no ritmo que protege o número; o que acontecer depois chega por
+	`retorno_whatsapp_cobranca`. A falha volta como resultado, não como exceção: a cobrança e
+	o link continuam válidos e a tela oferece o envio manual.
 	"""
-	from gris.utils.whatsapp import enviar_texto
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_texto
 	from gris.utils.whatsapp_errors import (
 		WhatsAppConfigurationError,
 		WhatsAppNumberNotFoundError,
@@ -847,6 +866,12 @@ def _enviar_whatsapp(cobranca: dict, associado: str, mensagem: str | None = None
 			"motivo": _("O associado não tem telefone de cobrança cadastrado."),
 		}
 
+	fila: dict = {
+		"prioridade": PRIORIDADE_MANUAL if manual else 0,
+		"expira_em": add_days(now_datetime(), VALIDADE_DA_COBRANCA_NA_FILA_DIAS),
+	}
+	if retorno and cobranca.get("name"):
+		fila.update(retorno="cobranca", referencia=("Cobranca Infinitepay", cobranca["name"]))
 	try:
 		enviar_texto(
 			telefone,
@@ -857,6 +882,7 @@ def _enviar_whatsapp(cobranca: dict, associado: str, mensagem: str | None = None
 				"destinatario_tipo": "Responsável",
 				"destinatario_nome": nome,
 			},
+			**fila,
 		)
 	except (
 		WhatsAppConfigurationError,
@@ -869,7 +895,32 @@ def _enviar_whatsapp(cobranca: dict, associado: str, mensagem: str | None = None
 		)
 		return {"enviado": False, "motivo": str(erro)}
 
-	return {"enviado": True, "telefone": telefone}
+	return {"enviado": True, "na_fila": True, "telefone": telefone}
+
+
+def retorno_whatsapp_cobranca(cobranca: str, resultado: dict) -> None:
+	"""A fila do WhatsApp avisa se a mensagem da cobrança saiu.
+
+	Se não saiu e ainda não houve lembrete, o carimbo `ultimo_envio_whatsapp` é desfeito: é
+	ele que faz o job reenviar a mensagem do mês na próxima execução. Lembrete que não saiu
+	não volta — o próximo da régua já vem.
+	"""
+	atual = frappe.db.get_value(
+		"Cobranca Infinitepay",
+		cobranca,
+		["lembretes_enviados", "lembrete_vencimento_enviado"],
+		as_dict=True,
+	)
+	if not atual:
+		return
+	numero = resultado.get("numero") or ""
+	if resultado.get("enviado"):
+		valores = {"resultado_ultimo_envio": _("Enviado para {0}.").format(numero)}
+	else:
+		valores = {"resultado_ultimo_envio": _("Não enviado: {0}").format(resultado.get("erro") or "")}
+		if not cint(atual.lembretes_enviados) and not cint(atual.lembrete_vencimento_enviado):
+			valores["ultimo_envio_whatsapp"] = None
+	frappe.db.set_value("Cobranca Infinitepay", cobranca, valores, update_modified=False)
 
 
 def on_cobranca_atualizada(doc, method=None):

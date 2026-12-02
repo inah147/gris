@@ -6,10 +6,12 @@
 from __future__ import annotations
 
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
-from gris.utils.whatsapp import enviar_texto
+from gris.utils.whatsapp import _normalize_phone, enviar_texto
 
 _ROLES_METODOS = ("Gestor de Metodos", "Equipe de Metodos")
+ESPERA_PARA_AGRUPAR_MINUTOS = 30
 
 _LABEL_CAMPOS = {
 	"atividade": "Atividade",
@@ -122,14 +124,21 @@ def notificar_alteracao_calendario(
 				linhas.append("*Alterações:*")
 				linhas.append(detalhes)
 
-		linhas.append("")
-		linhas.append("_Mensagem automática do Gris_")
-
 		mensagem = "\n".join(linhas)
+		# Uma importação ou edição em lote mexe em dezenas de eventos de uma vez: em 28/11/2026
+		# foram 623 avisos num dia para as mesmas 7 pessoas. Cada aviso espera 30 minutos na fila
+		# e sai junto com os outros da mesma pessoa, numa mensagem só.
+		nao_antes_de = add_to_date(now_datetime(), minutes=ESPERA_PARA_AGRUPAR_MINUTOS)
 
 		for dest in destinatarios:
 			try:
-				enviar_texto(dest["telefone"], mensagem)
+				enviar_texto(
+					dest["telefone"],
+					mensagem,
+					contexto={"assunto": "Alteração no calendário", "destinatario_nome": dest.get("nome")},
+					chave_agrupamento=f"calendario:{_normalize_phone(dest['telefone'])}",
+					nao_antes_de=nao_antes_de,
+				)
 			except Exception:
 				frappe.log_error(
 					frappe.get_traceback(),

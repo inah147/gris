@@ -70,7 +70,7 @@
    "in_list_view": 1,
    "label": "Status do WhatsApp",
    "no_copy": 1,
-   "options": "\nPendente\nEnviado\nErro\nSem telefone",
+   "options": "\nPendente\nNa fila\nEnviado\nErro\nSem telefone",
    "read_only": 1
   },
   {
@@ -100,7 +100,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-10-04 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Festas",
  "name": "Convidado Convite Festa",

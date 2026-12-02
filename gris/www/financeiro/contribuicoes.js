@@ -385,7 +385,7 @@
 			.then((resposta) => {
 				const whatsapp = ((resposta && resposta.message) || {}).whatsapp || {};
 				if (whatsapp.enviado) {
-					showToast("Cobrança reenviada pelo WhatsApp.", "green");
+					showToast("Cobrança na fila do WhatsApp; sai em alguns minutos.", "green");
 					window.setTimeout(() => window.location.reload(), 600);
 					return;
 				}

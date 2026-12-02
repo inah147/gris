@@ -12,6 +12,7 @@ from gris.festas.doctype.convite_festa.convite_festa import (
 	ConviteFesta,
 	enviar_convites_whatsapp,
 	enviar_whatsapp_confirmacao_convite,
+	retorno_whatsapp_convite,
 )
 from gris.utils.whatsapp_errors import WhatsAppConfigurationError, WhatsAppNumberNotFoundError
 
@@ -228,9 +229,13 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 			self.assertIn(f"/convite/{convidado.token_link}", legenda)
 			self.assertIn("4 últimos dígitos", legenda)
 
+			# O PDF entra na fila; quem marca "Enviado" é o retorno, quando ele sai.
+			self.assertEqual(chamada.kwargs["retorno"], "convite_festa")
+			self.assertEqual(chamada.kwargs["referencia"], ("Convidado Convite Festa", convidado.name))
+			self.assertIn(f"/convite/{convidado.token_link}", chamada.kwargs["texto_alternativo"])
 			estado = _whatsapp_do_convidado(convidado.name)
-			self.assertEqual(estado.status_envio_whatsapp, "Enviado")
-			self.assertTrue(estado.whatsapp_notificado_em)
+			self.assertEqual(estado.status_envio_whatsapp, "Na fila")
+			self.assertFalse(estado.whatsapp_notificado_em)
 		self.mock_texto.assert_not_called()
 
 	def test_individual_manda_o_proprio_pdf_e_marca_quem_nao_tem_telefone(self):
@@ -276,7 +281,7 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 		self.assertFalse(self.mock_texto.call_args.kwargs["enqueue"])
 
 		estado = _whatsapp_do_convidado(alice.name)
-		self.assertEqual(estado.status_envio_whatsapp, "Enviado")
+		self.assertEqual(estado.status_envio_whatsapp, "Na fila")
 		self.assertIn("só o link", estado.descricao_erro_whatsapp)
 
 	def test_falha_na_geracao_do_pdf_tambem_cai_para_o_link(self):
@@ -314,7 +319,7 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 		self.assertEqual(estado_alice.status_envio_whatsapp, "Erro")
 		self.assertIn("Network down", estado_alice.descricao_erro_whatsapp)
 		self.assertFalse(estado_alice.whatsapp_notificado_em)
-		self.assertEqual(_whatsapp_do_convidado(bob.name).status_envio_whatsapp, "Enviado")
+		self.assertEqual(_whatsapp_do_convidado(bob.name).status_envio_whatsapp, "Na fila")
 
 	def test_numero_sem_whatsapp_nao_tenta_o_texto(self):
 		convite = self._convite_pago(
@@ -424,3 +429,53 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 
 		salvar.assert_not_called()
 		self.assertEqual(self.mock_midia.call_count, 1)
+
+
+class TestRetornoDaFila(_BaseWhatsApp):
+	"""A fila do WhatsApp avisa o convite quando o PDF sai ou desiste."""
+
+	def _convidado_na_fila(self, erro=None):
+		convite = self._convite_pago(
+			pagador_recebe=False,
+			convidados=[{"nome": "Alice Prado", "email": "alice@example.com", "telefone": "11911111111"}],
+		)
+		alice = convite.convidados[0]
+		frappe.db.set_value(
+			"Convidado Convite Festa",
+			alice.name,
+			{"status_envio_whatsapp": "Na fila", "descricao_erro_whatsapp": erro},
+		)
+		return alice
+
+	def test_saiu_marca_enviado(self):
+		alice = self._convidado_na_fila()
+
+		retorno_whatsapp_convite(alice.name, {"enviado": True})
+
+		estado = _whatsapp_do_convidado(alice.name)
+		self.assertEqual(estado.status_envio_whatsapp, "Enviado")
+		self.assertTrue(estado.whatsapp_notificado_em)
+		self.assertFalse(estado.descricao_erro_whatsapp)
+
+	def test_saiu_so_o_link_mantem_o_aviso(self):
+		alice = self._convidado_na_fila(erro="PDF não enviado (falhou); na fila só o link.")
+
+		retorno_whatsapp_convite(alice.name, {"enviado": True})
+
+		self.assertIn("enviado só o link", _whatsapp_do_convidado(alice.name).descricao_erro_whatsapp)
+
+	def test_nao_saiu_marca_erro_e_permite_reenviar(self):
+		alice = self._convidado_na_fila()
+
+		retorno_whatsapp_convite(alice.name, {"enviado": False, "erro": "Número não existe."})
+
+		estado = _whatsapp_do_convidado(alice.name)
+		self.assertEqual(estado.status_envio_whatsapp, "Erro")
+		self.assertIn("não existe", estado.descricao_erro_whatsapp)
+
+	def test_quem_esta_na_fila_nao_entra_de_novo(self):
+		alice = self._convidado_na_fila()
+
+		enviar_convites_whatsapp(alice.parent)
+
+		self.mock_midia.assert_not_called()

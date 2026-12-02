@@ -644,8 +644,8 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 				"\n\nNos vemos na festa! 🎉"
 			)
 		try:
-			# Síncrono (já estamos num job): numa fila à parte, o texto poderia chegar
-			# depois dos PDFs enfileirados logo abaixo.
+			# Entra na fila antes dos PDFs (enfileirados pelo job logo abaixo), e a fila manda
+			# na ordem em que as mensagens chegaram: o pagador lê o texto primeiro.
 			enviar_texto(
 				doc.telefone_pagador,
 				mensagem_pagador,
@@ -680,6 +680,7 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 # ---------- WhatsApp: convite em PDF ----------
 
 
+STATUS_WHATSAPP_NA_FILA = "Na fila"
 STATUS_WHATSAPP_ENVIADO = "Enviado"
 STATUS_WHATSAPP_ERRO = "Erro"
 STATUS_WHATSAPP_SEM_TELEFONE = "Sem telefone"
@@ -690,6 +691,7 @@ def enviar_convites_whatsapp(
 	convite_name: str,
 	convidado_row_name: str | None = None,
 	forcar: bool = False,
+	manual: bool = False,
 ) -> None:
 	"""Job de background: manda o PDF de cada convite pelo WhatsApp do convidado.
 
@@ -698,15 +700,17 @@ def enviar_convites_whatsapp(
 	- A legenda leva o link `/convite/<código>`: se o arquivo não abrir, o convidado
 	  mostra o QR na tela depois de conferir os 4 últimos dígitos do telefone.
 	- Se o PDF não sair (geração ou envio), manda só o texto com o link.
+	- Cada PDF entra na fila do WhatsApp (status "Na fila") e sai no ritmo que protege o
+	  número; `retorno_whatsapp_convite` marca "Enviado" ou "Erro" quando ele sai ou desiste.
 	- Idempotente por convidado (`status_envio_whatsapp`); `forcar` e
-	  `convidado_row_name` reenviam mesmo para quem já recebeu.
+	  `convidado_row_name` reenviam mesmo para quem já recebeu ou está na fila.
 	- Grava o status direto em cada linha e não salva o Convite Festa: o save
 	  reescreveria os valores dos itens a partir da Opção atual e disputaria o
 	  documento com o job do e-mail, que roda ao mesmo tempo.
 	"""
 	from gris.api.festas.convite_publico import url_convite
 	from gris.festas.utils import convite_qr
-	from gris.utils.whatsapp import enviar_midia, enviar_texto
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_midia, enviar_texto
 	from gris.utils.whatsapp_errors import WhatsAppConfigurationError, WhatsAppNumberNotFoundError
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
@@ -718,7 +722,11 @@ def enviar_convites_whatsapp(
 	elif forcar:
 		alvos = list(doc.convidados or [])
 	else:
-		alvos = [c for c in (doc.convidados or []) if c.status_envio_whatsapp != STATUS_WHATSAPP_ENVIADO]
+		alvos = [
+			c
+			for c in (doc.convidados or [])
+			if c.status_envio_whatsapp not in (STATUS_WHATSAPP_ENVIADO, STATUS_WHATSAPP_NA_FILA)
+		]
 	if not alvos:
 		return
 
@@ -742,6 +750,12 @@ def enviar_convites_whatsapp(
 			"destinatario_tipo": DESTINATARIO_CONVIDADO,
 			"destinatario_nome": convidado.nome,
 		}
+		so_o_link = _mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link, com_pdf=False)
+		fila = {
+			"retorno": "convite_festa",
+			"referencia": ("Convidado Convite Festa", convidado.name),
+			"prioridade": PRIORIDADE_MANUAL if manual else 0,
+		}
 		try:
 			pdf = convite_qr.gerar_pdf_convite(doc, convidado)
 			enviar_midia(
@@ -751,10 +765,12 @@ def enviar_convites_whatsapp(
 				caption=_mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link),
 				nome_arquivo=_safe_filename(festa.nome_festa, convidado.nome),
 				mimetype="application/pdf",
+				texto_alternativo=so_o_link,
 				enqueue=False,
 				contexto=contexto,
+				**fila,
 			)
-			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ENVIADO)
+			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_NA_FILA)
 		except WhatsAppConfigurationError as exc:
 			# Integração desligada ou incompleta: nenhum envio vai passar. Para aqui em vez
 			# de gerar os PDFs dos demais à toa.
@@ -771,16 +787,11 @@ def enviar_convites_whatsapp(
 			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc))
 		except Exception as exc_pdf:
 			try:
-				enviar_texto(
-					telefone,
-					_mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link, com_pdf=False),
-					enqueue=False,
-					contexto=contexto,
-				)
+				enviar_texto(telefone, so_o_link, enqueue=False, contexto=contexto, **fila)
 				_marcar_whatsapp(
 					convidado.name,
-					STATUS_WHATSAPP_ENVIADO,
-					erro=f"PDF não enviado ({exc_pdf}); enviado só o link.",
+					STATUS_WHATSAPP_NA_FILA,
+					erro=f"PDF não enviado ({exc_pdf}); na fila só o link.",
 				)
 			except Exception as exc_texto:
 				_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc_texto))
@@ -788,8 +799,8 @@ def enviar_convites_whatsapp(
 					message=frappe.get_traceback(),
 					title=f"Falha ao enviar convite via WhatsApp ({doc.name}/{convidado.name})",
 				)
-		# Commit por convidado: as mensagens já saíram. Se o job morrer no meio, a
-		# próxima execução não reenvia o que já foi entregue.
+		# Commit por convidado: a mensagem já está na fila. Se o job morrer no meio, a
+		# próxima execução não enfileira de novo o que já entrou.
 		frappe.db.commit()  # nosemgrep
 
 
@@ -849,6 +860,23 @@ def _marcar_whatsapp(convidado_row: str, status: str, *, erro: str | None = None
 	frappe.db.set_value("Convidado Convite Festa", convidado_row, valores, update_modified=False)
 
 
+def retorno_whatsapp_convite(convidado_row: str, resultado: dict) -> None:
+	"""A fila do WhatsApp avisa se o convite saiu: "Enviado" ou "Erro" na linha do convidado.
+
+	Mantém o aviso de quando foi só o link (o PDF não gerou ou foi recusado).
+	"""
+	if not frappe.db.exists("Convidado Convite Festa", convidado_row):
+		return
+	if resultado.get("enviado"):
+		anterior = (
+			frappe.db.get_value("Convidado Convite Festa", convidado_row, "descricao_erro_whatsapp") or ""
+		)
+		observacao = resultado.get("observacao") or anterior.replace("na fila só o link", "enviado só o link")
+		_marcar_whatsapp(convidado_row, STATUS_WHATSAPP_ENVIADO, erro=observacao or None)
+	else:
+		_marcar_whatsapp(convidado_row, STATUS_WHATSAPP_ERRO, erro=resultado.get("erro") or "Não enviado.")
+
+
 def _primeiro_nome(nome: str | None) -> str:
 	if not nome:
 		return ""
@@ -904,6 +932,8 @@ def enfileirar_envio_convite(
 			convite_name=convite_name,
 			convidado_row_name=convidado_row_name,
 			forcar=forcar_todos,
+			# Alguém pediu o reenvio na tela (muitas vezes na portaria): passa na frente na fila.
+			manual=True,
 		)
 	return {"email": por_email, "whatsapp": por_whatsapp}
 
@@ -911,9 +941,9 @@ def enfileirar_envio_convite(
 def mensagem_de_reenvio(canais: dict) -> str:
 	"""Texto do aviso de sucesso, dizendo por onde o convite vai sair."""
 	if canais.get("email") and canais.get("whatsapp"):
-		return _("Convite reenviado por e-mail e WhatsApp.")
+		return _("Convite reenviado por e-mail e posto na fila do WhatsApp.")
 	if canais.get("whatsapp"):
-		return _("Convite reenviado pelo WhatsApp.")
+		return _("Convite na fila do WhatsApp; sai em alguns minutos.")
 	return _("Convite reenviado por e-mail.")
 
 

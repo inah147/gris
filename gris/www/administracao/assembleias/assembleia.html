@@ -384,10 +384,16 @@
 {% set painel_ata %}
 <div class="asm-aba">
 	<div class="asm-ata">
-		{% call card(attrs={"class": "asm-bloco", "id": "at-texto-bloco"}) %}
+		{% call card(attrs={"class": "asm-bloco asm-ata-texto", "id": "at-texto-bloco"}) %}
 		<section>
-			<div class="asm-bloco__topo">
-				<h2 class="asm-bloco__titulo">Texto da ata</h2>
+			<div class="asm-bloco__topo asm-ata-texto__topo">
+				<div class="asm-ata-texto__titulo">
+					<h2 class="asm-bloco__titulo">Texto da ata</h2>
+					<div class="asm-ata-abas" role="tablist" aria-label="Modo do texto da ata">
+						<button type="button" role="tab" id="at-aba-livre" aria-controls="at-painel-livre" aria-selected="true">{{ lucide_icon("pencil-line", size="sm") }}<span>Edição livre</span></button>
+						<button type="button" role="tab" id="at-aba-revisao" aria-controls="at-painel-revisao" aria-selected="false" tabindex="-1">{{ lucide_icon("list-checks", size="sm") }}<span>Revisão assistida</span><span class="asm-ata-abas__total" id="at-rev-total"></span></button>
+					</div>
+				</div>
 				<div class="asm-acoes">
 					<button type="button" class="btn-outline" id="at-gerar-ia">{{ lucide_icon("sparkles", size="sm") }}<span>Gerar ata com IA</span></button>
 					<button type="button" class="btn-primary" data-baixar-pdf="ata">{{ lucide_icon("file-down", size="sm") }}<span>Gerar PDF no timbrado</span></button>
@@ -395,23 +401,40 @@
 			</div>
 			<p class="asm-bloco__descricao">
 				A IA preenche o modelo de ata com o registro da sessão: resultado, votos, eleitos e anotações de
-				cada item, em texto corrido, como pede a ata. O que faltar fica como <code>[A CONFIRMAR: …]</code>, listado ao lado.
+				cada item, em texto corrido. O que faltar fica como <code>[A CONFIRMAR: …]</code>: na Revisão assistida,
+				você orienta cada trecho e a IA reescreve só eles.
 			</p>
 			<div id="at-status" aria-live="polite"></div>
-			<div id="at-editor" class="asm-editor"></div>
+
+			<div role="tabpanel" id="at-painel-livre" aria-labelledby="at-aba-livre" class="asm-ata-texto__painel">
+				<div id="at-editor" class="asm-editor"></div>
+				<p class="asm-ata-texto__nota">Tudo o que você escreve aqui vale na hora. Um <code>[A CONFIRMAR: …]</code> apagado à mão sai da revisão assistida; um novo entra nela.</p>
+			</div>
+
+			<div role="tabpanel" id="at-painel-revisao" aria-labelledby="at-aba-revisao" class="asm-ata-texto__painel asm-rev" hidden>
+				<div class="asm-rev__barra">
+					<div class="asm-rev__navegacao">
+						<button type="button" class="btn-sm-icon-outline" data-rev-navegar="-1" aria-label="Trecho anterior">{{ lucide_icon("chevron-left", size="sm") }}</button>
+						<span class="asm-rev__posicao" id="at-rev-posicao"></span>
+						<button type="button" class="btn-sm-icon-outline" data-rev-navegar="1" aria-label="Próximo trecho">{{ lucide_icon("chevron-right", size="sm") }}</button>
+						<span class="asm-rev__resumo" id="at-rev-resumo"></span>
+					</div>
+					<div class="asm-rev__atualizar">
+						<span class="asm-rev__dica" id="at-rev-dica">Escreva uma orientação para atualizar</span>
+						<button type="button" class="btn-primary" id="at-rev-atualizar" data-rev-atualizar disabled>{{ lucide_icon("refresh-cw", size="sm") }}<span>Atualizar ata</span></button>
+					</div>
+				</div>
+				<div class="asm-rev__corpo">
+					<div class="asm-rev__texto" id="at-rev-texto">
+						<div class="asm-rev__ata" id="at-rev-texto-corpo"></div>
+					</div>
+					<aside class="asm-rev-painel" id="at-rev-painel" aria-label="Revisão do trecho"></aside>
+				</div>
+			</div>
 		</section>
 		{% endcall %}
 
-		<aside class="asm-ata__lado" aria-label="Revisão e fechamento da ata">
-			<article class="card asm-bloco">
-				<section aria-labelledby="at-pendencias-titulo">
-					<div class="asm-bloco__topo">
-						<h2 class="asm-bloco__titulo" id="at-pendencias-titulo">Revisar antes do PDF</h2>
-						<span class="asm-tarefas__progresso" id="at-pendencias-total"></span>
-					</div>
-					<ol class="asm-pendencias" id="at-pendencias"></ol>
-				</section>
-			</article>
+		<aside class="asm-ata__lado" aria-label="Fontes e fechamento da ata">
 			<article class="card asm-bloco">
 				<section aria-labelledby="at-fontes-titulo">
 					<h2 class="asm-bloco__titulo" id="at-fontes-titulo">O que a IA recebe</h2>

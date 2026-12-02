@@ -295,7 +295,11 @@ PAUTA_EXTRAORDINARIA = (_ITEM_MESA, _ITEM_LEITURA, _ITEM_ATA, _ITEM_ASSUNTOS, _I
 # Ata
 # --------------------------------------------------------------------------------------
 
-MODELO_ATA = """No dia [DIA] de [MÊS] de [ANO], às [HORA INÍCIO], reuniram-se os membros devidamente registrados do {nome_uel} - {numeral}, CNPJ {cnpj}, na sede do Grupo Escoteiro, sito a {endereco_sede} - {cidade}, para deliberar sobre os assuntos apontados na ordem do dia do edital de convocação da reunião [ORDINÁRIA / EXTRAORDINÁRIA] da Assembleia de Grupo, publicado no dia [DATA DO EDITAL]. O quórum presente na reunião é de [QUANTIDADE DE PRESENTES PELA LISTA DE PRESENÇA]. O diretor presidente do Grupo Escoteiro, [NOME DO DIRETOR PRESIDENTE], informou [SE HOUVE OU NÃO CANDIDATURAS PRÉVIAS PARA A MESA] **em atendimento ao item 1 do edital de convocação (Eleição da mesa diretora: Presidente e Secretário(a))**.
+# Abertura do modelo antigo, sem as convocações: o patch troca pelo trecho novo.
+ABERTURA_ATA_ANTIGA = "às [HORA INÍCIO], reuniram-se"
+ABERTURA_ATA = "às [HORÁRIO DA PRIMEIRA CONVOCAÇÃO POR EXTENSO], em primeira convocação, não havendo quórum, e às [HORÁRIO DE INÍCIO DA SESSÃO POR EXTENSO], em segunda convocação, reuniram-se"
+
+MODELO_ATA = """No dia [DIA] de [MÊS] de [ANO], às [HORÁRIO DA PRIMEIRA CONVOCAÇÃO POR EXTENSO], em primeira convocação, não havendo quórum, e às [HORÁRIO DE INÍCIO DA SESSÃO POR EXTENSO], em segunda convocação, reuniram-se os membros devidamente registrados do {nome_uel} - {numeral}, CNPJ {cnpj}, na sede do Grupo Escoteiro, sito a {endereco_sede} - {cidade}, para deliberar sobre os assuntos apontados na ordem do dia do edital de convocação da reunião [ORDINÁRIA / EXTRAORDINÁRIA] da Assembleia de Grupo, publicado no dia [DATA DO EDITAL]. O quórum presente na reunião é de [QUANTIDADE DE PRESENTES PELA LISTA DE PRESENÇA]. O diretor presidente do Grupo Escoteiro, [NOME DO DIRETOR PRESIDENTE], informou [SE HOUVE OU NÃO CANDIDATURAS PRÉVIAS PARA A MESA] **em atendimento ao item 1 do edital de convocação (Eleição da mesa diretora: Presidente e Secretário(a))**.
 
 [DESCRIÇÃO DE COMO SE DEU A ELEIÇÃO DA MESA]
 

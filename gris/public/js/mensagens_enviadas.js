@@ -15,13 +15,17 @@
 (function () {
 	"use strict";
 
+	// "Na fila": esperando a vez no ritmo de envio do WhatsApp (gris.utils.whatsapp_fila).
+	// "Cancelada": passou do prazo sem sair.
 	const ESTADO_POR_STATUS = {
 		Enviada: { icone: "circle-check", classe: "is-enviada" },
+		"Na fila": { icone: "clock", classe: "is-na-fila" },
 		Falhou: { icone: "circle-alert", classe: "is-falhou" },
+		Cancelada: { icone: "circle-slash", classe: "is-falhou" },
 	};
 
-	// "Enviada" é só o aceite da Evolution; a entrega vem depois, pela conciliação de hora em
-	// hora (gris.utils.whatsapp_entrega). Grupos não recebem confirmação e ficam sem selo.
+	// "Enviada" é só o aceite da Evolution; a entrega vem depois, pela conciliação a cada 15
+	// minutos (gris.utils.whatsapp_entrega). Grupos não recebem confirmação e ficam sem selo.
 	const SELO_POR_ENTREGA = {
 		"Aguardando confirmação": {
 			icone: "clock",
@@ -122,7 +126,7 @@
 			'<pre class="ficha-mensagem__conteudo">' + escaparHtml(msg.conteudo) + "</pre>"
 		);
 
-		if (msg.status === "Falhou" && msg.erro) {
+		if ((msg.status === "Falhou" || msg.status === "Cancelada") && msg.erro) {
 			partes.push('<p class="ficha-mensagem__erro">' + escaparHtml(msg.erro) + "</p>");
 		}
 

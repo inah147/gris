@@ -39,11 +39,10 @@ class TestConfiguracoesWhatsApp(FrappeTestCase):
 			# A leitura real comita, e isso gravaria o Log de Mensagem do teste no banco.
 			whatsapp_utils._ultimo_envio_em = lambda: None
 
-			resposta = whatsapp_utils.enviar_para_grupo(
+			resposta = whatsapp_utils._enviar_para_grupo_sync(
 				"120363408543428156@g.us",
 				"@todos Mensagem de teste",
 				mencionar_todos=True,
-				enqueue=False,
 			)
 
 			self.assertEqual(resposta, {"status": "PENDING"})
@@ -62,11 +61,10 @@ class TestConfiguracoesWhatsApp(FrappeTestCase):
 		capturado, restaurar = self._interceptar_post()
 
 		try:
-			whatsapp_utils.enviar_para_grupo(
+			whatsapp_utils._enviar_para_grupo_sync(
 				"120363408543428156@g.us",
 				"@5511999998888 confira os dados",
 				mencionar=["(11) 99999-8888", "11999998888", ""],
-				enqueue=False,
 			)
 
 			payload = capturado["payload"]
@@ -80,10 +78,9 @@ class TestConfiguracoesWhatsApp(FrappeTestCase):
 		capturado, restaurar = self._interceptar_post()
 
 		try:
-			whatsapp_utils.adicionar_participantes_no_grupo(
+			whatsapp_utils._adicionar_participantes_no_grupo_sync(
 				"120363408543428156@g.us",
 				["+55 11 99999-8888"],
-				enqueue=False,
 			)
 
 			self.assertEqual(capturado["endpoint"], "/group/updateParticipant/instancia-1")

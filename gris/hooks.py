@@ -328,8 +328,11 @@ scheduler_events = {
 			"gris.api.acessos.provisionamento.reconciliar_concessoes_drive",
 			"gris.api.acessos.inatividade.processar_inativos",
 		],
+		# A fila de envio do WhatsApp: manda o que o ritmo permitir (tetos, intervalo, janela).
+		"* * * * *": ["gris.utils.whatsapp_fila.drenar_fila"],
 		# O que o WhatsApp confirmou das mensagens que a Evolution aceitou (Log de Mensagem.entrega).
-		"20 * * * *": ["gris.utils.whatsapp_entrega.conciliar_entregas"],
+		# A cada 15 minutos: o disjuntor da fila pausa os envios quando a entrega degrada.
+		"5,20,35,50 * * * *": ["gris.utils.whatsapp_entrega.conciliar_entregas"],
 		# Alerta por e-mail quando o WhatsApp cai; com a conexão aberta não faz nada.
 		"0 8,20 * * *": ["gris.utils.whatsapp_monitor.verificar_conexao_whatsapp"],
 		# Sábado de manhã, antes da reunião: as visitas do dia no grupo de chefes de seção.

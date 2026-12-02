@@ -27,7 +27,21 @@
   "destinatario_numero",
   "secao_conteudo",
   "conteudo",
-  "erro"
+  "erro",
+  "secao_fila",
+  "tipo_envio",
+  "prioridade",
+  "nao_antes_de",
+  "expira_em",
+  "column_break_fila",
+  "tentativas",
+  "contato_frio",
+  "destino",
+  "chave_agrupamento",
+  "retorno",
+  "referencia_doctype",
+  "referencia_name",
+  "payload"
  ],
  "fields": [
   {
@@ -39,9 +53,10 @@
    "fieldname": "enviada_em",
    "fieldtype": "Datetime",
    "in_list_view": 1,
-   "label": "Enviada em",
+   "label": "Data",
    "read_only": 1,
-   "reqd": 1
+   "reqd": 1,
+   "description": "Na fila: quando entrou na fila. Depois: quando a Evolution aceitou ou recusou."
   },
   {
    "fieldname": "status",
@@ -49,9 +64,10 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Enviada\nFalhou",
+   "options": "Enviada\nFalhou\nNa fila\nCancelada",
    "read_only": 1,
-   "reqd": 1
+   "reqd": 1,
+   "description": "Na fila: esperando a vez no ritmo de envio. Enviada: a Evolution aceitou. Cancelada: venceu o prazo sem sair."
   },
   {
    "fieldname": "column_break_envio",
@@ -166,18 +182,112 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.status == \"Falhou\"",
+   "depends_on": "eval:in_list([\"Falhou\", \"Cancelada\"], doc.status) || doc.erro",
    "fieldname": "erro",
    "fieldtype": "Small Text",
    "label": "Erro",
    "read_only": 1
+  },
+  {
+   "fieldname": "secao_fila",
+   "fieldtype": "Section Break",
+   "label": "Fila de envio",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "tipo_envio",
+   "fieldtype": "Select",
+   "label": "Tipo de envio",
+   "options": "\nTexto\nMídia\nGrupo\nBotões\nParticipantes",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "prioridade",
+   "fieldtype": "Int",
+   "label": "Prioridade",
+   "read_only": 1,
+   "description": "Maior sai antes. Envios pedidos por alguém na tela entram com 10."
+  },
+  {
+   "fieldname": "nao_antes_de",
+   "fieldtype": "Datetime",
+   "label": "Não sai antes de",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expira_em",
+   "fieldtype": "Datetime",
+   "label": "Cancelada se não sair até",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_fila",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "tentativas",
+   "fieldtype": "Int",
+   "label": "Tentativas",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "contato_frio",
+   "fieldtype": "Check",
+   "label": "Contato frio",
+   "read_only": 1,
+   "description": "Saiu para um número que nunca leu mensagem do GRIS nos últimos 120 dias. Conta nos tetos de contatos frios."
+  },
+  {
+   "fieldname": "destino",
+   "fieldtype": "Data",
+   "label": "Destino normalizado",
+   "read_only": 1,
+   "search_index": 1,
+   "description": "Número no formato da Evolution (ou JID do grupo): é por ele que a fila reconhece o contato."
+  },
+  {
+   "fieldname": "chave_agrupamento",
+   "fieldtype": "Data",
+   "label": "Chave de agrupamento",
+   "read_only": 1,
+   "description": "Textos na fila com a mesma chave saem juntos, numa mensagem só."
+  },
+  {
+   "fieldname": "retorno",
+   "fieldtype": "Data",
+   "label": "Retorno",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "referencia_doctype",
+   "fieldtype": "Data",
+   "label": "Documento de origem (tipo)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "referencia_name",
+   "fieldtype": "Data",
+   "label": "Documento de origem",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload",
+   "fieldtype": "Long Text",
+   "label": "Payload",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "O que o drenador precisa para enviar. Apagado quando a mensagem sai ou desiste."
   }
  ],
  "grid_page_length": 50,
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-20 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Log de Mensagem",

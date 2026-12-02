@@ -5,6 +5,7 @@ o último envio e o último erro, globais. Sem ele, "quais mensagens este jovem 
 não tinha resposta.
 """
 
+from datetime import datetime
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -140,11 +141,40 @@ class TestEnvioRegistraLog(TestCase):
 		self.assertEqual(registrar.call_args.kwargs["numero"], "123@g.us")
 
 	def test_contexto_atravessa_a_fila(self):
-		"""O envio real roda num job; sem isto o contexto se perderia no enqueue."""
-		with patch.object(whatsapp.frappe, "enqueue") as enfileirar:
-			whatsapp.enviar_texto("5511999998888", "Oi", contexto={"assunto": "Teste"})
+		"""O envio real sai depois, pelo drenador; o contexto já fica gravado na linha da fila."""
+		# Meta e configurações do sistema vão para o cache; montados com o `get_doc` dublado,
+		# não dariam para guardar. O meta é lido antes e o relógio, dublado.
+		frappe.get_meta("Log de Mensagem")
+		with (
+			patch.object(whatsapp, "_get_config", return_value=CONFIG_FALSA),
+			patch.object(whatsapp, "now_datetime", return_value=datetime(2026, 12, 2, 10, 0)),
+			patch.object(whatsapp.frappe, "get_doc") as get_doc,
+		):
+			whatsapp.enviar_texto(
+				"5511999998888",
+				"Oi",
+				contexto={"assunto": "Teste", "novo_associado": "NA-1", "destinatario_tipo": "Responsável"},
+			)
 
-		self.assertEqual(enfileirar.call_args.kwargs["contexto"], {"assunto": "Teste"})
+		linha = get_doc.call_args[0][0]
+		self.assertEqual(linha["status"], "Na fila")
+		self.assertEqual(linha["assunto"], "Teste")
+		self.assertEqual(linha["novo_associado"], "NA-1")
+		self.assertEqual(linha["destinatario_tipo"], "Responsável")
+		self.assertEqual(linha["destino"], "5511999998888")
+
+	def test_tipo_de_destinatario_desconhecido_nao_perde_a_mensagem(self):
+		# Meta e configurações do sistema vão para o cache; montados com o `get_doc` dublado,
+		# não dariam para guardar. O meta é lido antes e o relógio, dublado.
+		frappe.get_meta("Log de Mensagem")
+		with (
+			patch.object(whatsapp, "_get_config", return_value=CONFIG_FALSA),
+			patch.object(whatsapp, "now_datetime", return_value=datetime(2026, 12, 2, 10, 0)),
+			patch.object(whatsapp.frappe, "get_doc") as get_doc,
+		):
+			whatsapp.enviar_texto("5511999998888", "Oi", contexto={"destinatario_tipo": "Inventado"})
+
+		self.assertEqual(get_doc.call_args[0][0]["destinatario_tipo"], whatsapp.TIPO_NAO_IDENTIFICADO)
 
 
 class TestListarMensagensEnviadas(FrappeTestCase):

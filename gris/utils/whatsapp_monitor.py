@@ -14,7 +14,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import frappe
-from frappe.utils import escape_html, get_system_timezone, validate_email_address
+from frappe.utils import escape_html, get_datetime, get_system_timezone, validate_email_address
 
 from gris.utils.job_logger import definir_resumo
 from gris.utils.whatsapp import ESTADO_CONECTADO, SETTINGS_DOCTYPE, _get, _get_config, estado_da_conexao
@@ -84,6 +84,13 @@ def _problema_na_conexao() -> dict | None:
 		"instancia": config["nome_instancia"],
 	}
 	problema.update(_detalhes_da_desconexao(config))
+	try:
+		from gris.utils.whatsapp_fila import resumo_da_fila
+
+		problema["fila"] = resumo_da_fila()
+	except Exception:
+		# O tamanho da fila é um detalhe do e-mail; o aviso da queda sai sem ele.
+		problema["fila"] = {}
 	return problema
 
 
@@ -157,9 +164,13 @@ def _corpo_do_email(problema: dict) -> str:
 		linhas.append(f"<p><strong>Motivo:</strong> {escape_html(problema['motivo'])}.</p>")
 	linhas.append(
 		"<p>Enquanto isso, nenhuma mensagem automática do GRIS sai pelo WhatsApp: recepção de "
-		"novos associados, festas, contribuições. Cada tentativa fica registrada como "
-		'"Falhou" no Log de Mensagem, e elas <strong>não</strong> são reenviadas depois.</p>'
+		"novos associados, festas, contribuições. Elas esperam na fila (Log de Mensagem, "
+		'status "Na fila") e saem no ritmo normal quando a conexão voltar, menos as que passarem '
+		"do prazo (em geral 72 horas), que são canceladas.</p>"
 	)
+	fila = problema.get("fila") or {}
+	if fila.get("na_fila"):
+		linhas.append(f"<p><strong>Mensagens esperando na fila:</strong> {int(fila['na_fila'])}.</p>")
 	if problema.get("instancia"):
 		linhas.append(
 			"<p><strong>Para reconectar:</strong></p><ol>"
@@ -170,5 +181,36 @@ def _corpo_do_email(problema: dict) -> str:
 			"<em>Conectar um aparelho</em> e leia o QR code.</li>"
 			"</ol>"
 		)
+	linhas.append(
+		"<p>Depois de reconectar, a fila passa 7 dias em aquecimento (menos mensagens por hora) "
+		"para o WhatsApp não estranhar o número.</p>"
+	)
 	linhas.append("<p>Este aviso se repete a cada 12 horas enquanto a conexão estiver fora.</p>")
 	return "\n".join(linhas)
+
+
+def avisar_fila_pausada(motivo: str, ate) -> None:
+	"""E-mail de quando a fila se pausa sozinha (entrega degradada)."""
+	destinatarios = destinatarios_do_alerta()
+	if not destinatarios:
+		frappe.log_error(title="Fila do WhatsApp pausada e ninguém para avisar", message=motivo)
+		return
+	historico = (
+		"Em 24/10 e 01/12/2026 o WhatsApp desvinculou o número logo depois de um quadro assim. "
+		"As mensagens continuam na fila e voltam a sair sozinhas no fim da pausa."
+	)
+	retomar = (
+		"Vale conferir no celular do grupo se o WhatsApp mostrou algum aviso. Para retomar antes, "
+		"apague o campo <em>Fila pausada até</em> em Configuracoes WhatsApp."
+	)
+	paragrafos = [
+		escape_html(motivo),
+		f"<strong>Pausada até:</strong> {get_datetime(ate):%d/%m/%Y às %H:%M}.",
+		historico,
+		retomar,
+	]
+	frappe.sendmail(
+		recipients=destinatarios,
+		subject="GRIS: a fila do WhatsApp foi pausada para proteger o número",
+		message="\n".join(f"<p>{paragrafo}</p>" for paragrafo in paragrafos),
+	)

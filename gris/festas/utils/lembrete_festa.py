@@ -21,7 +21,7 @@ import re
 from collections import defaultdict
 
 import frappe
-from frappe.utils import add_days, getdate, today
+from frappe.utils import add_days, get_datetime, getdate, today
 
 TIPO_CONVIDADO = "convidado"
 TIPO_COMPRADOR = "comprador"
@@ -226,9 +226,9 @@ def enviar_lembrete_festa(festa_name: str) -> None:
 	destinatarios = montar_lembretes(festa_name)["destinatarios"]
 	convites: dict = {}
 	falhas: list[str] = []
-	# Sem pausa aqui: o transporte põe todo envio do GRIS numa fila única, com intervalo entre
-	# uma mensagem e outra (`gris.utils.whatsapp._vez_de_enviar`). Foi uma rajada deste lembrete
-	# (~150 PDFs em dois minutos, 24/10/2026) que antecedeu a queda do número do grupo.
+	# Sem pausa aqui: tudo entra na fila do WhatsApp, que manda no ritmo que protege o número
+	# (`gris.utils.whatsapp_fila`). Foi uma rajada deste lembrete (~150 PDFs em dois minutos,
+	# 24/10/2026) que antecedeu a primeira queda do número do grupo.
 	for destinatario in destinatarios:
 		try:
 			_enviar_lembrete(festa, destinatario, convites)
@@ -252,6 +252,14 @@ def enviar_lembrete_festa(festa_name: str) -> None:
 		)
 
 
+def inicio_da_festa(festa):
+	"""Data e hora em que a festa começa; sem horário, o fim do dia da festa."""
+	horario = festa.get("horario_inicio")
+	if horario in (None, ""):
+		return get_datetime(f"{getdate(festa.data)} 23:59:59")
+	return get_datetime(f"{getdate(festa.data)} {horario}")
+
+
 def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 	from gris.api.festas.convite_publico import url_convite
 	from gris.festas.doctype.convite_festa.convite_festa import DESTINATARIO_CONVIDADO, _safe_filename
@@ -270,8 +278,10 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 		"destinatario_tipo": DESTINATARIO_CONVIDADO,
 		"destinatario_nome": destinatario.nome,
 	}
+	# Lembrete que não saiu até a festa começar não serve mais.
+	fila = {"expira_em": inicio_da_festa(festa)}
 	if not destinatario.anexos:
-		enviar_texto(destinatario.telefone, texto, enqueue=False, contexto=contexto)
+		enviar_texto(destinatario.telefone, texto, enqueue=False, contexto=contexto, **fila)
 		return
 
 	for indice, linha in enumerate(destinatario.anexos):
@@ -291,6 +301,7 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 				mimetype="application/pdf",
 				enqueue=False,
 				contexto=contexto,
+				**fila,
 			)
 		except (WhatsAppConfigurationError, WhatsAppDesconectadoError, WhatsAppNumberNotFoundError):
 			raise
@@ -303,4 +314,5 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 				"(confirme com os 4 últimos dígitos deste WhatsApp)",
 				enqueue=False,
 				contexto=contexto,
+				**fila,
 			)

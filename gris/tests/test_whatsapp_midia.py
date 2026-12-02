@@ -4,8 +4,12 @@ O convite da festa chega como documento PDF: sem ``fileName`` e ``mimetype`` a E
 entrega um arquivo sem nome nem extensão, que o celular não sabe abrir.
 """
 
+import json
+from datetime import datetime
 from unittest import TestCase
 from unittest.mock import patch
+
+import frappe
 
 from gris.utils import whatsapp
 
@@ -70,17 +74,33 @@ class TestEnviarMidia(TestCase):
 		self.assertIn("timeout", self.registrar.call_args.kwargs["erro"])
 
 	def test_contexto_e_arquivo_atravessam_a_fila(self):
-		with patch.object(whatsapp.frappe, "enqueue") as enfileirar:
+		# Meta e configurações do sistema vão para o cache; montados com o `get_doc` dublado,
+		# não dariam para guardar. O meta é lido antes e o relógio, dublado.
+		frappe.get_meta("Log de Mensagem")
+		with (
+			patch.object(whatsapp, "_get_config", return_value=CONFIG_FALSA),
+			patch.object(whatsapp, "now_datetime", return_value=datetime(2026, 12, 2, 10, 0)),
+			patch.object(whatsapp.frappe, "get_doc") as get_doc,
+		):
 			whatsapp.enviar_midia(
 				"11988887777",
 				"document",
 				"JVBERi0=",
+				caption="Seu convite",
 				nome_arquivo="convite.pdf",
 				mimetype="application/pdf",
+				texto_alternativo="Veja o convite em https://exemplo/convite/x",
 				contexto={"assunto": "Teste"},
 			)
 
-		kwargs = enfileirar.call_args.kwargs
-		self.assertEqual(kwargs["contexto"], {"assunto": "Teste"})
-		self.assertEqual(kwargs["nome_arquivo"], "convite.pdf")
-		self.assertEqual(kwargs["mimetype"], "application/pdf")
+		linha = get_doc.call_args[0][0]
+		self.assertEqual(linha["tipo_envio"], "Mídia")
+		self.assertEqual(linha["assunto"], "Teste")
+		argumentos = json.loads(linha["payload"])
+		self.assertEqual(argumentos["url_ou_base64"], "JVBERi0=")
+		self.assertEqual(argumentos["nome_arquivo"], "convite.pdf")
+		self.assertEqual(argumentos["mimetype"], "application/pdf")
+		self.assertIn("/convite/x", argumentos["texto_alternativo"])
+		# O conteúdo que a ficha mostra não leva o base64.
+		self.assertIn("[anexo: convite.pdf]", linha["conteudo"])
+		self.assertNotIn("JVBERi0=", linha["conteudo"])

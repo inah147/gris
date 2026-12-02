@@ -867,7 +867,7 @@ def gerar_cobranca_contribuicao(
 		raise ErroDeFerramenta(
 			"VALIDACAO", f"A InfinitePay não devolveu o link da cobrança {cobranca['name']}."
 		)
-	whatsapp = cobranca_servico.enviar_cobranca(cobranca["name"]) if enviar_whatsapp else None
+	whatsapp = cobranca_servico.enviar_cobranca(cobranca["name"], manual=True) if enviar_whatsapp else None
 	return {"cobranca": cobranca, "whatsapp": whatsapp}
 
 
@@ -906,7 +906,7 @@ def reenviar_cobranca_contribuicao(name: str, simular: bool = False) -> dict:
 		telefone = frappe.db.get_value("Associado", cobranca.associado, "telefone_cobranca")
 		return {"simulacao": True, "name": name, "telefone_cobranca": telefone}
 
-	return {"name": name, "whatsapp": cobranca_servico.enviar_cobranca(name)}
+	return {"name": name, "whatsapp": cobranca_servico.enviar_cobranca(name, manual=True)}
 
 
 @ferramenta(

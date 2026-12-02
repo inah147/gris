@@ -1,25 +1,25 @@
-"""Transporte do WhatsApp: fila única, desconexão, retry e o id que a Evolution devolve.
+"""Transporte do WhatsApp: desconexão, retry e o id que a Evolution devolve.
 
 Em 24/10/2026 o WhatsApp desvinculou o aparelho da instância depois de uma rajada de ~150
 PDFs, e por 16 dias tudo falhou com erros que não diziam o motivo (500 ``reading
 'onWhatsApp'`` e 400 ``['[object Object]']``). Os testes daqui cobrem o que mudou por isso.
+A fila e o ritmo de envio estão em ``test_whatsapp_fila``.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-import frappe
 import requests
-from frappe.utils import now_datetime
 
 from gris.utils import whatsapp
 from gris.utils.whatsapp_errors import (
 	WhatsAppConfigurationError,
 	WhatsAppDesconectadoError,
 	WhatsAppRequestError,
+	WhatsAppTalvezEntregueError,
 )
 
 # A leitura real, guardada antes de os testes trocarem `_ultimo_envio_em` por um dublê.
@@ -49,8 +49,6 @@ class _EnvioBase(TestCase):
 		self.get_config = self._patch(whatsapp, "_get_config", return_value=CONFIG)
 		self.post = self._patch(whatsapp, "_post", return_value={"key": {"id": "ABC", "remoteJid": "1@lid"}})
 		self.sleep = self._patch(whatsapp.time, "sleep")
-		# A leitura real comita; em teste isso gravaria o que o teste deixou no banco.
-		self.ultimo_envio = self._patch(whatsapp, "_ultimo_envio_em", return_value=None)
 
 	def _patch(self, alvo, nome, **kwargs):
 		patcher = patch.object(alvo, nome, **kwargs)
@@ -159,46 +157,8 @@ class TestDesconexao(_EnvioBase):
 			self.assertEqual(whatsapp.estado_da_conexao(CONFIG), "close")
 
 
-class TestFilaUnica(_EnvioBase):
-	"""Um envio por vez e nunca dois colados: foi uma rajada que derrubou o número."""
-
-	def test_espera_o_que_falta_do_intervalo(self):
-		self.ultimo_envio.return_value = now_datetime() - timedelta(seconds=1)
-		with patch.object(whatsapp.random, "uniform", return_value=5.0):
-			whatsapp._aguardar_intervalo()
-
-		espera = self.sleep.call_args[0][0]
-		self.assertGreater(espera, 3.5)
-		self.assertLessEqual(espera, 4.0)
-
-	def test_nao_espera_se_o_intervalo_ja_passou(self):
-		self.ultimo_envio.return_value = now_datetime() - timedelta(minutes=1)
-		whatsapp._aguardar_intervalo()
-
-		self.sleep.assert_not_called()
-
-	def test_nunca_enviou_nao_espera(self):
-		whatsapp._aguardar_intervalo()
-
-		self.sleep.assert_not_called()
-
-	def test_fila_ocupada_falha_sem_enviar(self):
-		with patch.object(whatsapp.frappe.db, "sql", return_value=((0,),)):
-			with self.assertRaises(WhatsAppRequestError) as ctx:
-				whatsapp._enviar_texto_sync("11999998888", "Oi")
-
-		self.assertIn("fila de envio", str(ctx.exception))
-		self.post.assert_not_called()
-		self.assertEqual(self.registrar.call_args.kwargs["status"], "Falhou")
-
-	def test_lock_e_solto_mesmo_quando_o_post_falha(self):
-		self.post.side_effect = RuntimeError("boom")
-
-		with self.assertRaises(RuntimeError):
-			whatsapp._enviar_texto_sync("11999998888", "Oi")
-
-		livre = frappe.db.sql("SELECT IS_FREE_LOCK(%s)", (whatsapp.LOCK_ENVIO,))[0][0]
-		self.assertEqual(livre, 1)
+class TestUltimoEnvio(_EnvioBase):
+	"""O drenador mede o intervalo por `ultimo_envio_em`, gravado por outra rodada."""
 
 	def test_leitura_comita_antes_para_ver_o_outro_worker(self):
 		ordem = MagicMock()
@@ -211,19 +171,6 @@ class TestFilaUnica(_EnvioBase):
 
 		self.assertEqual([chamada[0] for chamada in ordem.mock_calls], ["commit", "sql"])
 		self.assertEqual(ultimo, datetime(2026, 11, 9, 9, 0))
-
-	def test_requisicao_web_espera_menos_que_job(self):
-		with patch.object(whatsapp.frappe.local, "request", object(), create=True):
-			self.assertEqual(whatsapp._lock_timeout(), whatsapp.LOCK_TIMEOUT_REQUISICAO)
-		self.assertLess(whatsapp.LOCK_TIMEOUT_REQUISICAO, whatsapp.LOCK_TIMEOUT_JOB)
-
-	def test_envio_enfileirado_espera_o_commit_e_tem_tempo_para_a_fila(self):
-		with patch.object(whatsapp.frappe, "enqueue") as enfileirar:
-			whatsapp.enviar_texto("11999998888", "Oi")
-
-		kwargs = enfileirar.call_args.kwargs
-		self.assertTrue(kwargs["enqueue_after_commit"])
-		self.assertEqual(kwargs["timeout"], whatsapp.TIMEOUT_JOB_ENVIO)
 
 
 class TestRetry(TestCase):
@@ -260,7 +207,7 @@ class TestRetry(TestCase):
 		self.assertEqual(post.call_count, 2)
 
 	def test_tempo_esgotado_nao_e_repetido_e_avisa(self):
-		with self.assertRaises(WhatsAppRequestError) as ctx:
+		with self.assertRaises(WhatsAppTalvezEntregueError) as ctx:
 			self._post(requests.ReadTimeout("lento"))
 
 		self.assertIn("pode ter sido entregue", str(ctx.exception))
@@ -272,23 +219,8 @@ class TestRetry(TestCase):
 		self.assertEqual(resultado, {})
 
 
-class TestVezSoSaiDepoisDoRegistro(_EnvioBase):
-	"""O próximo da fila mede o intervalo por `ultimo_envio_em`: ele precisa estar gravado antes."""
-
-	def test_sucesso_e_registrado_ainda_com_a_vez(self):
-		ordem = MagicMock()
-		self._patch(whatsapp, "_registrar_sucesso", new=ordem.sucesso)
-
-		def sql(consulta, *args, **kwargs):
-			ordem.sql(consulta.split("(")[0])
-			return ((1,),)
-
-		self._patch(whatsapp.frappe.db, "sql", side_effect=sql)
-
-		whatsapp._enviar_texto_sync("11999998888", "Oi")
-
-		passos = [c.args[0] if c[0] == "sql" else c[0] for c in ordem.mock_calls]
-		self.assertEqual(passos, ["SELECT GET_LOCK", "sucesso", "SELECT RELEASE_LOCK"])
+class TestRegistroDoSucesso(_EnvioBase):
+	"""O que falha depois de a mensagem sair não pode virar "Falhou"."""
 
 	def test_falha_no_registro_nao_vira_falhou(self):
 		self._patch(whatsapp, "_registrar_sucesso", side_effect=RuntimeError("banco"))
@@ -297,3 +229,8 @@ class TestVezSoSaiDepoisDoRegistro(_EnvioBase):
 			whatsapp._enviar_texto_sync("11999998888", "Oi")
 
 		self.assertEqual([c.kwargs["status"] for c in self.registrar.call_args_list], ["Enviada"])
+
+	def test_linha_da_fila_e_atualizada_e_nao_criada(self):
+		whatsapp._enviar_texto_sync("11999998888", "Oi", log_name="LOG-1")
+
+		self.assertEqual(self.registrar.call_args.kwargs["log_name"], "LOG-1")

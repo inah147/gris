@@ -513,7 +513,10 @@
 	function relatarEnvio(whatsapp) {
 		if (!whatsapp) return;
 		if (whatsapp.enviado) {
-			showToast(`Link da família enviado no WhatsApp para ${whatsapp.telefone}.`, "green");
+			showToast(
+				`Link da família na fila do WhatsApp para ${whatsapp.telefone}; sai em alguns minutos.`,
+				"green"
+			);
 			return;
 		}
 		// A cobrança foi criada mesmo assim: o gestor ainda pode copiar o link da família.

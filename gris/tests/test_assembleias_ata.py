@@ -128,8 +128,24 @@ class TestAtaIA(_Base):
 		prompt = ata_ia.montar_prompt(self._doc())
 		self.assertIn("Resultado: Aprovado (41 a favor, 6 contra, 5 abstenções)", prompt)
 		self.assertIn("Anotações do item: Balanço apresentado pelo diretor financeiro.", prompt)
-		self.assertIn("iniciado às 15:02, concluído às 15:20", prompt)
 		self.assertIn("ANOTAÇÕES GERAIS DO SECRETÁRIO", prompt)
+		# A ata só leva os horários da sessão, não os de cada item.
+		self.assertNotIn("15:02", prompt)
+		self.assertNotIn("15:20", prompt)
+		self.assertNotIn("Andamento", prompt)
+
+	def test_prompt_leva_primeira_e_segunda_convocacao(self):
+		doc = self._doc()
+		doc.hora_primeira_convocacao = "19:00:00"
+		doc.ata_hora_inicio = "19:34:00"
+		doc.ata_hora_termino = "21:10:00"
+		doc.save()
+		prompt = ata_ia.montar_prompt(self._doc())
+		self.assertIn("Primeira convocação (horário do edital): 19:00", prompt)
+		self.assertIn("Início da sessão, em segunda convocação: 19:34", prompt)
+		self.assertIn("Término da sessão: 21:10", prompt)
+		self.assertIn("em segunda convocação", ata_ia.PROMPT_DE_SISTEMA)
+		self.assertIn("NUNCA escreva horário de início", ata_ia.PROMPT_DE_SISTEMA)
 
 	def test_prompt_leva_os_eleitos(self):
 		frappe.get_doc(
@@ -209,3 +225,187 @@ class TestAtaIA(_Base):
 		self.assertEqual(doc.ata_texto, "Texto que já existia")
 		self.assertEqual(doc.ata_status_geracao, ata_ia.STATUS_FALHOU)
 		self.assertEqual(doc.ata_erro_geracao, ata_ia.ERRO_LIMITE)
+
+
+ATA_COM_PONTOS = (
+	"No dia cinco, foi eleito presidente da mesa [A CONFIRMAR: nome do presidente]. "
+	"O balanço foi aprovado por [A CONFIRMAR: votos do balanço]. "
+	"Por fim, encerrou-se a reunião e eu redigi e assino a presente ata."
+)
+
+
+class TestRevisaoGuiada(_Base):
+	def _revisao(self, comentarios: dict[str, str], geral: str = "") -> dict:
+		from gris.api.assembleias.ata import pontos_do_texto
+
+		pontos = [
+			{
+				**{k: p[k] for k in ("chave", "oque", "antes", "depois")},
+				"comentario": comentarios.get(p["oque"], ""),
+			}
+			for p in pontos_do_texto(self._doc().ata_texto)
+		]
+		return {"pontos": pontos, "geral": geral, "atual": 0}
+
+	def _com_revisao(self, comentarios: dict[str, str], geral: str = ""):
+		self._salvar({"ata_texto": ATA_COM_PONTOS})
+		self._salvar({"ata_revisao": json.dumps(self._revisao(comentarios, geral))})
+
+	def test_revisao_e_gravada_e_devolvida(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"}, "Trocar Sr. por associado")
+		revisao = ata_ia.status_ata_ia(self.name)["revisao"]
+		self.assertEqual(revisao["pontos"][0]["comentario"], "Maria Souza")
+		self.assertEqual(revisao["geral"], "Trocar Sr. por associado")
+
+	def test_revisao_invalida_e_recusada(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "inválida"):
+			self._salvar({"ata_revisao": "{quebrado"})
+		grande = {"pontos": [{"oque": "x", "comentario": "a" * 5001}], "geral": ""}
+		with self.assertRaisesRegex(frappe.ValidationError, "limite"):
+			self._salvar({"ata_revisao": json.dumps(grande)})
+
+	def test_comentario_segue_o_ponto_depois_de_edicao(self):
+		from gris.api.assembleias.ata import casar_comentarios, pontos_do_texto
+
+		self._com_revisao({"votos do balanço": "41 a favor, 6 contra"})
+		guardados = json.loads(self._doc().ata_revisao)["pontos"]
+		# O primeiro ponto foi corrigido à mão e o texto antes do segundo mudou.
+		editado = (
+			"No dia cinco, foi eleita presidente da mesa Maria Souza. "
+			"O balanço do exercício foi aprovado em votação por [A CONFIRMAR: votos do balanço]. Fim."
+		)
+		pontos = pontos_do_texto(editado)
+		self.assertEqual(len(pontos), 1)
+		casado = casar_comentarios(pontos, guardados)[0]
+		self.assertEqual(casado["comentario"], "41 a favor, 6 contra")
+
+	def test_prompt_de_revisao_numera_so_os_comentados(self):
+		self._com_revisao({"votos do balanço": "41 a favor, 6 contra"}, "Trocar Sr. por associado")
+		prompt = ata_ia.montar_prompt_de_revisao(self._doc())
+		self.assertIn("⟦1⟧[A CONFIRMAR: votos do balanço]", prompt)
+		self.assertNotIn("⟦1⟧[A CONFIRMAR: nome do presidente]", prompt)
+		self.assertIn(
+			"1. Faltava: votos do balanço. Correção (fecha o trecho ⟦1⟧): 41 a favor, 6 contra", prompt
+		)
+		# Orientado é fechado: a IA não pode deixar um [A CONFIRMAR] menor no lugar.
+		self.assertIn("NUNCA deixe um [A CONFIRMAR] no lugar de um ⟦N⟧", ata_ia.PROMPT_DE_REVISAO)
+		self.assertIn("PEDIDOS GERAIS:\nTrocar Sr. por associado", prompt)
+		self.assertNotIn("⟦2⟧", prompt)
+
+	def test_prompt_de_revisao_leva_o_edital_com_a_deliberacao(self):
+		self._com_revisao({"votos do balanço": "41 a favor, 6 contra"})
+		doc = self._doc()
+		prompt = ata_ia.montar_prompt_de_revisao(doc)
+		self.assertIn("EDITAL DE CONVOCAÇÃO (referência):", prompt)
+		for i, item in enumerate(doc.pauta, start=1):
+			marca = "Com deliberação" if item.tem_votacao else "Sem deliberação"
+			self.assertIn(f"{i}. {item.titulo} — {marca}", prompt)
+		self.assertIn("Item SEM deliberação não tem votação", ata_ia.PROMPT_DE_REVISAO)
+		# A geração do zero também sabe o que cada item delibera.
+		self.assertIn("Com deliberação (há votação)", ata_ia.montar_prompt(doc))
+
+	def test_prompts_pedem_texto_direto_sem_gerundio(self):
+		for prompt in (ata_ia.PROMPT_DE_SISTEMA, ata_ia.PROMPT_DE_REVISAO):
+			self.assertIn("NÃO use gerúndio", prompt)
+			self.assertIn("pretérito perfeito", prompt)
+		# A correção não pode mais copiar "a mesma redação" do texto com gerúndio.
+		self.assertNotIn("mesma redação formal do resto da ata", ata_ia.PROMPT_DE_REVISAO)
+
+	def test_ponto_ignorado_nao_vai_para_a_ia(self):
+		self._com_revisao({"nome do presidente": "Maria Souza", "votos do balanço": "41 a favor"})
+		revisao = json.loads(self._doc().ata_revisao)
+		revisao["pontos"][0]["ignorado"] = True
+		self._salvar({"ata_revisao": json.dumps(revisao)})
+		self.assertEqual(json.loads(self._doc().ata_revisao)["pontos"][0]["ignorado"], 1)
+		prompt = ata_ia.montar_prompt_de_revisao(self._doc())
+		self.assertNotIn("Maria Souza", prompt)
+		self.assertIn("[A CONFIRMAR: nome do presidente]", prompt)
+		self.assertIn("⟦1⟧[A CONFIRMAR: votos do balanço]", prompt)
+
+	def test_so_ignorados_nao_atualizam(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"})
+		revisao = json.loads(self._doc().ata_revisao)
+		revisao["pontos"][0]["ignorado"] = True
+		self._salvar({"ata_revisao": json.dumps(revisao)})
+		with self.assertRaisesRegex(frappe.ValidationError, "comentário"):
+			ata_ia.solicitar_revisao_ia(self.name)
+
+	def test_solicitar_revisao_exige_comentario(self):
+		self._com_revisao({})
+		with self.assertRaisesRegex(frappe.ValidationError, "comentário"):
+			ata_ia.solicitar_revisao_ia(self.name)
+
+	def test_solicitar_revisao_enfileira(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"})
+		with patch("gris.api.assembleias.ata_ia.frappe.enqueue") as enqueue:
+			resposta = ata_ia.solicitar_revisao_ia(self.name)
+		self.assertTrue(resposta["pendente"])
+		enqueue.assert_called_once()
+		self.assertEqual(enqueue.call_args.args[0], "gris.api.assembleias.ata_ia.revisar_ata")
+		self.assertEqual(enqueue.call_args.kwargs["queue"], "long")
+
+	def test_revisar_grava_texto_novo_e_guarda_o_anterior(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"})
+		antes = self._doc().modified
+		novo = "No dia cinco, foi eleita presidente da mesa Maria Souza. ⟦2⟧ Resto."
+		with patch("gris.api.llm.gerar_resposta_modelo", return_value=novo):
+			ata_ia.revisar_ata(self.name)
+		doc = self._doc()
+		self.assertEqual(doc.ata_texto, "No dia cinco, foi eleita presidente da mesa Maria Souza. Resto.")
+		self.assertEqual(doc.ata_texto_anterior, ATA_COM_PONTOS)
+		self.assertFalse(doc.ata_revisao)
+		self.assertEqual(doc.ata_status_geracao, ata_ia.STATUS_CONCLUIDA)
+		self.assertEqual(doc.modified, antes)
+		self.assertTrue(ata_ia.status_ata_ia(self.name)["tem_versao_anterior"])
+
+	def test_falha_na_revisao_preserva_texto_e_comentarios(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"})
+		with (
+			patch("gris.api.llm.gerar_resposta_modelo", side_effect=LLMRequestError("HTTP 500")),
+			patch("gris.api.assembleias.ata_ia.frappe.log_error"),
+		):
+			ata_ia.revisar_ata(self.name)
+		doc = self._doc()
+		self.assertEqual(doc.ata_texto, ATA_COM_PONTOS)
+		self.assertEqual(doc.ata_status_geracao, ata_ia.STATUS_FALHOU)
+		self.assertEqual(json.loads(doc.ata_revisao)["pontos"][0]["comentario"], "Maria Souza")
+
+	def test_restaurar_troca_as_versoes(self):
+		self._com_revisao({"nome do presidente": "Maria Souza"})
+		with patch("gris.api.llm.gerar_resposta_modelo", return_value="Ata nova."):
+			ata_ia.revisar_ata(self.name)
+		resposta = ata_ia.restaurar_versao_anterior(self.name)
+		self.assertEqual(resposta["texto"], ATA_COM_PONTOS)
+		self.assertIn("ata_texto", resposta["assinaturas"])
+		self.assertEqual(self._doc().ata_texto_anterior, "Ata nova.")
+		# De novo: refaz.
+		self.assertEqual(ata_ia.restaurar_versao_anterior(self.name)["texto"], "Ata nova.")
+
+	def test_restaurar_sem_versao_anterior(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "versão anterior"):
+			ata_ia.restaurar_versao_anterior(self.name)
+
+
+class TestPatchDoModeloDeAta(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_troca_a_abertura_antiga(self):
+		from gris.patches import modelo_ata_primeira_e_segunda_convocacao as patch_modelo
+
+		frappe.db.set_single_value(
+			c.DOCTYPE_CONFIGURACOES, "modelo_ata", f"No dia X, {c.ABERTURA_ATA_ANTIGA} os membros."
+		)
+		patch_modelo.execute()
+		modelo = frappe.db.get_single_value(c.DOCTYPE_CONFIGURACOES, "modelo_ata")
+		self.assertIn("em segunda convocação, reuniram-se", modelo)
+		self.assertNotIn("[HORA INÍCIO]", modelo)
+
+	def test_preserva_modelo_personalizado(self):
+		from gris.patches import modelo_ata_primeira_e_segunda_convocacao as patch_modelo
+
+		frappe.db.set_single_value(c.DOCTYPE_CONFIGURACOES, "modelo_ata", "Modelo próprio às 20h.")
+		patch_modelo.execute()
+		self.assertEqual(
+			frappe.db.get_single_value(c.DOCTYPE_CONFIGURACOES, "modelo_ata"), "Modelo próprio às 20h."
+		)

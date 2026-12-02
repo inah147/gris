@@ -2212,63 +2212,12 @@
 	justify-content: center;
 }
 
-.asm-pendencias,
 .asm-fontes {
 	display: flex;
 	flex-direction: column;
 	margin: 0;
 	padding: 0;
 	list-style: none;
-}
-
-.asm-pendencias button {
-	display: flex;
-	flex-direction: column;
-	gap: 0.125rem;
-	width: 100%;
-	padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2);
-	border: 0;
-	border-radius: var(--radius-md, var(--radius));
-	background: transparent;
-	font: inherit;
-	font-size: 0.8125rem;
-	text-align: left;
-	color: var(--foreground);
-	cursor: pointer;
-}
-
-.asm-pendencias button:hover {
-	background: color-mix(in srgb, var(--warning) 14%, var(--card));
-}
-
-.asm-pendencias button:focus-visible {
-	outline: 2px solid var(--ring);
-	outline-offset: 1px;
-}
-
-.asm-pendencias li + li {
-	border-top: 1px solid var(--border);
-}
-
-.asm-pendencias small {
-	color: var(--muted-foreground);
-	font-size: 0.75rem;
-}
-
-.asm-pendencias__vazio {
-	display: flex;
-	align-items: center;
-	gap: 0.375rem;
-	font-size: 0.8125rem;
-	color: var(--muted-foreground);
-}
-
-#at-pendencias-total:not(:empty) {
-	padding: 0 0.5rem;
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--warning) 22%, var(--card));
-	color: var(--foreground);
-	font-weight: 600;
 }
 
 .asm-fontes {
@@ -2297,6 +2246,580 @@
 
 .asm-fontes .is-falta > svg {
 	color: var(--warning);
+}
+
+/* ── Texto da ata: Edição livre e Revisão assistida ── */
+
+/* Na revisão, o card do texto ocupa a largura toda e os outros cards descem. */
+.asm-ata:has(.asm-ata-texto[data-aba="revisao"]) {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.asm-ata:has(.asm-ata-texto[data-aba="revisao"]) .asm-ata__lado {
+	position: static;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+	align-items: start;
+}
+
+.asm-ata-texto__titulo {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(var(--spacing) * 4);
+}
+
+.asm-ata-abas {
+	display: inline-flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: calc(var(--radius) - 1px);
+	background: var(--accent);
+}
+
+.asm-ata-abas [role="tab"] {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	height: 2rem;
+	padding: 0 0.75rem;
+	border: 0;
+	border-radius: calc(var(--radius) - 3px);
+	background: transparent;
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	cursor: pointer;
+	transition:
+		background-color 150ms ease-out,
+		color 150ms ease-out;
+}
+
+.asm-ata-abas [role="tab"]:hover {
+	color: var(--foreground);
+}
+
+.asm-ata-abas [role="tab"][aria-selected="true"] {
+	background: var(--card);
+	color: var(--foreground);
+	box-shadow: 0 1px 2px rgb(16 24 40 / 0.1);
+}
+
+.asm-ata-abas [role="tab"]:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+
+.asm-ata-abas__total:empty {
+	display: none;
+}
+
+.asm-ata-abas__total {
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.375rem;
+	box-sizing: border-box;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--warning) 32%, var(--card));
+	color: var(--foreground);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.asm-ata-texto__nota {
+	margin: calc(var(--spacing) * 2) 0 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.asm-ata-versao {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+	margin-bottom: calc(var(--spacing) * 3);
+	padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+	font-size: 0.875rem;
+}
+
+.asm-ata-versao > span {
+	flex: 1 1 14rem;
+}
+
+.asm-ata-versao.is-sucesso {
+	border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+	background: color-mix(in srgb, var(--success) 8%, var(--card));
+}
+
+.asm-ata-versao.is-sucesso > svg {
+	color: var(--success);
+}
+
+/* Barra da revisão: navegação, resumo e Atualizar ata. */
+.asm-rev__barra {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 3);
+	padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+}
+
+.asm-rev__navegacao,
+.asm-rev__atualizar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(var(--spacing) * 2);
+}
+
+.asm-rev__posicao {
+	min-width: 6.5rem;
+	text-align: center;
+	font-size: 0.875rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-rev__resumo,
+.asm-rev__dica {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-rev__resumo {
+	margin-left: calc(var(--spacing) * 2);
+}
+
+.asm-rev__dica[hidden] {
+	display: none;
+}
+
+.asm-rev__corpo {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+	margin-top: calc(var(--spacing) * 3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+	overflow: clip;
+}
+
+.asm-rev__texto {
+	position: relative;
+	max-height: 38rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: calc(var(--spacing) * 6) calc(var(--spacing) * 7);
+	border-right: 1px solid var(--border);
+}
+
+.asm-rev__ata {
+	max-width: 74ch;
+	font-size: 0.9375rem;
+	line-height: 1.85;
+	text-wrap: pretty;
+}
+
+.asm-rev__ata p {
+	margin: 0 0 1em;
+}
+
+.asm-rev__ata p:last-child {
+	margin-bottom: 0;
+}
+
+.asm-rev__vazio {
+	color: var(--muted-foreground);
+}
+
+/* Geração em andamento: o texto esmaece e não aceita clique. */
+.asm-rev__texto.is-gerando .asm-rev__ata {
+	opacity: 0.45;
+	pointer-events: none;
+	transition: opacity 200ms ease-out;
+}
+
+/* Trecho em revisão: só a bolinha numerada, no texto e no editor. Âmbar sem orientação,
+   azul com orientação, cinza quando ignorado; contorno no aberto. */
+.asm-trecho {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.375rem;
+	height: 1.375rem;
+	margin: 0 0.125rem;
+	padding: 0 0.3125rem;
+	box-sizing: border-box;
+	border: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--warning) 80%, black);
+	color: #fff;
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	text-decoration: none;
+	vertical-align: 0.0625rem;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 150ms ease-out, box-shadow 150ms ease-out, transform 150ms ease-out;
+}
+
+.asm-trecho:hover {
+	color: #fff;
+	transform: scale(1.08);
+}
+
+.asm-trecho.is-orientado {
+	background: var(--primary);
+}
+
+.asm-trecho.is-ignorado {
+	background: var(--accent);
+	color: var(--muted-foreground);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.asm-trecho.is-ignorado:hover {
+	color: var(--foreground);
+}
+
+.asm-trecho.is-atual {
+	box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary);
+}
+
+.asm-trecho:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* Dentro do editor, o CSS do Toast UI troca raio, fonte e altura da bolinha. */
+.asm-editor .ProseMirror .asm-trecho {
+	box-sizing: border-box;
+	height: 1.375rem;
+	border-radius: 999px;
+	font-family: inherit;
+	font-size: 0.75rem;
+	line-height: 1;
+	vertical-align: 0.0625rem;
+}
+
+/* No editor, o texto do [A CONFIRMAR] fica escondido atrás da bolinha. Tamanho zero, e
+   não display: none: o navegador precisa do texto no lugar para saber onde está o cursor. */
+.asm-marcador-oculto {
+	font-size: 0;
+	letter-spacing: 0;
+	color: transparent;
+}
+
+.asm-trecho__numero {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.0625rem;
+	height: 1.0625rem;
+	margin-right: 0.3125rem;
+	padding: 0 0.25rem;
+	box-sizing: border-box;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--warning) 80%, black);
+	color: #fff;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	line-height: 1;
+	vertical-align: 1px;
+	font-variant-numeric: tabular-nums;
+}
+
+.is-orientado > .asm-trecho__numero,
+.asm-rev-lista .is-orientado .asm-trecho__numero {
+	background: var(--primary);
+}
+
+/* O que a IA acabou de reescrever (CSS Custom Highlight, sem mexer no DOM). */
+::highlight(asm-rev-novo) {
+	background-color: color-mix(in srgb, var(--success) 22%, transparent);
+	color: var(--foreground);
+}
+
+/* Painel ao lado do texto. */
+.asm-rev-painel {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 4);
+	padding: calc(var(--spacing) * 5);
+	background: color-mix(in srgb, var(--accent) 45%, var(--card));
+}
+
+.asm-rev-painel__titulo {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.asm-rev-painel__topo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.asm-rev-painel__dica,
+.asm-rev-painel__opcional {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__campo {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 1.5);
+}
+
+.asm-rev-painel__campo .textarea {
+	background: var(--card);
+}
+
+.asm-rev-painel__cabeca {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 2);
+	margin-left: calc(var(--spacing) * -2);
+}
+
+.asm-rev-painel__posicao {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.asm-rev-painel__falta span {
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__falta p {
+	margin: 0.125rem 0 0;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.35;
+	text-wrap: pretty;
+}
+
+.asm-rev-painel__contexto {
+	margin: 0;
+	padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+	background: var(--card);
+	font-size: 0.8125rem;
+	line-height: 1.55;
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__contexto .asm-trecho {
+	cursor: default;
+}
+
+.asm-rev-painel__contexto .asm-trecho:hover {
+	transform: none;
+}
+
+.asm-rev-painel__contexto mark {
+	padding: 0 0.1875rem;
+	border-radius: 0.25rem;
+	background: color-mix(in srgb, var(--warning) 32%, var(--card));
+	color: var(--foreground);
+	font-weight: 600;
+}
+
+.asm-rev-painel__navegacao {
+	display: flex;
+	justify-content: space-between;
+	gap: calc(var(--spacing) * 2);
+}
+
+/* Só no celular, dentro do painel que sobe com o trecho. */
+.asm-rev-painel__atualizar {
+	display: none;
+}
+
+.asm-rev-lista {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+	background: var(--card);
+	overflow: clip;
+}
+
+.asm-rev-lista li + li {
+	border-top: 1px solid var(--border);
+}
+
+.asm-rev-lista button {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+	width: 100%;
+	padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+	border: 0;
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	color: var(--foreground);
+	cursor: pointer;
+}
+
+.asm-rev-lista button:hover {
+	background: var(--accent);
+}
+
+.asm-rev-lista button:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+.asm-rev-lista .asm-trecho__numero {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin: 0.0625rem 0 0;
+}
+
+.asm-rev-lista__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+
+.asm-rev-lista__texto small {
+	font-size: 0.75rem;
+	color: color-mix(in srgb, var(--warning) 70%, black);
+}
+
+.asm-rev-lista .is-orientado small {
+	color: var(--primary);
+}
+
+.asm-rev-lista .is-ignorado .asm-trecho__numero {
+	background: var(--accent);
+	color: var(--muted-foreground);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.asm-rev-lista .is-ignorado small,
+.asm-rev-lista .is-ignorado .asm-rev-lista__texto > span {
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__ignorar {
+	align-self: flex-start;
+	margin-top: calc(var(--spacing) * -2);
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__ignorado {
+	display: flex;
+	gap: 0.625rem;
+	padding: calc(var(--spacing) * 3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md, var(--radius));
+	background: var(--card);
+}
+
+.asm-rev-painel__ignorado > svg {
+	flex: none;
+	margin-top: 0.125rem;
+	color: var(--muted-foreground);
+}
+
+.asm-rev-painel__ignorado-titulo {
+	margin: 0;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.asm-rev-painel__ignorado + [data-rev-ignorar] {
+	align-self: flex-start;
+}
+
+@media (max-width: 1023px) {
+	.asm-rev__corpo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.asm-rev__texto {
+		max-height: none;
+		border-right: 0;
+		border-bottom: 1px solid var(--border);
+		padding: calc(var(--spacing) * 4);
+	}
+}
+
+/* No celular, o trecho aberto vira um painel que sobe da borda de baixo. */
+@media (max-width: 767px) {
+	.asm-rev[data-trecho-aberto] .asm-rev-painel {
+		position: fixed;
+		inset: auto 0 0 0;
+		z-index: 60;
+		max-height: 72vh;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		border-radius: 1rem 1rem 0 0;
+		background: var(--card);
+		box-shadow: 0 -8px 28px rgb(16 24 40 / 0.16);
+		padding-bottom: calc(var(--spacing) * 5 + env(safe-area-inset-bottom));
+	}
+
+	.asm-rev[data-trecho-aberto] .asm-rev-painel__atualizar {
+		display: inline-flex;
+		justify-content: center;
+		width: 100%;
+	}
+
+	.asm-ata-texto__titulo {
+		gap: calc(var(--spacing) * 3);
+	}
+
+	.asm-ata-abas {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: 100%;
+	}
+
+	.asm-ata-abas [role="tab"] {
+		justify-content: center;
+		height: 2.5rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.asm-ata-abas [role="tab"],
+	.asm-trecho,
+	.asm-rev__texto.is-gerando .asm-rev__ata {
+		transition: none;
+	}
 }
 
 @media (max-width: 1279px) {
@@ -2336,12 +2859,6 @@
 	.asm-progresso__barra > span {
 		transition: none;
 	}
-}
-
-.asm-pendencias {
-	max-height: 18rem;
-	overflow-y: auto;
-	overscroll-behavior: contain;
 }
 
 /* Página pública: uma seção por cargo, com ou sem candidatos. */

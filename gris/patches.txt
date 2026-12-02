@@ -61,3 +61,4 @@ gris.patches.preparar_assembleias #2026-11-27 rodapé com linha de assinatura
 gris.patches.definir_dia_geracao_antecipada
 gris.patches.configuracoes_llm_provedor_padrao #2026-12-02 timeout das tarefas
 gris.patches.semear_acesso_assistente_ia
+gris.patches.modelo_ata_primeira_e_segunda_convocacao

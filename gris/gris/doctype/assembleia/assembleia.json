@@ -55,6 +55,8 @@
   "ata_texto",
   "ata_status_geracao",
   "ata_erro_geracao",
+  "ata_texto_anterior",
+  "ata_revisao",
   "ata_doc_link",
   "ata_pdf_link",
   "controle_tab",
@@ -357,6 +359,22 @@
    "read_only": 1
   },
   {
+   "description": "Texto de antes da última geração por IA, para desfazer.",
+   "fieldname": "ata_texto_anterior",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Versão anterior da ata",
+   "read_only": 1
+  },
+  {
+   "description": "Comentários da revisão guiada (JSON), até a IA corrigir a ata.",
+   "fieldname": "ata_revisao",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Revisão em andamento",
+   "read_only": 1
+  },
+  {
    "fieldname": "ata_doc_link",
    "fieldtype": "Data",
    "label": "Documento da ata",
@@ -390,7 +408,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 18:00:00.000000",
+ "modified": "2026-12-02 11:29:14.736470",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Assembleia",

@@ -1252,9 +1252,141 @@
 	const agendarAta = (campos) => salvar({ ata: campos });
 
 	// ─────────────────────────── 4. Ata ───────────────────────────
+	//
+	// O card do texto tem duas abas. Edição livre: o editor. Revisão assistida: a ata só
+	// leitura, com cada [A CONFIRMAR] destacado como um trecho que recebe uma orientação
+	// para a IA; a primeira orientação ativa "Atualizar ata", e a IA reescreve só os
+	// trechos orientados (`ata_ia.solicitar_revisao_ia`).
 
 	let editorAta = null;
 	let acompanhamento = null;
+	let aplicandoDoServidor = false;
+	let timerDoTexto = null;
+	// Geração em andamento pedida pela revisão (e não "do zero") e quantos trechos levou.
+	let gerandoPelaRevisao = false;
+	let trechosEnviados = 0;
+	// "atualizada" | "restaurada" | "gerada" | null: o que a última troca de texto fez.
+	let ultimaTroca = null;
+	// Texto de antes da última atualização, para pintar de verde o que a IA mudou.
+	let textoAntesDaAtualizacao = null;
+
+	// Aceita também a forma curta "[A CONFIRM: …]" que o modelo às vezes devolve.
+	const MARCADOR = /\[A CONFIRM(?:AR)?:?\s*([^\]]*)\]/g;
+	const textoDaAta = () => (editorAta ? String(editorAta.getMarkdown() || "") : ata.texto || "");
+	const contarMarcadores = (texto) => (texto.match(/\[A CONFIRM/g) || []).length;
+	const semMovimento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const podeDestacar = !!(window.CSS && CSS.highlights && window.Highlight);
+
+	// ─── Trechos: mesma chave do servidor (`ata.chave_do_ponto`) ───
+
+	const TAMANHO_DA_CHAVE = 40;
+	const normalizarTrecho = (texto) =>
+		String(texto || "")
+			.replace(/[*_#>\\]/g, "")
+			.split(/\s+/)
+			.filter(Boolean)
+			.join(" ");
+	const chaveDoPonto = (oque, antes) =>
+		`${normalizarTrecho(oque).toLowerCase()}|${normalizarTrecho(antes)
+			.slice(-TAMANHO_DA_CHAVE)
+			.toLowerCase()}`;
+	const semBarras = (texto) => String(texto || "").replace(/\\/g, "");
+
+	function pontosDoTexto(texto) {
+		const pontos = [];
+		for (const achado of texto.matchAll(MARCADOR)) {
+			const fim = achado.index + achado[0].length;
+			const antes = normalizarTrecho(
+				texto.slice(Math.max(0, achado.index - 120), achado.index)
+			);
+			const oque = achado[1].trim();
+			pontos.push({
+				chave: chaveDoPonto(oque, antes),
+				oque,
+				antes,
+				depois: normalizarTrecho(texto.slice(fim, fim + 120)),
+			});
+		}
+		return pontos;
+	}
+
+	/** Para cada ponto do texto, o índice da orientação guardada (ou -1). Igual ao servidor. */
+	function casarPontos(doTexto, guardados) {
+		const livres = guardados.map((_, i) => i);
+		const casados = doTexto.map(() => -1);
+		const tirar = (k, achar) => {
+			const j = livres.findIndex(achar);
+			if (j !== -1) casados[k] = livres.splice(j, 1)[0];
+		};
+		doTexto.forEach((p, k) => tirar(k, (i) => guardados[i].chave === p.chave));
+		doTexto.forEach((p, k) => {
+			if (casados[k] !== -1) return;
+			const alvo = normalizarTrecho(p.oque).toLowerCase();
+			tirar(k, (i) => normalizarTrecho(guardados[i].oque).toLowerCase() === alvo);
+		});
+		return casados;
+	}
+
+	function lerOrientacoes(bruta) {
+		const r = bruta && typeof bruta === "object" ? bruta : {};
+		return {
+			pontos: (Array.isArray(r.pontos) ? r.pontos : []).map((p) => ({
+				chave: String(p.chave || ""),
+				oque: String(p.oque || ""),
+				antes: String(p.antes || ""),
+				depois: String(p.depois || ""),
+				comentario: String(p.comentario || ""),
+				ignorado: Boolean(Number(p.ignorado) || p.ignorado === true),
+			})),
+			geral: String(r.geral || ""),
+		};
+	}
+
+	// As orientações gravadas (`ata_revisao`) e os trechos do texto atual, já casados.
+	let orientacoes = lerOrientacoes(ata.revisao);
+	let pontos = [];
+	let selecionado = null;
+
+	// Ignorado: sai da revisão e da contagem, mas o [A CONFIRMAR] fica no texto e a IA
+	// não mexe nele. A orientação escrita antes de ignorar fica guardada, sem ir à IA.
+	const temOrientacao = (p) => !p.ignorado && !!(p.comentario || "").trim();
+	const trechosAtivos = () => pontos.filter((p) => !p.ignorado);
+	const classeDoPonto = (p) =>
+		!p ? "" : p.ignorado ? "is-ignorado" : temOrientacao(p) ? "is-orientado" : "";
+	const situacaoDoPonto = (p) =>
+		p.ignorado ? "ignorado" : temOrientacao(p) ? "com orientação" : "sem orientação";
+	const totalDeOrientacoes = () =>
+		pontos.filter(temOrientacao).length + (orientacoes.geral.trim() ? 1 : 0);
+	const assinaturaDasOrientacoes = () =>
+		JSON.stringify([
+			orientacoes.geral,
+			orientacoes.pontos
+				.filter((p) => p.ignorado || (p.comentario || "").trim())
+				.map((p) => [p.chave, p.comentario, !!p.ignorado]),
+		]);
+
+	function gravarOrientacoes() {
+		agendarAta({ ata_revisao: JSON.stringify({ ...orientacoes, atual: 0 }) });
+	}
+
+	/** Relê os trechos do texto. Trecho corrigido à mão sai da revisão com a orientação. */
+	function sincronizarPontos() {
+		const antes = assinaturaDasOrientacoes();
+		const doTexto = pontosDoTexto(textoDaAta());
+		const casados = casarPontos(doTexto, orientacoes.pontos);
+		pontos = doTexto.map((p, k) => ({
+			...p,
+			comentario: casados[k] === -1 ? "" : orientacoes.pontos[casados[k]].comentario,
+			ignorado: casados[k] === -1 ? false : !!orientacoes.pontos[casados[k]].ignorado,
+		}));
+		orientacoes.pontos = pontos.map((p) => ({ ...p }));
+		if (selecionado !== null && selecionado >= pontos.length) {
+			selecionado = pontos.length ? pontos.length - 1 : null;
+		}
+		return assinaturaDasOrientacoes() !== antes;
+	}
+
+	// ─── Status da geração e versão anterior ───
 
 	function desenharStatusDaAta() {
 		const alvo = document.getElementById("at-status");
@@ -1262,13 +1394,20 @@
 		const botao = document.getElementById("at-gerar-ia");
 		const gerando = ata.status_geracao === "Gerando";
 		botao.disabled = gerando;
-		botao.querySelector("span").textContent = gerando ? "Gerando…" : "Gerar ata com IA";
+		botao.querySelector("span").textContent = gerando
+			? "Gerando…"
+			: textoDaAta().trim()
+			? "Gerar do zero"
+			: "Gerar ata com IA";
 		const partes = [];
 		if (gerando) {
+			const texto = gerandoPelaRevisao
+				? "Atualizando a ata com as suas orientações. Só os trechos orientados mudam."
+				: "Gerando a ata. Pode continuar escrevendo as anotações: o texto aparece aqui quando ficar pronto.";
 			partes.push(
 				`<div class="alert">${A.icone(
 					"loader-circle"
-				)}<section><p class="m-0">Gerando a ata. Pode continuar escrevendo as anotações: o texto aparece aqui quando ficar pronto.</p></section></div>`
+				)}<section><p class="m-0">${texto}</p></section></div>`
 			);
 		} else if (ata.status_geracao === "Falhou" && ata.erro_geracao) {
 			partes.push(
@@ -1277,92 +1416,571 @@
 				)}<section><p class="m-0">${A.escapeHtml(ata.erro_geracao)}</p></section></div>`
 			);
 		}
+		if (!gerando && ata.tem_versao_anterior) {
+			partes.push(linhaDaVersao());
+		}
 		alvo.innerHTML = partes.join("");
 		if (editorAta) {
 			const host = document.getElementById("at-editor");
 			host.classList.toggle("is-readonly", gerando);
-			host.querySelectorAll("[contenteditable]").forEach((el) =>
+			// As bolinhas dos trechos também têm contenteditable, mas são sempre só leitura.
+			host.querySelectorAll("[contenteditable]:not([data-ponto-editor])").forEach((el) =>
 				el.setAttribute("contenteditable", gerando ? "false" : "true")
 			);
 		}
+		desenharBarraDaRevisao();
+		document.getElementById("at-rev-texto")?.classList.toggle("is-gerando", gerando);
 	}
 
-	// ─── Revisão: cada [A CONFIRMAR] vira uma linha que leva ao trecho ───
-
-	// Aceita também a forma curta "[A CONFIRM: …]" que o modelo às vezes devolve.
-	const MARCADOR = /\[A CONFIRM(?:AR)?:?\s*([^\]]*)\]/g;
-	const textoDaAta = () => (editorAta ? String(editorAta.getMarkdown() || "") : ata.texto || "");
-
-	function desenharPendencias() {
-		const lista = document.getElementById("at-pendencias");
-		if (!lista) return;
-		const texto = textoDaAta();
-		const pendencias = [];
-		for (const achado of texto.matchAll(MARCADOR)) {
-			const antes = texto
-				.slice(Math.max(0, achado.index - 60), achado.index)
-				.replace(/[*_#>]/g, "")
-				.replace(/\s+/g, " ")
-				.trim();
-			pendencias.push({ oque: achado[1].trim(), antes });
+	function linhaDaVersao() {
+		const emRevisao = trechosAtivos().length;
+		let aviso = "A versão de antes da última geração ficou guardada.";
+		let botao = "Voltar à versão anterior";
+		let classe = "";
+		if (ultimaTroca === "atualizada") {
+			classe = " is-sucesso";
+			const reescritos = trechosEnviados
+				? `${trechosEnviados} trecho${trechosEnviados === 1 ? "" : "s"} reescrito${
+						trechosEnviados === 1 ? "" : "s"
+				  } pela IA`
+				: "versão mais nova de volta";
+			const resto = emRevisao ? `${emRevisao} ainda em revisão` : "nada mais em revisão";
+			aviso = `Ata atualizada: ${reescritos}, ${resto}.${
+				podeDestacar ? " O que mudou está em verde na revisão." : ""
+			}`;
+			botao = "Desfazer";
+		} else if (ultimaTroca === "restaurada") {
+			aviso = "Você voltou à versão anterior da ata.";
+			botao = "Refazer";
+		} else if (ultimaTroca === "gerada") {
+			aviso = "Ata nova no editor. A versão de antes ficou guardada.";
 		}
-		document.getElementById("at-pendencias-total").textContent = pendencias.length
-			? String(pendencias.length)
-			: "";
-		if (!texto.trim()) {
-			lista.innerHTML =
-				'<li class="asm-pendencias__vazio">Gere a ata ou escreva o texto para revisar aqui.</li>';
-			return;
-		}
-		lista.innerHTML = pendencias.length
-			? pendencias
-					.map(
-						(p, i) => `<li><button type="button" data-pendencia="${i}">
-							<span>${A.escapeHtml(p.oque || "trecho a confirmar")}</span>
-							${p.antes ? `<small>…${A.escapeHtml(p.antes.slice(-48))}</small>` : ""}
-						</button></li>`
-					)
-					.join("")
-			: `<li class="asm-pendencias__vazio">${A.icone(
-					"check",
-					"xs"
-			  )} Nada a confirmar no texto.</li>`;
+		return `<div class="asm-ata-versao${classe}" role="status">${A.icone(
+			ultimaTroca === "atualizada" ? "circle-check" : "undo-2",
+			"sm"
+		)}<span>${aviso}</span>
+			<button type="button" class="btn-sm-outline" id="at-restaurar">${A.icone(
+				"undo-2",
+				"sm"
+			)}<span>${botao}</span></button></div>`;
 	}
 
-	/** Seleciona o n-ésimo marcador dentro do editor e rola até ele. */
-	function irParaPendencia(n) {
-		// O Toast UI tem dois ProseMirror: o do markdown (escondido) e o do WYSIWYG.
-		const raizDoTexto = document.querySelector(
-			"#at-editor .toastui-editor-ww-container .ProseMirror"
+	// ─── Abas ───
+
+	const abas = {
+		livre: document.getElementById("at-aba-livre"),
+		revisao: document.getElementById("at-aba-revisao"),
+	};
+	const paineis = {
+		livre: document.getElementById("at-painel-livre"),
+		revisao: document.getElementById("at-painel-revisao"),
+	};
+	let abaAtual = "livre";
+
+	function mostrarAba(nome, { focar = false } = {}) {
+		if (!abas.livre || !abas.revisao) return;
+		abaAtual = nome;
+		Object.entries(abas).forEach(([chave, aba]) => {
+			const ativa = chave === nome;
+			aba.setAttribute("aria-selected", ativa ? "true" : "false");
+			aba.tabIndex = ativa ? 0 : -1;
+			paineis[chave].hidden = !ativa;
+		});
+		document.getElementById("at-texto-bloco")?.setAttribute("data-aba", nome);
+		if (focar) abas[nome].focus();
+		if (nome === "revisao") {
+			sincronizarPontos();
+			desenharRevisaoAssistida();
+		} else {
+			if (podeDestacar) CSS.highlights.delete("asm-rev-novo");
+			atualizarBolinhasDoEditor();
+		}
+	}
+
+	Object.entries(abas).forEach(([nome, aba]) => {
+		aba?.addEventListener("click", () => mostrarAba(nome));
+		aba?.addEventListener("keydown", (evento) => {
+			if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(evento.key)) return;
+			evento.preventDefault();
+			mostrarAba(nome === "livre" ? "revisao" : "livre", { focar: true });
+		});
+	});
+
+	// ─── Revisão assistida: o texto com os trechos ───
+
+	/** A ata em HTML: parágrafos, negrito e itálico; cada [A CONFIRMAR] vira `trecho(i)`. */
+	function htmlDaAta(texto, trecho) {
+		const brutos = [];
+		const comMarcas = texto.replace(MARCADOR, (bruto) => {
+			brutos.push(bruto);
+			return `\u0000${brutos.length - 1}\u0000`;
+		});
+		const html = comMarcas
+			.split(/\n{2,}/)
+			.filter((par) => par.trim())
+			.map((par) => {
+				let h = A.escapeHtml(par.replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1"));
+				h = h
+					.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>")
+					.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+					.replace(/\n/g, "<br>");
+				return `<p>${h}</p>`;
+			})
+			.join("");
+		return html.replace(/\u0000(\d+)\u0000/g, (_, i) =>
+			trecho ? trecho(Number(i)) : A.escapeHtml(semBarras(brutos[Number(i)]))
 		);
-		if (!raizDoTexto) return;
-		const caminho = document.createTreeWalker(raizDoTexto, NodeFilter.SHOW_TEXT);
-		let visto = -1;
+	}
+
+	/** No texto, o trecho em revisão é só a bolinha numerada; o que falta fica no painel. */
+	function htmlDoTrecho(i) {
+		const ponto = pontos[i];
+		if (!ponto) return "";
+		const oque = A.escapeHtml(semBarras(ponto.oque) || "trecho a confirmar");
+		const atual = selecionado === i;
+		return `<a href="#at-rev-painel" class="asm-trecho ${classeDoPonto(ponto)}${
+			atual ? " is-atual" : ""
+		}" data-ponto="${i}"${atual ? ' aria-current="true"' : ""} aria-label="Trecho ${
+			i + 1
+		}, ${situacaoDoPonto(ponto)}: ${oque}" title="${oque}">${i + 1}</a>`;
+	}
+
+	function desenharTextoDaRevisao() {
+		const alvo = document.getElementById("at-rev-texto-corpo");
+		if (!alvo) return;
+		const texto = textoDaAta();
+		alvo.innerHTML = texto.trim()
+			? htmlDaAta(texto, htmlDoTrecho)
+			: '<p class="asm-rev__vazio">Gere a ata ou escreva o texto na Edição livre para revisar aqui.</p>';
+		pintarOQueMudou();
+	}
+
+	// ─── O que a IA mudou, em verde (sem tocar no DOM: CSS Custom Highlight) ───
+
+	function textoVisivel(raiz) {
+		const nos = [];
+		let texto = "";
+		const caminho = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+			acceptNode: (no) =>
+				no.parentElement.closest(".asm-trecho")
+					? NodeFilter.FILTER_REJECT
+					: NodeFilter.FILTER_ACCEPT,
+		});
 		while (caminho.nextNode()) {
 			const no = caminho.currentNode;
-			let inicio = no.textContent.indexOf("[A CONFIRM");
-			while (inicio !== -1) {
-				visto += 1;
-				if (visto === n) {
-					const fim = no.textContent.indexOf("]", inicio);
-					const intervalo = document.createRange();
-					intervalo.setStart(no, inicio);
-					intervalo.setEnd(no, fim === -1 ? no.textContent.length : fim + 1);
-					raizDoTexto.focus();
-					const selecao = window.getSelection();
-					selecao.removeAllRanges();
-					selecao.addRange(intervalo);
-					no.parentElement.scrollIntoView({ behavior: "smooth", block: "center" });
-					return;
-				}
-				inicio = no.textContent.indexOf("[A CONFIRM", inicio + 1);
+			nos.push({
+				no,
+				inicio: texto.length,
+				trecho: !!no.parentElement.closest(".asm-trecho"),
+			});
+			texto += no.textContent;
+		}
+		return { texto, nos };
+	}
+
+	/** Quais palavras de `novas` não estão em `antigas` (maior subsequência comum). */
+	function palavrasNovas(antigas, novas) {
+		const n = antigas.length;
+		const m = novas.length;
+		if (!m || n * m > 4_000_000) return null;
+		const tabela = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+		for (let i = n - 1; i >= 0; i--) {
+			for (let j = m - 1; j >= 0; j--) {
+				tabela[i][j] =
+					antigas[i] === novas[j]
+						? tabela[i + 1][j + 1] + 1
+						: Math.max(tabela[i + 1][j], tabela[i][j + 1]);
 			}
+		}
+		const marcadas = new Array(m).fill(false);
+		let i = 0;
+		let j = 0;
+		while (i < n && j < m) {
+			if (antigas[i] === novas[j]) {
+				i += 1;
+				j += 1;
+			} else if (tabela[i + 1][j] >= tabela[i][j + 1]) {
+				i += 1;
+			} else {
+				marcadas[j] = true;
+				j += 1;
+			}
+		}
+		while (j < m) marcadas[j++] = true;
+		// Uma ou duas palavras iguais no meio de um trecho reescrito ("votos", "a") não
+		// partem o destaque em pedaços.
+		for (let k = 0; k < m; k++) {
+			if (marcadas[k]) continue;
+			let fim = k;
+			while (fim < m && !marcadas[fim]) fim += 1;
+			if (k > 0 && fim < m && fim - k <= 2) marcadas.fill(true, k, fim);
+			k = fim;
+		}
+		return marcadas;
+	}
+
+	function pintarOQueMudou() {
+		if (!podeDestacar) return;
+		CSS.highlights.delete("asm-rev-novo");
+		const raiz = document.getElementById("at-rev-texto-corpo");
+		if (!raiz || ultimaTroca !== "atualizada" || !textoAntesDaAtualizacao) return;
+		const antes = document.createElement("div");
+		antes.innerHTML = htmlDaAta(textoAntesDaAtualizacao, null);
+		const palavrasAntes = antes.textContent.match(/\S+/g) || [];
+		const agora = textoVisivel(raiz);
+		const achados = [...agora.texto.matchAll(/\S+/g)];
+		const marcadas = palavrasNovas(
+			palavrasAntes,
+			achados.map((a) => a[0])
+		);
+		if (!marcadas) return;
+		const noDe = (offset) => {
+			let k = agora.nos.length - 1;
+			while (k > 0 && agora.nos[k].inicio > offset) k -= 1;
+			return agora.nos[k];
+		};
+		const posicao = (offset) => {
+			const { no, inicio } = noDe(offset);
+			return [no, Math.min(offset - inicio, no.textContent.length)];
+		};
+		// Trecho ainda em revisão fica no âmbar ou no azul: o verde não entra nele.
+		const pintavel = achados.map(
+			(a, k) =>
+				marcadas[k] && !noDe(a.index).trecho && !noDe(a.index + a[0].length - 1).trecho
+		);
+		const intervalos = [];
+		for (let k = 0; k < achados.length; k++) {
+			if (!pintavel[k]) continue;
+			let fim = k;
+			while (fim + 1 < achados.length && pintavel[fim + 1]) fim += 1;
+			const intervalo = document.createRange();
+			intervalo.setStart(...posicao(achados[k].index));
+			intervalo.setEnd(...posicao(achados[fim].index + achados[fim][0].length));
+			intervalos.push(intervalo);
+			k = fim;
+		}
+		if (intervalos.length)
+			CSS.highlights.set("asm-rev-novo", new window.Highlight(...intervalos));
+	}
+
+	// ─── Revisão assistida: barra, painel e navegação ───
+
+	function desenharBarraDaRevisao() {
+		const total = trechosAtivos().length;
+		const ignorados = pontos.length - total;
+		const orientados = pontos.filter(temOrientacao).length;
+		const contador = document.getElementById("at-rev-total");
+		if (contador) contador.textContent = String(total || "");
+		const rotulo = document.getElementById("at-rev-posicao");
+		if (rotulo) {
+			rotulo.textContent =
+				selecionado !== null && pontos[selecionado]
+					? `Trecho ${selecionado + 1} de ${pontos.length}`
+					: total
+					? `${total} trecho${total === 1 ? "" : "s"}`
+					: "Nada em revisão";
+		}
+		const resumo = document.getElementById("at-rev-resumo");
+		if (resumo) {
+			const partes = pontos.length
+				? [`${total} em revisão`, `${orientados} com orientação`]
+				: [];
+			if (ignorados) partes.push(`${ignorados} ignorado${ignorados === 1 ? "" : "s"}`);
+			resumo.textContent = partes.join(" · ");
+		}
+		const gerando = ata.status_geracao === "Gerando";
+		document.querySelectorAll("[data-rev-navegar]").forEach((b) => {
+			b.disabled = !total || gerando;
+		});
+		const n = totalDeOrientacoes();
+		// O da barra e, no celular, o do painel que sobe com o trecho.
+		document.querySelectorAll("[data-rev-atualizar]").forEach((botao) => {
+			botao.disabled = !n || gerando;
+			botao.querySelector("span").textContent =
+				gerando && gerandoPelaRevisao
+					? "Atualizando…"
+					: n
+					? `Atualizar ata · ${n}`
+					: "Atualizar ata";
+		});
+		const dica = document.getElementById("at-rev-dica");
+		if (dica) dica.hidden = !!n || gerando;
+	}
+
+	function painelGeral() {
+		const itens = pontos
+			.map((p, i) => {
+				const status = situacaoDoPonto(p);
+				return `<li><button type="button" data-ponto="${i}" class="${classeDoPonto(p)}">
+					<span class="asm-trecho__numero" aria-hidden="true">${i + 1}</span>
+					<span class="asm-rev-lista__texto"><span>${A.escapeHtml(
+						semBarras(p.oque) || "Trecho a confirmar"
+					)}</span><small>${status[0].toUpperCase()}${status.slice(1)}</small></span>
+				</button></li>`;
+			})
+			.join("");
+		return `<div class="asm-rev-painel__topo">
+				<h3 class="asm-rev-painel__titulo">Trechos em revisão</h3>
+				<p class="asm-rev-painel__dica">${
+					pontos.length
+						? "Clique num trecho destacado no texto, ou use as setas, para orientar a IA."
+						: "Nenhum [A CONFIRMAR] no texto. Ainda dá para pedir um ajuste geral."
+				}</p>
+			</div>
+			${itens ? `<ol class="asm-rev-lista">${itens}</ol>` : ""}
+			<div class="asm-rev-painel__campo">
+				<label class="label" for="at-rev-geral">Orientação geral <span class="asm-rev-painel__opcional">(opcional)</span></label>
+				<textarea class="textarea" id="at-rev-geral" rows="3" maxlength="5000"
+					placeholder="Ex.: trocar “Sr.” por “o associado” em todo o texto."></textarea>
+				<p class="asm-rev-painel__dica">Vale para a ata inteira e também ativa Atualizar ata.</p>
+			</div>`;
+	}
+
+	function painelDoTrecho(i) {
+		const p = pontos[i];
+		return `<div class="asm-rev-painel__cabeca">
+				<button type="button" class="btn-sm-ghost" data-rev-fechar>${A.icone(
+					"chevron-left",
+					"sm"
+				)}<span>Todos os trechos</span></button>
+				<span class="asm-rev-painel__posicao">Trecho ${i + 1} de ${pontos.length}</span>
+			</div>
+			<div class="asm-rev-painel__falta">
+				<span>O que falta</span>
+				<p>${A.escapeHtml(semBarras(p.oque) || "Trecho a confirmar")}</p>
+			</div>
+			<p class="asm-rev-painel__contexto">${
+				p.antes ? `…${A.escapeHtml(semBarras(p.antes).slice(-90))} ` : ""
+			}<span class="asm-trecho ${classeDoPonto(p)}" aria-hidden="true">${i + 1}</span>${
+			p.depois ? ` ${A.escapeHtml(semBarras(p.depois).slice(0, 90))}…` : ""
+		}</p>
+			${
+				p.ignorado
+					? `<div class="asm-rev-painel__ignorado">${A.icone("eye-off", "sm")}<div>
+						<p class="asm-rev-painel__ignorado-titulo">Ponto ignorado</p>
+						<p class="asm-rev-painel__dica">O [A CONFIRMAR] continua no texto e a IA não mexe nele.</p>
+					</div></div>
+					<button type="button" class="btn-sm-outline" data-rev-ignorar>${A.icone(
+						"rotate-ccw",
+						"sm"
+					)}<span>Voltar a revisar</span></button>`
+					: `<div class="asm-rev-painel__campo">
+						<label class="label" for="at-rev-orientacao">Orientação para a IA</label>
+						<textarea class="textarea" id="at-rev-orientacao" rows="5" maxlength="5000"
+							placeholder="Ex.: Foi por aclamação, ninguém se opôs."></textarea>
+						<p class="asm-rev-painel__dica">A IA reescreve só este trecho seguindo a sua orientação. Em branco, ele continua em revisão.</p>
+					</div>
+					<button type="button" class="btn-sm-ghost asm-rev-painel__ignorar" data-rev-ignorar>${A.icone(
+						"eye-off",
+						"sm"
+					)}<span>Ignorar este ponto</span></button>`
+			}
+			<div class="asm-rev-painel__navegacao">
+				<button type="button" class="btn-sm-outline" data-rev-navegar="-1">${A.icone(
+					"chevron-left",
+					"sm"
+				)}<span>Anterior</span></button>
+				<button type="button" class="btn-sm-outline" data-rev-navegar="1"><span>Próximo</span>${A.icone(
+					"chevron-right",
+					"sm"
+				)}</button>
+			</div>
+			<button type="button" class="btn-primary asm-rev-painel__atualizar" data-rev-atualizar>${A.icone(
+				"refresh-cw",
+				"sm"
+			)}<span>Atualizar ata</span></button>`;
+	}
+
+	function desenharPainel({ focar = false } = {}) {
+		const alvo = document.getElementById("at-rev-painel");
+		if (!alvo) return;
+		const aberto = selecionado !== null && pontos[selecionado];
+		alvo.innerHTML = aberto ? painelDoTrecho(selecionado) : painelGeral();
+		document
+			.getElementById("at-painel-revisao")
+			?.toggleAttribute("data-trecho-aberto", !!aberto);
+		const campo = alvo.querySelector("textarea");
+		// Por propriedade, nunca por innerHTML: a orientação é texto livre.
+		if (campo) campo.value = aberto ? pontos[selecionado].comentario : orientacoes.geral;
+		const gerando = ata.status_geracao === "Gerando";
+		if (campo) campo.disabled = gerando;
+		const alvoDoFoco = campo || alvo.querySelector("[data-rev-ignorar]");
+		if (focar && alvoDoFoco && !gerando) alvoDoFoco.focus({ preventScroll: true });
+	}
+
+	function desenharRevisaoAssistida(opcoes) {
+		desenharTextoDaRevisao();
+		desenharPainel(opcoes);
+		desenharBarraDaRevisao();
+		atualizarBolinhasDoEditor();
+	}
+
+	function abrirTrecho(i, { rolar = true } = {}) {
+		selecionado = i;
+		desenharRevisaoAssistida({ focar: true });
+		if (!rolar) return;
+		const trecho = document.querySelector(`#at-rev-texto-corpo [data-ponto="${i}"]`);
+		trecho?.scrollIntoView({ block: "nearest", behavior: semMovimento() ? "auto" : "smooth" });
+	}
+
+	/** Anda pelos trechos em revisão, pulando os ignorados. */
+	function navegar(passo) {
+		const ordem = pontos.map((_, i) => i).filter((i) => !pontos[i].ignorado);
+		if (!ordem.length) return;
+		const ultimo = ordem[ordem.length - 1];
+		let destino;
+		if (selecionado === null) destino = passo > 0 ? ordem[0] : ultimo;
+		else if (passo > 0) destino = ordem.find((i) => i > selecionado) ?? ultimo;
+		else destino = [...ordem].reverse().find((i) => i < selecionado) ?? ordem[0];
+		abrirTrecho(destino);
+	}
+
+	function marcarTrechoNoTexto(i) {
+		const trecho = document.querySelector(`#at-rev-texto-corpo [data-ponto="${i}"]`);
+		trecho?.classList.toggle("is-orientado", temOrientacao(pontos[i]));
+		trecho?.classList.toggle("is-ignorado", !!pontos[i].ignorado);
+	}
+
+	const painelDaRevisao = document.getElementById("at-painel-revisao");
+
+	painelDaRevisao?.addEventListener("click", (evento) => {
+		const trecho = evento.target.closest("[data-ponto]");
+		if (trecho) {
+			evento.preventDefault();
+			abrirTrecho(Number(trecho.dataset.ponto), {
+				rolar: !trecho.closest("#at-rev-texto-corpo"),
+			});
+			return;
+		}
+		const navegacao = evento.target.closest("[data-rev-navegar]");
+		if (navegacao) {
+			navegar(Number(navegacao.dataset.revNavegar));
+			return;
+		}
+		if (evento.target.closest("[data-rev-ignorar]") && selecionado !== null) {
+			const ignorar = !pontos[selecionado].ignorado;
+			pontos[selecionado].ignorado = ignorar;
+			orientacoes.pontos[selecionado].ignorado = ignorar;
+			gravarOrientacoes();
+			desenharRevisaoAssistida({ focar: true });
+			return;
+		}
+		if (evento.target.closest("[data-rev-fechar]")) {
+			selecionado = null;
+			desenharRevisaoAssistida();
+			return;
+		}
+		const atualizar = evento.target.closest("[data-rev-atualizar]");
+		if (atualizar) atualizarAta(atualizar);
+	});
+
+	painelDaRevisao?.addEventListener("input", (evento) => {
+		const campo = evento.target;
+		if (campo.id === "at-rev-orientacao" && selecionado !== null) {
+			pontos[selecionado].comentario = campo.value;
+			orientacoes.pontos[selecionado].comentario = campo.value;
+			marcarTrechoNoTexto(selecionado);
+		} else if (campo.id === "at-rev-geral") {
+			orientacoes.geral = campo.value;
+		} else return;
+		gravarOrientacoes();
+		desenharBarraDaRevisao();
+	});
+
+	painelDaRevisao?.addEventListener("keydown", (evento) => {
+		if (
+			evento.key === "Escape" &&
+			selecionado !== null &&
+			evento.target.closest("#at-rev-painel")
+		) {
+			selecionado = null;
+			desenharRevisaoAssistida();
+			document.getElementById("at-rev-atualizar")?.focus();
+		}
+	});
+
+	async function atualizarAta(botao) {
+		botao.disabled = true;
+		try {
+			// Orientações e texto pendentes vão antes: a IA lê o que está no banco.
+			await salvamento.gravarAgora();
+			const resposta = await A.chamar("ata_ia.solicitar_revisao_ia", { name: dados.name });
+			ata = { ...ata, ...resposta };
+			gerandoPelaRevisao = true;
+			trechosEnviados = pontos.filter(temOrientacao).length;
+			selecionado = null;
+			desenharStatusDaAta();
+			desenharRevisaoAssistida();
+			acompanharGeracao();
+		} catch (erro) {
+			A.toast("error", erro.message);
+			desenharBarraDaRevisao();
 		}
 	}
 
-	document.getElementById("at-pendencias")?.addEventListener("click", (evento) => {
-		const botao = evento.target.closest("[data-pendencia]");
-		if (botao) irParaPendencia(Number(botao.dataset.pendencia));
+	/** Fim da geração (do zero ou pela revisão), com o texto de antes dela. */
+	function aoTerminarGeracao(resposta, textoAnterior) {
+		const pelaRevisao = gerandoPelaRevisao;
+		gerandoPelaRevisao = false;
+		if (resposta.status_geracao === "Concluída") {
+			// O servidor encerra a revisão: as orientações foram usadas.
+			orientacoes = lerOrientacoes(resposta.revisao);
+			selecionado = null;
+			ultimaTroca = pelaRevisao ? "atualizada" : "gerada";
+			textoAntesDaAtualizacao = pelaRevisao ? textoAnterior : null;
+			sincronizarPontos();
+			A.toast(
+				"success",
+				pelaRevisao ? "Ata atualizada." : "Ata gerada. Revise os trechos destacados."
+			);
+			if (!pelaRevisao && pontos.length) mostrarAba("revisao");
+		}
+		desenharRevisaoAssistida();
+	}
+
+	async function restaurarVersaoAnterior(botao) {
+		botao.disabled = true;
+		try {
+			await salvamento.gravarAgora();
+			const textoAntes = textoDaAta();
+			const resposta = await A.chamar("ata_ia.restaurar_versao_anterior", {
+				name: dados.name,
+			});
+			ata = { ...ata, ...resposta };
+			estado.modified = resposta.modified;
+			if (resposta.assinaturas) estado.assinaturas = resposta.assinaturas;
+			if (editorAta) {
+				aplicandoDoServidor = true;
+				editorAta.setMarkdown(resposta.texto || "", false);
+				aplicandoDoServidor = false;
+				ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
+			}
+			if (ultimaTroca === "restaurada") {
+				// Refazer: de volta à versão mais nova, com o que muda pintado de novo.
+				ultimaTroca = "atualizada";
+				textoAntesDaAtualizacao = textoAntes;
+			} else {
+				ultimaTroca = "restaurada";
+			}
+			sincronizarPontos();
+			desenharStatusDaAta();
+			desenharRevisaoAssistida();
+			A.toast(
+				"success",
+				ultimaTroca === "restaurada"
+					? "Versão anterior restaurada."
+					: "Versão mais nova de volta."
+			);
+		} catch (erro) {
+			A.toast("error", erro.message);
+		} finally {
+			botao.disabled = false;
+		}
+	}
+
+	document.getElementById("at-status")?.addEventListener("click", (evento) => {
+		const botao = evento.target.closest("#at-restaurar");
+		if (botao) restaurarVersaoAnterior(botao);
 	});
 
 	/** O que vai para a IA, para quem revisa saber de onde vem cada lacuna. */
@@ -1422,8 +2040,155 @@
 			.join("");
 	}
 
-	let timerDasPendencias = null;
-	let aplicandoDoServidor = false;
+	// ─── Edição livre: o [A CONFIRMAR] aparece só como a bolinha numerada ───
+	//
+	// Decorações do ProseMirror: o texto do marcador fica escondido e uma bolinha é
+	// desenhada antes dele. O markdown salvo não muda. Clicar na bolinha abre o trecho na
+	// Revisão assistida.
+
+	let vistaDoEditor = null;
+	let ultimoTextoDoEditor = null;
+
+	function bolinhaDoEditor(i) {
+		const ponto = pontos[i];
+		const oque = semBarras(ponto?.oque) || "trecho a confirmar";
+		const bolinha = document.createElement("button");
+		bolinha.type = "button";
+		bolinha.className = `asm-trecho ${classeDoPonto(ponto)}`;
+		bolinha.contentEditable = "false";
+		bolinha.dataset.pontoEditor = String(i);
+		bolinha.textContent = String(i + 1);
+		bolinha.title = oque;
+		bolinha.setAttribute("aria-label", `Trecho ${i + 1}: ${oque}. Abrir na revisão assistida`);
+		return bolinha;
+	}
+
+	function pluginDosTrechos(contexto) {
+		const { Plugin, TextSelection } = contexto.pmState;
+		const { Decoration, DecorationSet } = contexto.pmView;
+		const MARCADOR_NO_FIM = /\[A CONFIRM(?:AR)?:?\s*[^\]]*\]$/;
+		const MARCADOR_NO_INICIO = /^\[A CONFIRM(?:AR)?:?\s*[^\]]*\]/;
+
+		/** Com o cursor encostado numa bolinha, apagar ou andar trata o marcador como uma
+		 * peça só. Sem isso o navegador, que não vê o texto escondido, apaga também o que
+		 * está antes dele. */
+		function teclaNaBolinha(vista, evento) {
+			if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) return false;
+			const { state } = vista;
+			if (!state.selection.empty) return false;
+			const $cursor = state.selection.$from;
+			if (!$cursor.parent.isTextblock) return false;
+			const texto = $cursor.parent.textBetween(
+				0,
+				$cursor.parent.content.size,
+				null,
+				"\ufffc"
+			);
+			const inicio = $cursor.start();
+			const offset = $cursor.parentOffset;
+			let de;
+			let ate;
+			if (evento.key === "Backspace" || evento.key === "ArrowLeft") {
+				const achado = texto.slice(0, offset).match(MARCADOR_NO_FIM);
+				if (!achado) return false;
+				de = inicio + offset - achado[0].length;
+				ate = inicio + offset;
+			} else if (evento.key === "Delete" || evento.key === "ArrowRight") {
+				const achado = texto.slice(offset).match(MARCADOR_NO_INICIO);
+				if (!achado) return false;
+				de = inicio + offset;
+				ate = de + achado[0].length;
+			} else {
+				return false;
+			}
+			const tr = evento.key.startsWith("Arrow")
+				? state.tr.setSelection(
+						TextSelection.create(state.doc, evento.key === "ArrowLeft" ? de : ate)
+				  )
+				: state.tr.delete(de, ate);
+			vista.dispatch(tr.scrollIntoView());
+			return true;
+		}
+		return {
+			wysiwygPlugins: [
+				() =>
+					new Plugin({
+						view(vista) {
+							vistaDoEditor = vista;
+							return {};
+						},
+						// O cursor nunca fica dentro de um marcador escondido: vai para o fim dele.
+						appendTransaction(_transacoes, _anterior, novo) {
+							const selecao = novo.selection;
+							if (!selecao.empty || !selecao.$from.parent.isTextblock) return null;
+							const $cursor = selecao.$from;
+							const texto = $cursor.parent.textBetween(
+								0,
+								$cursor.parent.content.size,
+								null,
+								"\ufffc"
+							);
+							for (const achado of texto.matchAll(MARCADOR)) {
+								const fim = achado.index + achado[0].length;
+								if (
+									$cursor.parentOffset > achado.index &&
+									$cursor.parentOffset < fim
+								) {
+									return novo.tr.setSelection(
+										TextSelection.create(novo.doc, $cursor.start() + fim)
+									);
+								}
+							}
+							return null;
+						},
+						props: {
+							handleKeyDown: teclaNaBolinha,
+							decorations(estadoDoEditor) {
+								const decoracoes = [];
+								let n = 0;
+								estadoDoEditor.doc.descendants((no, pos) => {
+									if (!no.isText) return;
+									for (const achado of no.text.matchAll(MARCADOR)) {
+										const i = n++;
+										const de = pos + achado.index;
+										decoracoes.push(
+											Decoration.inline(de, de + achado[0].length, {
+												class: "asm-marcador-oculto",
+											}),
+											Decoration.widget(de, () => bolinhaDoEditor(i), {
+												side: -1,
+												key: `asm-trecho-${i}-${classeDoPonto(pontos[i])}`,
+												stopEvent: () => true,
+												ignoreSelection: true,
+											})
+										);
+									}
+								});
+								return DecorationSet.create(estadoDoEditor.doc, decoracoes);
+							},
+						},
+					}),
+			],
+		};
+	}
+
+	/** Redesenha as bolinhas do editor depois que a situação dos trechos mudou. */
+	function atualizarBolinhasDoEditor() {
+		if (!vistaDoEditor) return;
+		vistaDoEditor.dispatch(vistaDoEditor.state.tr.setMeta("asm-trechos", Date.now()));
+	}
+
+	const hostDoEditor = document.getElementById("at-editor");
+	hostDoEditor?.addEventListener("mousedown", (evento) => {
+		if (evento.target.closest("[data-ponto-editor]")) evento.preventDefault();
+	});
+	hostDoEditor?.addEventListener("click", (evento) => {
+		const bolinha = evento.target.closest("[data-ponto-editor]");
+		if (!bolinha) return;
+		evento.preventDefault();
+		mostrarAba("revisao");
+		abrirTrecho(Number(bolinha.dataset.pontoEditor));
+	});
 
 	async function iniciarEditorDaAta() {
 		const host = document.getElementById("at-editor");
@@ -1433,18 +2198,29 @@
 				initialValue: ata.texto || "",
 				height: "560px",
 				toolbarItems: [["bold", "italic"], ["ul", "ol"], ["hr"]],
+				plugins: [pluginDosTrechos],
 			});
+			ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
 			editorAta.on("change", () => {
 				// Texto que veio do servidor (a ata gerada) não é edição de quem está na tela.
 				if (aplicandoDoServidor) return;
 				const texto = String(editorAta.getMarkdown() || "");
-				ata.marcadores = (texto.match(/\[A CONFIRM/g) || []).length;
+				// Redesenhar as bolinhas também passa por aqui, sem mudar o texto.
+				if (texto === ultimoTextoDoEditor) return;
+				ultimoTextoDoEditor = texto;
+				ata.marcadores = contarMarcadores(texto);
 				agendarAta({ ata_texto: texto });
-				clearTimeout(timerDasPendencias);
-				timerDasPendencias = setTimeout(desenharPendencias, 300);
+				clearTimeout(timerDoTexto);
+				timerDoTexto = setTimeout(() => {
+					// Edição à mão: o verde do que a IA mudou deixa de valer.
+					textoAntesDaAtualizacao = null;
+					// Um [A CONFIRMAR] apagado sai da revisão; um novo entra nela.
+					if (sincronizarPontos()) gravarOrientacoes();
+					if (abaAtual === "revisao") desenharRevisaoAssistida();
+					else desenharBarraDaRevisao();
+				}, 300);
 			});
 			desenharStatusDaAta();
-			desenharPendencias();
 		} catch (erro) {
 			host.innerHTML =
 				'<p class="text-muted-foreground">Não foi possível abrir o editor.</p>';
@@ -1458,6 +2234,7 @@
 				const resposta = await A.chamar("ata_ia.status_ata_ia", { name: dados.name });
 				if (resposta.status_geracao === "Gerando") return;
 				clearInterval(acompanhamento);
+				const textoAnterior = textoDaAta();
 				ata = resposta;
 				// A geração grava o texto da ata: a tela passa a conhecer a versão nova.
 				if (estado.assinaturas) estado.assinaturas.ata_texto = resposta.assinatura_texto;
@@ -1465,9 +2242,9 @@
 					aplicandoDoServidor = true;
 					editorAta.setMarkdown(resposta.texto || "", false);
 					aplicandoDoServidor = false;
-					desenharPendencias();
-					A.toast("success", "Ata gerada. Revise o que ficou marcado ao lado.");
+					ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
 				}
+				aoTerminarGeracao(resposta, textoAnterior);
 				desenharStatusDaAta();
 			} catch (erro) {
 				clearInterval(acompanhamento);
@@ -1486,13 +2263,15 @@
 			});
 			if (resposta.precisa_confirmar) {
 				frappe.confirm(
-					"Já existe um texto da ata. Gerar de novo substitui esse texto. Continuar?",
+					"Já existe um texto da ata. Gerar do zero substitui esse texto, inclusive o que foi revisado. Continuar?",
 					() => pedirAta(true)
 				);
 				return;
 			}
 			ata = resposta;
+			gerandoPelaRevisao = false;
 			desenharStatusDaAta();
+			desenharRevisaoAssistida();
 			acompanharGeracao();
 		} catch (erro) {
 			A.toast("error", erro.message);
@@ -1500,9 +2279,11 @@
 	}
 
 	document.getElementById("at-gerar-ia")?.addEventListener("click", () => pedirAta(false));
+	sincronizarPontos();
 	desenharStatusDaAta();
-	desenharPendencias();
 	desenharFontes();
+	// Abre na revisão quando há o que revisar; senão, no editor.
+	mostrarAba(trechosAtivos().length || totalDeOrientacoes() ? "revisao" : "livre");
 	if (ata.status_geracao === "Gerando") acompanharGeracao();
 	// O wrapper do editor é carregado com `defer`: só existe depois do parse.
 	if (document.readyState === "loading") {

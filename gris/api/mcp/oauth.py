@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import frappe
 from frappe.integrations.oauth2 import openid_configuration
-from frappe.oauth import get_server_url
+from frappe.oauth import get_server_url, get_url_delimiter
 
 CAMINHO_MCP = "/api/method/gris.api.mcp.http.mcp"
 ESCOPO_MCP = "gris.mcp"
@@ -74,6 +74,25 @@ def oauth_authorization_server() -> None:
 			"scopes_supported": [ESCOPO_MCP],
 		}
 	)
+
+
+def restringir_token_mcp_ao_endpoint() -> None:
+	"""Hook ``before_request``: token só com ``gris.mcp`` não abre o resto da API.
+
+	O Frappe aceita um OAuth Bearer Token em qualquer ``/api/*`` e loga a sessão inteira
+	do dono. Os tokens ``gris.mcp`` (o do connector e os que o Gris emite para o Axon)
+	saem para outro sistema. Se vazarem, só podem chamar o endpoint MCP, onde o
+	``registry`` aplica os papéis.
+	"""
+	request = getattr(frappe.local, "request", None)
+	if request is None or request.path == CAMINHO_MCP:
+		return
+	partes = (frappe.get_request_header("Authorization") or "").split(" ")
+	if len(partes) != 2 or partes[0].lower() != "bearer" or not partes[1]:
+		return
+	escopos = frappe.db.get_value("OAuth Bearer Token", partes[1], "scopes")
+	if escopos and set(escopos.split(get_url_delimiter())) == {ESCOPO_MCP}:
+		raise frappe.AuthenticationError("Este token só vale no endpoint MCP do Gris.")
 
 
 def anunciar_recurso_protegido(response, request) -> None:

@@ -11,6 +11,7 @@
 #}
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
 
 <div class="assistente" data-assistente>
 	<section
@@ -114,6 +115,34 @@
 			></textarea>
 			<div class="assistente__rodape">
 				<p>A IA pode errar. Confira os números importantes.</p>
+				{#
+					Seletor do assistente: cada opção aponta para um assistant (Configuracoes LLM).
+					Só aparece com mais de uma opção. A primeira é a padrão; o JS marca a escolhida
+					e a da conversa aberta. O popover vai para a top layer e abre para cima sozinho.
+				#}
+				{% if assistente.opcoes | length > 1 %}
+				{% call dropdown_menu(
+					trigger='<span data-assistente-opcao-rotulo>' ~ (assistente.opcoes[0].rotulo | e) ~ '</span>' ~ lucide_icon("chevron-down", size="sm"),
+					id="assistente-opcao",
+					main_attrs={"class": "assistente__opcao", "data-assistente-opcao": ""},
+					trigger_attrs={"class": "assistente__opcao-gatilho", "title": "Escolher o assistente"},
+					popover_attrs={"data-align": "end", "class": "assistente__opcao-menu"},
+					menu_attrs={"aria-label": "Assistente"}
+				) %}
+					{% for opcao in assistente.opcoes %}
+					<button
+						type="button"
+						role="menuitemradio"
+						aria-checked="{{ 'true' if loop.first else 'false' }}"
+						data-assistente-opcao-item="{{ opcao.chave | e }}"
+						data-rotulo="{{ opcao.rotulo | e }}"
+					>
+						<span>{{ opcao.rotulo | e }}</span>
+						{{ lucide_icon("check", size="sm", class_name="assistente__opcao-marca") }}
+					</button>
+					{% endfor %}
+				{% endcall %}
+				{% endif %}
 				<button type="submit" class="assistente__enviar" data-assistente-enviar aria-label="Enviar mensagem" disabled>
 					{{ lucide_icon("arrow-up", size="sm") }}
 				</button>

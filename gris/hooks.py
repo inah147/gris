@@ -360,6 +360,8 @@ scheduler_events = {
 		# Provedor Axon: espelha os assistants e avisa quando o gasto passa do percentual.
 		"gris.api.llm.tarefas.sincronizar_assistants_diario",
 		"gris.api.llm.tarefas.verificar_alerta_de_gasto",
+		# Tokens curtos que o Gris emite para o Axon usar o MCP com a identidade de cada pessoa.
+		"gris.api.mcp.delegacao.limpar_tokens_vencidos",
 	],
 	# "hourly": [
 	# 	"gris.tasks.hourly"
@@ -404,7 +406,11 @@ override_whitelisted_methods = {
 
 # Request Events
 # ----------------
-before_request = ["gris.api.auth.enforce_no_desk_redirect"]
+before_request = [
+	"gris.api.auth.enforce_no_desk_redirect",
+	# Token OAuth só com escopo gris.mcp vale apenas no endpoint MCP.
+	"gris.api.mcp.oauth.restringir_token_mcp_ao_endpoint",
+]
 after_request = [
 	"gris.api.mcp.oauth.anunciar_recurso_protegido",
 	"gris.api.financeiro.contribuicao_publica.proteger_resposta",

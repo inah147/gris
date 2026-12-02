@@ -35,13 +35,21 @@ MENSAGEM_SEM_ORCAMENTO_PADRAO = "O orçamento de IA deste mês acabou. O assiste
 
 # chave interna -> (rótulo gravado no Uso de LLM, campo do assistant em Configuracoes LLM)
 FUNCIONALIDADES: dict[str, tuple[str, str]] = {
-	"chat": ("Chat", "axon_assistant_chat"),
 	"resumo_festa": ("Resumo de festa", "axon_assistant_resumo_festa"),
 	"revisao_tap": ("Revisão do TAP", "axon_assistant_revisao_tap"),
 	"avaliacao_projeto": ("Avaliação de projeto", "axon_assistant_avaliacao_projeto"),
 	"entrevista": ("Entrevista por competências", "axon_assistant_entrevista"),
 	"ata": ("Ata de assembleia", "axon_assistant_ata"),
 }
+
+# O chat não tem um assistant só: a pessoa escolhe a opção na tela, e cada opção aponta para
+# um assistant. A ordem é a do seletor; a primeira configurada é a padrão.
+# chave da opção -> (rótulo no seletor, campo do assistant em Configuracoes LLM)
+OPCOES_CHAT: dict[str, tuple[str, str]] = {
+	"interno": ("Dados internos", "axon_assistant_chat_interno"),
+	"escotismo": ("Escotismo", "axon_assistant_chat_escotismo"),
+}
+ROTULO_CHAT = "Chat"
 
 
 @dataclass
@@ -67,6 +75,8 @@ class ConfigLLM:
 	axon_chat_subtitulo: str
 	axon_chat_sugestoes: list[str]
 	assistants: dict[str, str]
+	# opção do chat -> assistant; só as opções configuradas, na ordem de OPCOES_CHAT
+	assistants_chat: dict[str, str]
 
 	@property
 	def usa_axon(self) -> bool:
@@ -80,6 +90,24 @@ class ConfigLLM:
 				f"Nenhum assistant do Axon configurado para '{rotulo}' em Configuracoes LLM."
 			)
 		return assistant
+
+	@property
+	def opcoes_chat(self) -> list[dict]:
+		return [{"chave": chave, "rotulo": OPCOES_CHAT[chave][0]} for chave in self.assistants_chat]
+
+	def opcao_do_chat(self, opcao: str | None) -> str:
+		"""A opção pedida, se configurada; senão a padrão (a primeira configurada)."""
+		if opcao in self.assistants_chat:
+			return opcao
+		if not self.assistants_chat:
+			raise LLMConfigurationError(
+				"Nenhum assistant do Axon configurado para o chat em Configuracoes LLM."
+			)
+		return next(iter(self.assistants_chat))
+
+	def opcao_do_assistant(self, assistant: str | None) -> str | None:
+		"""Opção que hoje aponta para o assistant (conversas antigas não guardam a opção)."""
+		return next((chave for chave, nome in self.assistants_chat.items() if nome == assistant), None)
 
 	def exigir_axon(self) -> None:
 		if not self.axon_base_url:
@@ -125,10 +153,17 @@ def obter_config() -> ConfigLLM:
 		assistants={
 			chave: _texto(settings.get(campo)) for chave, (_rotulo, campo) in FUNCIONALIDADES.items()
 		},
+		assistants_chat={
+			chave: _texto(settings.get(campo))
+			for chave, (_rotulo, campo) in OPCOES_CHAT.items()
+			if _texto(settings.get(campo))
+		},
 	)
 
 
 def rotulo_funcionalidade(funcionalidade: str | None) -> str | None:
 	if not funcionalidade:
 		return None
+	if funcionalidade == "chat":
+		return ROTULO_CHAT
 	return FUNCIONALIDADES.get(funcionalidade, (None,))[0]

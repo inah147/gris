@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import frappe
 import requests
-from frappe.utils import now_datetime
+from frappe.utils import cint, now_datetime
 
 from .config import ConfigLLM, obter_config
 from .errors import LLMRequestError
@@ -153,11 +153,16 @@ def sincronizar_assistants(cfg: ConfigLLM | None = None) -> dict:
 	for item in modelos:
 		nome = str(item["id"])[:140]
 		extra = item.get("x_axon") if isinstance(item.get("x_axon"), dict) else {}
+		delegacao = extra.get("mcp_delegation") if isinstance(extra.get("mcp_delegation"), dict) else {}
 		valores = {
 			"descricao": extra.get("description"),
 			"modelo_geracao": extra.get("generation"),
 			"ativo": 1,
 			"sincronizado_em": agora,
+			# Sem delegação, os três ficam vazios: o chat volta a guardar a conversa no Axon.
+			"mcp_delegado_alias": str(delegacao.get("alias") or "")[:140] or None,
+			"mcp_delegado_endpoint": str(delegacao.get("endpoint") or "")[:500] or None,
+			"mcp_delegado_versao": cint(delegacao.get("version")),
 		}
 		vistos.add(nome)
 		if frappe.db.exists("Assistant Axon", nome):

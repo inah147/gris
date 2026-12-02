@@ -8,14 +8,18 @@
   "usuario",
   "titulo",
   "coluna_principal",
+  "opcao",
   "assistant",
-  "ultima_atividade"
+  "ultima_atividade",
+  "historico_local",
+  "secao_mensagens",
+  "mensagens"
  ],
  "fields": [
   {
    "fieldname": "conversation_id",
    "fieldtype": "Data",
-   "label": "Conversa no Axon",
+   "label": "Conversa",
    "read_only": 1,
    "reqd": 1,
    "unique": 1
@@ -43,6 +47,13 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "Opção escolhida no seletor do chat (interno ou escotismo). Vazio nas conversas anteriores ao seletor.",
+   "fieldname": "opcao",
+   "fieldtype": "Data",
+   "label": "Opção do chat",
+   "read_only": 1
+  },
+  {
    "fieldname": "assistant",
    "fieldtype": "Data",
    "label": "Assistant",
@@ -54,10 +65,31 @@
    "in_list_view": 1,
    "label": "Última atividade",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Marcado quando o histórico fica no Gris e vai inteiro a cada pergunta (pedido efêmero ao Axon). É o caso dos assistants que usam o MCP do Gris por pessoa.",
+   "fieldname": "historico_local",
+   "fieldtype": "Check",
+   "label": "Histórico guardado no Gris",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_mensagens",
+   "fieldtype": "Section Break",
+   "label": "Mensagens",
+   "depends_on": "historico_local"
+  },
+  {
+   "fieldname": "mensagens",
+   "fieldtype": "Table",
+   "label": "Mensagens",
+   "options": "Mensagem Conversa Assistente",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-02 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Conversa Assistente",

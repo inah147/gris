@@ -4,7 +4,10 @@
  * - A resposta chega por SSE: fetch + ReadableStream (o frappe.call do portal não trata
  *   falha nem stream);
  * - o markdown do modelo vira nós de DOM com textContent; nada do modelo passa por innerHTML;
- * - estado aberto/expandido e a conversa atual ficam no sessionStorage entre páginas.
+ * - estado aberto/expandido, a conversa atual e a opção do seletor ficam no sessionStorage
+ *   entre páginas;
+ * - o seletor escolhe o assistente das conversas novas. Uma conversa fica no assistente em
+ *   que começou: trocar a opção no meio dela abre uma conversa nova.
  */
 (function () {
 	"use strict";
@@ -35,6 +38,10 @@
 		entrada: raiz.querySelector("[data-assistente-entrada]"),
 		enviar: raiz.querySelector("[data-assistente-enviar]"),
 		orcamento: raiz.querySelector("[data-assistente-orcamento]"),
+		// Só existe com mais de uma opção configurada.
+		opcao: raiz.querySelector("[data-assistente-opcao]"),
+		opcaoRotulo: raiz.querySelector("[data-assistente-opcao-rotulo]"),
+		opcaoItens: Array.from(raiz.querySelectorAll("[data-assistente-opcao-item]")),
 	};
 
 	const estado = {
@@ -47,6 +54,7 @@
 		bloqueado: false,
 		estadoConsultado: false,
 		controller: null,
+		opcao: null,
 	};
 
 	// ------------------------------------------------------------ persistência
@@ -67,6 +75,7 @@
 					aberto: estado.aberto,
 					expandido: estado.expandido,
 					conversa: estado.conversa,
+					opcao: estado.opcao,
 				})
 			);
 		} catch (e) {
@@ -242,6 +251,31 @@
 		} else {
 			el.entrada.focus();
 		}
+	}
+
+	// ------------------------------------------------------------ opção do assistente
+
+	function existeOpcao(chave) {
+		return el.opcaoItens.some((item) => item.dataset.assistenteOpcaoItem === chave);
+	}
+
+	function marcarOpcao(chave) {
+		if (!el.opcao || !existeOpcao(chave)) return;
+		estado.opcao = chave;
+		el.opcaoItens.forEach((item) => {
+			const escolhido = item.dataset.assistenteOpcaoItem === chave;
+			item.setAttribute("aria-checked", String(escolhido));
+			if (escolhido) el.opcaoRotulo.textContent = item.dataset.rotulo;
+		});
+		gravar();
+	}
+
+	function escolherOpcao(chave) {
+		if (chave === estado.opcao) return;
+		// A conversa aberta é de outro assistente: a escolha vale para uma conversa nova.
+		const emConversa = Boolean(estado.conversa) || el.mensagens.children.length > 0;
+		marcarOpcao(chave);
+		if (emConversa) novaConversa();
 	}
 
 	function novaConversa() {
@@ -448,6 +482,7 @@
 		try {
 			const params = new URLSearchParams({ mensagem: texto });
 			if (estado.conversa) params.set("conversation_id", estado.conversa);
+			if (estado.opcao) params.set("opcao", estado.opcao);
 			const http = await fetch(`${API}.enviar_mensagem`, {
 				method: "POST",
 				credentials: "same-origin",
@@ -610,6 +645,8 @@
 			);
 			if (!el.mensagens.children.length) novaConversa();
 			estado.conversa = id;
+			// Conversa antiga ou de opção que saiu da configuração: o seletor fica como está.
+			if (dados.opcao) marcarOpcao(dados.opcao);
 			gravar();
 			requestAnimationFrame(() => rolarParaFim(true));
 		} catch (falha) {
@@ -953,6 +990,23 @@
 		});
 	});
 
+	el.opcaoItens.forEach((item) => {
+		item.addEventListener("click", () => escolherOpcao(item.dataset.assistenteOpcaoItem));
+	});
+
+	// O Esc que fecha o menu do seletor não pode fechar o assistente junto. A captura roda
+	// antes do dropdown, enquanto ele ainda está aberto.
+	if (el.opcao)
+		el.opcao.addEventListener(
+			"keydown",
+			(evento) => {
+				const gatilho = el.opcao.querySelector(":scope > button");
+				if (evento.key === "Escape" && gatilho.getAttribute("aria-expanded") === "true")
+					evento.escDoSeletor = true;
+			},
+			true
+		);
+
 	raiz.querySelectorAll("[data-assistente-sugestao]").forEach((botao) => {
 		botao.addEventListener("click", () =>
 			enviar(botao.getAttribute("data-assistente-sugestao"))
@@ -984,7 +1038,7 @@
 	// Esc vale com o foco na aba ou no botão da barra (logo depois de abrir, o foco ainda
 	// está nele). Fora disso, o Esc é de quem estiver com o foco (busca, popovers…).
 	document.addEventListener("keydown", (evento) => {
-		if (evento.key !== "Escape" || !estado.aberto) return;
+		if (evento.key !== "Escape" || !estado.aberto || evento.escDoSeletor) return;
 		const foco = document.activeElement;
 		if (!(el.painel.contains(foco) || foco === el.gatilho)) return;
 		evento.stopPropagation();
@@ -996,6 +1050,10 @@
 
 	const salvo = ler();
 	estado.conversa = salvo.conversa || null;
+	if (el.opcao)
+		marcarOpcao(
+			existeOpcao(salvo.opcao) ? salvo.opcao : el.opcaoItens[0].dataset.assistenteOpcaoItem
+		);
 	if (salvo.expandido) alternarExpandido(true);
 	if (salvo.aberto) abrir({ focar: false, instantaneo: true });
 })();

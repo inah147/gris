@@ -271,14 +271,20 @@
 		if (forcar || pertoDoFim()) el.vistaConversa.scrollTop = el.vistaConversa.scrollHeight;
 	}
 
+	/** A pergunta de quem usa o chat: sempre texto puro, nunca passa pelo markdown. */
+	function adicionarPergunta(texto) {
+		const item = document.createElement("li");
+		item.className = "assistente__msg assistente__msg--user";
+		item.textContent = texto;
+		el.mensagens.appendChild(item);
+		return item;
+	}
+
 	function adicionarMensagem(papel, texto, citacoes) {
+		if (papel === "user") return adicionarPergunta(texto);
 		const item = document.createElement("li");
 		item.className = `assistente__msg assistente__msg--${papel}`;
-		if (papel === "user") {
-			item.textContent = texto;
-		} else {
-			renderizarResposta(item, texto || "", citacoes);
-		}
+		renderizarResposta(item, texto || "", citacoes);
 		el.mensagens.appendChild(item);
 		return item;
 	}
@@ -416,7 +422,7 @@
 
 		mostrarVista("conversa");
 		mostrarMensagens();
-		adicionarMensagem("user", texto);
+		adicionarPergunta(texto);
 		const resposta = adicionarMensagem("assistant", "");
 		resposta.replaceChildren(indicadorPensando());
 		rolarParaFim(true);
@@ -908,7 +914,8 @@
 				destino.appendChild(marcaDeFonte(numero, fonte));
 			} else {
 				const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(trecho);
-				if (link && /^(https?:|mailto:|\/)/i.test(link[2])) {
+				// Só http(s), mailto e caminho do próprio site ("//outro.site" fica de fora).
+				if (link && /^(https?:|mailto:|\/(?!\/))/i.test(link[2])) {
 					const a = document.createElement("a");
 					a.href = link[2];
 					a.textContent = link[1];

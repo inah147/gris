@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
 import requests
@@ -215,7 +216,7 @@ def _roteador(*, axon, openrouter):
 	"""Os dois provedores usam o mesmo requests.post: responde conforme a URL."""
 
 	def post(url, **_kw):
-		destino = "axon" if url.startswith("http://axon.teste") else "openrouter"
+		destino = "axon" if urlparse(url).hostname == "axon.teste" else "openrouter"
 		post.chamadas.append(destino)
 		resposta = axon if destino == "axon" else openrouter
 		if isinstance(resposta, Exception):

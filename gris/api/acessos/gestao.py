@@ -440,7 +440,7 @@ def aplicar_papel_em_massa(acao: str, papel: str, usuarios: list[str], origem: s
 		verbo = "revogado"
 
 	if alterados:
-		sincronizar_hooks_de_papel([papel])
+		sincronizar_hooks_de_papel([papel], alterados)
 		for usuario in alterados:
 			registrar_no_usuario(
 				usuario,

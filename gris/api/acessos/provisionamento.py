@@ -55,18 +55,24 @@ def registrar_no_usuario(user: str, texto: str) -> None:
 	).insert(ignore_permissions=True)
 
 
-def sincronizar_hooks_de_papel(papeis) -> None:
+def sincronizar_hooks_de_papel(papeis, usuarios=None) -> None:
 	"""O que o ``on_update`` de User faria se a concessão tivesse passado por ele."""
 	if ROLE_DESENVOLVEDOR in set(papeis or []):
 		from gris.gestao_de_tarefas.board_sync_sugestoes import sincronizar_desenvolvedores_no_board
 
 		sincronizar_desenvolvedores_no_board()
 
+	if usuarios:
+		# Assistente de IA: cria (ou revoga) a conta no Axon logo depois da concessão.
+		from gris.api.llm.contas import ao_mudar_papeis
+
+		ao_mudar_papeis(papeis, usuarios)
+
 
 def conceder_papel(user: str, papel: str, origem: str) -> bool:
 	adicionados = add_user_roles(user, [papel])
 	if adicionados:
-		sincronizar_hooks_de_papel(adicionados)
+		sincronizar_hooks_de_papel(adicionados, [user])
 		registrar_no_usuario(
 			user,
 			_("Papel {0} concedido pelo portal de acessos ({1}) por {2}.").format(
@@ -79,7 +85,7 @@ def conceder_papel(user: str, papel: str, origem: str) -> bool:
 def revogar_papel(user: str, papel: str, origem: str) -> bool:
 	removidos = remove_user_roles(user, [papel])
 	if removidos:
-		sincronizar_hooks_de_papel(removidos)
+		sincronizar_hooks_de_papel(removidos, [user])
 		registrar_no_usuario(
 			user,
 			_("Papel {0} revogado pelo portal de acessos ({1}) por {2}.").format(

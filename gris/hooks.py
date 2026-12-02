@@ -200,6 +200,8 @@ doc_events = {
 		],
 		"on_update": [
 			"gris.gestao_de_tarefas.board_sync_sugestoes.on_user_update",
+			# Perdeu o papel do assistente ou foi desativado: revoga a chave no Axon.
+			"gris.api.llm.contas.ao_atualizar_usuario",
 		],
 	},
 	"Projeto": {
@@ -352,6 +354,9 @@ scheduler_events = {
 		"gris.api.google_workspace.access_manager.enqueue_daily_inactive_access_cleanup",
 		"gris.festas.doctype.festa.festa.marcar_festas_realizadas",
 		"gris.festas.doctype.opcao_convite_festa.opcao_convite_festa.atualizar_lotes_opcoes_convite",
+		# Provedor Axon: espelha os assistants e avisa quando o gasto passa do percentual.
+		"gris.api.llm.tarefas.sincronizar_assistants_diario",
+		"gris.api.llm.tarefas.verificar_alerta_de_gasto",
 	],
 	# "hourly": [
 	# 	"gris.tasks.hourly"
@@ -493,6 +498,7 @@ fixtures = [
 					"Acompanhamento de Sugestoes",
 					"Gestor de Acessos",
 					"Gestor de Assembleias",
+					"Usuário Assistente IA",
 				],
 			]
 		],
@@ -530,4 +536,5 @@ fixtures = [
 
 update_website_context = [
 	"gris.api.gestao_de_tarefas.minhas_tarefas.context_inject",
+	"gris.api.assistente.chat.contexto_portal",
 ]

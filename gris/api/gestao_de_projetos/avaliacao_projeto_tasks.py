@@ -6,7 +6,7 @@ from gris.api.gestao_de_projetos.avaliacao_projeto_service import (
 	gerar_resumo_avaliacao_completa,
 	gerar_resumo_avaliacoes_individuais,
 )
-from gris.api.llm.errors import LLMRequestError
+from gris.api.llm.errors import LLMBudgetError, LLMRequestError
 
 _ERROR_429 = (
 	"Serviço de IA temporariamente indisponível por limite de uso (HTTP 429). "
@@ -30,7 +30,11 @@ def processar_resumo_individuais(avaliacao_name: str):
 			message=frappe.get_traceback(),
 			title=f"Falha ao gerar resumo individuais da avaliação {avaliacao_name}",
 		)
-		user_message = _ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC
+		user_message = (
+			str(exc)
+			if isinstance(exc, LLMBudgetError)
+			else (_ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC)
+		)
 		frappe.db.set_value(
 			"Avaliacao de Projeto",
 			avaliacao_name,
@@ -74,7 +78,11 @@ def processar_resumo_completo(avaliacao_name: str):
 			message=frappe.get_traceback(),
 			title=f"Falha ao gerar resumo completo da avaliação {avaliacao_name}",
 		)
-		user_message = _ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC
+		user_message = (
+			str(exc)
+			if isinstance(exc, LLMBudgetError)
+			else (_ERROR_429 if "HTTP 429" in str(exc) else _ERROR_GENERIC)
+		)
 		frappe.db.set_value(
 			"Avaliacao de Projeto",
 			avaliacao_name,

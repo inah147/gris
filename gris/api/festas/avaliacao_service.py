@@ -4,9 +4,6 @@ import frappe
 from frappe.utils import cint
 
 from gris.api.llm.client import gerar_resposta_modelo
-from gris.api.llm.errors import LLMRequestError
-
-FALLBACK_MODEL_ON_429 = "openai/gpt-4o-mini"
 
 
 def _festa_titulo(doc) -> str:
@@ -139,12 +136,7 @@ def gerar_resumo_avaliacoes_convidados_festa(avaliacao_name: str) -> str:
 
 
 def _call_llm(system_prompt: str, user_prompt: str) -> str:
-	"""Chama o LLM com fallback para modelo estável em caso de rate limit."""
-	try:
-		return gerar_resposta_modelo(system_prompt=system_prompt, user_prompt=user_prompt)
-	except LLMRequestError as exc:
-		if "HTTP 429" not in str(exc):
-			raise
-		return gerar_resposta_modelo(
-			system_prompt=system_prompt, user_prompt=user_prompt, model=FALLBACK_MODEL_ON_429
-		)
+	"""O fallback no 429 vive no provedor (gris.api.llm)."""
+	return gerar_resposta_modelo(
+		system_prompt=system_prompt, user_prompt=user_prompt, funcionalidade="resumo_festa"
+	)

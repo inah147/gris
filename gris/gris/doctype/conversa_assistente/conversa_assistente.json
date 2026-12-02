@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-12-01 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "conversation_id",
+  "usuario",
+  "titulo",
+  "coluna_principal",
+  "assistant",
+  "ultima_atividade"
+ ],
+ "fields": [
+  {
+   "fieldname": "conversation_id",
+   "fieldtype": "Data",
+   "label": "Conversa no Axon",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Usuário",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Título",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_principal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "assistant",
+   "fieldtype": "Data",
+   "label": "Assistant",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ultima_atividade",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Última atividade",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-01 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Conversa Assistente",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:conversation_id",
+ "naming_rule": "By fieldname",
+ "title_field": "titulo",
+ "in_create": 1
+}

@@ -11,7 +11,11 @@ import json
 import time
 from collections.abc import Iterator
 
+import frappe
 import requests
+
+# Módulo, não nomes: delegacao importa gris.api.llm, e os nomes ainda não existiriam aqui.
+from gris.api.mcp import delegacao as mcp_delegado
 
 from ..config import PROVEDOR_AXON, ConfigLLM
 from ..errors import LLMConfigurationError, LLMRequestError
@@ -47,6 +51,24 @@ def falha_de_disponibilidade(exc: Exception) -> bool:
 
 def headers(chave: str, extras: dict | None = None) -> dict:
 	return {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", **(extras or {})}
+
+
+def _token_mcp_para(assistant: str, usuario: str | None) -> str | None:
+	"""Token da pessoa quando o assistant delega o MCP ao Gris; None quando não delega."""
+	delegacao = mcp_delegado.delegacao_do_assistant(assistant)
+	if not delegacao:
+		return None
+	mcp_delegado.exigir_destino_confiavel(assistant, delegacao)
+	token = mcp_delegado.emitir_token(usuario)
+	# O Axon chama o MCP do Gris em outra requisição, que só enxerga o token já gravado.
+	frappe.db.commit()  # nosemgrep
+	return token
+
+
+def _encerrar_token(token: str | None) -> None:
+	if token:
+		mcp_delegado.revogar_token(token)
+		frappe.db.commit()  # nosemgrep
 
 
 def url(cfg: ConfigLLM, caminho: str) -> str:
@@ -128,14 +150,19 @@ def completar(
 	chave: str | None = None,
 	store: bool = False,
 	conversation_id: str | None = None,
+	token_mcp: str | None = None,
 	dormir=None,
 ) -> dict:
 	"""Chamada sem stream. Repete uma vez em 429/503 se o Retry-After couber na espera máxima."""
 	cfg.exigir_axon()
+	if token_mcp and (store or conversation_id):
+		raise LLMConfigurationError("O MCP delegado só vale em pedido efêmero, sem conversation_id.")
 	payload: dict = {"model": assistant, "messages": messages, "stream": False}
 	if conversation_id:
 		payload["conversation_id"] = conversation_id
 	extras = {} if store else {"x-axon-store": "false"}
+	if token_mcp:
+		extras.update(mcp_delegado.cabecalhos(token_mcp))
 
 	for tentativa in range(2):
 		response = _post(
@@ -185,10 +212,15 @@ def gerar(
 	funcionalidade: str | None,
 	usuario: str | None,
 ) -> str:
-	"""Tarefa única (resumos, TAP, ata): chave do sistema, sem guardar conversa no Axon."""
+	"""Tarefa única (resumos, TAP, ata): chave do sistema, sem guardar conversa no Axon.
+
+	Se o assistant usa o MCP do Gris por pessoa, a tarefa consulta o Gris com as
+	permissões de ``usuario``.
+	"""
 	cfg.exigir_axon()
 	assistant = cfg.assistant_de(funcionalidade)
 	verificar_orcamento(usuario, cfg)
+	token_mcp = _token_mcp_para(assistant, usuario)
 
 	try:
 		resultado = completar(
@@ -198,6 +230,7 @@ def gerar(
 				{"role": "system", "content": system_prompt},
 				{"role": "user", "content": user_prompt},
 			],
+			token_mcp=token_mcp,
 		)
 	except LLMRequestError as exc:
 		registrar_uso(
@@ -209,6 +242,8 @@ def gerar(
 			erro=str(exc),
 		)
 		raise
+	finally:
+		_encerrar_token(token_mcp)
 
 	registrar_uso(
 		provedor=PROVEDOR_AXON,
@@ -234,26 +269,38 @@ def abrir_stream(
 	chave: str,
 	mensagem: str,
 	conversation_id: str | None = None,
+	historico: list[dict] | None = None,
+	token_mcp: str | None = None,
 ) -> requests.Response:
-	"""Abre o stream SSE. Erros HTTP chegam antes do primeiro byte e viram AxonHTTPError."""
+	"""Abre o stream SSE. Erros HTTP chegam antes do primeiro byte e viram AxonHTTPError.
+
+	Com ``historico`` (mesmo vazio), o pedido é efêmero: as mensagens anteriores vão no
+	corpo e o Axon não guarda nada. ``token_mcp`` exige esse modo (ADR-055 do Axon).
+	"""
 	cfg.exigir_axon()
 	if not assistant:
 		raise LLMConfigurationError("Nenhum assistant do Axon configurado para o chat.")
 
+	efemero = historico is not None or bool(token_mcp)
 	payload: dict = {
 		"model": assistant,
-		"messages": [{"role": "user", "content": mensagem}],
+		"messages": [*(historico or []), {"role": "user", "content": mensagem}],
 		"stream": True,
 	}
-	if conversation_id:
+	extras = {"Accept": "text/event-stream", "x-axon-progress": "reasoning"}
+	if efemero:
+		extras["x-axon-store"] = "false"
+	elif conversation_id:
 		payload["conversation_id"] = conversation_id
+	if token_mcp:
+		extras.update(mcp_delegado.cabecalhos(token_mcp))
 
 	response = _post(
 		cfg,
 		"/private/v1/chat/completions",
 		chave=chave,
 		payload=payload,
-		extras={"Accept": "text/event-stream", "x-axon-progress": "reasoning"},
+		extras=extras,
 		stream=True,
 	)
 	if response.status_code >= 400:

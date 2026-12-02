@@ -407,6 +407,103 @@ do GRIS. Entre com o usuário do passo 1 e aprove o escopo.
 associados do ramo Lobinho") e confirme que a resposta reflete os papéis
 desse usuário — não os do Administrator.
 
+### 3f. Axon: MCP por pessoa (assistente do portal e tarefas)
+
+O assistente do portal e as tarefas de IA (ata, resumos, TAP) podem consultar
+o GRIS **com as permissões de quem está usando**, não com as de um usuário de
+serviço. O Axon faz isso pela autorização MCP delegada (ADR-055 do Axon): ele
+não conduz OAuth, só repassa ao MCP um bearer que quem chama manda a cada
+pedido. Aqui o GRIS é as duas pontas, então não há tela de consentimento: a
+pessoa já está logada.
+
+```
+pessoa no portal ──► Gris emite OAuth Bearer Token curto (dono = a pessoa, escopo gris.mcp)
+                        │  POST /private/v1/chat/completions
+                        │    Authorization: Bearer <chave user:gris/<id>>
+                        │    X-Axon-MCP-Authorization: Bearer <token curto>
+                        │    x-axon-store: false        (sem conversation_id)
+                        ▼
+                     Axon ──► tools/list e tools/call em gris.api.mcp.http.mcp com o token
+                        │        → o Frappe loga como a pessoa e o registry aplica os papéis dela
+                        ▼
+                     fim da resposta ──► Gris revoga o token
+```
+
+**No Axon (operador, chave `admin`)** — só configuração, nenhum código:
+
+1. Registrar o MCP global, sem credencial (`POST /admin/v1/mcp`):
+
+   ```json
+   {
+     "alias": "gris",
+     "transport": "http",
+     "endpoint": "https://<seu-site>/api/method/gris.api.mcp.http.mcp",
+     "auth": {"type": "delegated"},
+     "user_access": false,
+     "policy": {"allowed_tools": ["<o catálogo>"], "write_tools": ["<as de escrita>"], "timeout_ms": 60000}
+   }
+   ```
+
+   `allowed_tools` é só o teto: o corte por pessoa é do GRIS. A lista sai do
+   registro (`somente_leitura=False` são as de escrita):
+
+   ```bash
+   bench --site <seu-site> console
+   >>> from gris.api.mcp.registry import carregar_ferramentas
+   >>> f = carregar_ferramentas()
+   >>> sorted(f), sorted(n for n, x in f.items() if not x.somente_leitura)
+   ```
+
+2. Num assistant **dedicado a esta instalação**, autorizar o alias `gris`
+   (`PUT /admin/v1/assistants/<nome>/mcp`). O protocolo aceita um único alias
+   delegado por assistant.
+3. Liberar o assistant para `group:gris`, não para `svc:gris`: o Axon compara o
+   subject inteiro, e as chaves pessoais (`user:gris/<id>`) só passam pelo grupo.
+4. Desligar a captura de conteúdo nos traces (`AXON_LANGFUSE_CAPTURE_CONTENT=false`
+   e os destinos da console): as respostas trazem dados de associados, inclusive
+   de menores.
+
+**No GRIS:**
+
+1. Configuracoes LLM → **Sincronizar assistants**. O `Assistant Axon` passa a
+   mostrar a seção "MCP do Gris por pessoa" com alias, versão e endpoint.
+2. Em Configuracoes LLM → Chat do portal, pôr esse assistant em **Assistant de
+   "Dados internos"** (e, se quiser, numa tarefa). O chat tem duas opções no
+   seletor ao lado do botão de enviar: "Dados internos" e "Escotismo" (o
+   `scouting`, com o acervo). Cada conversa fica no assistente em que começou;
+   trocar a opção no meio abre uma conversa nova.
+
+O que muda com um assistant delegado:
+
+- **O token só sai para o endpoint deste site.** Endpoint anunciado diferente,
+  ou versão de protocolo diferente de 1, deixa o assistente indisponível
+  (Error Log "Chat do assistente: configuração"), sem enviar nada.
+- **A conversa fica no GRIS.** O Axon recusa `conversation_id` no modo
+  delegado, então o histórico vai em `Conversa Assistente` (tabela
+  `mensagens`, as últimas 40 a cada pergunta). Uma conversa antiga guardada no
+  Axon é copiada para o GRIS na primeira pergunta nova e apagada de lá. Os
+  resultados das ferramentas não ficam entre um turno e outro, só o texto.
+- **As tarefas usam a pessoa que pediu.** Sem usuário, a tarefa falha antes de
+  chamar o Axon.
+
+Segurança do token (`gris/api/mcp/delegacao.py`):
+
+- Vale 15 minutos e é revogado ao fim de cada resposta, com sucesso ou falha.
+  Os vencidos são apagados todo dia.
+- Pertence ao `OAuth Client` "Axon — MCP delegado", criado sozinho no primeiro
+  uso. Ninguém faz fluxo de autorização por ele.
+- Token só com escopo `gris.mcp` (este e o do connector da seção 3e) **só vale
+  no endpoint MCP**: em qualquer outra rota da API dá 401
+  (`restringir_token_mcp_ao_endpoint`). Sem isso, o Frappe aceitaria o token em
+  todo `/api/*` com a sessão inteira da pessoa.
+- O Axon não amarra o token à chave que o manda. Isso não abre brecha aqui
+  porque as chaves pessoais ficam só no backend (`Conta Axon`), e quem monta o
+  pedido é sempre o GRIS.
+
+> `/admin/v1/mcp/gris/health` **não** testa o MCP delegado: sem token o Axon
+> nem conecta. Homologue com uma conversa real de duas pessoas com papéis
+> diferentes.
+
 ## Uso no dia a dia
 
 Exemplos de pedidos que funcionam bem:

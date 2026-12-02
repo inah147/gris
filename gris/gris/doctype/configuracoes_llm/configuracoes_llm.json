@@ -35,7 +35,6 @@
   "secao_axon_resumo",
   "axon_resumo_mes",
   "secao_axon_assistants",
-  "axon_assistant_chat",
   "axon_assistant_resumo_festa",
   "axon_assistant_revisao_tap",
   "coluna_axon_assistants",
@@ -45,6 +44,8 @@
   "secao_axon_reserva",
   "axon_fallback_openrouter",
   "secao_axon_chat",
+  "axon_assistant_chat_interno",
+  "axon_assistant_chat_escotismo",
   "axon_chat_subtitulo",
   "coluna_axon_chat",
   "axon_chat_sugestoes"
@@ -239,12 +240,6 @@
    "description": "Use o botão Sincronizar assistants para trazer a lista do Axon."
   },
   {
-   "fieldname": "axon_assistant_chat",
-   "fieldtype": "Link",
-   "label": "Chat do portal",
-   "options": "Assistant Axon"
-  },
-  {
    "fieldname": "axon_assistant_resumo_festa",
    "fieldtype": "Link",
    "label": "Resumos de avaliação de festa",
@@ -293,7 +288,22 @@
   {
    "fieldname": "secao_axon_chat",
    "fieldtype": "Section Break",
-   "label": "Chat do portal"
+   "label": "Chat do portal",
+   "description": "A pessoa escolhe a opção no seletor do chat. Opção sem assistant não aparece; com uma só, o seletor some."
+  },
+  {
+   "description": "Assistant com o MCP do Gris por pessoa: associados, financeiro, recepção, compras.",
+   "fieldname": "axon_assistant_chat_interno",
+   "fieldtype": "Link",
+   "label": "Assistant de \"Dados internos\"",
+   "options": "Assistant Axon"
+  },
+  {
+   "description": "Assistant com o acervo de escotismo (POR, regras, programa).",
+   "fieldname": "axon_assistant_chat_escotismo",
+   "fieldtype": "Link",
+   "label": "Assistant de \"Escotismo\"",
+   "options": "Assistant Axon"
   },
   {
    "default": "Escotismo, associados, o que precisar saber, é só perguntar!",
@@ -314,7 +324,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-02 11:11:37.893556",
+ "modified": "2026-12-02 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Configuracoes LLM",

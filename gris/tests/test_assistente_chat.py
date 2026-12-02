@@ -12,6 +12,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from gris.api.assistente import chat
+from gris.api.llm.config import obter_config
 from gris.tests.llm_apoio import RespostaFalsa, configurar, criar_usuario, limpar_uso, linhas_sse, uso
 
 ANA = "zz-axon-ana@example.com"
@@ -296,3 +297,257 @@ class TestChat(FrappeTestCase):
 		contexto = SimpleNamespace()
 		chat.contexto_portal(contexto)
 		self.assertFalse(contexto.assistente_habilitado)
+
+
+class TestOpcaoDoChat(FrappeTestCase):
+	"""Seletor do chat: "interno" -> zz-chat, "escotismo" -> zz-resumos (llm_apoio.configurar)."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		configurar()
+		limpar_uso()
+		frappe.db.delete("Conversa Assistente")
+		criar_usuario(ANA)
+		self.patches = [
+			patch("frappe.db.commit"),
+			patch("gris.api.assistente.chat.garantir_conta", return_value=CONTA),
+		]
+		for p in self.patches:
+			p.start()
+		frappe.set_user(ANA)
+
+	def tearDown(self):
+		for p in self.patches:
+			p.stop()
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _enviar(self, **kwargs):
+		"""Conversa nova (o Axon devolve "conv-1") ou continuação com ``conversation_id``."""
+		stream = _stream(_chunk("ok"), _chunk(finish="stop"), conversation_id="conv-1")
+		with patch("gris.api.assistente.chat.axon.abrir_stream", return_value=stream) as abrir:
+			resposta = chat.enviar_mensagem("oi", **kwargs)
+			_eventos(resposta)
+		return abrir
+
+	def test_conversa_nova_usa_o_assistant_da_opcao_e_guarda_a_opcao(self):
+		abrir = self._enviar(opcao="escotismo")
+		self.assertEqual(abrir.call_args.kwargs["assistant"], "zz-resumos")
+		self.assertEqual(
+			frappe.db.get_value("Conversa Assistente", "conv-1", ["assistant", "opcao"]),
+			("zz-resumos", "escotismo"),
+		)
+
+	def test_sem_opcao_usa_a_primeira_configurada(self):
+		self.assertEqual(self._enviar().call_args.kwargs["assistant"], "zz-chat")
+		configurar(axon_assistant_chat_interno="")
+		frappe.db.delete("Conversa Assistente")
+		self.assertEqual(self._enviar().call_args.kwargs["assistant"], "zz-resumos")
+
+	def test_continuacao_fica_no_assistant_em_que_comecou(self):
+		self._enviar(opcao="escotismo")
+		abrir = self._enviar(conversation_id="conv-1", opcao="interno")
+		self.assertEqual(abrir.call_args.kwargs["assistant"], "zz-resumos")
+
+	def test_opcao_fora_da_configuracao_e_recusada(self):
+		configurar(axon_assistant_chat_escotismo="")
+		with patch("gris.api.assistente.chat.axon.abrir_stream") as abrir:
+			status, corpo = _json(chat.enviar_mensagem("oi", opcao="escotismo"))
+		self.assertEqual((status, corpo["error"]["code"]), (409, "opcao_indisponivel"))
+		abrir.assert_not_called()
+
+	def test_sem_nenhuma_opcao_o_chat_fica_indisponivel(self):
+		configurar(axon_assistant_chat_interno="", axon_assistant_chat_escotismo="")
+		status, corpo = _json(chat.enviar_mensagem("oi"))
+		self.assertEqual((status, corpo["error"]["code"]), (503, "indisponivel"))
+		self.assertFalse(chat.estado()["habilitado"])
+
+	def test_estado_e_portal_listam_so_as_opcoes_configuradas(self):
+		esperado = [
+			{"chave": "interno", "rotulo": "Dados internos"},
+			{"chave": "escotismo", "rotulo": "Escotismo"},
+		]
+		self.assertEqual(chat.estado()["opcoes"], esperado)
+		contexto = SimpleNamespace()
+		chat.contexto_portal(contexto)
+		self.assertEqual(contexto.assistente["opcoes"], esperado)
+
+		frappe.set_user("Administrator")
+		configurar(axon_assistant_chat_interno="")
+		frappe.set_user(ANA)
+		contexto = SimpleNamespace()
+		chat.contexto_portal(contexto)
+		self.assertEqual(contexto.assistente["opcoes"], [{"chave": "escotismo", "rotulo": "Escotismo"}])
+
+	def test_abrir_conversa_antiga_deduz_a_opcao_pelo_assistant(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc(
+			{
+				"doctype": "Conversa Assistente",
+				"conversation_id": "conv-velha",
+				"usuario": ANA,
+				"assistant": "zz-resumos",
+				"ultima_atividade": frappe.utils.now_datetime(),
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(ANA)
+		with patch("gris.api.assistente.chat.axon.obter_conversa", return_value={"messages": []}):
+			self.assertEqual(chat.abrir_conversa("conv-velha")["opcao"], "escotismo")
+
+
+class TestPatchDaOpcaoDoChat(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def _rodar(self, antigo):
+		from gris.patches import chat_assistant_por_opcao
+
+		configurar(axon_assistant_chat_interno="", axon_assistant_chat_escotismo="")
+		frappe.db.set_single_value("Configuracoes LLM", "axon_assistant_chat", antigo)
+		chat_assistant_por_opcao.execute()
+		return obter_config().assistants_chat
+
+	def test_assistant_comum_vai_para_escotismo(self):
+		self.assertEqual(self._rodar("zz-resumos"), {"escotismo": "zz-resumos"})
+
+	def test_assistant_com_mcp_delegado_vai_para_dados_internos(self):
+		configurar()
+		frappe.db.set_value("Assistant Axon", "zz-chat", "mcp_delegado_endpoint", "https://x/mcp")
+		self.assertEqual(self._rodar("zz-chat"), {"interno": "zz-chat"})
+
+
+class TestChatComMcpDelegado(FrappeTestCase):
+	"""Assistant que usa o MCP do Gris por pessoa: conversa no Gris, pedido efêmero e token curto."""
+
+	def setUp(self):
+		from gris.api.mcp import delegacao
+
+		frappe.set_user("Administrator")
+		configurar()
+		limpar_uso()
+		frappe.db.delete("Conversa Assistente")
+		criar_usuario(ANA)
+		frappe.db.set_value(
+			"Assistant Axon",
+			"zz-chat",
+			{
+				"mcp_delegado_alias": "gris",
+				"mcp_delegado_endpoint": delegacao.endpoint_do_mcp(),
+				"mcp_delegado_versao": 1,
+			},
+		)
+		self.patches = [
+			patch("frappe.db.commit"),
+			patch("gris.api.assistente.chat.garantir_conta", return_value=CONTA),
+		]
+		for p in self.patches:
+			p.start()
+		frappe.set_user(ANA)
+
+	def tearDown(self):
+		for p in self.patches:
+			p.stop()
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _perguntar(self, texto, conversation_id=None, resposta="Resposta."):
+		stream = _stream(_chunk(resposta), _chunk(finish="stop", x_axon={"request_id": "r"}))
+		with patch("gris.api.assistente.chat.axon.abrir_stream", return_value=stream) as abrir:
+			eventos = _eventos(chat.enviar_mensagem(texto, conversation_id=conversation_id))
+		return abrir.call_args.kwargs, eventos
+
+	def test_conversa_nova_fica_no_gris_e_leva_o_token_da_pessoa(self):
+		kwargs, eventos = self._perguntar("Quantos lobinhos temos?")
+		cid = eventos[0]["conversation_id"]
+		self.assertTrue(cid.startswith("gris-"))
+		self.assertEqual(kwargs["historico"], [])
+		self.assertIsNone(kwargs.get("conversation_id"))
+
+		token = kwargs["token_mcp"]
+		self.assertEqual(frappe.db.get_value("OAuth Bearer Token", token, "user"), ANA)
+		self.assertEqual(frappe.db.get_value("OAuth Bearer Token", token, "status"), "Revoked")
+
+		self.assertTrue(frappe.db.get_value("Conversa Assistente", cid, "historico_local"))
+		mensagens = chat.abrir_conversa(cid)["mensagens"]
+		self.assertEqual(
+			[(m["role"], m["content"]) for m in mensagens],
+			[("user", "Quantos lobinhos temos?"), ("assistant", "Resposta.")],
+		)
+
+	def test_segunda_pergunta_reenvia_o_historico(self):
+		_kwargs, eventos = self._perguntar("Primeira", resposta="R1")
+		cid = eventos[0]["conversation_id"]
+		kwargs, _eventos2 = self._perguntar("Segunda", conversation_id=cid)
+		self.assertEqual(
+			kwargs["historico"],
+			[{"role": "user", "content": "Primeira"}, {"role": "assistant", "content": "R1"}],
+		)
+		self.assertEqual(kwargs["mensagem"], "Segunda")
+
+	def test_conversa_antiga_do_axon_vem_para_o_gris_e_sai_de_la(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc(
+			{
+				"doctype": "Conversa Assistente",
+				"conversation_id": "conv-antiga",
+				"usuario": ANA,
+				"titulo": "Antiga",
+				"ultima_atividade": frappe.utils.now_datetime(),
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(ANA)
+		dados = {
+			"messages": [
+				{"role": "user", "content": "oi"},
+				{"role": "assistant", "content": [{"type": "text", "text": "olá"}]},
+			]
+		}
+		with (
+			patch("gris.api.assistente.chat.axon.obter_conversa", return_value=dados),
+			patch("gris.api.assistente.chat.axon.excluir_conversa") as excluir,
+		):
+			kwargs, _eventos = self._perguntar("e agora?", conversation_id="conv-antiga")
+		excluir.assert_called_once()
+		self.assertEqual(
+			kwargs["historico"], [{"role": "user", "content": "oi"}, {"role": "assistant", "content": "olá"}]
+		)
+		self.assertTrue(frappe.db.get_value("Conversa Assistente", "conv-antiga", "historico_local"))
+
+	def test_excluir_conversa_local_nao_chama_o_axon(self):
+		_kwargs, eventos = self._perguntar("oi")
+		cid = eventos[0]["conversation_id"]
+		with patch("gris.api.assistente.chat.axon.excluir_conversa") as excluir:
+			self.assertTrue(chat.excluir_conversa(cid)["ok"])
+		excluir.assert_not_called()
+		self.assertFalse(frappe.db.exists("Conversa Assistente", cid))
+		self.assertFalse(frappe.db.exists("Mensagem Conversa Assistente", {"parent": cid}))
+
+	def test_destino_diferente_nao_manda_token(self):
+		frappe.db.set_value("Assistant Axon", "zz-chat", "mcp_delegado_endpoint", "https://outro.exemplo/mcp")
+		antes = frappe.db.count("OAuth Bearer Token")
+		with patch("gris.api.assistente.chat.axon.abrir_stream") as abrir:
+			status, corpo = _json(chat.enviar_mensagem("oi"))
+		self.assertEqual((status, corpo["error"]["code"]), (503, "indisponivel"))
+		abrir.assert_not_called()
+		self.assertEqual(frappe.db.count("OAuth Bearer Token"), antes)
+
+	def test_falha_ao_abrir_o_stream_revoga_o_token(self):
+		from gris.api.llm.errors import LLMRequestError
+
+		with patch(
+			"gris.api.assistente.chat.axon.abrir_stream", side_effect=LLMRequestError("caiu")
+		) as abrir:
+			status, _corpo = _json(chat.enviar_mensagem("oi"))
+		self.assertEqual(status, 502)
+		token = abrir.call_args.kwargs["token_mcp"]
+		self.assertEqual(frappe.db.get_value("OAuth Bearer Token", token, "status"), "Revoked")
+
+	def test_falha_no_meio_do_stream_nao_grava_resposta(self):
+		stream = _stream(_chunk("meia "), _chunk(finish="error", x_axon={"errors": ["x"]}))
+		with patch("gris.api.assistente.chat.axon.abrir_stream", return_value=stream) as abrir:
+			eventos = _eventos(chat.enviar_mensagem("oi"))
+		self.assertFalse(eventos[-1]["ok"])
+		cid = eventos[0]["conversation_id"]
+		self.assertEqual([m["role"] for m in chat.abrir_conversa(cid)["mensagens"]], ["user"])
+		token = abrir.call_args.kwargs["token_mcp"]
+		self.assertEqual(frappe.db.get_value("OAuth Bearer Token", token, "status"), "Revoked")

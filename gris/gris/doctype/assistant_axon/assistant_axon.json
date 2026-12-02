@@ -9,7 +9,12 @@
   "modelo_geracao",
   "coluna_principal",
   "ativo",
-  "sincronizado_em"
+  "sincronizado_em",
+  "secao_mcp_delegado",
+  "mcp_delegado_alias",
+  "mcp_delegado_versao",
+  "coluna_mcp",
+  "mcp_delegado_endpoint"
  ],
  "fields": [
   {
@@ -51,10 +56,40 @@
    "fieldtype": "Datetime",
    "label": "Sincronizado em",
    "read_only": 1
+  },
+  {
+   "collapsible": 0,
+   "description": "O que o Axon anuncia em x_axon.mcp_delegation. Com isso preenchido, o Gris manda, em cada pedido a este assistant, um token curto da pessoa que pediu, e o MCP do Gris responde com as permissões dela.",
+   "fieldname": "secao_mcp_delegado",
+   "fieldtype": "Section Break",
+   "label": "MCP do Gris por pessoa"
+  },
+  {
+   "fieldname": "mcp_delegado_alias",
+   "fieldtype": "Data",
+   "label": "Alias do MCP delegado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mcp_delegado_versao",
+   "fieldtype": "Int",
+   "label": "Versão do protocolo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_mcp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mcp_delegado_endpoint",
+   "fieldtype": "Data",
+   "length": 500,
+   "label": "Endpoint do MCP delegado",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-02 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Assistant Axon",

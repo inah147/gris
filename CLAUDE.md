@@ -24,6 +24,10 @@ Este arquivo é o ponto de entrada do Claude Code neste repositório. Ele **não
 | Backup/importação do Google Drive | [.claude/skills/google-drive-backup-import/SKILL.md](.claude/skills/google-drive-backup-import/SKILL.md) |
 | Rodar, atualizar ou depurar a aplicação local (WSL2 + Frappe Manager) | [.claude/skills/gris-ambiente-local/SKILL.md](.claude/skills/gris-ambiente-local/SKILL.md) |
 | Criar ou avaliar uma nova skill | [.claude/skills/gris-skill-creator/SKILL.md](.claude/skills/gris-skill-creator/SKILL.md) |
+| Criar, criticar, auditar e polir interfaces (terceiros; complementa o guia de marca) | [.claude/skills/impeccable/SKILL.md](.claude/skills/impeccable/SKILL.md) |
+| Acabamento de interações: hover, press, tooltip, transições (terceiros) | [.claude/skills/emil-design-eng/SKILL.md](.claude/skills/emil-design-eng/SKILL.md) |
+| Animações com vários elementos em sequência (terceiros) | [.claude/skills/choreograph/SKILL.md](.claude/skills/choreograph/SKILL.md) |
+| Revisar UI contra as Web Interface Guidelines (terceiros) | [.claude/skills/web-design-guidelines/SKILL.md](.claude/skills/web-design-guidelines/SKILL.md) |
 
 ## Operação e dados
 

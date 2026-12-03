@@ -57,6 +57,12 @@ Ao trabalhar em tarefas específicas, consulte a skill correspondente em `.claud
 | Guia de marca (cores, tipografia, PWA) | `gris-brand-guide` |
 | Backup do Google Drive | `google-drive-backup-import` |
 | Criação/avaliação de skills | `gris-skill-creator` |
+| Criar, criticar, auditar e polir interfaces (terceiros) | `impeccable` |
+| Acabamento de interações: hover, press, tooltip, transições (terceiros) | `emil-design-eng` |
+| Animações com vários elementos em sequência (terceiros) | `choreograph` |
+| Revisar UI contra as Web Interface Guidelines (terceiros) | `web-design-guidelines` |
+
+As skills de terceiros complementam `gris-brand-guide` e o Basecoat; em conflito, valem a marca e o design system do projeto.
 
 ## Convenções de Código
 

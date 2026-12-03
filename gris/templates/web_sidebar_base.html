@@ -4,7 +4,7 @@
 {% set body_class = ((body_class ~ " ") if body_class else "") ~ "gris-portal-sidebar-page" %}
 {% endif %}
 
-{% set sidebar_shell_asset_version = "20261202-sidebar-shell-32" %}
+{% set sidebar_shell_asset_version = "20261203-redesign-shell-1" %}
 {% set sidebar_breakpoint = 768 %}
 {% set sidebar_desktop_state_storage_key = "gris-portal-sidebar-desktop-state" %}
 {% set is_portal_user = frappe.session.user and frappe.session.user != "Guest" %}
@@ -93,13 +93,14 @@
 {% set user_avatar_src = user_avatar_url or None %}
 
 {% set sidebar_header %}
-{% if portal_logo %}
-<a href="/inicio" aria-label="Ir para Início">
-	<img src="{{ portal_logo }}" alt="Logo" height="72" />
+{# Marca compacta: logo da UEL (ou o lobo do Gris) + "Gris" + nome da UEL. #}
+<a href="/inicio" class="portal-brand" aria-label="Gris: ir para Início">
+	<img class="portal-brand__logo" src="{{ portal_logo or '/assets/gris/images/icons/logo_gris.png' }}" alt="" width="36" height="36" />
+	<span class="portal-brand__texto">
+		<span class="portal-brand__nome">Gris</span>
+		{% if portal_uel_nome %}<span class="portal-brand__uel">{{ portal_uel_nome }}</span>{% endif %}
+	</span>
 </a>
-{% else %}
-<a href="/inicio">{{ sidebar_title or "Portal" }}</a>
-{% endif %}
 {% endset %}
 
 {% set topbar_toggle_icon %}

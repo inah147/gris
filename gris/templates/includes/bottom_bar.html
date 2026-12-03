@@ -33,18 +33,24 @@
       {{ lucide_icon("house", size="md") }}
       <span>Início</span>
     </a>
+    {% if has_calendario_access is not defined or has_calendario_access %}
     <a class="bb-item" id="nav-calendario" href="/calendario" aria-label="Calendário">
       {{ lucide_icon("calendar-days", size="md") }}
       <span>Calendário</span>
     </a>
+    {% endif %}
+    {% if has_associados_access is not defined or has_associados_access %}
     <a class="bb-item" id="nav-associados" href="/associados" aria-label="Associados">
       {{ lucide_icon("users", size="md") }}
       <span>Associados</span>
     </a>
+    {% endif %}
+    {% if has_financeiro_access is not defined or has_financeiro_access %}
     <a class="bb-item" id="nav-financeiro" href="/financeiro" aria-label="Financeiro">
       {{ lucide_icon("banknote", size="md") }}
       <span>Financeiro</span>
     </a>
+    {% endif %}
   </nav>
 </div>
 <script>

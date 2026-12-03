@@ -1,0 +1,96 @@
+{#
+  Cartão da contribuição mensal de um beneficiário: resumo, botão de pagar e mês a mês.
+  Usado por /responsavel/contribuicoes (um cartão por beneficiário vinculado) e por
+  /meu_painel/contribuicao (o cartão do próprio beneficiário). O estilo está em
+  /assets/gris/css/contribuicao_mensal.css; os dados vêm de
+  `gris.api.financeiro.contribuicao_portal.preparar_apuracao_para_portal`.
+#}
+
+{% macro brl(valor) %}{{ frappe.utils.fmt_money(valor or 0, currency="BRL") }}{% endmacro %}
+
+{% macro situacao_badge(situacao, slug) %}
+<span class="badge resp-contrib-badge resp-contrib-badge--{{ slug }}">{{ situacao }}</span>
+{% endmacro %}
+
+{% macro cartao_contribuicao(beneficiario, rotulo_pagar="Pagar contribuição em aberto") %}
+<article class="card resp-contrib-card mb-4">
+	<section>
+		<header class="resp-contrib-card__header">
+			<div class="min-w-0">
+				<h2 class="m-0 text-xl font-semibold leading-tight text-foreground">{{ beneficiario.nome }}</h2>
+				<p class="m-0 mt-1 text-sm text-muted-foreground">
+					{{ beneficiario.categoria or 'Beneficiário' }}
+					{% if beneficiario.secao %}&middot; {{ beneficiario.secao }}{% endif %}
+				</p>
+			</div>
+			{{ situacao_badge(beneficiario.situacao, beneficiario.situacao_slug) }}
+		</header>
+
+		<dl class="resp-contrib-resumo">
+			<div>
+				<dt>Valor mensal</dt>
+				<dd class="resp-contrib-num">{{ brl(beneficiario.esperado_mensal) }}</dd>
+			</div>
+			<div>
+				<dt>Pago no período</dt>
+				<dd class="resp-contrib-num">{{ brl(beneficiario.total_recebido) }}</dd>
+			</div>
+			<div>
+				<dt>Meses quitados</dt>
+				<dd class="resp-contrib-num">{{ beneficiario.meses_quitados }}/{{ beneficiario.meses_gerados }}</dd>
+			</div>
+			<div>
+				<dt>Em aberto</dt>
+				<dd class="resp-contrib-num {% if beneficiario.total_pendente > 0 %}resp-contrib-num--alerta{% endif %}">
+					{{ brl(beneficiario.total_pendente) }}
+				</dd>
+			</div>
+		</dl>
+
+		{% if beneficiario.link_pagamento %}
+		<p class="m-0 mb-4">
+			<a class="btn-sm-primary" href="{{ beneficiario.link_pagamento }}" target="_blank" rel="noopener noreferrer">
+				{{ rotulo_pagar }}
+			</a>
+		</p>
+		{% endif %}
+
+		<div class="overflow-x-auto">
+			<table class="table resp-contrib-tabela">
+				<caption class="sr-only">Contribuição mês a mês de {{ beneficiario.nome }}</caption>
+				<thead>
+					<tr>
+						<th scope="col">Mês</th>
+						<th scope="col">Situação</th>
+						<th scope="col" class="text-right">Valor</th>
+						<th scope="col" class="text-right">Pago</th>
+						<th scope="col" class="text-right">Falta</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for linha in beneficiario.linhas_recentes %}
+					<tr>
+						<th scope="row" class="font-medium whitespace-nowrap">{{ linha.rotulo }}</th>
+						<td>{{ situacao_badge(linha.status, linha.status_slug) }}</td>
+						<td class="text-right whitespace-nowrap resp-contrib-num">
+							{% if linha.valor > 0 %}{{ brl(linha.valor) }}{% else %}—{% endif %}
+							{% if linha.acrescimo_atraso > 0 %}
+								<span class="text-xs text-muted-foreground block">inclui {{ brl(linha.acrescimo_atraso) }} de atraso</span>
+							{% endif %}
+						</td>
+						<td class="text-right whitespace-nowrap resp-contrib-num">
+							{% if linha.recebido > 0 %}{{ brl(linha.recebido) }}{% else %}—{% endif %}
+						</td>
+						<td class="text-right whitespace-nowrap resp-contrib-num">
+							{% if linha.falta > 0 %}
+								<span class="resp-contrib-falta">{{ brl(linha.falta) }}</span>
+							{% else %}—{% endif %}
+						</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</article>
+{% endmacro %}

@@ -54,6 +54,9 @@ PAGINAS_FORA_DO_MENU: list[dict[str, str]] = [
 # Sinônimos: o nome que a pessoa procura nem sempre é o rótulo do menu.
 PALAVRAS_CHAVE: dict[str, str] = {
 	"/inicio": "home painel começo",
+	"/meu_painel": "meus dados perfil conta",
+	"/meu_painel/minha_ficha": "meus dados cadastro registro perfil",
+	"/meu_painel/contribuicao": "mensalidade pagar pagamento pix boleto",
 	"/associados": "pessoas usuários membros escoteiros jovens adultos",
 	"/associados/lista": "pessoas usuários membros cadastro",
 	"/associados/dashboard": "indicadores métricas gráficos",

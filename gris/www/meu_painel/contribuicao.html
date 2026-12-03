@@ -1,0 +1,79 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "templates/includes/contribuicao_mensal_card.html" import brl, cartao_contribuicao %}
+
+{% block title %}Contribuição Mensal{% endblock %}
+
+{% set active_link = '/meu_painel/contribuicao' %}
+
+{% block head_include %}
+	{{ super() }}
+	<link rel="stylesheet" href="/assets/gris/css/contribuicao_mensal.css?v=20261203-2">
+{% endblock %}
+
+{% block page_header %}
+<section class="resp-contrib-page-header" aria-labelledby="meu-contrib-title">
+	<div class="flex flex-col gap-2 max-w-2xl">
+		<h1 id="meu-contrib-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Contribuição Mensal</h1>
+		<p class="m-0 text-base leading-relaxed text-muted-foreground">
+			Acompanhe mês a mês o que você já pagou e o que está em aberto na sua contribuição mensal.
+		</p>
+	</div>
+</section>
+{% endblock %}
+
+{% block main %}
+{% if not contribuicao %}
+	{{ empty(
+		title="Nenhuma contribuição a acompanhar",
+		description="Ainda não há contribuição mensal registrada no seu cadastro. Se você acha que deveria haver, fale com a tesouraria.",
+		image="/assets/gris/images/gris-character/gris-sad.png",
+		image_alt="Gris, o mascote, triste"
+	) }}
+{% else %}
+
+<article class="card mb-4">
+	<section>
+		<form method="get" id="meu-contrib-filtro" class="resp-contrib-filtros">
+			<div class="field">
+				<label class="label" for="meu-contrib-periodo">Período</label>
+				{{ select(id="meu-contrib-periodo", name="meses", items=opcoes_periodo, selected=meses_selecionado) }}
+			</div>
+			<div class="resp-contrib-filtros__actions">
+				<button type="submit" class="btn-sm-primary">Aplicar</button>
+			</div>
+		</form>
+	</section>
+</article>
+
+{% if total_pendente > 0 %}
+<article class="card resp-contrib-aviso resp-contrib-aviso--pendente mb-4">
+	<section class="flex items-start gap-3">
+		{{ lucide_icon("triangle-alert", size="md") }}
+		<div>
+			<p class="m-0 font-medium text-foreground">Há {{ brl(total_pendente) }} em aberto no período.</p>
+			<p class="m-0 mt-1 text-sm text-muted-foreground">
+				Use o botão de pagamento abaixo: ele abre a página da contribuição, com o valor de hoje.
+			</p>
+		</div>
+	</section>
+</article>
+{% elif em_dia %}
+<article class="card resp-contrib-aviso resp-contrib-aviso--ok mb-4">
+	<section class="flex items-start gap-3">
+		{{ lucide_icon("circle-check", size="md") }}
+		<p class="m-0 font-medium text-foreground">Tudo em dia no período apurado. Obrigado!</p>
+	</section>
+</article>
+{% endif %}
+
+{{ cartao_contribuicao(contribuicao, rotulo_pagar="Pagar o que está em aberto") }}
+
+<p class="text-sm text-muted-foreground">
+	A situação de cada mês vem dos pagamentos identificados no extrato do grupo. Se você pagou e o mês
+	continua em aberto, fale com a tesouraria — pode ser um pagamento ainda sem identificação.
+</p>
+{% endif %}
+{% endblock %}

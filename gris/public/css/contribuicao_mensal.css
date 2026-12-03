@@ -1,4 +1,5 @@
-/* Contribuições dos beneficiários — visão do responsável.
+/* Contribuição mensal no portal: /responsavel/contribuicoes e /meu_painel/contribuicao.
+   As duas páginas usam o mesmo cartão (templates/includes/contribuicao_mensal_card.html).
    Reaproveita os tokens do design system; as cores de situação são as mesmas da
    tela do financeiro, escolhidas na paleta segura para daltonismo. */
 
@@ -120,4 +121,18 @@
 /* O que falta no mês puxa a ação de quem paga: cor de alerta do tema. */
 .resp-contrib-falta {
 	color: var(--destructive);
+}
+
+/* A legenda da tabela é só para leitor de tela. O `.sr-only` do build do Basecoat não
+   esconde nada (só `width: auto`), então o recorte visual é feito aqui. */
+.resp-contrib-tabela caption.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }

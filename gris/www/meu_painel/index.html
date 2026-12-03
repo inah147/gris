@@ -1,0 +1,18 @@
+{% extends "templates/web_module_index_base.html" %}
+
+{% set active_link = "/meu_painel" %}
+{% set module_title = "Meu Painel" %}
+{% set module_subtitle = "Seu cadastro e sua contribuição mensal no grupo." %}
+{% set module_items = [
+	{
+		"href": "/meu_painel/minha_ficha",
+		"title": "Minha ficha",
+		"description": "Veja seus dados cadastrados no grupo",
+	},
+	{
+		"href": "/meu_painel/contribuicao",
+		"title": "Contribuição Mensal",
+		"description": "Acompanhe sua contribuição e pague o que estiver em aberto",
+		"visible": pode_ver_contribuicao,
+	},
+] %}

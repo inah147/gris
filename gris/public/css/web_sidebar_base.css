@@ -962,3 +962,10 @@ main {
 		padding-bottom: 7rem;
 	}
 }
+
+/* O display:flex acima vence o display:none que o navegador dá a um [popover]
+   fechado: fechado, o painel de tarefas ocupava ~1100px fora da tela e criava
+   rolagem horizontal em todas as páginas. */
+.portal-tarefas-popover__content[aria-hidden="true"]:not(:popover-open) {
+	display: none;
+}

@@ -1,160 +1,229 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import alert, card, empty %}
+{% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 
 {% block title %}Início{% endblock %}
 
 {% set active_link = "/inicio" %}
-{% set first_name = (user_display_name or "usuário").split(" ")[0] %}
-{% set has_available_modules = can_associados or can_calendario or can_financeiro or can_projetos or can_captacao or can_recepcao or can_gestao_adultos or can_responsavel or can_transparencia or can_festas or can_manutencao or can_gestao_tarefas or can_administracao %}
-{% set home_modules = [
-	{
-		"visible": can_associados,
-		"href": "/associados",
-		"title": "Associados",
-		"description": "Gerencie o cadastro e situação dos associados.",
-		"icon": module_icons["/associados"]
-	},
-	{
-		"visible": can_calendario,
-		"href": "/calendario",
-		"title": "Calendário",
-		"description": "Acesse e gerencie o calendário de eventos.",
-		"icon": module_icons["/calendario"]
-	},
-	{
-		"visible": can_financeiro,
-		"href": "/financeiro",
-		"title": "Financeiro",
-		"description": "Gerencie e acompanhe as finanças da UEL.",
-		"icon": module_icons["/financeiro"]
-	},
-	{
-		"visible": can_projetos,
-		"href": "/projetos",
-		"title": "Portal de Projetos",
-		"description": "Acompanhe os projetos e seus status.",
-		"icon": module_icons["/projetos"]
-	},
-	{
-		"visible": can_captacao,
-		"href": "/captacao",
-		"title": "Captação de Recursos",
-		"description": "Proponha ideias e acompanhe o banco de projetos para editais.",
-		"icon": module_icons["/captacao"]
-	},
-	{
-		"visible": can_gestao_tarefas,
-		"href": "/gestao_tarefas",
-		"title": "Gestão de Tarefas",
-		"description": "Acompanhe quadros e tarefas em que você participa.",
-		"icon": module_icons["/gestao_tarefas"]
-	},
-	{
-		"visible": can_festas,
-		"href": "/festas",
-		"title": "Festas",
-		"description": "Organize e acompanhe as festas da UEL.",
-		"icon": module_icons["/festas"]
-	},
-	{
-		"visible": can_manutencao,
-		"href": "/manutencao/acompanhamento",
-		"title": "Manutenção",
-		"description": "Peça um reparo na sede e veja as próximas manutenções.",
-		"icon": module_icons["/manutencao"]
-	},
-	{
-		"visible": can_recepcao,
-		"href": "/recepcao",
-		"title": "Novos Associados",
-		"description": "Recepção e cadastro de novos associados.",
-		"icon": module_icons["/recepcao"]
-	},
-	{
-		"visible": can_gestao_adultos,
-		"href": "/gestao_adultos",
-		"title": "Gestão de Adultos",
-		"description": "Informações sobre os adultos da UEL.",
-		"icon": module_icons["/gestao_adultos"]
-	},
-	{
-		"visible": can_responsavel,
-		"href": "/responsavel",
-		"title": "Painel do Responsável",
-		"description": "Gerencie seus dados e beneficiários.",
-		"icon": module_icons["/responsavel"]
-	},
-	{
-		"visible": can_transparencia,
-		"href": "/portal_transparencia",
-		"title": "Transparência",
-		"description": "Acesse documentos e informações públicas.",
-		"icon": module_icons["/portal_transparencia"]
-	},
-	{
-		"visible": can_administracao,
-		"href": "/administracao",
-		"title": "Administração",
-		"description": "Veja e organize as áreas e funções da UEL.",
-		"icon": module_icons["/administracao"]
-	}
-] %}
+{% set p = painel %}
 
-{% block page_header %}
-<section class="inicio-home-hero">
-	<div class="inicio-home-hero__content">
-		<div class="inicio-home-hero__copy">
-			<h1>Bem-vindo, {{ first_name }}!</h1>
-			<p>Acesse os módulos disponíveis para a sua conta e comece pelo que precisar agora.</p>
-		</div>
-	</div>
-</section>
-{% endblock %}
+{% block page_header %}{% endblock %}
 
 {% block main %}
-<section class="inicio-home" aria-label="Módulos disponíveis">
-	{% if has_available_modules %}
-	<div class="inicio-home__grid">
-		{% for item in home_modules %}
-			{% if item.visible %}
-			<a href="{{ item.href }}" class="inicio-home__link">
-				{% call card(attrs={"class": "inicio-home__card"}) %}
-				<div class="inicio-home-card">
-					<div class="inicio-home-card__icon" aria-hidden="true">
-						{{ lucide_icon(item.icon, size="md") }}
-					</div>
-					<div class="inicio-home-card__content">
-						<div class="inicio-home-card__title-row">
-							<h2>{{ item.title }}</h2>
-							<span class="inicio-home-card__arrow" aria-hidden="true">
-								{{ lucide_icon("arrow-right", size="sm") }}
-							</span>
-						</div>
-						<div class="inicio-home-card__copy">
-							<p>{{ item.description }}</p>
-						</div>
-					</div>
-				</div>
-				{% endcall %}
-			</a>
+<div class="inicio">
+	<section class="card inicio-hero" aria-labelledby="inicio-ola">
+		<div class="inicio-hero__texto">
+			<h1 id="inicio-ola">{% if p.nome %}Oi, {{ p.nome | e }}!{% else %}Olá!{% endif %}</h1>
+			<p class="inicio-hero__quando">{{ p.saudacao }} · {{ p.data_extenso }}</p>
+			{% if p.proximo %}
+			<p class="inicio-hero__rotulo">{{ p.proximo.rotulo }}</p>
+			<p class="inicio-hero__destaque">{{ p.proximo.quando | e }}</p>
+			<div class="inicio-chips">
+				<span class="inicio-chip">
+					{% if p.ramo_key and p.proximo.rotulo == "Próxima atividade" %}<span class="inicio-ponto" style="--c: var(--ramo-{{ p.ramo_key }})"></span>{% else %}{{ lucide_icon("calendar-days", size="sm") }}{% endif %}
+					<span class="inicio-chip__texto">{{ p.proximo.titulo | e }}</span>
+				</span>
+				{% if p.proximo.local %}
+				<span class="inicio-chip">{{ lucide_icon("map-pin", size="sm") }}<span class="inicio-chip__texto">{{ p.proximo.local | e }}</span></span>
+				{% endif %}
+				<a class="inicio-chip inicio-chip--link" href="/calendario">Ver agenda {{ lucide_icon("chevron-right", size="sm") }}</a>
+			</div>
+			{% else %}
+			<p class="inicio-hero__rotulo">Nada marcado para os próximos dias.</p>
+			<div class="inicio-chips">
+				<a class="inicio-chip inicio-chip--link" href="/calendario">Ver calendário {{ lucide_icon("chevron-right", size="sm") }}</a>
+			</div>
 			{% endif %}
-		{% endfor %}
-	</div>
-	{% else %}
-	{{ empty(
-		title="Nenhum módulo disponível",
-		description="Você não tem permissão para acessar nenhum módulo. Entre em contato com o administrador do sistema.",
-		icon=lucide_icon("shield-user", size="lg"),
-		attrs={"class": "inicio-home__empty"}
-	) }}
-	{% endif %}
+		</div>
+		<div class="inicio-hero__arte" aria-hidden="true">
+			<svg class="inicio-topo" data-inicio-topo preserveAspectRatio="xMidYMid slice" viewBox="0 0 400 300"></svg>
+			<img class="inicio-mascote" src="/assets/gris/images/gris-character/gris-{{ p.mascote }}.webp" alt="" width="260" height="260" />
+		</div>
+	</section>
 
-	<div class="inicio-home__notice">
-		{{ alert(
-			icon=lucide_icon("circle-alert", size="sm"),
-			description="Se você sentir falta de algum módulo, peça para o administrador do sistema adicionar a permissão necessária."
-		) }}
+	<nav class="inicio-atalhos" aria-label="Atalhos" data-inicio-atalhos>
+		{% for a in p.atalhos %}
+		{% set n = p.contadores.get(a.chave) %}
+		<a href="{{ a.url }}" class="inicio-atalho{% if n %} is-quente{% endif %}">
+			<span class="inicio-atalho__icone">
+				{{ lucide_icon(a.icone, size="md") }}
+				{% if n %}<span class="inicio-atalho__contador" aria-label="{{ n }} pendentes">{{ n }}</span>{% endif %}
+			</span>
+			<span class="inicio-atalho__rotulo">{{ a.rotulo }}</span>
+		</a>
+		{% endfor %}
+		<button type="button" class="inicio-atalho inicio-atalho--todos" data-inicio-abrir-atalhos>
+			<span class="inicio-atalho__icone">{{ lucide_icon("layout-grid", size="md") }}</span>
+			<span class="inicio-atalho__rotulo">Todos</span>
+		</button>
+	</nav>
+
+	<section class="card inicio-cartao" aria-labelledby="inicio-atencao-titulo">
+		<header class="inicio-cartao__topo">
+			<h2 id="inicio-atencao-titulo">Precisa da sua atenção</h2>
+			{% if p.atencao %}<span class="inicio-contagem">{{ p.atencao | length }} {{ "item" if p.atencao | length == 1 else "itens" }}</span>{% endif %}
+		</header>
+		{% if p.atencao %}
+		<div class="inicio-atencao">
+			{% for a in p.atencao %}
+			<a class="inicio-atencao__item" href="{{ a.url }}">
+				<span class="inicio-ponto inicio-ponto--{{ a.sev }}" aria-hidden="true"></span>
+				<span class="inicio-atencao__texto">
+					<span class="inicio-atencao__titulo">{{ a.titulo | e }}</span>
+					{% if a.detalhe %}<span class="inicio-atencao__detalhe">{{ a.detalhe | e }}</span>{% endif %}
+				</span>
+				{{ lucide_icon("chevron-right", size="sm") }}
+			</a>
+			{% endfor %}
+		</div>
+		{% else %}
+		<div class="inicio-vazio">
+			<img src="/assets/gris/images/gris-character/gris-excited.webp" alt="" width="88" height="88" />
+			<div>
+				<p class="inicio-vazio__titulo">Tudo em dia por aqui.</p>
+				<p class="inicio-vazio__texto">Nada precisa de você agora. Sempre alerta!</p>
+			</div>
+		</div>
+		{% endif %}
+	</section>
+
+	<div class="inicio-colunas{% if not p.registro and not p.contribuicoes %} inicio-colunas--unica{% endif %}">
+		<section class="card inicio-cartao" aria-labelledby="inicio-agenda-titulo">
+			<header class="inicio-cartao__topo">
+				<h2 id="inicio-agenda-titulo">Agenda</h2>
+				<a class="inicio-link" href="/calendario">Ver calendário {{ lucide_icon("chevron-right", size="sm") }}</a>
+			</header>
+			{% if p.agenda %}
+			<ul class="inicio-agenda">
+				{% for e in p.agenda %}
+				<li class="inicio-agenda__item">
+					<span class="inicio-data" aria-hidden="true"><b>{{ e.dia }}</b><span>{{ e.dia_semana }}</span></span>
+					<span class="inicio-agenda__texto">
+						<span class="inicio-agenda__titulo">{{ e.titulo | e }}</span>
+						<span class="inicio-agenda__detalhe">{{ e.detalhe | e }}</span>
+					</span>
+					<span class="inicio-etiqueta">{{ e.tag | e }}</span>
+				</li>
+				{% endfor %}
+			</ul>
+			{% else %}
+			<p class="inicio-nada">Nenhuma atividade da sua seção nos próximos 45 dias.</p>
+			{% endif %}
+		</section>
+
+		{% if p.registro or p.contribuicoes %}
+		<div class="inicio-pilha">
+			{% if p.registro %}
+			<section class="card inicio-cartao" aria-labelledby="inicio-registro-titulo">
+				<header class="inicio-cartao__topo"><h2 id="inicio-registro-titulo">Registro escoteiro</h2></header>
+				<ul class="inicio-linhas">
+					{% for r in p.registro %}
+					<li class="inicio-linha">
+						<span class="inicio-linha__texto">
+							<span class="inicio-linha__titulo">
+								{{ r.rotulo | e }}
+								{% if r.ramo_key and p.registro | length > 1 %}<span class="inicio-ramo"><span class="inicio-ponto" style="--c: var(--ramo-{{ r.ramo_key }})"></span>{{ r.ramo }}</span>{% endif %}
+							</span>
+							<span class="inicio-linha__detalhe">
+								{% if r.estado == "isento" %}Isento de registro{% elif r.estado == "desconhecido" %}Validade não informada{% elif r.estado == "vencido" %}Venceu em {{ r.validade }}{% else %}Válido até {{ r.validade }}{% endif %}
+							</span>
+						</span>
+						{% if r.estado == "valido" %}<span class="badge-success">Válido</span>
+						{% elif r.estado == "vence" %}<span class="badge-warning">{% if r.dias == 0 %}Vence hoje{% else %}Vence em {{ r.dias }} {{ "dia" if r.dias == 1 else "dias" }}{% endif %}</span>
+						{% elif r.estado == "vencido" %}<span class="badge-destructive">Vencido</span>
+						{% elif r.estado == "isento" %}<span class="badge-secondary">Isento</span>
+						{% else %}<span class="badge-outline">Sem data</span>{% endif %}
+					</li>
+					{% endfor %}
+				</ul>
+				{% if p.registro_pendente %}<p class="inicio-nota">A renovação é feita no SIGUE, o sistema da UEB.</p>{% endif %}
+			</section>
+			{% endif %}
+
+			{% if p.contribuicoes %}
+			{% set c = p.contribuicoes %}
+			<section class="card inicio-cartao" aria-labelledby="inicio-contrib-titulo">
+				<header class="inicio-cartao__topo">
+					<h2 id="inicio-contrib-titulo">Contribuições</h2>
+					<a class="inicio-link" href="{{ c.pagina }}">Histórico {{ lucide_icon("chevron-right", size="sm") }}</a>
+				</header>
+				{% if c.total > 0 %}
+				<p class="inicio-valor">{{ c.total_fmt }}<small>em aberto</small></p>
+				<div class="inicio-meses">
+					{% for i in c.itens %}
+					<span class="{{ 'badge-destructive' if i.atrasada else 'badge-secondary' }}">{{ i.rotulo }}{% if i.quem %} · {{ i.quem | e }}{% endif %}{% if i.atrasada %} · atrasada{% endif %}</span>
+					{% endfor %}
+				</div>
+				<a class="btn" href="{{ c.link_pagamento or c.pagina }}">{% if c.link_pagamento %}Pagar {{ c.total_fmt }}{% else %}Ver e pagar{% endif %}</a>
+				{% else %}
+				<div class="inicio-ok">
+					<span class="inicio-ok__icone">{{ lucide_icon("check", size="md") }}</span>
+					<div><p class="inicio-ok__titulo">Tudo pago</p><p class="inicio-ok__texto">Nenhuma contribuição em aberto.</p></div>
+				</div>
+				{% endif %}
+			</section>
+			{% endif %}
+		</div>
+		{% endif %}
 	</div>
-</section>
+
+	{% if p.tarefas or p.pedidos %}
+	<section class="card inicio-cartao" aria-labelledby="inicio-tarefas-titulo">
+		<header class="inicio-cartao__topo">
+			<h2 id="inicio-tarefas-titulo">Tarefas e pedidos</h2>
+			<a class="inicio-link" href="/gestao_tarefas/tarefas">Minhas tarefas {{ lucide_icon("chevron-right", size="sm") }}</a>
+		</header>
+		{% if p.tarefas %}
+		<p class="inicio-grupo">Esta semana</p>
+		<ul class="inicio-linhas">
+			{% for t in p.tarefas[:5] %}
+			<li>
+				<a class="inicio-tarefa" href="{{ t.url }}">
+					<span class="inicio-tarefa__icone">{{ lucide_icon("list-checks", size="sm") }}</span>
+					<span class="inicio-linha__texto">
+						<span class="inicio-linha__titulo">{{ t.titulo | e }}</span>
+						<span class="inicio-linha__detalhe">{{ t.quadro | e }}{% if t.prazo %} · prazo {{ t.prazo }}{% endif %}</span>
+					</span>
+					<span class="badge-{{ t.selo[0] }}">{{ t.selo[1] }}</span>
+				</a>
+			</li>
+			{% endfor %}
+		</ul>
+		{% endif %}
+		{% if p.pedidos %}
+		<p class="inicio-grupo">Em andamento</p>
+		<ul class="inicio-linhas">
+			{% for pedido in p.pedidos %}
+			<li>
+				<a class="inicio-tarefa" href="{{ pedido.url }}">
+					<span class="inicio-tarefa__icone">{{ lucide_icon(pedido.icone, size="sm") }}</span>
+					<span class="inicio-linha__texto">
+						<span class="inicio-linha__titulo">{{ pedido.titulo | e }}</span>
+						<span class="inicio-linha__detalhe">{{ pedido.detalhe | e }}</span>
+					</span>
+					<span class="badge-secondary">{{ pedido.status }}</span>
+				</a>
+			</li>
+			{% endfor %}
+		</ul>
+		{% endif %}
+	</section>
+	{% endif %}
+</div>
+
+{% set atalhos_footer %}
+<span class="inicio-atalhos-contagem" data-inicio-contagem></span>
+<button type="button" class="btn" data-inicio-salvar-atalhos>Pronto</button>
+{% endset %}
+{% call dialog(
+	id="inicio-atalhos-dialog",
+	title="Seus atalhos",
+	description="Fixe até " ~ p.max_atalhos ~ " módulos na página inicial e ordene como preferir.",
+	footer=atalhos_footer,
+	dialog_attrs={"class": "dialog inicio-atalhos-dialog"}
+) %}
+<div class="inicio-modulos" data-inicio-modulos aria-live="polite"></div>
+{% endcall %}
+
+<script type="application/json" id="inicio-dados">{{ {"modulos": p.modulos, "fixados": p.atalhos_chaves, "max": p.max_atalhos, "contadores": p.contadores} | tojson }}</script>
 {% endblock %}

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import random
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -402,14 +403,73 @@ class TestInclusaoManual(_Base):
 				for funcao, p in zip(funcoes, pessoas, strict=False)
 			]
 		)
-		f.adicionar_inscricao(
+		# Quem inclui fica como responsável pela chapa.
+		# `_associado` recria o usuário sem papéis: o papel entra depois.
+		responsavel = _associado("GCH", usuario="zz-asm-gestor-chapa@example.com")
+		gestor = _usuario("zz-asm-gestor-chapa@example.com", (c.ROLE_GESTOR_ASSEMBLEIAS,))
+		self._como(gestor)
+		resposta = f.adicionar_inscricao(
 			self.name, c.FORMULARIO_DIRETORIA, membros=membros, observacao="Chapa na sessão"
 		)
+		frappe.set_user("Administrator")
 		chapa = frappe.get_all(
 			c.DOCTYPE_CHAPA,
 			filters={"assembleia": self.name},
-			fields=["name", "origem", "responsavel_pessoa", "observacao_inclusao"],
+			fields=["name", "origem", "responsavel_usuario", "responsavel_pessoa", "observacao_inclusao"],
 		)[0]
 		self.assertEqual(chapa.origem, "Manual")
-		self.assertFalse(chapa.responsavel_pessoa)
+		self.assertEqual((chapa.responsavel_usuario, chapa.responsavel_pessoa), (gestor, responsavel))
 		self.assertEqual(chapa.observacao_inclusao, "Chapa na sessão")
+		self.assertEqual(
+			resposta["chapas"][0]["responsavel_nome"],
+			frappe.db.get_value("Associado", responsavel, "nome_completo"),
+		)
+
+	def test_chapa_sem_funcao_eleita_explica_o_que_falta(self):
+		with patch.object(f, "funcoes_eleitas", return_value=[]):
+			with self.assertRaisesRegex(frappe.ValidationError, "Nenhuma função"):
+				f.adicionar_inscricao(self.name, c.FORMULARIO_DIRETORIA, membros="[]")
+		self.assertFalse(frappe.db.exists(c.DOCTYPE_CHAPA, {"assembleia": self.name}))
+
+	def test_assunto_geral_manual(self):
+		self._fechar_prazos()
+		autor = _responsavel("AG")
+		resposta = f.adicionar_inscricao(
+			self.name,
+			c.FORMULARIO_ASSUNTOS_GERAIS,
+			f"Responsavel::{autor}",
+			conteudo="Troca do telhado da sede",
+			observacao="Levantado na sessão",
+		)
+		assunto = frappe.get_all(
+			c.DOCTYPE_ASSUNTO,
+			filters={"assembleia": self.name},
+			fields=["name", "pessoa", "nome", "conteudo", "origem", "incluida_por", "observacao_inclusao"],
+		)[0]
+		self.assertEqual((assunto.pessoa, assunto.nome), (autor, f"{PREFIXO} Resp AG"))
+		self.assertEqual(assunto.conteudo, "Troca do telhado da sede")
+		self.assertEqual((assunto.origem, assunto.incluida_por), ("Manual", "Administrator"))
+		self.assertEqual(assunto.observacao_inclusao, "Levantado na sessão")
+		comentarios = frappe.get_all(
+			"Comment",
+			filters={"reference_doctype": c.DOCTYPE_ASSUNTO, "reference_name": assunto.name},
+			pluck="content",
+		)
+		self.assertTrue(any("Assunto adicionado manualmente" in texto for texto in comentarios))
+		listado = resposta["assuntos"][0]
+		self.assertEqual((listado["origem"], listado["incluida_por_nome"]), ("Manual", "Administrator"))
+
+	def test_assunto_geral_manual_exige_autor_e_texto(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "quem enviou"):
+			f.adicionar_inscricao(self.name, c.FORMULARIO_ASSUNTOS_GERAIS, conteudo="Algo")
+		autor = f"Associado::{_associado('AGV')}"
+		with self.assertRaisesRegex(frappe.ValidationError, "Preencha"):
+			f.adicionar_inscricao(self.name, c.FORMULARIO_ASSUNTOS_GERAIS, autor, conteudo="  ")
+
+	def test_assunto_geral_pelo_formulario_marca_a_origem(self):
+		_associado("AGF", usuario="zz-asm-agf@example.com")
+		self._como("zz-asm-agf@example.com")
+		f.enviar_assunto_geral(self.name, "Prestação de contas do acampamento", 1)
+		frappe.set_user("Administrator")
+		origem = frappe.db.get_value(c.DOCTYPE_ASSUNTO, {"assembleia": self.name}, "origem")
+		self.assertEqual(origem, "Formulário")

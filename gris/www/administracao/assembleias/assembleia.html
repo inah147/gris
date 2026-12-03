@@ -1,5 +1,5 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, field, input, switch, textarea %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import alert, card, field, input, switch, textarea %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
@@ -244,13 +244,17 @@
 
 		<form class="asm-incluir-manual" id="in-incluir" hidden novalidate>
 			<p class="asm-incluir-manual__titulo" id="in-incluir-titulo"></p>
-			<p class="asm-bloco__descricao">Para inscrições fora do formulário, como as feitas na sessão quando faltam candidatos. Valem as regras de elegibilidade, não o prazo. Fica registrado que a inclusão foi manual, por quem e quando.</p>
+			<p class="asm-bloco__descricao" data-modo="pessoa chapa">Para inscrições fora do formulário, como as feitas na sessão quando faltam candidatos. Valem as regras de elegibilidade, não o prazo. Fica registrado que a inclusão foi manual, por quem e quando.</p>
+			<p class="asm-bloco__descricao" data-modo="assunto" hidden>Para assuntos que chegaram fora do formulário, como os levantados na sessão. Não vale o prazo. Fica registrado que a inclusão foi manual, por quem e quando.</p>
 			<div class="asm-incluir-manual__pessoa" data-modo="pessoa">
 				{% call field(label="Pessoa", hint="Associados ativos e responsáveis.") %}
 					{{ select(id="in-incluir-pessoa", items=pessoas_16, is_combobox=true, search_placeholder="Buscar pelo nome", trigger_attrs={"class": "w-full"}) }}
 				{% endcall %}
 			</div>
 			<div class="asm-incluir-manual__chapa" data-modo="chapa" hidden>
+				{% if not funcoes_eleitas %}
+				{{ alert(variant="warning", icon=lucide_icon("triangle-alert", size="sm"), title="Nenhuma função da chapa", description='<p>Marque as funções eleitas da diretoria em <a class="underline" href="/administracao/funcoes">Funções</a> para incluir uma chapa.</p>', attrs={"class": "asm-incluir-manual__aviso"}) }}
+				{% endif %}
 				{% for funcao in funcoes_eleitas %}
 				<div data-funcao="{{ funcao | e }}">
 				{% call field(label=funcao) %}
@@ -258,6 +262,14 @@
 				{% endcall %}
 				</div>
 				{% endfor %}
+			</div>
+			<div class="asm-incluir-manual__assunto" data-modo="assunto" hidden>
+				{% call field(label="Quem enviou", hint="Associados ativos e responsáveis.") %}
+					{{ select(id="in-incluir-autor", items=pessoas_todas, is_combobox=true, search_placeholder="Buscar pelo nome", trigger_attrs={"class": "w-full"}) }}
+				{% endcall %}
+				{% call field(label="Assunto") %}
+					{{ textarea(attrs={"id": "in-incluir-conteudo", "rows": "3", "maxlength": "2000"}) }}
+				{% endcall %}
 			</div>
 			<div class="asm-campos" data-modo="pessoa">
 				{% call field(label="Biografia (opcional)") %}

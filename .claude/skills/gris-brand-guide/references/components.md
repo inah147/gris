@@ -137,3 +137,15 @@ Para qualquer página que precise renderizar eventos por mês, semana ou lista, 
 - Misturar classes Basecoat com componentes nativos do Frappe Desk.
 - Compor `btn-<variant>` com `btn-sm` em vez de usar `btn-sm-<variant>`.
 - Usar `<input type="date">` em páginas de Portal em vez da macro `datepicker`.
+
+
+## Padrões do redesign (2026-12)
+- **Selo (`badge`)** só para **estado** (vencido, atrasado, válido, pendente). Categoria, seção e dados descritivos vão em texto cinza, não em selo repetido em cada linha.
+- **Ramo**: bolinha da cor do ramo + nome (etiqueta cinza arredondada em tabela), sem fundo tingido.
+- **Tabela** no formato de referência: sem bordas, cabeçalho em 13px peso 400 cinza, seta de ordenação só no hover ou na coluna ordenada, linha inteira cinza no hover (de ponta a ponta do cartão), coluna principal com iniciais num círculo cinza + linha secundária cinza, status em pílula com bolinha alinhado à direita.
+- **Tabela no celular** vira componente próprio (lista de linhas com nome, status e uma linha de metadados), não rolagem lateral — exceto matrizes (ex.: demonstrativo), que viram seletor + lista vertical.
+- **Sem cartão dentro de cartão**: quadros kanban e filtros ficam direto na página; filtros são uma barra, recolhível num botão "Filtros" no celular.
+- **Diálogo**: raio 14; no celular vira folha que sobe de baixo. Popovers (select, datepicker) ficam na top layer.
+- **Barra inferior no celular** (`templates/includes/bottom_bar.html`) segue o desenho de produção.
+- **Gráficos**: usar `window.GrisCharts` (`public/js/gris_echarts_theme.js`) para carregar o ECharts, cores e base de opções; sem gradiente decorativo.
+- **Evitar marcas de "feito por IA"**: avatar repetido sem informação, métrica-herói com barra de progresso decorativa, textos de dica explicando o óbvio, gradientes, pesos pesados.

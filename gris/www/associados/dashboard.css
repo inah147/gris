@@ -216,3 +216,151 @@
   background: color-mix(in srgb, var(--warning) 30%, transparent);
   border-color: color-mix(in srgb, var(--warning) 44%, transparent);
 }
+
+/* =====================================================================
+ * Redesign 2026-12: filtros como barra (sem cartão) e uma faixa única de
+ * indicadores no lugar dos cinco cartões com barra de progresso.
+ * ===================================================================== */
+
+.assoc-toolbar {
+  margin-bottom: 1.25rem;
+}
+
+.assoc-filtros-toggle {
+  display: none;
+}
+
+.assoc-kpis {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  margin-bottom: 1.375rem;
+}
+
+.assoc-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 1.25rem 1.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.assoc-kpi:first-child {
+  border-left: 0;
+}
+
+.assoc-kpi__rotulo {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.assoc-kpi__valor {
+  font-family: var(--font-heading);
+  font-variation-settings: "opsz" 72;
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.assoc-kpi__pct {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.assoc-kpi__pct b {
+  font-weight: 500;
+}
+
+.assoc-kpi__pct--ok b {
+  color: var(--success-ink);
+}
+
+.assoc-kpi__pct--danger b {
+  color: var(--destructive-ink);
+}
+
+.assoc-kpi__pct--info b {
+  color: var(--tint-foreground);
+}
+
+.assoc-kpi__pct--warn b {
+  color: var(--warning-ink);
+}
+
+.assoc-kpi__partes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.375rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.assoc-kpi__partes span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.assoc-kpi__partes b {
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#charts-row .card > header p,
+#charts-row-2 .card > header p,
+#charts-row-3 .card > header p {
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+#charts-row-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 48rem) {
+  .assoc-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .assoc-filtros-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .assoc-filters:not(.is-aberto) {
+    display: none;
+  }
+
+  .assoc-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .assoc-kpi {
+    padding: 1rem 1.125rem;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .assoc-kpi--ativos {
+    grid-column: 1 / -1;
+    border-top: 0;
+  }
+
+  .assoc-kpi:nth-child(3),
+  .assoc-kpi:nth-child(5) {
+    border-left: 1px solid var(--border);
+  }
+
+  .assoc-kpi__valor {
+    font-size: 1.875rem;
+  }
+}

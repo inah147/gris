@@ -1,7 +1,8 @@
 # Tokens de Marca do GRIS
 
 ## Fonte da verdade
-- `gris/public/design_system/css/theme-shadcn.css`
+- `gris/public/design_system/css/theme-gris.css` — identidade atual (redesign 2026-12): tokens claro/escuro, fontes e ajustes dos componentes Basecoat. Carregado por último e **fora de `@layer`**, por isso vence o Basecoat. Mude cor, raio e fonte aqui.
+- `gris/public/design_system/css/theme-shadcn.css` — base herdada; os valores de cor dele são sobrescritos pelo `theme-gris.css`.
 - `gris/public/design_system/css/basecoat.css`
 - `gris/public/design_system/css/lucide.css`
 
@@ -60,3 +61,12 @@
 - Definir `color: #...` direto em componente compartilhado sem necessidade.
 - Misturar tokens legados e Basecoat sem motivo claro.
 - Aplicar sombras densas em telas mobile sem justificativa.
+
+
+## Identidade do redesign (2026-12)
+Decisões do dono do produto (ver `PRODUCT.md` › Brand Commitments e o gabarito em `.impeccable/gabarito/`):
+- **Fontes**: títulos e números de destaque em **Bricolage Grotesque** (`--font-heading`, corte de título com `font-variation-settings: "opsz" 72` no `h1`); texto de interface em **Figtree** (`--font-sans`). Ambas servidas de `design_system/fonts/` (nunca Google Fonts).
+- **Pesos**: títulos 600, rótulos e botões 500, texto 400. Nada de 700/800.
+- **Cores**: fundo branco; ação `--primary` (#1f6aa5 claro, #64b2e8 escuro); estados com par fundo/tinta (`--success-bg/--success-ink`, `--warning-*`, `--destructive-*`); neutros `--soft`, `--soft-2`, `--card-line`; `--tint`/`--tint-foreground` para destaque suave. `--ramo-*` são intocáveis e só aparecem junto do nome do ramo.
+- **Raios**: `--radius` 10px → botões e campos 10 (`--radius-lg`), selos 6 (`--radius-sm`), cartões e diálogos 14 (`--radius-xl`). Botão não é pílula.
+- **Profundidade**: cartão = borda `--card-line` quase invisível + `--shadow-card`; popover/menu = `--shadow-pop`.

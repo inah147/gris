@@ -5,7 +5,7 @@
 	const DEFAULT_THEME = LIGHT_THEME;
 	const THEME_META_COLORS = Object.freeze({
 		light: "#FFFFFF",
-		dark: "#1B1D21",
+		dark: "#0F1417",
 	});
 
 	function ensureBasecoatObserver() {

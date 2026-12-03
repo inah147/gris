@@ -387,6 +387,33 @@
 			close();
 		};
 
+		// Top layer (HTML Popover API): o calendário renderiza acima de qualquer
+		// elemento, inclusive <dialog> em showModal(), e escapa de ancestrais com
+		// `overflow: hidden` — antes ele era cortado dentro dos diálogos.
+		const usaTopLayer = typeof popover.showPopover === "function";
+		if (usaTopLayer && !popover.hasAttribute("popover")) {
+			popover.setAttribute("popover", "manual");
+		}
+
+		const posicionar = () => {
+			if (!usaTopLayer || popover.hidden) return;
+			const GAP = 6;
+			const vw = window.innerWidth;
+			const vh = window.innerHeight;
+			const r = trigger.getBoundingClientRect();
+			const w = popover.offsetWidth;
+			const h = popover.offsetHeight;
+			const abaixo = vh - r.bottom - GAP;
+			const acima = r.top - GAP;
+			const top =
+				h > abaixo && acima > abaixo ? Math.max(GAP, r.top - h - GAP) : r.bottom + GAP;
+			const left = Math.min(Math.max(GAP, r.left), vw - w - GAP);
+			popover.style.top = `${top}px`;
+			popover.style.left = `${left}px`;
+		};
+
+		const aoRolarOuRedimensionar = () => posicionar();
+
 		const open = () => {
 			if (trigger.getAttribute("aria-expanded") === "true") return;
 			document.dispatchEvent(
@@ -396,11 +423,30 @@
 			popover.hidden = false;
 			state.view = "days";
 			renderGrid();
+			if (usaTopLayer) {
+				try {
+					popover.showPopover();
+				} catch (error) {
+					// Já aberto ou fora do documento: segue no fluxo normal.
+				}
+				posicionar();
+				window.addEventListener("scroll", aoRolarOuRedimensionar, true);
+				window.addEventListener("resize", aoRolarOuRedimensionar);
+			}
 		};
 
 		const close = (focusTrigger = false) => {
 			if (trigger.getAttribute("aria-expanded") !== "true") return;
 			trigger.setAttribute("aria-expanded", "false");
+			if (usaTopLayer) {
+				window.removeEventListener("scroll", aoRolarOuRedimensionar, true);
+				window.removeEventListener("resize", aoRolarOuRedimensionar);
+				try {
+					popover.hidePopover();
+				} catch (error) {
+					// Já fechado.
+				}
+			}
 			popover.hidden = true;
 			state.pendingRangeStart = null;
 			state.hover = null;

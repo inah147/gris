@@ -1,0 +1,50 @@
+<title>Gris: mockups do portal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<style>
+@font-face{font-family:'Figtree';font-style:normal;font-weight:300 900;font-display:swap;src:url('figtree.woff2') format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;font-stretch:75% 100%;font-display:swap;src:url('bricolage.woff2') format('woff2')}
+/*CSS*/
+</style>
+<!--ICONS-->
+<div id="frame"><div id="scroller"><div id="app">
+<aside class="side" aria-label="Navegação principal">
+<a class="brand" href="#inicio"><img src="logo.webp" alt=""><div><b>Gris</b><small>GE Serra Azul</small></div></a>
+<nav id="sidenav"></nav>
+<div class="me"><span class="av" id="av1"></span><div><b id="meName"></b><span id="meRole"></span></div></div>
+</aside>
+<div>
+<header class="topbar">
+<button class="iconbtn" id="openDrawer" aria-label="Abrir menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+<a class="brand" href="#inicio"><img src="logo.webp" alt=""><b>Gris</b></a>
+<button class="iconbtn" data-off="Busca" aria-label="Buscar"><svg class="ic"><use href="#i-search"/></svg></button>
+<span class="av" id="av2"></span>
+</header>
+<main>
+<div class="mainhead"><nav class="crumbs" id="crumbs" aria-label="Você está em"></nav><label class="search"><svg class="ic sm"><use href="#i-search"/></svg><input id="q" placeholder="Buscar módulo, associado, tarefa…" aria-label="Buscar"><span class="kbd">Ctrl K</span></label></div>
+<div id="page"></div>
+</main>
+<nav class="bbar" aria-label="Navegação rápida">
+<a href="#inicio" data-bb="inicio"><svg class="ic"><use href="#i-house"/></svg>Início</a>
+<a href="#" data-off="Calendário" data-bb="calendario"><svg class="ic"><use href="#i-calendar-days"/></svg>Calendário</a>
+<a href="#associados" data-bb="associados"><svg class="ic"><use href="#i-users"/></svg>Associados</a>
+<a href="#demonstrativo" data-bb="financeiro"><svg class="ic"><use href="#i-banknote"/></svg>Financeiro</a>
+</nav>
+</div>
+</div></div></div>
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" popover="manual" role="tooltip"></div>
+<div class="demo" role="group" aria-label="Controles da demonstração">
+<label><span>Tela</span><select id="demoPage">
+<option value="inicio">Início</option><option value="associados">Lista de associados</option><option value="associados-dashboard">Dashboard de associados</option><option value="tarefas">Quadro de tarefas</option><option value="projeto-novo">Cadastrar projeto</option><option value="demonstrativo">Demonstrativo financeiro</option><option value="novos-associados">Novos associados</option></select></label>
+<label data-only="inicio"><span>Perfil</span><select id="dProfile"><option value="diretoria">Diretoria</option><option value="escotista">Escotista</option><option value="responsavel">Responsável</option><option value="jovem">Jovem sênior</option></select></label>
+<label data-only="inicio"><span>Cenário</span><select id="dScen"><option value="pend">Com pendências</option><option value="ok">Tudo em dia</option><option value="venc">Registro vencido</option></select></label>
+<button id="dPhone" aria-pressed="false"><svg class="ic sm"><use href="#i-smartphone"/></svg><span>Celular</span></button>
+<button id="dTheme" aria-label="Alternar tema claro e escuro"><svg class="ic sm"><use href="#i-moon"/></svg></button>
+<span class="note">Dados de exemplo</span>
+</div>
+<script>
+{
+/*JS*/
+}
+</script>

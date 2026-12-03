@@ -74,6 +74,15 @@
   display: none;
 }
 
+/* Top layer: o JS promove o calendário com showPopover() e posiciona com
+   coordenadas de viewport. Anula o inset/margin que a UA aplica a [popover]. */
+.datepicker-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 60;
+}
+
 .datepicker-popover__header {
   display: flex;
   flex-direction: column;

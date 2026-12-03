@@ -47,6 +47,19 @@ Consulte a skill adequada conforme o tipo de trabalho:
 
 Skills disponíveis em: `.claude/skills/<skill-name>/SKILL.md`.
 
+### Skills de design de terceiros (complementares)
+
+Ajudam no acabamento e na revisão de UI, mas **não substituem** `@gris-brand-guide` nem o Basecoat: em conflito, valem a marca e o design system do projeto.
+
+| Uso | Skill | Origem |
+| :--- | :--- | :--- |
+| Criar, criticar, auditar e polir interfaces | `@impeccable` | pbakaus/impeccable v4.11.1 (Apache-2.0) |
+| Acabamento de interações (hover, press, tooltip, transições) | `@emil-design-eng` | emilkowalski/skills (MIT) |
+| Animações com vários elementos (stagger, sequência, entrada) | `@choreograph` | emilkowalski/skills (MIT) |
+| Revisão contra as Web Interface Guidelines (UX, acessibilidade) | `@web-design-guidelines` | vercel-labs/agent-skills (MIT) |
+
+São cópias sem alteração do original, com a licença ao lado (`LICENSE`/`NOTICE.md`). Para atualizar, copie de novo a pasta do repositório de origem, sem editar à mão.
+
 ## ⚙️ Convenções de backend (Frappe)
 
 - Implementar regra de negócio no servidor (não depender apenas do client).

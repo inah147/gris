@@ -55,7 +55,8 @@ repos:
                 .*node_modules.*|
                 .*boilerplate.*|
                 gris/templates/includes/.*|
-                gris/public/js/lib/.*
+                gris/public/js/lib/.*|
+                \.claude/skills/impeccable/.*
             )$
 
 
@@ -75,7 +76,8 @@ repos:
                 .*node_modules.*|
                 .*boilerplate.*|
                 gris/templates/includes/.*|
-                gris/public/js/lib/.*
+                gris/public/js/lib/.*|
+                \.claude/skills/impeccable/.*
             )$
 
   - repo: local

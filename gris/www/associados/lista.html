@@ -40,8 +40,11 @@
 {% endblock %}
 
 {% block main %}
-  <article class="card mb-4">
-    <section>
+  <section class="assoc-toolbar" aria-label="Filtros">
+      <button type="button" class="btn-outline assoc-filtros-toggle" aria-expanded="false" aria-controls="assoc-filters">
+        {{ lucide_icon("sliders-horizontal", size="sm") }}
+        <span>Filtros</span>
+      </button>
       <form id="assoc-filters" class="assoc-filters">
         <div class="field assoc-filters__nome">
           <label class="label" for="f-nome">Nome</label>
@@ -109,28 +112,28 @@
           <button type="reset" id="btn-reset" class="btn-sm-outline">Limpar</button>
         </div>
       </form>
-    </section>
-  </article>
+  </section>
 
-  <article class="card">
+  <article class="card assoc-tabela">
     <section class="assoc-table-wrap">
       {{ table(
         headers=[
-          '<span class="sr-only">Status</span>',
           'Nome',
-          'Nº Registro',
+          'Nº registro',
           'Categoria',
           'Ramo',
           'Seção',
           'Função',
-          'Validade do Registro',
-          'Dias Restantes'
+          'Validade',
+          'Dias restantes',
+          'Status'
         ],
         rows=[],
-        sort_skip=[0, 9],
-        attrs={"id": "associadosTable"}
+        sort_skip=[],
+        attrs={"id": "associadosTable", "class": "assoc-table"}
       ) }}
     </section>
+    <ul class="assoc-lista-m" id="assocListaMobile" aria-label="Associados"></ul>
   </article>
 
   {% if can_create_associate_users %}
@@ -154,6 +157,3 @@
   {% endif %}
 {% endblock %}
 
-{% block extra_script %}
-<script src="/associados/lista.js"></script>
-{% endblock %}

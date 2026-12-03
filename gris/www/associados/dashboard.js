@@ -111,18 +111,23 @@
 	}
 
 	function baseOption({ legendTop = 0, gridTop = 56, yAxisName = "" } = {}) {
+		// Fonte, cores de eixo, grade, tooltip e legenda vêm do tema (window.GrisCharts).
+		const tema = window.GrisCharts ? window.GrisCharts.base() : {};
 		return {
 			aria: { enabled: true },
 			color: getChartColors(),
 			animationDuration: 450,
 			animationDurationUpdate: 300,
+			textStyle: tema.textStyle,
 			tooltip: {
+				...(tema.tooltip || {}),
 				trigger: "axis",
 				confine: true,
 				className: "echarts-tooltip-modern",
 				axisPointer: { type: "shadow" },
 			},
 			legend: {
+				...(tema.legend || {}),
 				type: "scroll",
 				top: legendTop,
 			},
@@ -134,11 +139,16 @@
 				containLabel: true,
 			},
 			xAxis: {
+				...(tema.xAxis || {}),
 				type: "category",
-				axisTick: { alignWithLabel: true },
-				axisLabel: axisLabelConfig(),
+				axisTick: { show: false },
+				axisLabel: {
+					...((tema.xAxis && tema.xAxis.axisLabel) || {}),
+					...axisLabelConfig(),
+				},
 			},
 			yAxis: {
+				...(tema.yAxis || {}),
 				type: "value",
 				name: yAxisName,
 				minInterval: 1,
@@ -346,7 +356,6 @@
 						symbolSize: 7,
 						smooth: 0.25,
 						lineStyle: { width: 3, type: "solid" },
-						areaStyle: { opacity: 0.12 },
 						data: Array.isArray(firstDs.values) ? firstDs.values : [],
 					},
 				],
@@ -552,6 +561,26 @@
 		}
 
 		bindChartResizeHandlers();
+		let ultimosFiltros = {};
+		if (form) {
+			form.addEventListener("submit", () => {
+				ultimosFiltros = getFormFilters(form);
+			});
+		}
+		// Modo escuro: redesenha com as cores do tema novo.
+		if (window.GrisCharts) {
+			window.GrisCharts.aoTrocarTema(() => {
+				chartIds.forEach((id) => disposeChart(id));
+				refreshDashboard(ultimosFiltros);
+			});
+		}
+		const toggle = document.querySelector(".assoc-filtros-toggle");
+		if (toggle && form) {
+			toggle.addEventListener("click", () => {
+				const aberto = form.classList.toggle("is-aberto");
+				toggle.setAttribute("aria-expanded", String(aberto));
+			});
+		}
 		await refreshDashboard({});
 	});
 })();

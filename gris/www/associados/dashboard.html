@@ -1,6 +1,7 @@
 {% extends "templates/web_sidebar_base.html" %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
 
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% block title %}Associados{% endblock %}
 
 {# Configura dados da sidebar específicos desta página #}
@@ -10,15 +11,18 @@
 
 {% block page_header %}
   <div class="mb-6">
-    <h1 class="text-3xl font-bold tracking-tight">Dashboard de Associados</h1>
+    <h1 class="text-3xl font-bold tracking-tight">Dashboard de associados</h1>
     <p class="text-muted-foreground">Visão geral dos associados ativos e suas estatísticas.</p>
   </div>
 {% endblock %}
 
 {% block main %}
-  <article class="card mb-4">
-    <section>
-      <form id="assoc-dashboard-filters" class="assoc-filters">
+  <section class="assoc-toolbar" aria-label="Filtros">
+    <button type="button" class="btn-outline assoc-filtros-toggle" aria-expanded="false" aria-controls="assoc-dashboard-filters">
+      {{ lucide_icon("sliders-horizontal", size="sm") }}
+      <span>Filtros</span>
+    </button>
+    <form id="assoc-dashboard-filters" class="assoc-filters">
         <div class="field">
           <label class="label" for="f-categoria">Categoria</label>
           {{ select(
@@ -52,70 +56,46 @@
           ) }}
         </div>
         <div class="assoc-filters__actions">
-          <button type="submit" class="btn-primary btn-sm">Aplicar</button>
+          <button type="submit" class="btn-sm-primary">Aplicar</button>
           <button type="reset" class="btn-sm-outline">Limpar</button>
         </div>
       </form>
-    </section>
-  </article>
-
-  <div id="cards-metricas" class="metric-grid mb-4">
-    <article class="metric-card">
-      <span class="metric-card__label">Ativos</span>
-      <div class="metric-card__value" id="card-ativos-total">--</div>
-      <div class="metric-card__breakdown" id="card-ativos-breakdown">
-        <div class="metric-card__breakdown-row">
-          <span class="metric-card__breakdown-label">Beneficiários</span>
-          <span class="metric-card__breakdown-value" id="card-ativos-benef">--</span>
-        </div>
-        <div class="metric-card__breakdown-row">
-          <span class="metric-card__breakdown-label">Adultos</span>
-          <span class="metric-card__breakdown-value" id="card-ativos-adultos">--</span>
-        </div>
-        <div class="metric-card__breakdown-row">
-          <span class="metric-card__breakdown-label">Outros</span>
-          <span class="metric-card__breakdown-value" id="card-ativos-outros">--</span>
-        </div>
+  </section>
+  <section class="card assoc-kpis" aria-label="Indicadores">
+    <div class="assoc-kpi assoc-kpi--ativos">
+      <span class="assoc-kpi__rotulo">Ativos</span>
+      <span class="assoc-kpi__valor" id="card-ativos-total">--</span>
+      <div class="assoc-kpi__partes" id="card-ativos-breakdown">
+        <div><span>Beneficiários</span><b id="card-ativos-benef">--</b></div>
+        <div><span>Adultos</span><b id="card-ativos-adultos">--</b></div>
+        <div><span>Outros</span><b id="card-ativos-outros">--</b></div>
       </div>
-    </article>
-
-    <article class="metric-card">
-      <span class="metric-card__label">Registro Válido</span>
-      <div class="metric-card__row">
-        <div class="metric-card__value" id="card-reg-valido-total">--</div>
-        <span class="metric-pct metric-pct--positive" id="card-reg-valido-pct">--%</span>
-      </div>
-    </article>
-
-    <article class="metric-card">
-      <span class="metric-card__label">Vencidos</span>
-      <div class="metric-card__row">
-        <div class="metric-card__value" id="card-reg-vencido-total">--</div>
-        <span class="metric-pct metric-pct--negative" id="card-reg-vencido-pct">--%</span>
-      </div>
-    </article>
-
-    <article class="metric-card">
-      <span class="metric-card__label">Isentos</span>
-      <div class="metric-card__row">
-        <div class="metric-card__value" id="card-reg-isento-total">--</div>
-        <span class="metric-pct metric-pct--info" id="card-reg-isento-pct">--%</span>
-      </div>
-    </article>
-
-    <article class="metric-card">
-      <span class="metric-card__label">Provisórios</span>
-      <div class="metric-card__row">
-        <div class="metric-card__value" id="card-reg-provisorio-total">--</div>
-        <span class="metric-pct metric-pct--warning" id="card-reg-provisorio-pct">--%</span>
-      </div>
-    </article>
-  </div>
-
+    </div>
+    <div class="assoc-kpi">
+      <span class="assoc-kpi__rotulo">Registro válido</span>
+      <span class="assoc-kpi__valor" id="card-reg-valido-total">--</span>
+      <span class="assoc-kpi__pct assoc-kpi__pct--ok"><b id="card-reg-valido-pct">--%</b> dos ativos</span>
+    </div>
+    <div class="assoc-kpi">
+      <span class="assoc-kpi__rotulo">Vencidos</span>
+      <span class="assoc-kpi__valor" id="card-reg-vencido-total">--</span>
+      <span class="assoc-kpi__pct assoc-kpi__pct--danger"><b id="card-reg-vencido-pct">--%</b> dos ativos</span>
+    </div>
+    <div class="assoc-kpi">
+      <span class="assoc-kpi__rotulo">Isentos</span>
+      <span class="assoc-kpi__valor" id="card-reg-isento-total">--</span>
+      <span class="assoc-kpi__pct assoc-kpi__pct--info"><b id="card-reg-isento-pct">--%</b> dos ativos</span>
+    </div>
+    <div class="assoc-kpi">
+      <span class="assoc-kpi__rotulo">Provisórios</span>
+      <span class="assoc-kpi__valor" id="card-reg-provisorio-total">--</span>
+      <span class="assoc-kpi__pct assoc-kpi__pct--warn"><b id="card-reg-provisorio-pct">--%</b> dos ativos</span>
+    </div>
+  </section>
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4" id="charts-row">
     <article class="card">
       <header>
-        <h3 class="text-base font-semibold">Ativos por Ramo e Categoria</h3>
+        <h3 class="text-base font-semibold">Ativos por ramo e categoria</h3>
       </header>
       <section>
         <div id="chart-ramos-categorias" class="chart-area"></div>
@@ -123,7 +103,8 @@
     </article>
     <article class="card">
       <header>
-        <h3 class="text-base font-semibold">Vencimento de Registro (Próximos 6 meses)</h3>
+        <h3 class="text-base font-semibold">Vencimento de registro</h3>
+        <p>Próximos 6 meses</p>
       </header>
       <section>
         <div id="chart-vencimentos-registro" class="chart-area"></div>
@@ -134,7 +115,8 @@
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4" id="charts-row-2">
     <article class="card">
       <header>
-        <h3 class="text-base font-semibold">Ativos (Últimos 12 meses)</h3>
+        <h3 class="text-base font-semibold">Ativos</h3>
+        <p>Últimos 12 meses</p>
       </header>
       <section>
         <div id="chart-ativos-mensal" class="chart-area"></div>
@@ -142,7 +124,8 @@
     </article>
     <article class="card">
       <header>
-        <h3 class="text-base font-semibold">Novos Associados (Últimos 12 meses)</h3>
+        <h3 class="text-base font-semibold">Novos associados</h3>
+        <p>Últimos 12 meses</p>
       </header>
       <section>
         <div id="chart-novos-mensal" class="chart-area"></div>
@@ -151,9 +134,10 @@
   </div>
 
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4" id="charts-row-3">
-    <article class="card relative" id="card-evasao-wrapper">
+    <article class="card relative xl:col-span-2" id="card-evasao-wrapper">
       <header>
-        <h3 class="text-base font-semibold">Evasão (Últimos 12 meses)</h3>
+        <h3 class="text-base font-semibold">Evasão</h3>
+        <p>Últimos 12 meses · associados que saíram do grupo</p>
       </header>
       <section>
         <div id="chart-evasao-mensal" class="chart-area"></div>

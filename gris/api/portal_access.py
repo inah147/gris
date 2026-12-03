@@ -17,6 +17,14 @@ from gris.api.portal_cache_utils import get_uel_cached
 SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 	{"label": "Início", "path": "/inicio"},
 	{
+		"label": "Meu Painel",
+		"path": "/meu_painel",
+		"children": [
+			{"label": "Minha ficha", "path": "/meu_painel/minha_ficha"},
+			{"label": "Contribuição Mensal", "path": "/meu_painel/contribuicao"},
+		],
+	},
+	{
 		"label": "Associados",
 		"path": "/associados",
 		"children": [
@@ -154,6 +162,7 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 ]
 
 PORTAL_MODULE_ICON_MAP: dict[str, str] = {
+	"/meu_painel": "circle-user",
 	"/administracao": "building-2",
 	"/captacao": "hand-coins",
 	"/associados": "users",
@@ -174,6 +183,8 @@ PORTAL_MODULE_ICON_MAP: dict[str, str] = {
 SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/inicio": "house",
 	**PORTAL_MODULE_ICON_MAP,
+	"/meu_painel/minha_ficha": "id-card",
+	"/meu_painel/contribuicao": "wallet-cards",
 	"/associados/dashboard": "layout-dashboard",
 	"/associados/lista": "list",
 	"/associados/importar": "upload",
@@ -232,6 +243,11 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 PAGE_ROLES: dict[str, list[str]] = {
 	"/inicio": ["All"],
 	"/403": ["All"],
+	# Meu Painel: qualquer pessoa logada que tenha cadastro de Associado. O cadastro (e,
+	# na contribuição, a categoria) é conferido em `_acesso_meu_painel`.
+	"/meu_painel": ["All"],
+	"/meu_painel/minha_ficha": ["All"],
+	"/meu_painel/contribuicao": ["All"],
 	# Administração é aberta para leitura: a estrutura da UEL é informação de todo
 	# mundo. Só editar é restrito, e isso é checado nos endpoints ("Gestor da UEL").
 	"/administracao": ["All"],
@@ -455,7 +471,33 @@ def _has_minha_entrevista(user: str | None = None) -> bool:
 	return bool(frappe.db.exists("Entrevista por Competencias", {"associado": associado_name}))
 
 
+MEU_PAINEL = "/meu_painel"
+MEU_PAINEL_CONTRIBUICAO = "/meu_painel/contribuicao"
+
+
+def _acesso_meu_painel(path: str, user: str | None = None) -> bool:
+	"""Meu Painel é a área do próprio associado: sem cadastro de Associado, não há o que mostrar.
+
+	Vale até para o System Manager — o módulo vazio na barra lateral seria pior que nenhum.
+	A contribuição mensal só existe para as categorias que contribuem (o beneficiário).
+	"""
+	user = user or frappe.session.user
+	if not user or user == "Guest":
+		return False
+
+	categoria = frappe.db.get_value("Associado", {"id_escoteiros": user}, "categoria")
+	if categoria is None:
+		return False
+	if path == MEU_PAINEL_CONTRIBUICAO:
+		from gris.api.financeiro.contribuicoes import CATEGORIAS_CONTRIBUINTES
+
+		return categoria in CATEGORIAS_CONTRIBUINTES
+	return True
+
+
 def user_has_access(path: str, user: str | None = None, roles: Iterable[str] | None = None) -> bool:
+	if path == MEU_PAINEL or path.startswith(f"{MEU_PAINEL}/"):
+		return _acesso_meu_painel(path, user)
 	roles = list(roles) if roles else _get_user_roles(user)
 	allowed = PAGE_ROLES.get(path)
 	if path == "/responsavel/pesquisa_novos" and not _has_beneficiario_em_integracao(user):

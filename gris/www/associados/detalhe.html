@@ -4,10 +4,19 @@
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, badge, checkbox, alert, accordion %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 
-{% block title %}Associado - Detalhes{% endblock %}
-{% set active_link = '/associados' %}
+{% block title %}{% if ficha_propria %}Minha ficha{% else %}Associado - Detalhes{% endif %}{% endblock %}
+{# A mesma ficha serve a `/meu_painel/minha_ficha`, que passa o próprio `active_link`. #}
+{% set active_link = active_link or '/associados' %}
 
 {% block page_header %}
+  {% if ficha_propria %}
+  <div class="page-header-row mb-6">
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Minha ficha</h1>
+      <p class="text-muted-foreground">Seus dados cadastrados no grupo. Para corrigir algo, fale com a secretaria.</p>
+    </div>
+  </div>
+  {% else %}
   <div class="page-header-row mb-6">
     <div>
       <h1 class="text-3xl font-bold tracking-tight">Detalhes do Associado</h1>
@@ -21,6 +30,7 @@
       <a href="/associados/lista" class="btn-sm-ghost">{{ lucide_icon("arrow-left", size="sm") }} Voltar</a>
     </div>
   </div>
+  {% endif %}
 {% endblock %}
 
 {% block main %}
@@ -113,9 +123,11 @@
               {% if r.e_associado %}{{ badge("Também é associado", variant="default") }}{% endif %}
             </span>
           </div>
+          {% if r.url %}
           <a href="{{ r.url }}" class="btn-sm-outline">
             Ver detalhes do responsável {{ lucide_icon("arrow-right", size="sm") }}
           </a>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
@@ -268,6 +280,7 @@
     ) }}
     {% endif %}
 
+    {% if not ficha_propria %}
     <!-- Modal de Gerenciamento de Histórico -->
     {% call dialog(
       id="modalHistorico",
@@ -300,6 +313,7 @@
       footer='<button type="button" class="btn-sm-ghost" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-remove-historico" class="btn-sm-destructive">Confirmar Remoção</button>',
       close_button=false
     ) }}
+    {% endif %}
 
     {% if can_create_associate_user %}
     <!-- Modal de Confirmação de Criação de Usuário -->

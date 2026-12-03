@@ -16,7 +16,7 @@
 {% block page_header %}
 	<section class="financeiro-page-header" aria-labelledby="financeiro-demonstrativo-title">
 		<div class="flex flex-col gap-2 max-w-2xl">
-			<h1 id="financeiro-demonstrativo-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Demonstrativo Financeiro</h1>
+			<h1 id="financeiro-demonstrativo-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Demonstrativo financeiro</h1>
 			<p class="m-0 text-base leading-relaxed text-muted-foreground">Relatórios financeiros consolidados por período.</p>
 		</div>
 		<div class="financeiro-page-header__actions">
@@ -39,11 +39,11 @@
 {% endfor %}
 
 	<div class="demonstrativo-page">
-		{% call card(attrs={"class": "demonstrativo-filter-card"}) %}
+		<section class="demonstrativo-filtro" aria-label="Filtro">
 			<form id="demonstrativo-filter" method="get" class="demonstrativo-filter-form">
 				{% call field(label="Ano", attrs={"class": "demonstrativo-filter-form__field"}) %}
 					{{ select(id="ano", name="ano", items=ns.year_items, selected=demonstrativo.year|string, main_attrs={"class": "w-full"}, trigger_attrs={"class": "w-full justify-between"}) }}
-				{% endcall %}
+				</section>
 			</form>
 		{% endcall %}
 
@@ -135,6 +135,36 @@
 							</tr>
 						</tbody>
 					</table>
+				</div>
+				{# Celular: a matriz vira um seletor de mês e uma lista vertical do mês escolhido. #}
+				<div class="demonstrativo-mobile">
+					<div class="demonstrativo-meses" role="group" aria-label="Mês">
+						{% for m in demonstrativo.months %}
+						<button type="button" class="demonstrativo-meses__botao" data-mes="{{ m.key }}" aria-pressed="{{ 'true' if loop.last else 'false' }}">{{ m.label }}</button>
+						{% endfor %}
+					</div>
+					{% for m in demonstrativo.months %}
+					{% set entr = demonstrativo.month_totals.entradas.get(m.key) or 0 %}
+					{% set said = demonstrativo.month_totals.saidas.get(m.key) or 0 %}
+					{% set entr_ord = demonstrativo.month_totals_ordinarias.entradas.get(m.key) or 0 %}
+					{% set said_ord = demonstrativo.month_totals_ordinarias.saidas.get(m.key) or 0 %}
+					<div class="demonstrativo-mes" data-mes-painel="{{ m.key }}" {% if not loop.last %}hidden{% endif %}>
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--forte"><span>Saldo inicial</span><span>{{ format_currency(demonstrativo.saldo_inicial.get(m.key) or 0) }}</span></div>
+						<p class="demonstrativo-mes__grupo demonstrativo-mes__grupo--entrada">Entradas</p>
+						{% for cat in demonstrativo.entradas_cats %}
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--item"><span>{{ cat }}</span><span>{{ format_currency(demonstrativo.data.entradas.get(cat, {}).get(m.key) or 0, false) }}</span></div>
+						{% endfor %}
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--forte"><span>Total de entradas</span><span class="demonstrativo-table__cell--positive">{{ format_currency(entr) }}</span></div>
+						<p class="demonstrativo-mes__grupo demonstrativo-mes__grupo--saida">Saídas</p>
+						{% for cat in demonstrativo.saidas_cats %}
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--item"><span>{{ cat }}</span><span>{{ format_currency(demonstrativo.data.saidas.get(cat, {}).get(m.key) or 0, false) }}</span></div>
+						{% endfor %}
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--forte"><span>Total de saídas</span><span class="demonstrativo-table__cell--negative">{{ format_currency(said) }}</span></div>
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--forte"><span>Resultado do mês</span><span class="{{ 'demonstrativo-table__cell--positive' if entr - said >= 0 else 'demonstrativo-table__cell--negative' }}">{{ format_currency(entr - said) }}</span></div>
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--forte"><span>Resultado ordinário</span><span class="{{ 'demonstrativo-table__cell--positive' if entr_ord - said_ord >= 0 else 'demonstrativo-table__cell--negative' }}">{{ format_currency(entr_ord - said_ord) }}</span></div>
+						<div class="demonstrativo-mes__linha demonstrativo-mes__linha--final"><span>Saldo final</span><span>{{ format_currency(demonstrativo.saldo_final.get(m.key) or 0) }}</span></div>
+					</div>
+					{% endfor %}
 				</div>
 			{% endcall %}
 		{% else %}

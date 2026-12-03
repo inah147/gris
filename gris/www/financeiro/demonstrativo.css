@@ -244,3 +244,208 @@
     padding: 0.625rem 0.65rem;
   }
 }
+
+/* =====================================================================
+ * Redesign 2026-12: filtro como barra, tabela sem bordas e sem caixa-alta,
+ * números em Figtree tabular (sem monoespaçada), primeira coluna fixa ao
+ * rolar e, no celular, seletor de mês + lista vertical.
+ * ===================================================================== */
+
+.demonstrativo-filtro {
+  max-width: 16rem;
+}
+
+.demonstrativo-table-card {
+  max-height: none;
+  padding-bottom: 0.5rem;
+}
+
+.demonstrativo-table__header {
+  padding: 0.875rem 0.75rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--card);
+  border-bottom: 0;
+}
+
+.demonstrativo-table__cell {
+  padding: 0.5625rem 0.75rem;
+  border-bottom: 0;
+}
+
+.demonstrativo-table__cell--number {
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.demonstrativo-table__cell--bold {
+  font-weight: 600;
+}
+
+.demonstrativo-table__cell--indent {
+  padding-left: 2.25rem;
+}
+
+.demonstrativo-table th:first-child,
+.demonstrativo-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+  padding-left: 1.5rem;
+  min-width: 14rem;
+}
+
+.demonstrativo-table td.demonstrativo-table__cell--indent:first-child {
+  padding-left: 2.5rem;
+}
+
+.demonstrativo-table__row--section,
+.demonstrativo-table__row--section td,
+.demonstrativo-table__row--section td:first-child {
+  background: var(--soft);
+}
+
+.demonstrativo-table__section {
+  padding: 0.5rem 1.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.demonstrativo-table__row--highlight,
+.demonstrativo-table__row--highlight td {
+  background: var(--card);
+}
+
+.demonstrativo-table__row--final,
+.demonstrativo-table__row--final td,
+.demonstrativo-table__row--final td:first-child {
+  background: var(--tint);
+}
+
+.demonstrativo-table__cell--positive {
+  color: var(--success-ink);
+}
+
+.demonstrativo-table__cell--negative {
+  color: var(--destructive-ink);
+}
+
+.demonstrativo-table__row--data:hover td,
+.demonstrativo-table__row--data:hover td:first-child {
+  background: var(--soft);
+}
+
+.demonstrativo-mobile {
+  display: none;
+}
+
+.demonstrativo-meses {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding: 0 1.25rem 0.875rem;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.demonstrativo-meses__botao {
+  flex: none;
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  scroll-snap-align: start;
+}
+
+.demonstrativo-meses__botao[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.demonstrativo-mes {
+  padding: 0 1.25rem 0.5rem;
+}
+
+.demonstrativo-mes__linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5625rem 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.demonstrativo-mes__linha > span:last-child {
+  white-space: nowrap;
+}
+
+.demonstrativo-mes__linha--item > span:first-child {
+  padding-left: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.demonstrativo-mes__linha--forte {
+  font-weight: 500;
+}
+
+.demonstrativo-mes__linha--final {
+  margin: 0.375rem -1.25rem 0;
+  padding: 0.75rem 1.25rem;
+  background: var(--tint);
+  font-weight: 600;
+}
+
+.demonstrativo-mes__grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.demonstrativo-mes__grupo::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.demonstrativo-mes__grupo--saida::before {
+  background: var(--destructive);
+}
+
+@media (max-width: 48rem) {
+  .demonstrativo-filtro {
+    max-width: none;
+  }
+
+  .demonstrativo-table__scroll {
+    display: none;
+  }
+
+  .demonstrativo-mobile {
+    display: block;
+  }
+}
+
+.demonstrativo-table__row--result,
+.demonstrativo-table__row--result td {
+  background: var(--card);
+}
+
+.financeiro-page-header {
+  margin-bottom: 1.25rem;
+}

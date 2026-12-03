@@ -721,12 +721,16 @@ def enrich_context(context, current_path: str):
 	context.current_group_children = current_children
 
 	# UEL Info (Logo and Title) - Centralized
+	uel_data = get_uel_cached() or {}
 	if not context.get("portal_logo"):
-		uel_data = get_uel_cached()
-		if uel_data:
-			context.portal_logo = uel_data.get("logo")
-			if not context.get("sidebar_title") and uel_data.get("nome_da_uel"):
-				context.sidebar_title = f"{uel_data.get('tipo_uel')} {uel_data.get('nome_da_uel')}"
+		context.portal_logo = uel_data.get("logo")
+	if uel_data.get("nome_da_uel"):
+		# Nome da UEL sob a marca na barra lateral; independe do sidebar_title da página.
+		context.portal_uel_nome = " ".join(
+			parte for parte in (uel_data.get("tipo_uel"), uel_data.get("nome_da_uel")) if parte
+		)
+		if not context.get("sidebar_title"):
+			context.sidebar_title = context.portal_uel_nome
 	if not context.get("sidebar_title"):
 		context.sidebar_title = "Portal"
 

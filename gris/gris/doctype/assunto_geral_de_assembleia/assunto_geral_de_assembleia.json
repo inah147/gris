@@ -10,7 +10,13 @@
   "pessoa",
   "nome",
   "usuario",
-  "conteudo"
+  "conteudo",
+  "inclusao_section",
+  "origem",
+  "incluida_por",
+  "inclusao_col",
+  "incluida_em",
+  "observacao_inclusao"
  ],
  "fields": [
   {
@@ -54,11 +60,47 @@
    "in_list_view": 1,
    "label": "Assunto",
    "reqd": 1
+  },
+  {
+   "fieldname": "inclusao_section",
+   "fieldtype": "Section Break",
+   "label": "Inclusão"
+  },
+  {
+   "description": "Manual: incluído por quem gerencia ou pela mesa, fora do formulário.",
+   "fieldname": "origem",
+   "fieldtype": "Select",
+   "label": "Origem",
+   "options": "\nFormulário\nManual",
+   "read_only": 1
+  },
+  {
+   "fieldname": "incluida_por",
+   "fieldtype": "Link",
+   "label": "Incluído por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "inclusao_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "incluida_em",
+   "fieldtype": "Datetime",
+   "label": "Incluído em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "observacao_inclusao",
+   "fieldtype": "Small Text",
+   "label": "Observação da inclusão",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Assunto Geral de Assembleia",

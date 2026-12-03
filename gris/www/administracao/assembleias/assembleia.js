@@ -638,7 +638,7 @@
 	}
 
 	/** Marca de inclusão manual: quem incluiu, quando e por quê. */
-	function marcaManual(item) {
+	function marcaManual(item, rotulo = "Incluída") {
 		if (item.origem !== "Manual") return "";
 		const observacao = item.observacao_inclusao
 			? ` · ${A.escapeHtml(item.observacao_inclusao)}`
@@ -646,7 +646,7 @@
 		return `<p class="asm-inscrito__manual">${A.icone(
 			"hand",
 			"xs"
-		)}<span>Incluída manualmente por ${A.escapeHtml(
+		)}<span>${rotulo} manualmente por ${A.escapeHtml(
 			item.incluida_por_nome || "—"
 		)} em ${dataHoraBR(item.incluida_em)}${observacao}</span></p>`;
 	}
@@ -704,11 +704,11 @@
 			return `<ol class="asm-assuntos">${lista
 				.map(
 					(a) =>
-						`<li><p class="asm-inscrito__meta">${A.escapeHtml(
-							a.nome || "—"
-						)} · ${dataHoraBR(
-							a.creation
-						)}</p><p class="asm-candidato__texto">${A.escapeHtml(a.conteudo)}</p></li>`
+						`<li><p class="asm-inscrito__meta">${A.escapeHtml(a.nome || "—")}${
+							a.origem === "Manual" ? "" : ` · ${dataHoraBR(a.creation)}`
+						}</p><p class="asm-candidato__texto">${A.escapeHtml(
+							a.conteudo
+						)}</p>${marcaManual(a, "Incluído")}</li>`
 				)
 				.join("")}</ol>`;
 		}
@@ -805,7 +805,7 @@
 		}
 	}
 
-	// ─── Inclusão manual de candidatura ou chapa ───
+	// ─── Inclusão manual de candidatura, chapa ou assunto geral ───
 
 	const formIncluir = document.getElementById("in-incluir");
 	const botaoIncluir = document.getElementById("in-incluir-abrir");
@@ -818,24 +818,37 @@
 			formIncluir.querySelector("[data-modo]:not([hidden]) .select > button")?.focus();
 	}
 
-	/** O formulário acompanha o cargo escolhido: pessoa, ou uma pessoa por função na chapa. */
+	const modoDaInclusao = (cargo) =>
+		cargo.assuntos ? "assunto" : cargo.chapas ? "chapa" : "pessoa";
+
+	/** O formulário acompanha o cargo: pessoa, uma pessoa por função na chapa, ou o assunto. */
 	function ajustarInclusao(cargo, formulario) {
 		if (!formIncluir) return;
-		const pode = !cargo.assuntos && !!formulario.previsto;
+		const pode = !!formulario.previsto;
 		botaoIncluir.hidden = !pode;
 		if (!pode) abrirInclusao(false);
-		const chapa = !!cargo.chapas;
+		const modo = modoDaInclusao(cargo);
 		formIncluir.querySelectorAll("[data-modo]").forEach((el) => {
-			el.hidden = (el.dataset.modo === "chapa") !== chapa;
+			el.hidden = !el.dataset.modo.split(" ").includes(modo);
 		});
-		document.getElementById("in-incluir-titulo").textContent = chapa
-			? "Nova chapa para a diretoria"
-			: `Nova candidatura: ${cargo.nome}`;
+		// Sem função eleita marcada não há chapa a montar: o aviso explica onde marcar.
+		document.getElementById("in-incluir-enviar").disabled =
+			modo === "chapa" && !formIncluir.querySelector("[data-funcao]");
+		document.getElementById("in-incluir-titulo").textContent = {
+			assunto: "Novo assunto geral",
+			chapa: "Nova chapa para a diretoria",
+			pessoa: `Nova candidatura: ${cargo.nome}`,
+		}[modo];
 	}
 
 	function limparInclusao() {
 		formIncluir.querySelectorAll(".select").forEach((el) => A.definirComponente(el.id, ""));
-		["in-incluir-biografia", "in-incluir-motivacao", "in-incluir-observacao"].forEach((id) => {
+		[
+			"in-incluir-biografia",
+			"in-incluir-motivacao",
+			"in-incluir-conteudo",
+			"in-incluir-observacao",
+		].forEach((id) => {
 			document.getElementById(id).value = "";
 		});
 	}
@@ -848,12 +861,24 @@
 	formIncluir?.addEventListener("submit", async (evento) => {
 		evento.preventDefault();
 		const cargo = CARGOS.find((c) => c.chave === cargoSelecionado);
+		const modo = modoDaInclusao(cargo);
 		const argumentos = {
 			assembleia: dados.name,
-			cargo: cargo.chapas ? "diretoria" : cargo.cargo,
+			cargo: { assunto: "assuntos_gerais", chapa: "diretoria", pessoa: cargo.cargo }[modo],
 			observacao: document.getElementById("in-incluir-observacao").value.trim(),
 		};
-		if (cargo.chapas) {
+		if (modo === "assunto") {
+			argumentos.pessoa = A.valorDoSelect("in-incluir-autor");
+			argumentos.conteudo = document.getElementById("in-incluir-conteudo").value.trim();
+			if (!argumentos.pessoa) {
+				A.toast("error", "Escolha quem enviou o assunto.");
+				return;
+			}
+			if (!argumentos.conteudo) {
+				A.toast("error", "Escreva o assunto.");
+				return;
+			}
+		} else if (modo === "chapa") {
 			argumentos.membros = JSON.stringify(
 				Array.from(formIncluir.querySelectorAll("[data-funcao]")).map((bloco) => ({
 					funcao: bloco.dataset.funcao,
@@ -879,7 +904,11 @@
 			desenharInscricoes();
 			A.toast(
 				"success",
-				cargo.chapas ? "Chapa incluída manualmente." : "Candidatura incluída manualmente."
+				{
+					assunto: "Assunto incluído manualmente.",
+					chapa: "Chapa incluída manualmente.",
+					pessoa: "Candidatura incluída manualmente.",
+				}[modo]
 			);
 			if (resposta.aviso) A.toast("warning", resposta.aviso);
 		} catch (erro) {

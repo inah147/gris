@@ -3002,6 +3002,16 @@
 	gap: calc(var(--spacing) * 3);
 }
 
+.asm-incluir-manual__assunto {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--spacing) * 3);
+}
+
+.asm-incluir-manual__aviso {
+	grid-column: 1 / -1;
+}
+
 .asm-inscrito__manual {
 	display: inline-flex;
 	align-items: flex-start;

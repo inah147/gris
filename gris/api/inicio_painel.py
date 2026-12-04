@@ -17,6 +17,7 @@ import json
 from typing import Any
 
 import frappe
+from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, nowdate
 
 from gris.api.portal_access import PORTAL_MODULE_ICON_MAP, build_sidebar, user_has_access
@@ -498,14 +499,14 @@ def salvar_atalhos(modulos: list[str] | str) -> dict[str, Any]:
 	"""Grava os módulos fixados na página inicial (até seis, na ordem dada)."""
 	user = frappe.session.user
 	if not user or user == "Guest":
-		frappe.throw("Entre no portal para salvar seus atalhos.", frappe.PermissionError)
+		frappe.throw(_("Entre no portal para salvar seus atalhos."), frappe.PermissionError)
 	if isinstance(modulos, str):
 		try:
 			modulos = json.loads(modulos)
 		except ValueError:
-			frappe.throw("Lista de atalhos inválida.")
+			frappe.throw(_("Lista de atalhos inválida."))
 	if not isinstance(modulos, list):
-		frappe.throw("Lista de atalhos inválida.")
+		frappe.throw(_("Lista de atalhos inválida."))
 
 	permitidos = {m.chave for m in modulos_acessiveis(user)}
 	escolhidos = []

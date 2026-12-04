@@ -44,7 +44,7 @@ repos:
         types_or: [javascript, vue, scss]
         # Ignore any files that might contain jinja / bundles.
         # gris/public/vendor e design_system/js/basecoat: bibliotecas de terceiros
-        # (ECharts, jsQR, ToastUI, Basecoat) copiadas por
+        # (ECharts, jsQR, Quill, Basecoat) copiadas por
         # `npm run design-system:sync` — formatá-las só criaria diferença que o
         # próximo sync desfaz. design_system/js/components é código nosso e entra.
         exclude: |

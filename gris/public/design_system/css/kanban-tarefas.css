@@ -257,7 +257,7 @@
     min-height: 0;
     resize: none;
 }
-.task-observacoes-field .toastui-editor-defaultUI {
+.task-observacoes-field [data-kanban-observacoes-editor-host].gris-editor {
     flex: 1;
     min-height: 0;
 }
@@ -542,22 +542,6 @@
 .meeting-editor-host.is-readonly {
     pointer-events: none;
     opacity: 0.7;
-}
-
-[data-kanban-observacoes-editor-host] .toastui-editor-defaultUI {
-    border-radius: var(--radius);
-    border-color: var(--color-border);
-    /* Clipa os cantos quadrados da toolbar/area de edicao internos para que
-       respeitem o arredondamento do container pai. */
-    overflow: hidden;
-}
-
-/* Garante que a area de edicao (com height: 100%) ocupe toda a altura do card,
-   evitando o fundo preencher so a metade no modo noturno. */
-.task-observacoes-field [data-kanban-observacoes-editor-host] .toastui-editor-main,
-.task-observacoes-field [data-kanban-observacoes-editor-host] .toastui-editor-md-container,
-.task-observacoes-field [data-kanban-observacoes-editor-host] .toastui-editor-ww-container {
-    min-height: 0;
 }
 
 /* ── Estado invalido do prazo ────────────────────────────── */

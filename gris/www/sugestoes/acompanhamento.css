@@ -256,7 +256,7 @@
 	display: none;
 }
 
-/* Modo leitura (sem permissão de edição, ou Toast UI indisponível). */
+/* Modo leitura (sem permissão de edição, ou editor indisponível). */
 .sugestoes-detalhe__descricao {
 	max-height: 18rem;
 	overflow-y: auto;

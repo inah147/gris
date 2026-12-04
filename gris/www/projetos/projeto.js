@@ -582,12 +582,8 @@
 	}
 
 	function somenteLeitura(editor, id, travar) {
-		const host = document.getElementById(id);
-		if (!host) return;
-		host.classList.toggle("is-readonly", travar);
-		host.querySelectorAll("[contenteditable]").forEach((el) =>
-			el.setAttribute("contenteditable", travar ? "false" : "true")
-		);
+		if (editor) editor.enable(!travar);
+		else document.getElementById(id)?.classList.toggle("is-readonly", travar);
 	}
 
 	async function abrirReuniao(nome) {

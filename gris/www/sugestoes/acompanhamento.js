@@ -530,7 +530,7 @@
 	let editorDescricao = null;
 	let editorPromise = null;
 
-	/** Cria o Toast UI uma vez só e reaproveita entre aberturas do dialog. */
+	/** Cria o editor uma vez só e reaproveita entre aberturas do dialog. */
 	function garantirEditor() {
 		if (editorPromise) return editorPromise;
 

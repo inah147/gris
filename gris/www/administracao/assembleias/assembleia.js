@@ -1452,10 +1452,7 @@
 		if (editorAta) {
 			const host = document.getElementById("at-editor");
 			host.classList.toggle("is-readonly", gerando);
-			// As bolinhas dos trechos também têm contenteditable, mas são sempre só leitura.
-			host.querySelectorAll("[contenteditable]:not([data-ponto-editor])").forEach((el) =>
-				el.setAttribute("contenteditable", gerando ? "false" : "true")
-			);
+			editorAta.quill.enable(!gerando);
 		}
 		desenharBarraDaRevisao();
 		document.getElementById("at-rev-texto")?.classList.toggle("is-gerando", gerando);
@@ -1983,6 +1980,7 @@
 				editorAta.setMarkdown(resposta.texto || "", false);
 				aplicandoDoServidor = false;
 				ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
+				atualizarBolinhasDoEditor();
 			}
 			if (ultimaTroca === "restaurada") {
 				// Refazer: de volta à versão mais nova, com o que muda pintado de novo.
@@ -2071,140 +2069,107 @@
 
 	// ─── Edição livre: o [A CONFIRMAR] aparece só como a bolinha numerada ───
 	//
-	// Decorações do ProseMirror: o texto do marcador fica escondido e uma bolinha é
-	// desenhada antes dele. O markdown salvo não muda. Clicar na bolinha abre o trecho na
-	// Revisão assistida.
+	// No Quill, cada marcador é um blot embutido ("asmMarcador"): uma peça só, que o
+	// cursor pula e o Backspace apaga inteira. O blot guarda o texto do marcador e o
+	// Markdown sai igual ao que entrou. Clicar na bolinha abre o trecho na Revisão assistida.
 
-	let vistaDoEditor = null;
 	let ultimoTextoDoEditor = null;
+	let convertendoMarcadores = false;
 
-	function bolinhaDoEditor(i) {
-		const ponto = pontos[i];
-		const oque = semBarras(ponto?.oque) || "trecho a confirmar";
-		const bolinha = document.createElement("button");
-		bolinha.type = "button";
-		bolinha.className = `asm-trecho ${classeDoPonto(ponto)}`;
-		bolinha.contentEditable = "false";
-		bolinha.dataset.pontoEditor = String(i);
-		bolinha.textContent = String(i + 1);
-		bolinha.title = oque;
-		bolinha.setAttribute("aria-label", `Trecho ${i + 1}: ${oque}. Abrir na revisão assistida`);
-		return bolinha;
-	}
-
-	function pluginDosTrechos(contexto) {
-		const { Plugin, TextSelection } = contexto.pmState;
-		const { Decoration, DecorationSet } = contexto.pmView;
-		const MARCADOR_NO_FIM = /\[A CONFIRM(?:AR)?:?\s*[^\]]*\]$/;
-		const MARCADOR_NO_INICIO = /^\[A CONFIRM(?:AR)?:?\s*[^\]]*\]/;
-
-		/** Com o cursor encostado numa bolinha, apagar ou andar trata o marcador como uma
-		 * peça só. Sem isso o navegador, que não vê o texto escondido, apaga também o que
-		 * está antes dele. */
-		function teclaNaBolinha(vista, evento) {
-			if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) return false;
-			const { state } = vista;
-			if (!state.selection.empty) return false;
-			const $cursor = state.selection.$from;
-			if (!$cursor.parent.isTextblock) return false;
-			const texto = $cursor.parent.textBetween(
-				0,
-				$cursor.parent.content.size,
-				null,
-				"\ufffc"
-			);
-			const inicio = $cursor.start();
-			const offset = $cursor.parentOffset;
-			let de;
-			let ate;
-			if (evento.key === "Backspace" || evento.key === "ArrowLeft") {
-				const achado = texto.slice(0, offset).match(MARCADOR_NO_FIM);
-				if (!achado) return false;
-				de = inicio + offset - achado[0].length;
-				ate = inicio + offset;
-			} else if (evento.key === "Delete" || evento.key === "ArrowRight") {
-				const achado = texto.slice(offset).match(MARCADOR_NO_INICIO);
-				if (!achado) return false;
-				de = inicio + offset;
-				ate = de + achado[0].length;
-			} else {
-				return false;
+	/** Registra o blot do marcador no Quill (uma vez). */
+	function registrarMarcador(Quill) {
+		if (Quill.__asmMarcador) return;
+		Quill.__asmMarcador = true;
+		const Embed = Quill.import("blots/embed");
+		class Marcador extends Embed {
+			static create(valor) {
+				const no = super.create(valor);
+				no.setAttribute("data-asm-marcador", valor);
+				no.setAttribute("role", "button");
+				return no;
 			}
-			const tr = evento.key.startsWith("Arrow")
-				? state.tr.setSelection(
-						TextSelection.create(state.doc, evento.key === "ArrowLeft" ? de : ate)
-				  )
-				: state.tr.delete(de, ate);
-			vista.dispatch(tr.scrollIntoView());
-			return true;
+
+			static value(no) {
+				return no.getAttribute("data-asm-marcador") || "";
+			}
 		}
-		return {
-			wysiwygPlugins: [
-				() =>
-					new Plugin({
-						view(vista) {
-							vistaDoEditor = vista;
-							return {};
-						},
-						// O cursor nunca fica dentro de um marcador escondido: vai para o fim dele.
-						appendTransaction(_transacoes, _anterior, novo) {
-							const selecao = novo.selection;
-							if (!selecao.empty || !selecao.$from.parent.isTextblock) return null;
-							const $cursor = selecao.$from;
-							const texto = $cursor.parent.textBetween(
-								0,
-								$cursor.parent.content.size,
-								null,
-								"\ufffc"
-							);
-							for (const achado of texto.matchAll(MARCADOR)) {
-								const fim = achado.index + achado[0].length;
-								if (
-									$cursor.parentOffset > achado.index &&
-									$cursor.parentOffset < fim
-								) {
-									return novo.tr.setSelection(
-										TextSelection.create(novo.doc, $cursor.start() + fim)
-									);
-								}
-							}
-							return null;
-						},
-						props: {
-							handleKeyDown: teclaNaBolinha,
-							decorations(estadoDoEditor) {
-								const decoracoes = [];
-								let n = 0;
-								estadoDoEditor.doc.descendants((no, pos) => {
-									if (!no.isText) return;
-									for (const achado of no.text.matchAll(MARCADOR)) {
-										const i = n++;
-										const de = pos + achado.index;
-										decoracoes.push(
-											Decoration.inline(de, de + achado[0].length, {
-												class: "asm-marcador-oculto",
-											}),
-											Decoration.widget(de, () => bolinhaDoEditor(i), {
-												side: -1,
-												key: `asm-trecho-${i}-${classeDoPonto(pontos[i])}`,
-												stopEvent: () => true,
-												ignoreSelection: true,
-											})
-										);
-									}
-								});
-								return DecorationSet.create(estadoDoEditor.doc, decoracoes);
-							},
-						},
-					}),
-			],
-		};
+		Marcador.blotName = "asmMarcador";
+		Marcador.tagName = "SPAN";
+		Marcador.className = "asm-trecho";
+		Quill.register(Marcador);
 	}
 
-	/** Redesenha as bolinhas do editor depois que a situação dos trechos mudou. */
+	/** No HTML que vai para o editor, troca cada [A CONFIRMAR …] pelo span do blot. */
+	function marcadoresParaBlots(doc) {
+		const caminhante = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+		const nos = [];
+		while (caminhante.nextNode()) nos.push(caminhante.currentNode);
+		nos.forEach((no) => {
+			const texto = no.nodeValue;
+			if (!texto.includes("[A CONFIRM")) return;
+			const pedacos = doc.createDocumentFragment();
+			let ultimo = 0;
+			for (const achado of texto.matchAll(MARCADOR)) {
+				if (achado.index > ultimo)
+					pedacos.appendChild(doc.createTextNode(texto.slice(ultimo, achado.index)));
+				const span = doc.createElement("span");
+				span.className = "asm-trecho";
+				span.setAttribute("data-asm-marcador", achado[0]);
+				pedacos.appendChild(span);
+				ultimo = achado.index + achado[0].length;
+			}
+			if (ultimo < texto.length)
+				pedacos.appendChild(doc.createTextNode(texto.slice(ultimo)));
+			no.replaceWith(pedacos);
+		});
+	}
+
+	/** Marcador digitado à mão vira bolinha assim que o "]" fecha. */
+	function converterMarcadoresDigitados() {
+		const quill = editorAta?.quill;
+		if (!quill || convertendoMarcadores) return;
+		const achados = [];
+		let posicao = 0;
+		quill.getContents().ops.forEach((op) => {
+			if (typeof op.insert !== "string") {
+				posicao += 1;
+				return;
+			}
+			for (const achado of op.insert.matchAll(MARCADOR))
+				achados.push({ de: posicao + achado.index, texto: achado[0] });
+			posicao += op.insert.length;
+		});
+		if (!achados.length) return;
+		convertendoMarcadores = true;
+		const selecao = quill.getSelection();
+		// De trás para frente: as posições anteriores continuam valendo.
+		achados.reverse().forEach(({ de, texto }) => {
+			quill.deleteText(de, texto.length, "silent");
+			quill.insertEmbed(de, "asmMarcador", texto, "silent");
+		});
+		if (selecao) {
+			const encolheu = achados
+				.filter((a) => a.de < selecao.index)
+				.reduce((total, a) => total + a.texto.length - 1, 0);
+			quill.setSelection(Math.max(0, selecao.index - encolheu), 0, "silent");
+		}
+		convertendoMarcadores = false;
+	}
+
+	/** Número, cor e rótulo de cada bolinha conforme a situação dos trechos. */
 	function atualizarBolinhasDoEditor() {
-		if (!vistaDoEditor) return;
-		vistaDoEditor.dispatch(vistaDoEditor.state.tr.setMeta("asm-trechos", Date.now()));
+		const raiz = editorAta?.quill?.root;
+		if (!raiz) return;
+		raiz.querySelectorAll(".asm-trecho[data-asm-marcador]").forEach((no, i) => {
+			const ponto = pontos[i];
+			const oque = semBarras(ponto?.oque) || "trecho a confirmar";
+			const classe = `asm-trecho ${classeDoPonto(ponto)}`.trim();
+			if (no.className !== classe) no.className = classe;
+			no.dataset.pontoEditor = String(i);
+			no.dataset.numero = String(i + 1);
+			no.title = oque;
+			no.setAttribute("aria-label", `Trecho ${i + 1}: ${oque}. Abrir na revisão assistida`);
+		});
 	}
 
 	const hostDoEditor = document.getElementById("at-editor");
@@ -2223,16 +2188,33 @@
 		const host = document.getElementById("at-editor");
 		if (!host || !window.gris?.editor?.create) return;
 		try {
+			const { Quill } = await window.gris.editor.ensure();
+			registrarMarcador(Quill);
 			editorAta = await window.gris.editor.create(host, {
+				formato: "markdown",
 				initialValue: ata.texto || "",
 				height: "560px",
+				ariaLabel: "Texto da ata",
 				toolbarItems: [["bold", "italic"], ["ul", "ol"], ["hr"]],
-				plugins: [pluginDosTrechos],
+				formatosExtras: ["asmMarcador"],
+				antesDeCarregar: marcadoresParaBlots,
+				// Na saída, a bolinha volta a ser o texto do marcador.
+				antesDoMarkdown: (doc) =>
+					doc
+						.querySelectorAll("span[data-asm-marcador]")
+						.forEach((no) =>
+							no.replaceWith(
+								doc.createTextNode(no.getAttribute("data-asm-marcador"))
+							)
+						),
 			});
 			ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
-			editorAta.on("change", () => {
+			atualizarBolinhasDoEditor();
+			editorAta.on("change", (origem) => {
 				// Texto que veio do servidor (a ata gerada) não é edição de quem está na tela.
 				if (aplicandoDoServidor) return;
+				if (origem === "user") converterMarcadoresDigitados();
+				atualizarBolinhasDoEditor();
 				const texto = String(editorAta.getMarkdown() || "");
 				// Redesenhar as bolinhas também passa por aqui, sem mudar o texto.
 				if (texto === ultimoTextoDoEditor) return;
@@ -2272,6 +2254,7 @@
 					editorAta.setMarkdown(resposta.texto || "", false);
 					aplicandoDoServidor = false;
 					ultimoTextoDoEditor = String(editorAta.getMarkdown() || "");
+					atualizarBolinhasDoEditor();
 				}
 				aoTerminarGeracao(resposta, textoAnterior);
 				desenharStatusDaAta();

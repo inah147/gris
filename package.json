@@ -7,8 +7,8 @@
     "design-system:sync:basecoat": "bash ./scripts/design-system/sync-basecoat-assets.sh",
     "design-system:sync:lucide": "bash ./scripts/design-system/sync-lucide-assets.sh",
     "design-system:sync:fonts": "bash ./scripts/design-system/sync-fonts.sh",
-    "design-system:sync:toastui-editor": "bash ./scripts/design-system/sync-toastui-editor.sh",
-    "design-system:sync": "npm run design-system:sync:basecoat && npm run design-system:sync:lucide && npm run design-system:sync:fonts && npm run design-system:sync:toastui-editor",
+    "design-system:sync:quill-editor": "bash ./scripts/design-system/sync-quill-editor.sh",
+    "design-system:sync": "npm run design-system:sync:basecoat && npm run design-system:sync:lucide && npm run design-system:sync:fonts && npm run design-system:sync:quill-editor",
     "test": "echo \"No JS tests configured\""
   },
   "repository": {
@@ -24,19 +24,16 @@
   "homepage": "https://github.com/inah147/gris#readme",
   "dependencies": {
     "@fontsource-variable/figtree": "^5.2.10",
-    "@toast-ui/editor": "^3.2.2",
     "basecoat-css": "^0.3.11",
-    "dompurify": "^3.4.17",
-    "lucide-static": "^1.8.0"
+    "dompurify": "^3.5.1",
+    "lucide-static": "^1.8.0",
+    "marked": "^18.4.0",
+    "quill": "2.0.3",
+    "turndown": "^7.2.5"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "basecoat-cli": "^0.3.11",
     "esbuild": "^0.25.0"
-  },
-  "overrides": {
-    "@toast-ui/editor": {
-      "dompurify": "$dompurify"
-    }
   }
 }

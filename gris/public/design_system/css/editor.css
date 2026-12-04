@@ -1,0 +1,153 @@
+/* Editor de texto rico (Quill 2, tema "snow") no visual do portal.
+   Carregado pelo wrapper (design_system/js/components/editor.js) depois do
+   quill.snow.min.css. Cores só por tokens: o modo escuro vem junto. */
+
+.gris-editor {
+  display: flex;
+  flex-direction: column;
+  height: var(--gris-editor-altura, auto);
+  min-height: 0;
+  border: 1px solid var(--input, var(--border));
+  border-radius: calc(var(--radius, 0.625rem) - 2px);
+  background: var(--background);
+  color: var(--foreground);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.gris-editor:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
+}
+
+/* Barra */
+.gris-editor .ql-toolbar.ql-snow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.25rem;
+  padding: 0.375rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  font-family: inherit;
+}
+.gris-editor .ql-toolbar.ql-snow .ql-formats {
+  display: inline-flex;
+  gap: 0.125rem;
+  margin: 0;
+  padding-right: 0.375rem;
+  border-right: 1px solid var(--border);
+}
+.gris-editor .ql-toolbar.ql-snow .ql-formats:last-child { border-right: 0; padding-right: 0; }
+.gris-editor .ql-snow.ql-toolbar button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  float: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.gris-editor .ql-snow.ql-toolbar button svg { width: 1rem; height: 1rem; float: none; }
+.gris-editor .ql-snow.ql-toolbar button:hover,
+.gris-editor .ql-snow.ql-toolbar button:focus-visible {
+  background: var(--soft, var(--muted));
+  color: var(--foreground);
+}
+.gris-editor .ql-snow.ql-toolbar button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.gris-editor .ql-snow.ql-toolbar button.ql-active {
+  background: var(--tint, var(--accent));
+  color: var(--tint-foreground, var(--primary));
+}
+/* O tema pinta os traços do SVG próprio; com os ícones Lucide, vale a cor do botão. */
+.gris-editor .ql-snow .ql-stroke,
+.gris-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
+.gris-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: currentColor; }
+
+/* Área de escrita */
+.gris-editor .ql-container.ql-snow {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 0;
+  font-family: inherit;
+  font-size: 0.9375rem;
+}
+.gris-editor--auto .ql-container.ql-snow { overflow: visible; }
+.gris-editor .ql-editor {
+  min-height: 7rem;
+  padding: 0.75rem 0.875rem;
+  line-height: 1.55;
+  color: var(--foreground);
+}
+.gris-editor .ql-editor.ql-blank::before {
+  left: 0.875rem;
+  right: 0.875rem;
+  font-style: normal;
+  color: var(--muted-foreground);
+}
+.gris-editor .ql-editor h2 { font-family: var(--font-heading, inherit); font-size: 1.25rem; font-weight: 600; margin: 0.75rem 0 0.25rem; }
+.gris-editor .ql-editor h3 { font-family: var(--font-heading, inherit); font-size: 1.0625rem; font-weight: 600; margin: 0.625rem 0 0.25rem; }
+.gris-editor .ql-editor > :first-child { margin-top: 0; }
+.gris-editor .ql-editor p + p { margin-top: 0.5rem; }
+.gris-editor .ql-editor blockquote {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0 0.25rem 0.875rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+.gris-editor .ql-editor code,
+.gris-editor .ql-snow .ql-editor pre.ql-code-block-container {
+  background: var(--soft, var(--muted));
+  color: var(--foreground);
+  border-radius: 6px;
+  font-size: 0.875em;
+}
+.gris-editor .ql-editor hr { border: 0; border-top: 1px solid var(--border); margin: 0.875rem 0; }
+.gris-editor .ql-snow .ql-editor a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.gris-editor .ql-editor li[data-list="checked"] > .ql-ui { color: var(--primary); }
+.gris-editor .ql-editor li[data-list="checked"] { color: var(--muted-foreground); text-decoration: line-through; }
+
+/* Somente leitura (editor.enable(false)): sem barra, sem cara de campo. */
+.gris-editor--leitura .ql-toolbar { display: none; }
+.gris-editor--leitura { background: transparent; border-color: var(--border); }
+.gris-editor--leitura:focus-within { box-shadow: none; border-color: var(--border); }
+
+/* Caixa do link, em português e no visual dos popovers. */
+.gris-editor .ql-snow .ql-tooltip {
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.12));
+  font-size: 0.875rem;
+}
+.gris-editor .ql-snow .ql-tooltip.ql-hidden { display: none; }
+.gris-editor .ql-snow .ql-tooltip::before { content: "Abrir:"; line-height: 1.75rem; margin-right: 0; color: var(--muted-foreground); }
+.gris-editor .ql-snow .ql-tooltip[data-mode="link"]::before { content: "Endereço:"; }
+.gris-editor .ql-snow .ql-tooltip a.ql-preview { max-width: 14rem; color: var(--primary); }
+.gris-editor .ql-snow .ql-tooltip a.ql-action::after { content: "Editar"; border-right: 1px solid var(--border); color: var(--primary); }
+.gris-editor .ql-snow .ql-tooltip a.ql-remove::before { content: "Remover"; color: var(--destructive-ink, var(--destructive)); }
+.gris-editor .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "Salvar"; border-right: 0; }
+.gris-editor .ql-snow .ql-tooltip input[type="text"] {
+  width: 14rem;
+  height: 1.875rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.gris-editor .ql-snow .ql-tooltip input[type="text"]:focus { outline: 2px solid var(--ring); outline-offset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gris-editor, .gris-editor * { transition: none !important; }
+}

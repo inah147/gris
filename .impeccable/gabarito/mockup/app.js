@@ -507,9 +507,8 @@ const NAV = [
 		l: "Projetos",
 		i: "folder-kanban",
 		kids: [
-			{ l: "Meus projetos" },
-			{ l: "Cadastrar novo", r: "projeto-novo" },
-			{ l: "Visão geral" },
+			{ l: "Projetos", r: "projetos" },
+			{ l: "Novo projeto", r: "projeto-novo" },
 		],
 	},
 	{
@@ -618,7 +617,8 @@ function go() {
 				? a.setAttribute("aria-current", "page")
 				: a.removeAttribute("aria-current")
 		);
-		$$(".demo [data-only=inicio]").forEach((x) => (x.hidden = key !== "inicio"));
+		$$(".demo [data-only]").forEach((x) => (x.hidden = !x.dataset.only.split(" ").includes(key)));
+		$("#app").classList.toggle("clean", !!R.clean);
 		const sc = document.body.classList.contains("phone")
 			? $("#scroller")
 			: document.scrollingElement;

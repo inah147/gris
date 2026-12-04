@@ -1,629 +1,347 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
 {% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
-{% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% block title %}{{ titulo_pagina }}{% endblock %}
 {% set active_link = '/projetos/cadastrar_novo_projeto' %}
 
-{% set sponsor_type_items = [
-    {"label": "Associado", "value": "Associado"},
-    {"label": "Responsável", "value": "Responsavel"}
-] %}
-{% set team_type_items = sponsor_type_items + [{"label": "Outro", "value": "Outro"}] %}
+{#- Termo de abertura em partes. O Jinja do Frappe não escapa: dado do banco vai com `| e`. -#}
 
-{# cadastrar_novo_projeto.css e .js co-localizados entram sozinhos. #}
+{% macro cabeca(titulo, icone, descricao="") %}
+<div class="tm-cab">
+  <span class="tm-pst agua" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+  <div>
+    <h2>{{ titulo }}</h2>
+    {% if descricao %}<p>{{ descricao }}</p>{% endif %}
+  </div>
+</div>
+{% endmacro %}
 
-{% block page_header %}
-<section class="project-page-header" aria-labelledby="project-page-title">
-    <div class="flex flex-col gap-2 max-w-3xl">
-        <h1 id="project-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">{{ titulo_pagina }}</h1>
-        <p class="m-0 text-base leading-relaxed text-muted-foreground">{% if projeto_name %}Ajuste o termo de abertura. Salve o rascunho quando quiser e envie para aprovação quando estiver completo.{% else %}Escreva o termo de abertura: dados gerais, equipe, objetivos, cronograma e riscos. Dá para salvar o rascunho e continuar depois.{% endif %}</p>
-    </div>
-    <div class="project-page-header__actions">
-        <a id="btnAbrirGoogleDrive" class="btn-outline d-none" href="#" target="_blank" rel="noopener noreferrer">
-            {{ lucide_icon("folder-open", size="sm") }}
-            <span>Abrir Google Drive</span>
-        </a>
-    </div>
-</section>
-{% endblock %}
+{% macro busca(tipo, rotulo, placeholder, responsaveis=true, sem_cadastro=false) %}
+<div class="tm-busca" data-busca="{{ tipo }}" data-responsaveis="{{ 1 if responsaveis else 0 }}" data-sem-cadastro="{{ 1 if sem_cadastro else 0 }}">
+  <label class="tm-sr" for="busca-{{ tipo }}">{{ rotulo }}</label>
+  <div class="tm-busca__campo">
+    {{ lucide_icon("search", size="sm") }}
+    <input id="busca-{{ tipo }}" class="input" type="search" placeholder="{{ placeholder }}" autocomplete="off" spellcheck="false"
+      role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="busca-{{ tipo }}-lista">
+  </div>
+  <div class="tm-busca__lista" id="busca-{{ tipo }}-lista" role="listbox" hidden></div>
+</div>
+{% endmacro %}
+
+{% macro linha_objetivo(o={}) %}
+<li class="tm-bloco" data-linha>
+  <div class="field">
+    <label class="label">Objetivo</label>
+    <textarea class="textarea" rows="2" data-col="objetivo" aria-label="Objetivo" placeholder="Ex.: construir 6 canteiros elevados nos fundos da sede…">{{ (o.objetivo or "") | e }}</textarea>
+  </div>
+  <div class="field">
+    <label class="label">Como medir</label>
+    <input class="input" type="text" data-col="metrica_de_sucesso" aria-label="Como medir" autocomplete="off" placeholder="Ex.: 6 canteiros prontos e plantados até abril…" value="{{ (o.metrica_de_sucesso or '') | e }}">
+  </div>
+  <button type="button" class="btn-sm-ghost tm-remover" data-remover-linha>{{ lucide_icon("trash-2", size="sm") }}Remover objetivo</button>
+</li>
+{% endmacro %}
+
+{% macro linha_etapa(id, e={}) %}
+<li class="tm-etapa" data-linha>
+  <span class="tm-n" aria-hidden="true"></span>
+  <div class="field">
+    <label class="label tm-sr" for="{{ id }}-tarefa">Etapa</label>
+    <input class="input" type="text" id="{{ id }}-tarefa" data-col="tarefa" autocomplete="off" placeholder="Nome da etapa…" value="{{ (e.tarefa or '') | e }}">
+  </div>
+  <div class="field">
+    <label class="label tm-sr" for="{{ id }}-periodo-trigger">Período</label>
+    {{ datepicker(id=id ~ "-periodo", mode="range", value={"start": e.inicio or "", "end": e.fim or ""}, placeholder="Início e fim", main_attrs={"data-periodo": "1"}, trigger_attrs={"id": id ~ "-periodo-trigger"}) }}
+  </div>
+  <button type="button" class="btn-sm-icon-ghost tm-x" data-remover-linha aria-label="Remover etapa">{{ lucide_icon("x", size="sm") }}</button>
+</li>
+{% endmacro %}
+
+{% macro linha_recurso(r={}) %}
+<li class="tm-simples" data-linha>
+  <input class="input" type="text" data-col="recurso" aria-label="Recurso" autocomplete="off" placeholder="Ex.: madeira de reflorestamento para 6 canteiros…" value="{{ (r.recurso or '') | e }}">
+  <button type="button" class="btn-sm-icon-ghost tm-x" data-remover-linha aria-label="Remover recurso">{{ lucide_icon("x", size="sm") }}</button>
+</li>
+{% endmacro %}
+
+{% macro linha_risco(r={}) %}
+<li class="tm-bloco" data-linha>
+  <div class="field">
+    <label class="label">Risco</label>
+    <input class="input" type="text" data-col="risco" aria-label="Risco" autocomplete="off" placeholder="Ex.: chuva forte atrasar a obra…" value="{{ (r.risco or '') | e }}">
+  </div>
+  <div class="field">
+    <label class="label">O que fazer se acontecer</label>
+    <input class="input" type="text" data-col="mitigacao" aria-label="O que fazer se acontecer" autocomplete="off" placeholder="Ex.: reservar dois sábados extras…" value="{{ (r.mitigacao or '') | e }}">
+  </div>
+  <button type="button" class="btn-sm-ghost tm-remover" data-remover-linha>{{ lucide_icon("trash-2", size="sm") }}Remover risco</button>
+</li>
+{% endmacro %}
+
+{% block page_header %}{% endblock %}
 
 {% block main %}
-<div class="projeto-layout">
-<div class="project-form-page">
-    <input type="hidden" id="projetoName" value="{{ (projeto_name or '') | e }}" />
+{{ toaster() }}
+<div class="tm" id="tmTermo">
+  <script type="application/json" id="tmDados">{{ dados_js }}</script>
 
-    <div id="pendingReviewBanner" class="alert project-review-banner d-none" role="status">
-        <div class="project-review-banner__content">
-            <div>
-                <h2 class="project-review-banner__title">Comentários de revisão pendentes</h2>
-                <p class="project-review-banner__description">Resolva as pendências antes de reenviar o projeto para aprovação.</p>
-            </div>
-            <span id="pendingReviewCount" class="project-review-banner__count"></span>
+  <header class="tm-topo">
+    <div>
+      <h1>{{ titulo_pagina }}</h1>
+      <p class="tm-mut">{% if projeto_name %}{{ titulo_projeto | e }}{% else %}Comece pelo título e pela coordenação; o rascunho nasce aí e o resto abre.{% endif %}</p>
+    </div>
+    <div class="tm-topo__acoes">
+      <span class="tm-salvo" id="tmSalvo" role="status" aria-live="polite">{% if projeto_name %}{{ lucide_icon("cloud-check", size="sm") }}Tudo salvo{% endif %}</span>
+      <a class="tm-link" id="tmVerProjeto" href="{{ url_projeto | e }}" {{ 'hidden' if not projeto_name }}>Ver o projeto</a>
+    </div>
+  </header>
+
+  <div class="tm-grade">
+    {# ─── trilha ─── #}
+    <nav class="tm-trilha" id="tmTrilha" aria-label="Partes do termo">
+      <button type="button" class="tm-trilha__atual" id="tmTrilhaBotao" aria-expanded="false" aria-controls="tmTrilhaLista">
+        <span id="tmTrilhaRotulo"></span>
+        <span class="tm-pts" aria-hidden="true">{% for p in partes if p.chave not in ("ajustes", "revisar") %}<i data-pt="{{ p.chave }}"></i>{% endfor %}</span>
+        {{ lucide_icon("chevron-down", size="sm") }}
+      </button>
+      <ol class="tm-trilha__lista" id="tmTrilhaLista">
+        {% for p in partes %}
+        {% if p.chave == "revisar" %}<li class="tm-trilha__sep" role="presentation"></li>{% endif %}
+        <li>
+          <a href="?{{ 'projeto=' ~ (projeto_name | urlencode) ~ '&' if projeto_name }}parte={{ p.chave }}" data-ir="{{ p.chave }}" data-estado="{{ 'ajustes' if p.chave == 'ajustes' else ('envio' if p.chave == 'revisar' else ('ok' if p.ok else 'falta')) }}" {{ 'aria-disabled=true' if not projeto_name and p.chave != 'dados_gerais' }}>
+            <span class="tm-marca" aria-hidden="true">
+              {% if p.chave == "ajustes" %}{{ ajustes_abertos }}{% elif p.chave == "revisar" %}{{ lucide_icon("send", size="sm") }}{% else %}{{ lucide_icon("check", size="xs") }}{% endif %}
+            </span>
+            <span class="tm-trilha__txt">{{ p.rotulo }}</span>
+            {% if "ok" in p %}<span class="tm-trilha__falta" data-falta>{{ "" if p.ok else "falta" }}</span>{% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+
+    <div class="tm-partes">
+
+      {# ─── ajustes pedidos ─── #}
+      {% if ajustes %}
+      <section class="card tm-parte agua-gatilho" data-parte="ajustes" hidden aria-labelledby="tm-h-ajustes">
+        <div class="tm-cab">
+          <span class="tm-pst tm-pst--ambar" aria-hidden="true">{{ lucide_icon("message-square-text", size="sm") }}</span>
+          <div><h2 id="tm-h-ajustes">Ajustes pedidos</h2><p>Ajuste o termo nas partes certas e marque cada pedido como resolvido. Reenviar só libera com todos resolvidos.</p></div>
         </div>
-        <div class="project-review-banner__actions">
-            <button type="button" id="btnPendenciasRevisao" class="btn-outline">Ver comentários de revisão</button>
+        <ul class="tm-ajustes">
+          {% for a in ajustes %}
+          <li class="{{ 'tm-ok' if a.resolvido }}">
+            <div>
+              <span class="tm-quem">{{ a.aprovador | e }}{% if a.etapa %} · {{ a.etapa | e }}{% endif %}</span>
+              <p>{{ a.comentarios | e }}</p>
+            </div>
+            {% if a.resolvido %}
+            <span class="tm-resolvido">{{ lucide_icon("check", size="sm") }}Resolvido</span>
+            {% else %}
+            <button type="button" class="btn-sm-outline" data-resolver="{{ a.name | e }}">{{ lucide_icon("check", size="sm") }}Marcar como resolvido</button>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {# ─── 1. dados gerais ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="dados_gerais" hidden>
+        {{ cabeca("Dados gerais", "file-text", "O nome do projeto, quem coordena e quando acontece.") }}
+        <div class="tm-campos">
+          <div class="field">
+            <label class="label" for="tmTitulo">Título do projeto <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="tmTitulo" data-campo="nome_do_projeto" required autocomplete="off" placeholder="Ex.: Horta comunitária na sede…" value="{{ (pj.nome_do_projeto or '') | e }}">
+          </div>
+          <div class="field">
+            <span class="label" id="tmCoordRot">Coordenação <span class="req" aria-hidden="true">*</span></span>
+            <div class="tm-escolhida" id="tmCoordEscolhida" {{ 'hidden' if not coordenacao }}>
+              <span class="tm-ini" aria-hidden="true">{{ iniciais(coordenacao.nome or "") }}</span>
+              <span class="tm-escolhida__nome" data-nome>{{ (coordenacao.nome or "") | e }}</span>
+              <button type="button" class="btn-sm-ghost" data-trocar="coordenacao">Trocar</button>
+            </div>
+            <div id="tmCoordBusca" {{ 'hidden' if coordenacao }}>{{ busca("coordenacao", "Buscar a coordenação", "Buscar associado pelo nome…", responsaveis=false) }}</div>
+          </div>
+          <div class="field">
+            <label class="label" for="tmPeriodo-trigger">Período do projeto</label>
+            {{ datepicker(id="tmPeriodo", mode="range", value=periodo, placeholder="Início e término", trigger_attrs={"id": "tmPeriodo-trigger"}) }}
+          </div>
         </div>
+      </section>
+
+      {# ─── 2. pessoas ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="pessoas" hidden>
+        {{ cabeca("Pessoas e aprovadores", "users", "Quem coordena, quem aprova e quem faz parte da equipe. O contato vem do cadastro.") }}
+        <div class="tm-duas">
+          <div>
+            <h3 class="tm-sub">Coordenação</h3>
+            <div class="tm-pessoa" id="tmCoordResumo"></div>
+
+            <h3 class="tm-sub">Aprovação, nesta ordem</h3>
+            <span class="label" id="tmPadRot">Padrinho ou orientador <span class="req" aria-hidden="true">*</span></span>
+            <div class="tm-escolhida" id="tmPadEscolhido" hidden>
+              <span class="tm-ini" aria-hidden="true" data-ini></span>
+              <span class="tm-escolhida__nome" data-nome></span>
+              <button type="button" class="btn-sm-ghost" data-trocar="padrinho">Trocar</button>
+            </div>
+            <div id="tmPadBusca">{{ busca("padrinho", "Buscar padrinho ou orientador", "Buscar associado ou responsável…") }}</div>
+            <ol class="tm-aprov" id="tmAprovacao"></ol>
+            <div id="tmExtraBusca" hidden>{{ busca("aprovador", "Buscar outro aprovador", "Buscar quem mais aprova…") }}</div>
+            <button type="button" class="tm-link" id="tmMaisAprovador">+ Adicionar outro aprovador</button>
+          </div>
+          <div>
+            <h3 class="tm-sub">Equipe <span id="tmEquipeConta"></span></h3>
+            <ul class="tm-equipe" id="tmEquipe"></ul>
+            {{ busca("equipe", "Adicionar pessoa à equipe", "Adicionar pessoa: busque pelo nome…", sem_cadastro=true) }}
+            <div class="tm-sem-cadastro" id="tmSemCadastro" hidden>
+              <p class="tm-sub">Pessoa sem cadastro no Gris</p>
+              <div class="field"><label class="label" for="tmOutroNome">Nome</label><input class="input" type="text" id="tmOutroNome" autocomplete="off"></div>
+              <div class="field"><label class="label" for="tmOutroEmail">E-mail</label><input class="input" type="email" id="tmOutroEmail" autocomplete="off" spellcheck="false"></div>
+              <div class="field"><label class="label" for="tmOutroTel">Telefone</label><input class="input" type="tel" id="tmOutroTel" autocomplete="off" placeholder="(11) 91234-5678…"></div>
+              <div class="tm-linha-acoes"><button type="button" class="btn-sm-outline" data-cancelar-outro>Cancelar</button><button type="button" class="btn-sm-primary" data-adicionar-outro>Adicionar</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ─── 3. sobre ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="sobre" hidden>
+        {{ cabeca("Sobre o projeto", "message-square-text", "É o que quem aprova lê primeiro. Escreva como você contaria numa reunião.") }}
+        <div class="tm-campos">
+          <div class="field">
+            <label class="label" for="tmJust">Por que este projeto? <span class="req" aria-hidden="true">*</span></label>
+            <p class="tm-dica">O que é, para quem é e por que importa agora.</p>
+            <textarea class="textarea" id="tmJust" rows="5" data-campo="justificativa">{{ (pj.justificativa or "") | e }}</textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="tmAlin">Como se alinha com o escotismo? <span class="req" aria-hidden="true">*</span></label>
+            <p class="tm-dica">Relacione com o método escoteiro: aprender fazendo, vida em equipe, contato com a natureza.</p>
+            <textarea class="textarea" id="tmAlin" rows="4" data-campo="alinhamento_com_escotismo">{{ (pj.alinhamento_com_escotismo or "") | e }}</textarea>
+          </div>
+        </div>
+      </section>
+
+      {# ─── 4. objetivos ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="objetivos" hidden>
+        {{ cabeca("Objetivos", "target", "O que o projeto quer alcançar e como você vai saber que conseguiu.") }}
+        <ol class="tm-lista" data-lista="objetivos">
+          {% for o in pj.objetivos or [] %}{{ linha_objetivo(o) }}{% endfor %}
+        </ol>
+        <button type="button" class="btn-sm-outline tm-adicionar" data-adicionar="objetivos">{{ lucide_icon("plus", size="sm") }}Adicionar objetivo</button>
+      </section>
+
+      {# ─── 5. impacto ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="impacto" hidden>
+        {{ cabeca("Impacto e ODS", "sparkles", "O que os jovens aprendem e a que Objetivos de Desenvolvimento Sustentável o projeto se liga.") }}
+        <fieldset class="tm-ods">
+          <legend class="label">Que ODS o projeto ajuda? <span class="req" aria-hidden="true">*</span></legend>
+          <div class="tm-ods__grade">
+            {% for o in ods %}
+            <label class="tm-ods__op">
+              <input type="checkbox" value="{{ o.name | e }}" data-ods {{ 'checked' if o.name in ods_marcados }}>
+              <span><b>{{ o.codigo | e }}</b>{{ o.titulo | e }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="tm-campos">
+          <div class="field">
+            <label class="label" for="tmComp">Competências e blocos de aprendizagem</label>
+            <textarea class="textarea" id="tmComp" rows="3" data-campo="competencias">{{ (pj.competencias or "") | e }}</textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="tmEsp">Especialidades</label>
+            <input class="input" type="text" id="tmEsp" data-campo="especialidade" autocomplete="off" placeholder="Ex.: Jardinagem, Ecologia…" value="{{ (pj.especialidade or '') | e }}">
+          </div>
+        </div>
+      </section>
+
+      {# ─── 6. cronograma ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="cronograma" hidden>
+        {{ cabeca("Cronograma", "calendar-days", "As etapas do projeto, cada uma com início e fim. A ordem segue as datas.") }}
+        <ol class="tm-lista tm-etapas" data-lista="cronograma">
+          {% for e in cronograma %}{{ linha_etapa("etapa" ~ loop.index, e) }}{% endfor %}
+        </ol>
+        <button type="button" class="btn-sm-outline tm-adicionar" data-adicionar="cronograma">{{ lucide_icon("plus", size="sm") }}Adicionar etapa</button>
+        <div class="tm-gantt" id="tmGantt" aria-live="polite"></div>
+      </section>
+
+      {# ─── 7. recursos ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="recursos" hidden>
+        {{ cabeca("Recursos", "package", "Materiais, serviços e dinheiro de que o projeto precisa.") }}
+        <ol class="tm-lista" data-lista="recursos">
+          {% for r in pj.recursos or [] %}{{ linha_recurso(r) }}{% endfor %}
+        </ol>
+        <button type="button" class="btn-sm-outline tm-adicionar" data-adicionar="recursos">{{ lucide_icon("plus", size="sm") }}Adicionar recurso</button>
+      </section>
+
+      {# ─── 8. riscos ─── #}
+      <section class="card tm-parte agua-gatilho" data-parte="riscos" hidden>
+        {{ cabeca("Riscos", "shield-check", "O que pode dar errado e o que fazer se acontecer.") }}
+        <ol class="tm-lista" data-lista="riscos">
+          {% for r in pj.riscos or [] %}{{ linha_risco(r) }}{% endfor %}
+        </ol>
+        <button type="button" class="btn-sm-outline tm-adicionar" data-adicionar="riscos">{{ lucide_icon("plus", size="sm") }}Adicionar risco</button>
+      </section>
+
+      {# ─── revisar e enviar ─── #}
+      <section class="tm-parte tm-revisar" data-parte="revisar" hidden>
+        <div class="tm-revisar__grade">
+          <div class="tm-col">
+            <div class="card tm-cartao agua-gatilho">
+              {{ cabeca("Antes de enviar", "clipboard-check") }}
+              <ul class="tm-checklist" id="tmChecklist"></ul>
+            </div>
+            <div class="card tm-cartao">
+              <div class="field">
+                <label class="label" for="tmObs">Algo mais para quem aprova? <span class="tm-mut">(opcional)</span></label>
+                <textarea class="textarea" id="tmObs" rows="3" data-campo="observacoes_e_comentarios" data-parte-campo="revisao" placeholder="Ex.: a madeira será doada pela loja do bairro…">{{ (pj.observacoes_e_comentarios or "") | e }}</textarea>
+              </div>
+            </div>
+          </div>
+          <div class="tm-col">
+            <div class="card tm-cartao agua-gatilho">
+              {{ cabeca("Quem vai aprovar", "badge-check") }}
+              <ol class="tm-aprov tm-aprov--leitura" id="tmAprovRevisar"></ol>
+              <p class="tm-dica">Cada etapa recebe o aviso pelo WhatsApp quando a anterior aprova.</p>
+            </div>
+            <div class="card tm-cartao agua-gatilho">
+              {{ cabeca("Revisão por IA", "sparkles") }}
+              <div id="tmIA">
+                {% if avaliacao_tap and avaliacao_tap != "Gerando avaliação..." %}
+                <div class="tm-ia-tx">{{ avaliacao_tap | e }}</div>
+                {% elif avaliacao_tap %}
+                <p class="tm-dica">Lendo o termo… leva cerca de um minuto.</p>
+                {% else %}
+                <p class="tm-dica">Uma leitura do termo com sugestões, antes de mandar para quem aprova.</p>
+                {% endif %}
+              </div>
+              <button type="button" class="btn-sm-outline" id="tmPedirIA" {{ 'hidden' if avaliacao_tap == "Gerando avaliação..." }}>{{ lucide_icon("sparkles", size="sm") }}{{ "Pedir de novo" if avaliacao_tap else "Pedir revisão" }}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ─── navegação entre partes ─── #}
+      <div class="tm-nav">
+        <button type="button" class="btn-ghost" id="tmVoltar">{{ lucide_icon("chevron-left", size="sm") }}<span></span></button>
+        <span class="tm-nav__dica" id="tmNavDica"></span>
+        <button type="button" class="btn-primary" id="tmProximo"><span></span>{{ lucide_icon("chevron-right", size="sm") }}</button>
+        <button type="button" class="btn-primary" id="tmEnviar" hidden>{{ lucide_icon("send", size="sm") }}Enviar para aprovação</button>
+      </div>
     </div>
+  </div>
 
-    <div id="formAlert" class="alert project-form-alert d-none" role="alert"></div>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Dados gerais</h2>
-                <p class="project-form-card__subtitle">Informações iniciais e vínculo do projeto.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-form-grid project-form-grid--general">
-                <div class="field">
-                    <label class="label" for="nome_do_projeto">Título do projeto <span class="req" aria-hidden="true">*</span></label>
-                    <input id="nome_do_projeto" type="text" class="input" placeholder="Digite o título do projeto" />
-                </div>
-
-                <div class="field">
-                    <label class="label" for="coordenador-trigger">Coordenador <span class="req" aria-hidden="true">*</span></label>
-                    {{ select(
-                        id="coordenador",
-                        name="coordenador",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar coordenador...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-
-                <div class="field">
-                    <label class="label" for="data_de_inicio-trigger">Data de início</label>
-                    {{ datepicker(
-                        id="data_de_inicio",
-                        name="data_de_inicio",
-                        placeholder="Selecione a data",
-                        trigger_attrs={"class": "project-datepicker__trigger"}
-                    ) }}
-                </div>
-
-                <div class="field">
-                    <label class="label" for="data_de_termino-trigger">Data de término</label>
-                    {{ datepicker(
-                        id="data_de_termino",
-                        name="data_de_termino",
-                        placeholder="Selecione a data",
-                        trigger_attrs={"class": "project-datepicker__trigger"}
-                    ) }}
-                </div>
-
-                <div class="field">
-                    <label class="label" for="tipo_padrinho_ou_orientador-trigger">Tipo do padrinho/orientador <span class="req" aria-hidden="true">*</span></label>
-                    {{ select(
-                        id="tipo_padrinho_ou_orientador",
-                        name="tipo_padrinho_ou_orientador",
-                        items=sponsor_type_items,
-                        selected="Associado",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-
-                <div class="field" id="fieldPadrinhoAssociado">
-                    <label class="label" for="padrinho_associado-trigger">Padrinho associado <span class="req" aria-hidden="true">*</span></label>
-                    {{ select(
-                        id="padrinho_associado",
-                        name="padrinho_associado",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar associado...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-
-                <div class="field d-none" id="fieldPadrinhoResponsavel">
-                    <label class="label" for="padrinho_responsavel-trigger">Padrinho responsável <span class="req" aria-hidden="true">*</span></label>
-                    {{ select(
-                        id="padrinho_responsavel",
-                        name="padrinho_responsavel",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar responsável...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card project-form-card--aprovadores">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Aprovadores <span class="req" aria-hidden="true">*</span></h2>
-                <p class="project-form-card__subtitle">Diretores presidentes entram por padrão e podem ser removidos. Padrinho ou orientador é obrigatório.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-builder-grid">
-                <div class="field">
-                    <label class="label" for="aprovador_tipo_pessoa-trigger">Tipo</label>
-                    {{ select(
-                        id="aprovador_tipo_pessoa",
-                        name="aprovador_tipo_pessoa",
-                        items=sponsor_type_items,
-                        selected="Associado",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field" id="aprovador_field_associado">
-                    <label class="label" for="aprovador_associado-trigger">Associado</label>
-                    {{ select(
-                        id="aprovador_associado",
-                        name="aprovador_associado",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar associado...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field d-none" id="aprovador_field_responsavel">
-                    <label class="label" for="aprovador_responsavel-trigger">Responsável</label>
-                    {{ select(
-                        id="aprovador_responsavel",
-                        name="aprovador_responsavel",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar responsável...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field">
-                    <label class="label" for="aprovador_nome">Nome</label>
-                    <input id="aprovador_nome" type="text" class="input" readonly />
-                </div>
-                <div class="field">
-                    <label class="label" for="aprovador_email">Email</label>
-                    <input id="aprovador_email" type="text" class="input" readonly />
-                </div>
-                <div class="field">
-                    <label class="label" for="aprovador_telefone">Telefone</label>
-                    <input id="aprovador_telefone" type="text" class="input" readonly />
-                </div>
-                <div class="project-builder-grid__actions">
-                    <button type="button" id="btnAdicionarAprovador" class="btn-outline">Adicionar aprovador</button>
-                </div>
-            </div>
-
-            <div class="project-table-wrap">
-                <table class="table project-table">
-                    <thead>
-                        <tr>
-                            <th>Nome</th>
-                            <th>Email</th>
-                            <th>Telefone</th>
-                            <th>Origem</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_aprovadores"></tbody>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Detalhamento</h2>
-                <p class="project-form-card__subtitle">Descrição do projeto e alinhamento com o escotismo.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body project-form-stack">
-            <div class="field">
-                <div class="project-label-row">
-                    <label class="label" for="justificativa">Descrição e justificativa <span class="req" aria-hidden="true">*</span></label>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="justificativa" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre descrição e justificativa">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <textarea id="justificativa" class="textarea" rows="4"></textarea>
-            </div>
-            <div class="field">
-                <div class="project-label-row">
-                    <label class="label" for="alinhamento_com_escotismo">Como o projeto se alinha com o escotismo? <span class="req" aria-hidden="true">*</span></label>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="alinhamento_com_escotismo" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre alinhamento com o escotismo">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <textarea id="alinhamento_com_escotismo" class="textarea" rows="4"></textarea>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <div class="project-title-row">
-                    <h2 class="project-form-card__title">Equipe de interesse <span class="req" aria-hidden="true">*</span></h2>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="equipe_de_interesse" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre equipe de interesse">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <p class="project-form-card__subtitle">Adicione os participantes e a função de cada um.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-builder-grid">
-                <div class="field">
-                    <label class="label" for="equipe_tipo_pessoa-trigger">Tipo</label>
-                    {{ select(
-                        id="equipe_tipo_pessoa",
-                        name="equipe_tipo_pessoa",
-                        items=team_type_items,
-                        selected="Associado",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field" id="equipe_field_associado">
-                    <label class="label" for="equipe_associado-trigger">Associado</label>
-                    {{ select(
-                        id="equipe_associado",
-                        name="equipe_associado",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar associado...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field d-none" id="equipe_field_responsavel">
-                    <label class="label" for="equipe_responsavel-trigger">Responsável</label>
-                    {{ select(
-                        id="equipe_responsavel",
-                        name="equipe_responsavel",
-                        items=[{"label": "Selecione...", "value": ""}],
-                        is_combobox=true,
-                        search_placeholder="Buscar responsável...",
-                        trigger_attrs={"class": "project-select__trigger w-full"}
-                    ) }}
-                </div>
-                <div class="field">
-                    <label class="label" for="equipe_nome">Nome</label>
-                    <input id="equipe_nome" type="text" class="input" />
-                </div>
-                <div class="field">
-                    <label class="label" for="equipe_email">Email</label>
-                    <input id="equipe_email" type="text" class="input" />
-                </div>
-                <div class="field">
-                    <label class="label" for="equipe_telefone">Telefone</label>
-                    <input id="equipe_telefone" type="text" class="input" />
-                </div>
-                <div class="field">
-                    <label class="label" for="equipe_funcao">Função</label>
-                    <input id="equipe_funcao" type="text" class="input" />
-                </div>
-                <div class="project-builder-grid__actions">
-                    <button type="button" id="btnAdicionarEquipe" class="btn-outline">Adicionar na tabela</button>
-                </div>
-            </div>
-
-            <div class="project-table-wrap">
-                <table class="table project-table">
-                    <thead>
-                        <tr>
-                            <th>Nome</th>
-                            <th>Email</th>
-                            <th>Telefone</th>
-                            <th>Função</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_equipe_de_interesse"></tbody>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <div class="project-title-row">
-                    <h2 class="project-form-card__title">Objetivos <span class="req" aria-hidden="true">*</span></h2>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="objetivos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre objetivos">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <p class="project-form-card__subtitle">Defina objetivos específicos e métricas de sucesso.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-table-wrap">
-                <table class="table project-table">
-                    <thead>
-                        <tr>
-                            <th>Objetivo</th>
-                            <th>Métrica de sucesso</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_objetivos"></tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="3" class="project-table__footer">
-                                <button type="button" class="btn-sm-outline" data-add-row="objetivos">Nova linha</button>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Impacto</h2>
-                <p class="project-form-card__subtitle">Competências, especialidades e relação com os Objetivos de Desenvolvimento Sustentável.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body project-form-stack">
-            <div class="project-form-grid project-form-grid--impact">
-                <div class="field">
-                    <div class="project-label-row">
-                        <label class="label" for="competencias">Competências e blocos de aprendizagem</label>
-                        <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="competencias" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre competências e blocos de aprendizagem">
-                            {{ lucide_icon("info", size="sm") }}
-                        </button>
-                    </div>
-                    <input id="competencias" type="text" class="input" placeholder="Descreva as competências e blocos" />
-                </div>
-                <div class="field">
-                    <div class="project-label-row">
-                        <label class="label" for="especialidade">Especialidades</label>
-                        <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="especialidade" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre especialidades">
-                            {{ lucide_icon("info", size="sm") }}
-                        </button>
-                    </div>
-                    <input id="especialidade" type="text" class="input" placeholder="Digite a especialidade" />
-                </div>
-            </div>
-
-            <div class="project-table-wrap">
-                <table class="table project-table project-table--ods">
-                    <thead>
-                        <tr>
-                            <th>
-                                <div class="project-table__header-inline">
-                                    <span>ODS</span>
-                                    <button type="button" class="btn-icon-outline project-help-trigger project-help-trigger--inline" data-info-key="ods" data-tooltip="Clique para saber mais" data-side="bottom" aria-label="Ajuda sobre ODS">
-                                        {{ lucide_icon("info", size="sm") }}
-                                    </button>
-                                </div>
-                            </th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_ods"></tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="2" class="project-table__footer">
-                                <button type="button" class="btn-sm-outline" data-add-row="ods">Nova linha</button>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <div class="project-title-row">
-                    <h2 class="project-form-card__title">Cronograma <span class="req" aria-hidden="true">*</span></h2>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="cronograma" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre cronograma">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <p class="project-form-card__subtitle">Defina as tarefas, datas e acompanhe o Gantt interativo.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body project-form-stack">
-            <div class="project-table-wrap">
-                <table class="table project-table project-table--cronograma">
-                    <thead>
-                        <tr>
-                            <th class="project-table__handle-col"></th>
-                            <th>Data inicial</th>
-                            <th>Data final</th>
-                            <th>Tarefa</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_cronograma"></tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="5" class="project-table__footer">
-                                <button type="button" class="btn-sm-outline" data-add-row="cronograma">Nova linha</button>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-
-            <div class="project-gantt-card" aria-live="polite">
-                <div class="project-gantt-card__header">
-                    <h3 class="project-gantt-card__title">Visualização Gantt</h3>
-                    <p class="project-gantt-card__subtitle">Arraste as extremidades para ajustar datas e arraste a barra para reorganizar a sequência.</p>
-                </div>
-                <div id="cronogramaGantt" class="cronograma-gantt"></div>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <div class="project-title-row">
-                    <h2 class="project-form-card__title">Recursos <span class="req" aria-hidden="true">*</span></h2>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="recursos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre recursos">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <p class="project-form-card__subtitle">Liste os recursos necessários para executar o projeto.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-table-wrap">
-                <table class="table project-table">
-                    <thead>
-                        <tr>
-                            <th>Recurso</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_recursos"></tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="2" class="project-table__footer">
-                                <button type="button" class="btn-sm-outline" data-add-row="recursos">Nova linha</button>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <div class="project-title-row">
-                    <h2 class="project-form-card__title">Riscos <span class="req" aria-hidden="true">*</span></h2>
-                    <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="riscos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre riscos">
-                        {{ lucide_icon("info", size="sm") }}
-                    </button>
-                </div>
-                <p class="project-form-card__subtitle">Mapeie os riscos principais e a estratégia de mitigação.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="project-table-wrap">
-                <table class="table project-table">
-                    <thead>
-                        <tr>
-                            <th>Risco</th>
-                            <th>Mitigação</th>
-                            <th class="project-table__actions-col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows_riscos"></tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="3" class="project-table__footer">
-                                <button type="button" class="btn-sm-outline" data-add-row="riscos">Nova linha</button>
-                            </td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </section>
-    </article>
-
-    <article id="project-comments-card" class="card project-form-card">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Observações e comentários</h2>
-                <p class="project-form-card__subtitle">Registre observações adicionais relevantes para a aprovação.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div class="field">
-                <label class="label" for="observacoes_e_comentarios">Observações e comentários</label>
-                <textarea id="observacoes_e_comentarios" class="textarea" rows="4"></textarea>
-            </div>
-        </section>
-    </article>
-
-    <article id="avaliacaoSection" class="card project-form-card d-none">
-        <header class="project-form-card__header">
-            <div>
-                <h2 class="project-form-card__title">Revisão do TAP por IA</h2>
-                <p class="project-form-card__subtitle">Resultado gerado automaticamente para apoiar a revisão do projeto.</p>
-            </div>
-        </header>
-        <section class="project-form-card__body">
-            <div id="avaliacao_tap_markdown" class="project-markdown-output" aria-live="polite"></div>
-        </section>
-    </article>
-
-    <div class="project-form-actions">
-        <button type="button" id="btnAvaliacaoIA" class="btn-ghost project-form-actions__ia" aria-label="Revisão por IA">
-            {{ lucide_icon("sparkles", size="sm") }}
-            <span class="project-form-actions__rotulo">Revisão por IA</span>
-        </button>
-        <button type="button" id="btnSalvarRascunho" class="btn-outline">Salvar rascunho</button>
-        <button type="button" id="btnSubmeter" class="btn-primary">
-            {{ lucide_icon("send", size="sm") }}
-            Enviar para aprovação
-        </button>
-    </div>
+  <template id="tplObjetivos">{{ linha_objetivo() }}</template>
+  <template id="tplCronograma">{{ linha_etapa("__ID__") }}</template>
+  <template id="tplRecursos">{{ linha_recurso() }}</template>
+  <template id="tplRiscos">{{ linha_risco() }}</template>
 </div>
-<nav class="projeto-indice" aria-label="Nesta página" data-projeto-indice></nav>
-</div>
-
-{% set info_footer %}
-<button type="button" class="btn-outline" data-info-close>Fechar</button>
-{% endset %}
-{% call dialog(
-    id="infoModal",
-    title='<span id="infoModalTitle"></span>',
-    footer=info_footer,
-    close_button=true,
-    dialog_attrs={"class": "project-dialog project-dialog--info"},
-    body_attrs={"class": "project-dialog__body"}
-) %}
-    <div id="infoModalBody" class="project-dialog__richtext"></div>
-{% endcall %}
-
-{% set pending_review_footer %}
-<button type="button" class="btn-outline" data-pending-review-close>Fechar</button>
-{% endset %}
-{% call dialog(
-    id="pendingReviewModal",
-    title="Comentários de revisão pendentes",
-    description="Comentários que ainda precisam ser resolvidos antes do reenvio do projeto.",
-    footer=pending_review_footer,
-    close_button=true,
-    dialog_attrs={"class": "project-dialog project-dialog--wide"},
-    body_attrs={"class": "project-dialog__body"}
-) %}
-    <div class="project-table-wrap project-table-wrap--modal">
-        <table class="table project-table">
-            <thead>
-                <tr>
-                    <th>Aprovador</th>
-                    <th>Etapa</th>
-                    <th>Comentário</th>
-                    <th>Data</th>
-                    <th class="project-table__actions-col">Ação</th>
-                </tr>
-            </thead>
-            <tbody id="rows_pending_review_comments"></tbody>
-        </table>
-    </div>
-{% endcall %}
-
-{% set submit_confirm_footer %}
-<button type="button" class="btn-outline" data-submit-confirm-close>Cancelar</button>
-<button type="button" id="btnConfirmSubmitProjeto" class="btn-primary">Enviar para aprovação</button>
-{% endset %}
-{% call dialog(
-    id="submitConfirmModal",
-    title="Enviar para aprovação?",
-    description="Depois de enviado, o termo de abertura só volta a ser editado se alguém pedir ajustes.",
-    footer=submit_confirm_footer,
-    close_button=true,
-    dialog_attrs={"class": "project-dialog project-dialog--confirm"},
-    body_attrs={"class": "project-dialog__body"}
-) %}
-    <p class="project-dialog__text">Quem aprova recebe o aviso pelo WhatsApp. Você acompanha a aprovação na página do projeto.</p>
-{% endcall %}
 {% endblock %}
+
+{# CSS e JS co-localizados entram sozinhos. #}
+{% block extra_style %}{% endblock %}
+{% block extra_script %}{% endblock %}

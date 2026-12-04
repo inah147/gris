@@ -660,8 +660,8 @@
 	font-size: 0.6875rem;
 	font-weight: 500;
 	color: var(--muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
+	text-transform: none;
+	letter-spacing: 0;
 }
 
 .org-card__badge {

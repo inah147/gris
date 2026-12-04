@@ -138,7 +138,7 @@
 	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	line-height: var(--leading-normal);
-	text-transform: uppercase;
+	text-transform: none;
 }
 
 .beneficiario-info-grid dd {

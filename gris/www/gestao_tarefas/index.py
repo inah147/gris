@@ -29,7 +29,7 @@ def get_context(context):
 		context.sidebar_title = "Portal"
 
 	context.active_link = "/gestao_tarefas"
-	context.page_title = "Gestao de Tarefas"
+	context.page_title = "Gestão de tarefas"
 	context.quadros = listar_quadros_publicos()
 	context.current_user = frappe.session.user
 	enrich_context(context, "/gestao_tarefas")

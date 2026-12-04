@@ -127,8 +127,8 @@
 .todas-festas-card__meta dt {
 	margin: 0;
 	font-size: var(--text-xs);
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	letter-spacing: 0;
+	text-transform: none;
 	color: var(--color-muted-foreground);
 }
 

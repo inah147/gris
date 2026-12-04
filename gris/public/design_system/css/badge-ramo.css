@@ -51,3 +51,29 @@
 	border-color: color-mix(in srgb, var(--ramo-badge) 38%, transparent);
 	color: color-mix(in srgb, var(--ramo-badge) 45%, #fff);
 }
+
+/* Redesign 2026-12: o ramo é uma bolinha na cor oficial + o nome, sem fundo
+   tingido (o selo colorido fica só para estado). A especificidade com :is()
+   vence as paletas próprias que algumas páginas ainda declaram. */
+:is(.badge, .dark .badge).badge-ramo-filhotes,
+:is(.badge, .dark .badge).badge-ramo-lobinho,
+:is(.badge, .dark .badge).badge-ramo-escoteiro,
+:is(.badge, .dark .badge).badge-ramo-senior,
+:is(.badge, .dark .badge).badge-ramo-pioneiro {
+	gap: 0.375rem;
+	padding-inline: 0;
+	border-color: transparent;
+	background-color: transparent;
+	color: var(--foreground);
+	font-weight: 500;
+}
+
+:is(.badge, .dark .badge):is(.badge-ramo-filhotes, .badge-ramo-lobinho, .badge-ramo-escoteiro,
+		.badge-ramo-senior, .badge-ramo-pioneiro)::before {
+	content: "";
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--ramo-badge);
+	flex: none;
+}

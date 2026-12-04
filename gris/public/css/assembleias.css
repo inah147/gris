@@ -1349,8 +1349,8 @@
 	margin: 0;
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 }
 

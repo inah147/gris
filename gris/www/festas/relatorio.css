@@ -159,8 +159,8 @@
 	font-size: 0.78rem;
 	font-weight: 600;
 	color: var(--muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
+	text-transform: none;
+	letter-spacing: 0;
 }
 
 .rel-estimativas__grid {
@@ -459,8 +459,8 @@
 	font-size: 0.78rem;
 	font-weight: 600;
 	color: var(--muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
+	text-transform: none;
+	letter-spacing: 0;
 }
 
 .rel-text {

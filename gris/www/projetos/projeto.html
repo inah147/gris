@@ -4,406 +4,763 @@
 {% from "public/design_system/components/generated/tabs.html.jinja" import tabs %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
 {% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
-{% from "public/design_system/components/generated/calendar.html.jinja" import calendar %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, field, textarea, switch, empty %}
+{% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/composed/kanban-tarefas.html.jinja" import kanban_tarefas %}
-{% block title %}{{ projeto_titulo or 'Página do projeto' }}{% endblock %}
+{% block title %}{{ (titulo or title or "Projeto") | e }}{% endblock %}
 {% set active_link = '/projetos/visao_geral' %}
 
 {% block head_include %}
 {{ super() }}
-<link rel="stylesheet" href="/projetos/projeto.css" />
 <script src="/assets/gris/design_system/js/components/toastui-editor.js?v={{ design_system_asset_version }}" defer></script>
 {% endblock %}
 
-{% block page_header %}
-<section class="project-page-header" aria-labelledby="projeto-execucao-title">
-    <div class="flex flex-col gap-2 max-w-3xl">
-        <h1 id="projeto-execucao-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">{{ projeto_titulo or 'Projeto em execução' }}</h1>
-        <p class="m-0 text-base leading-relaxed text-muted-foreground">Acompanhamento do projeto em execução, com tarefas e reuniões.</p>
-    </div>
-    <div class="project-page-header__actions">
-        <a id="btnAbrirGoogleDrive" class="btn-sm-outline d-none" href="#" target="_blank" rel="noopener noreferrer">Abrir Google Drive</a>
-        <button type="button" id="btnGerarPdfProjeto" class="btn-sm-outline">Gerar PDF</button>
-        <button type="button" id="btnConcluirProjeto" class="btn-sm-primary">Concluir projeto</button>
-    </div>
-</section>
-{% endblock %}
+{# Cabeça de cartão: pastilha com ícone + título; o caller vira a ação à direita. #}
+{% macro cabeca(titulo, icone, id=None) %}
+<div class="pj-ch">
+  <span class="pj-pst" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+  <h2 {% if id %}id="{{ id }}"{% endif %}>{{ titulo }}</h2>
+  {% if caller %}{{ caller() }}{% endif %}
+</div>
+{% endmacro %}
+
+{% macro vazio_texto(texto) %}<span class="pj-vazio">{{ texto }}</span>{% endmacro %}
+
+{% block page_header %}{% endblock %}
 
 {% block main %}
 {{ toaster() }}
-<div class="project-shell">
-    <input type="hidden" id="projetoName" value="{{ projeto_name or '' }}" />
+{% if nao_encontrado %}
+  {{ empty(
+    title="Não achamos este projeto",
+    description="O link pode estar incompleto ou o projeto foi removido. Procure na lista de projetos.",
+    image="/assets/gris/images/gris-character/gris-search.png",
+    image_alt="",
+    image_size="lg",
+    primary_action={"label": "Ver projetos", "href": "/projetos/visao_geral"}
+  ) }}
+{% else %}
+<div class="pj" id="pjPagina">
+  <script type="application/json" id="pjDados">{{ dados_js }}</script>
 
-    {% if projeto_read_only %}
-    <div class="alert alert-warning" role="status" aria-live="polite">
-        <section>
-        {% if projeto_status == "Cancelado" %}
-        Este projeto está em modo somente leitura porque foi cancelado.
-        {% elif projeto_status == "Concluido" %}
-        Este projeto está em modo somente leitura porque foi concluído.
-        {% else %}
-        Este projeto está em modo somente leitura.
+  {# ─── Identidade ─────────────────────────────────────────── #}
+  <section class="card pj-id" aria-labelledby="pjTitulo">
+    <div class="pj-id-topo">
+      <span class="pj-emb" aria-hidden="true">{{ lucide_icon("folder-kanban") }}</span>
+      <div class="pj-id-texto">
+        <div class="pj-id-linha">
+          <h1 id="pjTitulo">{{ titulo | e }}</h1>
+          <span class="pj-status pj-status--{{ pg.tom }}"><span class="pj-ponto" aria-hidden="true"></span>{{ pg.status_label }}</span>
+        </div>
+        <p class="pj-ctx">
+          <span>Coordenação <b>{{ (pj.coordenador_label or "não definida") | e }}</b></span>
+          {% if pj.padrinho_nome %}<span class="pj-sep" aria-hidden="true"></span><span>Padrinho ou orientador <b>{{ pj.padrinho_nome | e }}</b></span>{% endif %}
+        </p>
+      </div>
+      <div class="pj-acoes">
+        <a class="btn-sm-outline" href="/api/method/gris.gestao_de_projetos.doctype.projeto.projeto.gerar_pdf_projeto?projeto_name={{ pj.name | urlencode }}" target="_blank" rel="noopener">
+          {{ lucide_icon("file-down", size="sm") }}Gerar PDF
+        </a>
+        {% call dropdown_menu(
+          trigger=lucide_icon("ellipsis", size="sm"),
+          id="pjMenu",
+          trigger_attrs={"class": "btn-sm-icon-ghost", "aria-label": "Mais ações"},
+          popover_attrs={"class": "pj-menu-pop", "data-align": "end"}
+        ) %}
+          <button type="button" role="menuitem" data-pj-copiar-link="{{ url_projeto | e }}">{{ lucide_icon("link", size="sm") }}Copiar link do projeto</button>
+          {% if perm.pode_editar_termo %}
+          <a role="menuitem" href="{{ pg.url_edicao | e }}">{{ lucide_icon("pencil", size="sm") }}Editar termo de abertura</a>
+          {% endif %}
+          {% if perm.pode_cancelar %}
+          <hr role="separator">
+          <button type="button" role="menuitem" class="pj-menu-perigo" data-pj-abrir="dlgCancelar">{{ lucide_icon("octagon-x", size="sm") }}Cancelar projeto</button>
+          {% endif %}
+        {% endcall %}
+      </div>
+    </div>
+
+    <dl class="pj-fatos">
+      {% for f in fatos %}
+      <div class="pj-fato">
+        <span class="pj-pst pj-pst--p" aria-hidden="true">{{ lucide_icon(f.icone, size="sm") }}</span>
+        <div>
+          <dt>{{ f.rotulo }}</dt>
+          <dd>
+            {% if f.link %}
+              <a href="{{ f.link | e }}" target="_blank" rel="noopener">Abrir pasta {{ lucide_icon("external-link", size="xs") }}</a>
+            {% else %}
+              <span class="pj-num">{{ f.valor | e }}</span>
+            {% endif %}
+            {% if f.nota %}<small class="{{ 'pj-tom-' ~ f.tom if f.tom }}">{{ f.nota }}</small>{% endif %}
+          </dd>
+        </div>
+      </div>
+      {% endfor %}
+    </dl>
+
+    <ol class="pj-ciclo {{ 'pj-ciclo--off' if pg.fase < 0 }}" aria-label="Ciclo do projeto">
+      {% for c in ciclo %}
+      <li class="{{ 'pj-feito' if c.estado == 'feito' }}{{ 'pj-atual' if c.estado == 'atual' }}" {% if c.estado == 'atual' %}aria-current="step"{% endif %}>
+        <span class="pj-mk">{% if c.estado == 'feito' %}{{ lucide_icon("check", size="xs") }}{% else %}{{ c.numero }}{% endif %}</span>
+        <span class="pj-tx">{{ c.rotulo }}{% if c.sub %}<small>{{ c.sub }}</small>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="pj-ciclo-m">
+      {% if pg.fase < 0 %}
+        <b>Cancelado</b>
+      {% else %}
+        <span><b>{{ ciclo[pg.fase].rotulo }}</b> <span class="pj-mut">· fase {{ pg.fase + 1 }} de 5</span></span>
+        <span class="pj-pts" aria-hidden="true">{% for c in ciclo %}<i class="{{ 'on' if loop.index0 <= pg.fase }}"></i>{% endfor %}</span>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ─── Próximo passo ──────────────────────────────────────── #}
+  {% set t = passo.tipo %}
+  <section class="card pj-next" aria-labelledby="pjNx" id="pjProximo">
+  {% if t == "termo" %}
+    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("file-text") }}</span>
+    <h2 id="pjNx">{% if passo.faltam %}Oi, {{ primeiro_nome | e }}! Falta pouco para enviar{% else %}Tudo pronto para enviar{% endif %}</h2>
+    <p class="pj-next-tx">{% if passo.faltam %}Complete as partes que faltam no termo de abertura. Quando tudo estiver preenchido, o projeto segue para a aprovação.{% else %}O termo de abertura está completo. Ao enviar, quem aprova recebe o aviso pelo WhatsApp.{% endif %}</p>
+    <ul class="pj-check">
+      {% for item in passo.checklist %}
+      <li class="{{ 'pj-ok' if item.ok else 'pj-falta' }}">
+        <span class="pj-mk" aria-hidden="true">{% if item.ok %}{{ lucide_icon("check", size="xs") }}{% endif %}</span>
+        {% if item.ok %}{{ item.rotulo }}{% else %}<b>{{ item.rotulo }}</b><span class="pj-mut"> · {{ item.faltando | join(", ") | e }}</span>{% endif %}
+        <span class="pj-sr">{{ "preenchido" if item.ok else "faltando" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="pj-next-ac">
+      <a class="{{ 'btn-primary' if passo.faltam else 'btn-outline' }}" href="{{ pg.url_edicao | e }}">{{ lucide_icon("pencil", size="sm") }}Continuar editando</a>
+      <button type="button" class="{{ 'btn-outline' if passo.faltam else 'btn-primary' }}" data-pj-abrir="dlgEnviar" {{ 'disabled' if not passo.pode_enviar }}>{{ lucide_icon("send", size="sm") }}Enviar para aprovação</button>
+      {% if passo.faltam %}<span class="pj-dica">{{ "Falta 1 parte" if passo.faltam == 1 else "Faltam " ~ passo.faltam ~ " partes" }}</span>{% endif %}
+    </div>
+
+  {% elif t in ("ajustes", "ajustes_consulta") %}
+    <span class="pj-pst {{ 'pj-pst--quente' if passo.abertos and t == 'ajustes' else 'pj-pst--g' }}" aria-hidden="true">{{ lucide_icon("message-square-text") }}</span>
+    <h2 id="pjNx">
+      {% if passo.abertos %}{{ "1 ajuste pedido" if passo.abertos == 1 else passo.abertos ~ " ajustes pedidos" }}{% else %}Ajustes resolvidos. Pode reenviar{% endif %}
+    </h2>
+    <p class="pj-next-tx">
+      {% if t == "ajustes" %}
+        {% if passo.abertos %}Ajuste o termo de abertura e marque cada pedido como resolvido. Ao reenviar, a aprovação recomeça pela primeira etapa.{% else %}Todos os pedidos foram resolvidos. Ao reenviar, quem aprova recebe o aviso de novo.{% endif %}
+      {% else %}
+        O projeto voltou para a coordenação ajustar o termo. Quando reenviar, quem aprova recebe o aviso.
+      {% endif %}
+    </p>
+    <ul class="pj-ajustes">
+      {% for a in passo.ajustes %}
+      <li class="{{ 'pj-ok' if a.resolvido }}">
+        <span class="pj-ini" aria-hidden="true">{{ (a.aprovador or "?")[:1] | e }}</span>
+        <div>
+          <span class="pj-quem">{{ a.aprovador | e }}{% if a.etapa %} · {{ a.etapa | e }}{% endif %}{% if a.data %} · {{ data_curta(a.data) }}{% endif %}</span>
+          <p>{{ a.comentarios | e }}</p>
+        </div>
+        {% if a.resolvido %}
+          <span class="pj-resolvido">{{ lucide_icon("check", size="sm") }}Resolvido</span>
+        {% elif perm.pode_resolver_ajustes %}
+          <button type="button" class="btn-sm-outline" data-pj-resolver="{{ a.name | e }}">{{ lucide_icon("check", size="sm") }}Marcar como resolvido</button>
         {% endif %}
-        </section>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if t == "ajustes" %}
+    <div class="pj-next-ac">
+      <a class="{{ 'btn-primary' if passo.abertos else 'btn-outline' }}" href="{{ pg.url_edicao | e }}">{{ lucide_icon("pencil", size="sm") }}Editar termo de abertura</a>
+      <button type="button" class="{{ 'btn-outline' if passo.abertos else 'btn-primary' }}" data-pj-abrir="dlgEnviar" {{ 'disabled' if passo.abertos }}>{{ lucide_icon("send", size="sm") }}Reenviar para aprovação</button>
+      {% if passo.abertos %}<span class="pj-dica">Resolva {{ "o pedido" if passo.abertos == 1 else "os " ~ passo.abertos ~ " pedidos" }} para reenviar</span>{% endif %}
     </div>
     {% endif %}
 
-    <div id="projectAlert" class="alert" hidden></div>
+  {% elif t == "rascunho_consulta" %}
+    <span class="pj-pst pj-pst--quieto" aria-hidden="true">{{ lucide_icon("file-text") }}</span>
+    <h2 id="pjNx">Em rascunho</h2>
+    <p class="pj-next-tx">A coordenação ainda está escrevendo o termo de abertura. Quando for enviado, ele aparece aqui para aprovação.</p>
 
-    {# ─── Painel 1: Dados gerais ─────────────────────────── #}
-    {% set panel_1 %}
-    <div class="projeto-shell">
-        {% call card(title="Dados gerais") %}
-            <div class="projeto-grid projeto-grid--3">
-                {% call field(label="Título do projeto", attrs={"class": "projeto-field--span-2"}) %}
-                    <input id="view_nome_do_projeto" type="text" class="input" readonly />
-                {% endcall %}
-                {% call field(label="Status") %}
-                    <input id="view_status" type="text" class="input" readonly />
-                {% endcall %}
-                {% call field(label="Coordenador") %}
-                    <input id="view_coordenador" type="text" class="input" readonly />
-                {% endcall %}
-                {% call field(label="Padrinho", attrs={"class": "projeto-field--span-2"}) %}
-                    <input id="view_padrinho_nome" type="text" class="input" readonly />
-                {% endcall %}
-                {% call field(label="Data de início") %}
-                    <input id="view_data_de_inicio" type="text" class="input" readonly />
-                {% endcall %}
-                {% call field(label="Data de término") %}
-                    <input id="view_data_de_termino" type="text" class="input" readonly />
-                {% endcall %}
-            </div>
-        {% endcall %}
-
-        {% call card(title="Detalhamento") %}
-            <div class="projeto-grid projeto-grid--1">
-                {% call field(label="Descrição e justificativa") %}
-                    <textarea id="view_justificativa" class="textarea" rows="4" readonly></textarea>
-                {% endcall %}
-                {% call field(label="Alinhamento com o escotismo") %}
-                    <textarea id="view_alinhamento_com_escotismo" class="textarea" rows="4" readonly></textarea>
-                {% endcall %}
-            </div>
-        {% endcall %}
-
-        {% call card(title="Objetivos") %}
-            <div class="table-responsive">
-                <table class="table">
-                    <thead><tr><th>Objetivo</th><th>Métrica de sucesso</th></tr></thead>
-                    <tbody id="view_rows_objetivos"></tbody>
-                </table>
-            </div>
-        {% endcall %}
-
-        {% call card(title="Impacto") %}
-            <div class="projeto-grid projeto-grid--2">
-                {% call field(label="Competências e blocos") %}
-                    <textarea id="view_competencias" class="textarea" rows="3" readonly></textarea>
-                {% endcall %}
-                {% call field(label="Especialidade") %}
-                    <textarea id="view_especialidade" class="textarea" rows="3" readonly></textarea>
-                {% endcall %}
-            </div>
-            <div class="table-responsive mt-sm">
-                <table class="table">
-                    <thead><tr><th>ODS</th></tr></thead>
-                    <tbody id="view_rows_ods"></tbody>
-                </table>
-            </div>
-        {% endcall %}
-
-        {% call card(title="Cronograma") %}
-            <p class="gantt-card__subtitle">Linha do tempo de atividades do projeto.</p>
-            <div id="view_cronograma_gantt" class="cronograma-gantt" aria-live="polite"></div>
-        {% endcall %}
-
-        {% call card(title="Recursos") %}
-            <div class="table-responsive">
-                <table class="table"><thead><tr><th>Recurso</th></tr></thead><tbody id="view_rows_recursos"></tbody></table>
-            </div>
-        {% endcall %}
-
-        {% call card(title="Riscos") %}
-            <div class="table-responsive">
-                <table class="table"><thead><tr><th>Risco</th><th>Mitigação</th></tr></thead><tbody id="view_rows_riscos"></tbody></table>
-            </div>
-        {% endcall %}
-
-        {% call card(title="Observações e comentários") %}
-            <textarea id="view_observacoes_e_comentarios" class="textarea" rows="3" readonly></textarea>
-        {% endcall %}
-
-        {% call card(title="Revisão do TAP por IA") %}
-            <div id="view_avaliacao_tap" class="readonly-markdown">-</div>
-        {% endcall %}
-
-        {% call card(title="Histórico de revisão") %}
-            <div class="table-responsive">
-                <table class="table">
-                    <thead><tr><th>Aprovador</th><th>Etapa</th><th>Tipo</th><th>Data</th><th>Comentário</th><th>Resolvido</th></tr></thead>
-                    <tbody id="view_rows_revisoes"></tbody>
-                </table>
-            </div>
-        {% endcall %}
+  {% elif t == "decidir" %}
+    <span class="pj-pst pj-pst--quente" aria-hidden="true">{{ lucide_icon("badge-check") }}</span>
+    <h2 id="pjNx">{{ primeiro_nome | e }}, sua aprovação é esperada</h2>
+    <p class="pj-next-tx">Você aprova na etapa <b>{{ passo.etapa | e }}</b>. Leia o termo de abertura logo abaixo e decida: aprovar leva o projeto adiante; pedir ajustes devolve para a coordenação.</p>
+    <ul class="pj-check">
+      {% for s in passo.etapas %}
+      <li class="{{ 'pj-ok' if s.completed else ('pj-falta' if s.is_current else '') }}">
+        <span class="pj-mk" aria-hidden="true">{% if s.completed %}{{ lucide_icon("check", size="xs") }}{% endif %}</span>
+        {% if s.is_current %}<b>{{ s.label | e }}</b><span class="pj-mut"> · você{% if s.required_count > 1 %} e mais {{ s.required_count - 1 }}{% endif %}</span>{% else %}<span class="{{ 'pj-mut' if not s.completed }}">{{ s.label | e }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="pj-next-ac">
+      <button type="button" class="btn-primary" data-pj-abrir="dlgAprovar">{{ lucide_icon("check", size="sm") }}Aprovar etapa</button>
+      <button type="button" class="btn-outline" data-pj-abrir="dlgAjustes">{{ lucide_icon("message-square", size="sm") }}Pedir ajustes</button>
     </div>
-    {% endset %}
 
-    {# ─── Painel 2: Participantes ────────────────────────── #}
-    {% set panel_2 %}
-    {% call card(title="Participantes", description="Gerencie os envolvidos no projeto e defina quem participa da avaliação.") %}
-        <div class="card-actions mb-sm">
-            <button type="button" id="btnNovoParticipante" class="btn-sm-primary">Adicionar envolvido</button>
+  {% elif t == "aguardar_aprovacao" %}
+    <span class="pj-pst pj-pst--quieto" aria-hidden="true">{{ lucide_icon("hourglass") }}</span>
+    <h2 id="pjNx">Aguardando: {{ passo.etapa | e }}</h2>
+    <p class="pj-next-tx">
+      {% if passo.aguardando %}Falta a decisão de {{ passo.aguardando | join(", ") | e }}. {% endif %}Quem ainda não decidiu recebe um lembrete pelo WhatsApp todo dia às 9h.
+    </p>
+    <ul class="pj-check">
+      {% for s in passo.etapas %}
+      <li class="{{ 'pj-ok' if s.completed else ('pj-falta' if s.is_current else '') }}">
+        <span class="pj-mk" aria-hidden="true">{% if s.completed %}{{ lucide_icon("check", size="xs") }}{% endif %}</span>
+        <span class="{{ 'pj-mut' if not (s.completed or s.is_current) }}">{{ s.label | e }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+
+  {% elif t == "iniciar" %}
+    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("badge-check") }}</span>
+    <h2 id="pjNx">Projeto aprovado! Quando a equipe estiver pronta, comece</h2>
+    <p class="pj-next-tx">Ao iniciar a execução, o quadro de tarefas e a agenda de reuniões ficam disponíveis para a equipe.</p>
+    <div class="pj-next-ac">
+      <button type="button" class="btn-primary" data-pj-abrir="dlgIniciar">{{ lucide_icon("play", size="sm") }}Iniciar execução</button>
+      {% if pj.data_de_inicio %}<span class="pj-dica">Início previsto em {{ data(pj.data_de_inicio) }}</span>{% endif %}
+    </div>
+
+  {% elif t == "aprovado_consulta" %}
+    <span class="pj-pst pj-pst--quieto" aria-hidden="true">{{ lucide_icon("badge-check") }}</span>
+    <h2 id="pjNx">Projeto aprovado</h2>
+    <p class="pj-next-tx">A aprovação terminou. A coordenação inicia a execução quando a equipe estiver pronta.</p>
+
+  {% elif t == "execucao" %}
+    {% set tf = passo.tarefas %}
+    <span class="pj-pst {{ 'pj-pst--quente' if passo.prazo_passou and passo.pode_encerrar else 'pj-pst--quieto' }}" aria-hidden="true">{{ lucide_icon("flag" if passo.prazo_passou else "list-checks") }}</span>
+    <h2 id="pjNx">{% if passo.prazo_passou %}O prazo terminou. Hora de encerrar{% else %}Projeto em andamento{% endif %}</h2>
+    <p class="pj-next-tx">
+      {% if tf.total %}{{ tf.concluidas }} de {{ tf.total }} tarefas concluídas{% if tf.atrasadas %} e {{ tf.atrasadas }} {{ "atrasada" if tf.atrasadas == 1 else "atrasadas" }}{% endif %}.{% else %}Ainda não há tarefas no quadro.{% endif %}
+      {% if passo.proxima_reuniao %} Próxima reunião em {{ data(passo.proxima_reuniao.data_hora) }}.{% endif %}
+      {% if passo.prazo_passou and passo.pode_encerrar %} Para encerrar, a equipe avalia como foi e você registra o resultado.{% endif %}
+    </p>
+    {% if perm.envolvido or passo.pode_encerrar %}
+    <div class="pj-next-ac">
+      {% if passo.pode_encerrar %}
+        <button type="button" class="{{ 'btn-primary' if passo.prazo_passou else 'btn-outline' }}" data-pj-abrir="dlgEncerrar">{{ lucide_icon("flag", size="sm") }}Encerrar projeto</button>
+      {% endif %}
+      {% if tf.atrasadas %}<button type="button" class="btn-ghost" data-pj-aba="tarefas">{{ lucide_icon("list-checks", size="sm") }}Ver tarefas</button>{% endif %}
+    </div>
+    {% endif %}
+
+  {% elif t == "encerramento" %}
+    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("flag") }}</span>
+    <h2 id="pjNx">Encerramento: 3 passos</h2>
+    <p class="pj-next-tx">Dá para concluir antes de todos responderem, mas o registro do projeto fica incompleto.</p>
+    <ol class="pj-passos">
+      {% set todos = passo.respostas == passo.total %}
+      <li class="{{ 'pj-ok' if todos }}">
+        <span class="pj-passo-h"><span class="pj-n">{% if todos %}{{ lucide_icon("check", size="xs") }}{% else %}1{% endif %}</span>Avaliações individuais</span>
+        <span class="pj-passo-s"><b>{{ passo.respostas }} de {{ passo.total }}</b> responderam.</span>
+        <button type="button" class="pj-link" data-pj-aba="avaliacao">{{ "Ver respostas" if todos else "Reenviar para quem falta" }} {{ lucide_icon("chevron-right", size="sm") }}</button>
+      </li>
+      <li class="{{ 'pj-ok' if passo.geral_preenchida }}">
+        <span class="pj-passo-h"><span class="pj-n">{% if passo.geral_preenchida %}{{ lucide_icon("check", size="xs") }}{% else %}2{% endif %}</span>Avaliação geral</span>
+        <span class="pj-passo-s">Objetivos atingidos e aprendizados do projeto.</span>
+        <button type="button" class="pj-link" data-pj-aba="avaliacao" data-pj-ir="#pjAvGeral">{{ "Revisar" if passo.geral_preenchida else "Preencher" }} {{ lucide_icon("chevron-right", size="sm") }}</button>
+      </li>
+      <li>
+        <span class="pj-passo-h"><span class="pj-n">3</span>Concluir</span>
+        <span class="pj-passo-s">Fecha tarefas e reuniões. A avaliação geral continua editável.</span>
+        {% if passo.pode_concluir %}
+        <button type="button" class="btn-sm-primary pj-passo-bt" data-pj-concluir>{{ lucide_icon("circle-check", size="sm") }}Concluir projeto</button>
+        {% endif %}
+      </li>
+    </ol>
+
+  {% elif t == "concluido" %}
+    <span class="pj-pst pj-pst--quieto" aria-hidden="true">{{ lucide_icon("circle-check") }}</span>
+    <h2 id="pjNx">Projeto concluído em {{ data(passo.quando) }}</h2>
+    <p class="pj-next-tx">
+      Obrigado pelo trabalho!
+      {% if passo.pode_editar_avaliacao_geral and not passo.geral_preenchida %}A avaliação geral ainda está em branco e pode ser preenchida quando quiser.{% endif %}
+    </p>
+    {% if "avaliacao" in pg.abas %}
+    <div class="pj-next-ac">
+      <button type="button" class="btn-outline" data-pj-aba="avaliacao">{{ lucide_icon("clipboard-check", size="sm") }}Ver avaliação</button>
+    </div>
+    {% endif %}
+
+  {% elif t == "cancelado" %}
+    <span class="pj-pst pj-pst--quieto" aria-hidden="true">{{ lucide_icon("octagon-x") }}</span>
+    <h2 id="pjNx">Projeto cancelado em {{ data(passo.quando) }}</h2>
+    <p class="pj-next-tx">{% if passo.por %}{{ passo.por | e }} cancelou o projeto. {% endif %}Ele fica guardado só para consulta.</p>
+  {% endif %}
+  </section>
+
+  {# ─── Abas ───────────────────────────────────────────────── #}
+  {% set painel_resumo %}
+  <div class="pj-res">
+    <div class="pj-col">
+      <section class="card pj-card" aria-labelledby="pjSobre">
+        {{ cabeca("Sobre o projeto", "file-text", "pjSobre") }}
+        <dl class="pj-dl">
+          <div><dt>Por que este projeto</dt><dd>{{ (pj.justificativa | e) if pj.justificativa else vazio_texto("Ainda não preenchido.") }}</dd></div>
+          <div><dt>Como se alinha com o escotismo</dt><dd>{{ (pj.alinhamento_com_escotismo | e) if pj.alinhamento_com_escotismo else vazio_texto("Ainda não preenchido.") }}</dd></div>
+          {% if pj.observacoes_e_comentarios %}<div><dt>Observações</dt><dd>{{ pj.observacoes_e_comentarios | e }}</dd></div>{% endif %}
+        </dl>
+      </section>
+
+      <section class="card pj-card" aria-labelledby="pjObj">
+        {{ cabeca("Objetivos", "target", "pjObj") }}
+        {% if pj.objetivos %}
+        <ol class="pj-obj">
+          {% for o in pj.objetivos %}
+          <li><b>{{ o.objetivo | e }}</b>{% if o.metrica_de_sucesso %}<span>Como medir: {{ o.metrica_de_sucesso | e }}</span>{% endif %}</li>
+          {% endfor %}
+        </ol>
+        {% else %}{{ vazio_texto("Nenhum objetivo ainda.") }}{% endif %}
+      </section>
+
+      <section class="card pj-card" aria-labelledby="pjImp">
+        {{ cabeca("Impacto", "sparkles", "pjImp") }}
+        <dl class="pj-dl">
+          <div><dt>Competências e blocos de aprendizagem</dt><dd>{{ (pj.competencias | e) if pj.competencias else vazio_texto("Não informado.") }}</dd></div>
+          <div><dt>Especialidades</dt><dd>{{ (pj.especialidade | e) if pj.especialidade else vazio_texto("Não informado.") }}</dd></div>
+          <div><dt>Objetivos de Desenvolvimento Sustentável</dt>
+            <dd>{% if pj.ods %}<span class="pj-tags">{% for o in pj.ods %}<span class="pj-tag">{{ o.ods | e }}</span>{% endfor %}</span>{% else %}{{ vazio_texto("Nenhum ODS escolhido.") }}{% endif %}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card pj-card" aria-labelledby="pjCrono">
+        {{ cabeca("Cronograma", "calendar-days", "pjCrono") }}
+        {% if gantt %}
+        <div class="pj-gantt" style="--m: {{ gantt.n_meses }}" role="table" aria-label="Etapas do cronograma">
+          <div class="pj-gantt-cab" role="row"><span role="columnheader" class="pj-sr">Etapa</span><div class="pj-gantt-meses" role="columnheader">{% for m in gantt.meses %}<span>{{ m }}</span>{% endfor %}</div></div>
+          {% for l in gantt.linhas %}
+          <div class="pj-gantt-linha" role="row">
+            <span class="pj-gantt-rot" role="cell">{{ l.tarefa | e }}<small>{{ l.periodo }}</small></span>
+            <div class="pj-gantt-trilho" role="cell">
+              <span class="pj-gantt-barra {{ 'pj-feita' if l.feita }}" style="left: {{ l.esquerda }}%; width: {{ l.largura }}%" title="{{ l.periodo }}"></span>
+              {% if gantt.hoje is not none %}<span class="pj-gantt-hoje" style="left: {{ gantt.hoje }}%" aria-hidden="true">{% if loop.first %}<span>hoje</span>{% endif %}</span>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
         </div>
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Nome</th><th>Email</th><th>Telefone</th><th>Função</th>
-                        <th>Coordenador</th><th>Padrinho / orientador</th>
-                        <th>Aprovador</th><th>Participa da avaliação</th>
-                    </tr>
-                </thead>
-                <tbody id="participantsRows"></tbody>
-            </table>
-        </div>
+        {% else %}{{ vazio_texto("Nenhuma etapa no cronograma ainda.") }}{% endif %}
+      </section>
+
+      <section class="card pj-card" aria-labelledby="pjRec">
+        {{ cabeca("Recursos e riscos", "shield-check", "pjRec") }}
+        <dl class="pj-dl">
+          <div><dt>Recursos</dt><dd>{% if pj.recursos %}<ul class="pj-ul">{% for r in pj.recursos %}<li>{{ r.recurso | e }}</li>{% endfor %}</ul>{% else %}{{ vazio_texto("Nenhum recurso listado.") }}{% endif %}</dd></div>
+          <div><dt>Riscos</dt><dd>{% if pj.riscos %}<ul class="pj-risco">{% for r in pj.riscos %}<li><b>{{ r.risco | e }}</b><span>{{ lucide_icon("arrow-right", size="xs") }}{{ r.mitigacao | e }}</span></li>{% endfor %}</ul>{% else %}{{ vazio_texto("Nenhum risco listado.") }}{% endif %}</dd></div>
+        </dl>
+        {% if pj.avaliacao_tap and pj.avaliacao_tap != "Gerando avaliação..." %}
+        <details class="pj-ia">
+          <summary>{{ lucide_icon("sparkles", size="sm") }}Revisão por IA do termo de abertura{{ lucide_icon("chevron-right", size="sm", class_name="pj-chev") }}</summary>
+          <div class="pj-ia-tx">{{ pj.avaliacao_tap | e }}</div>
+        </details>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="pj-col">
+      <section class="card pj-card" aria-labelledby="pjApv">
+        {{ cabeca("Aprovação", "badge-check", "pjApv") }}
+        {% if pg.etapa == "rascunho" %}<p class="pj-mut pj-pq">Depois de enviado, o projeto passa por estas etapas:</p>{% endif %}
+        {% if pg.aprovacao.stages %}
+        <ol class="pj-apv">
+          {% for s in pg.aprovacao.stages %}
+          {% set ok = s.completed and pg.etapa != "rascunho" %}
+          <li class="{{ 'pj-ok' if ok }}{{ ' pj-agora' if s.is_current and pg.etapa == 'aprovacao' }}">
+            <span class="pj-mk">{% if ok %}{{ lucide_icon("check", size="xs") }}{% else %}{{ loop.index }}{% endif %}</span>
+            <span class="pj-t">{{ s.label | e }}</span>
+            <span class="pj-ppl">
+              {% for a in s.approvers %}
+                {% if a.aprovou and pg.etapa != "rascunho" %}
+                <span>{{ lucide_icon("circle-check", size="sm", class_name="pj-tom-ok") }}{{ a.label | e }}{% if a.aprovado_em %} · {{ data_curta(a.aprovado_em) }}{% endif %}</span>
+                {% else %}
+                <span class="pj-mut">{% if s.is_current and pg.etapa == "aprovacao" %}{{ lucide_icon("clock", size="sm", class_name="pj-tom-ambar") }}{% endif %}{{ a.label | e }}{% if s.is_current and pg.etapa == "aprovacao" %} · aguardando{% endif %}</span>
+                {% endif %}
+              {% endfor %}
+            </span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}{{ vazio_texto("Os aprovadores aparecem quando a coordenação e o padrinho forem escolhidos.") }}{% endif %}
+      </section>
+
+      <section class="card pj-card" aria-labelledby="pjPplRes">
+        {% call cabeca("Pessoas", "users", "pjPplRes") %}
+          <button type="button" class="pj-link" data-pj-aba="pessoas">Ver todas {{ lucide_icon("chevron-right", size="sm") }}</button>
+        {% endcall %}
+        <ul class="pj-mini">
+          {% for p in pessoas[:6] %}
+          <li><span class="pj-ini pj-ini--p" aria-hidden="true">{{ p.iniciais }}</span>{{ p.nome | e }}<span class="pj-mini-f">{{ (p.papeis[0] if p.papeis else p.funcao) | e }}</span></li>
+          {% else %}
+          <li class="pj-mut">Ninguém na equipe ainda.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+  {% endset %}
+
+  {% set painel_tarefas %}
+  <p class="pj-aba-intro">{% if perm.pode_editar_execucao %}O mesmo quadro de Tarefas do portal, só com as tarefas deste projeto.{% else %}Quadro da equipe, só para consulta.{% endif %}</p>
+  {{ kanban_tarefas(id="taskKanban", modo="projeto", titulo="Tarefas do projeto", bare=true, show_edit_hint=false) }}
+  {% endset %}
+
+  {% set painel_reunioes %}
+  <section class="card pj-card" aria-labelledby="pjReun">
+    {% call cabeca("Reuniões", "calendar-clock", "pjReun") %}
+      {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-reuniao="">{{ lucide_icon("plus", size="sm") }}Marcar reunião</button>{% endif %}
     {% endcall %}
-    {% endset %}
+    {% if not reunioes.proximas and not reunioes.anteriores %}
+      <div class="pj-vazio-bloco">
+        <img src="/assets/gris/images/gris-character/gris-sad.webp" alt="" width="96" height="96">
+        <b>Nenhuma reunião marcada</b>
+        <span>{% if perm.pode_editar_execucao %}Marque a primeira para combinar a divisão de tarefas.{% else %}Quando a equipe marcar uma reunião, ela aparece aqui.{% endif %}</span>
+      </div>
+    {% endif %}
+    {% for grupo, lista in [("Próximas", reunioes.proximas), ("Anteriores", reunioes.anteriores)] %}
+      {% if lista %}
+      <h3 class="pj-sub">{{ grupo }}</h3>
+      <ul class="pj-reun">
+        {% for r in lista %}
+        <li>
+          <button type="button" data-pj-reuniao="{{ r.name | e }}">
+            <span class="pj-dt"><b>{{ r.dia }}</b><small>{{ r.mes }}</small></span>
+            <span><span class="pj-t">{{ r.titulo | e }}</span><span class="pj-s">{{ r.hora }}{% if r.tem_ata %} · ata registrada{% elif not r.futura %} · sem ata{% endif %}</span></span>
+            {{ lucide_icon("chevron-right", size="sm") }}
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% endset %}
 
-    {# ─── Painel 3: Gestão de tarefas ────────────────────── #}
-    {% set panel_3 %}
-        {{ kanban_tarefas(
-            id="taskKanban",
-            modo="projeto",
-            titulo="Gestão de tarefas",
-            custom_actions=[
-                {"id": "btnAbrirCronogramaModal", "label": "Abrir cronograma", "variant": "outline"}
-            ],
-            bare=true,
-            hint_text="Carregando permissões de edição..."
-        ) }}
-    {% endset %}
-
-    {# ─── Painel 4: Reuniões ─────────────────────────────── #}
-    {% set panel_4 %}
-    {% call card(title="Reuniões", description="Calendário mensal, semanal e em lista das reuniões do projeto.") %}
-        <div class="card-actions mb-sm">
-            <button type="button" id="btnNovaReuniao" class="btn-sm-primary">Cadastrar reunião</button>
-        </div>
-        {{ calendar(id="meetingsCalendar", allowed_modes=["month", "week", "list"], initial_mode="month", initial_list_variant="default", first_weekday=0, locale="pt-BR", filters_enabled=false, empty_message="Nenhuma reunião agendada.") }}
+  {% set painel_pessoas %}
+  <section class="card pj-card" aria-labelledby="pjPpl">
+    {% call cabeca("Pessoas do projeto", "users", "pjPpl") %}
+      {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-pessoa="">{{ lucide_icon("user-plus", size="sm") }}Adicionar pessoa</button>{% endif %}
     {% endcall %}
-    {% endset %}
+    <p class="pj-mut pj-pq">
+      {% if perm.pode_editar_execucao %}Quem aprova ou coordena não sai da equipe. Marque quem recebe o convite de avaliação no encerramento.
+      {% elif perm.pode_editar_termo %}Para mudar a equipe agora, edite o termo de abertura.
+      {% else %}Só a coordenação muda a equipe, durante a execução.{% endif %}
+    </p>
+    <ul class="pj-ppl">
+      {% for p in pessoas %}
+      <li>
+        <span class="pj-ini" aria-hidden="true">{{ p.iniciais }}</span>
+        <span class="pj-ppl-nome"><span class="pj-pnome">{{ p.nome | e }}</span>{% if p.funcao %}<span class="pj-f">{{ p.funcao | e }}</span>{% endif %}</span>
+        <span class="pj-papeis">{% for r in p.papeis %}<span class="pj-tag">{{ r }}</span>{% endfor %}</span>
+        <span class="pj-ppl-ac">
+          {% if p.email %}<button type="button" class="btn-sm-icon-ghost pj-acao" data-copiar="{{ p.email | e }}" aria-label="Copiar e-mail de {{ p.nome | e }}" data-tooltip="Copiar e-mail" data-side="top">{{ lucide_icon("copy", size="sm") }}</button>{% endif %}
+          {% if p.whatsapp %}<a class="btn-sm-icon-ghost pj-acao" href="https://wa.me/{{ p.whatsapp }}" target="_blank" rel="noopener" aria-label="Conversar com {{ p.nome | e }} no WhatsApp" data-tooltip="Conversar no WhatsApp" data-side="top">{{ lucide_icon("message-circle", size="sm") }}</a>{% endif %}
+          {% if perm.pode_editar_execucao %}
+            <button type="button" class="btn-sm-icon-ghost pj-acao pj-acao--neutra" data-pj-pessoa="{{ p.idx }}" aria-label="Editar {{ p.nome | e }}" data-tooltip="Editar" data-side="top">{{ lucide_icon("pencil", size="sm") }}</button>
+            {% if p.removivel %}<button type="button" class="btn-sm-icon-ghost pj-acao pj-acao--neutra" data-pj-remover="{{ p.idx }}" aria-label="Remover {{ p.nome | e }} do projeto" data-tooltip="Remover do projeto" data-side="top">{{ lucide_icon("trash-2", size="sm") }}</button>{% endif %}
+          {% endif %}
+        </span>
+      </li>
+      {% else %}
+      <li class="pj-mut">Ninguém na equipe ainda.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endset %}
 
-    {# ─── Painel 5: Avaliações ───────────────────────────── #}
-    {% set panel_5 %}
-    <div id="avaliacaoLoading" class="aval-loading" aria-live="polite">Carregando dados de avaliação...</div>
+  {% set painel_avaliacao %}
+  {% if avaliacao %}
+  {% set av = avaliacao %}
+  <div class="pj-col">
+    <section class="card pj-card" aria-labelledby="pjAvInd">
+      {% call cabeca("Avaliações individuais", "users", "pjAvInd") %}
+        <span class="pj-mut pj-num pj-pq0">{{ av.concluidas_individuais }} de {{ av.total_individuais }} responderam</span>
+      {% endcall %}
+      <div class="pj-kpis">
+        <div><span class="pj-kpi-l">Resultado do projeto</span><div class="pj-kpi-v">{% if av.resultado_txt %}{{ av.resultado_txt }}<small>/10</small>{% else %}<small>sem respostas</small>{% endif %}</div></div>
+        <div><span class="pj-kpi-l">Colaboração da equipe</span><div class="pj-kpi-v">{% if av.satisfacao_txt %}{{ av.satisfacao_txt }}<small>/10</small>{% else %}<small>sem respostas</small>{% endif %}</div></div>
+        <div><span class="pj-kpi-l">Respostas</span><div class="pj-kpi-v">{{ av.concluidas_individuais }}<small>de {{ av.total_individuais }}</small></div></div>
+      </div>
+      <ul class="pj-av">
+        {% for i in av.individuais_view %}
+        <li>
+          <span class="pj-ini" aria-hidden="true">{{ i.iniciais }}</span>
+          <span>{{ (i.avaliador or i.email) | e }}</span>
+          {% if i.respondeu %}
+            <span class="pj-status pj-status--verde"><span class="pj-ponto" aria-hidden="true"></span>Respondeu</span>
+            <span class="pj-av-ac"><button type="button" class="btn-sm-ghost" data-pj-resposta="{{ loop.index0 }}">Ver resposta</button></span>
+          {% else %}
+            <span class="pj-status pj-status--ambar"><span class="pj-ponto" aria-hidden="true"></span>Aguardando</span>
+            <span class="pj-av-ac">{% if perm.pode_reenviar_convites %}<button type="button" class="btn-sm-outline" data-pj-reenviar="{{ i.idx }}">{{ lucide_icon("send", size="sm") }}Reenviar</button>{% endif %}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if av.resumo_avaliacoes_individuais or (perm.pode_editar_avaliacao_geral and av.concluidas_individuais) %}
+      <details class="pj-ia" {{ 'open' if av.resumo_avaliacoes_individuais == "Gerando resumo..." }}>
+        <summary>{{ lucide_icon("sparkles", size="sm") }}Resumo das respostas por IA{{ lucide_icon("chevron-right", size="sm", class_name="pj-chev") }}</summary>
+        {% if av.resumo_avaliacoes_individuais == "Gerando resumo..." %}
+          <p class="pj-ia-tx" data-pj-gerando="individuais">Gerando o resumo. Esta página atualiza sozinha quando terminar.</p>
+        {% elif av.resumo_avaliacoes_individuais %}
+          <div class="pj-ia-tx">{{ av.resumo_avaliacoes_individuais | e }}</div>
+        {% endif %}
+        {% if perm.pode_editar_avaliacao_geral and av.concluidas_individuais and av.resumo_avaliacoes_individuais != "Gerando resumo..." %}
+          <button type="button" class="btn-sm-ghost" data-pj-resumo="individuais">{{ lucide_icon("sparkles", size="sm") }}{{ "Gerar de novo" if av.resumo_avaliacoes_individuais else "Gerar resumo" }}</button>
+        {% endif %}
+      </details>
+      {% endif %}
+    </section>
 
-    {{ empty(
-        title="Avaliação não iniciada",
-        description="A avaliação deste projeto ainda não foi iniciada. Como coordenador, você pode iniciá-la agora.",
-        image="/assets/gris/images/gris-character/gris-cientist.png",
-        image_alt="Personagem Gris cientista",
-        image_size="md",
-        primary_action={
-            "label": "Iniciar avaliação",
-            "attrs": {"id": "btnIniciarAvaliacao"}
-        },
-        attrs={"id": "avaliacaoEmpty", "class": "d-none"}
-    ) }}
+    <section class="card pj-card" aria-labelledby="pjAvGeralT" id="pjAvGeral">
+      {% call cabeca("Avaliação geral", "clipboard-check", "pjAvGeralT") %}
+        <span class="pj-mut pj-pq0">Preenchida pela coordenação</span>
+      {% endcall %}
+      {% set editavel = perm.pode_editar_avaliacao_geral %}
+      <form id="pjFormAvaliacao" class="pj-form" novalidate>
+        {% if av.objetivos_atingidos %}
+        <fieldset class="pj-objat">
+          <legend>Os objetivos foram atingidos?</legend>
+          {% for o in av.objetivos_atingidos %}
+          {% set oi = loop.index %}
+          <div class="pj-objat-linha" data-objetivo="{{ o.objetivo | e }}">
+            <span id="obj-{{ loop.index }}">{{ o.objetivo | e }}</span>
+            <div class="pj-seg" role="radiogroup" aria-labelledby="obj-{{ loop.index }}">
+              {% set atual = o.objetivo_atingido %}
+              {% for valor, rotulo in opcoes_objetivo %}
+              <label class="pj-seg-op pj-seg-op--{{ valor | lower }}">
+                <input type="radio" name="objetivo-{{ oi }}" value="{{ valor }}" {{ 'checked' if atual == valor }} {{ 'disabled' if not editavel }}>
+                <span>{{ rotulo }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="field pj-objat-motivo" {{ 'hidden' if atual not in ("Nao", "Parcialmente") }}>
+              <label class="label" for="obj-motivo-{{ loop.index }}">Por que não foi atingido?</label>
+              <textarea class="textarea" id="obj-motivo-{{ loop.index }}" rows="2" data-motivo {{ 'disabled' if not editavel }}>{{ (o.porque_nao_foi_atingido or "") | e }}</textarea>
+            </div>
+          </div>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
+        <div class="pj-g2">
+          {% for campo, rotulo in campos_avaliacao_geral %}
+          <div class="field">
+            <label class="label" for="av-{{ campo }}">{{ rotulo }}</label>
+            <textarea class="textarea" id="av-{{ campo }}" name="{{ campo }}" rows="3" {{ 'disabled' if not editavel }}>{{ (av[campo] or "") | e }}</textarea>
+          </div>
+          {% endfor %}
+        </div>
+        {% if editavel %}
+        <div class="pj-next-ac">
+          <button type="submit" class="btn-primary" id="pjSalvarAvaliacao">Salvar avaliação geral</button>
+          {% if av.resumo_avaliacao_completa != "Gerando resumo..." %}
+          <button type="button" class="btn-ghost" data-pj-resumo="completo">{{ lucide_icon("sparkles", size="sm") }}{{ "Gerar resumo completo de novo" if av.resumo_avaliacao_completa else "Gerar resumo completo" }}</button>
+          {% endif %}
+        </div>
+        {% endif %}
+      </form>
+      {% if av.resumo_avaliacao_completa %}
+      <details class="pj-ia" open>
+        <summary>{{ lucide_icon("sparkles", size="sm") }}Resumo completo por IA{{ lucide_icon("chevron-right", size="sm", class_name="pj-chev") }}</summary>
+        {% if av.resumo_avaliacao_completa == "Gerando resumo..." %}
+          <p class="pj-ia-tx" data-pj-gerando="completo">Gerando o resumo. Esta página atualiza sozinha quando terminar.</p>
+        {% else %}
+          <div class="pj-ia-tx">{{ av.resumo_avaliacao_completa | e }}</div>
+        {% endif %}
+      </details>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+  {% endset %}
 
-    {{ empty(
-        title="Avaliação não iniciada",
-        description="A avaliação deste projeto ainda não foi iniciada.",
-        image="/assets/gris/images/gris-character/gris-cientist.png",
-        image_alt="Personagem Gris cientista",
-        image_size="md",
-        attrs={"id": "avaliacaoNoAccess", "class": "d-none"}
-    ) }}
+  {% set painel_historico %}
+  <section class="card pj-card" aria-labelledby="pjHist">
+    {{ cabeca("Histórico", "history", "pjHist") }}
+    <ol class="pj-tempo">
+      {% for h in historico %}
+      <li>
+        <span class="pj-tempo-mk {{ 'pj-tempo-mk--' ~ h.tom if h.tom }}" aria-hidden="true">{{ lucide_icon(h.icone, size="sm") }}</span>
+        <span class="pj-t">{{ h.texto | e }}</span>
+        <span class="pj-d">{{ h.data }}</span>
+        {% if h.por %}<span class="pj-s">por {{ h.por | e }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endset %}
 
-    <div id="avaliacaoContent" class="projeto-shell d-none">
-        {% call card(title="Avaliações individuais") %}
-            <div id="avaliacaoProgressBar" class="aval-progress">
-                <div class="aval-progress__label">
-                    <span id="avaliacaoProgressText">0 de 0 avaliações concluídas</span>
-                </div>
-                <div class="aval-progress__track">
-                    <div id="avaliacaoProgressFill" class="aval-progress__fill" style="width: 0%"></div>
-                </div>
-            </div>
-            <div id="avaliacaoMetrics" class="aval-metrics">
-                <div class="aval-metric-card">
-                    <span class="aval-metric-card__label">Satisfação dos participantes</span>
-                    <span id="avaliacaoMetricSatisfacao" class="aval-metric-card__value">-</span>
-                </div>
-                <div class="aval-metric-card">
-                    <span class="aval-metric-card__label">Avaliação geral</span>
-                    <span id="avaliacaoMetricGeral" class="aval-metric-card__value">-</span>
-                </div>
-            </div>
-            <div id="avaliacaoResumoIndividual" class="d-none mt-sm">
-                {% call field(label="Resumo das avaliações individuais") %}
-                    <div id="avaliacaoResumoIndividualContent" class="readonly-markdown">-</div>
-                {% endcall %}
-                <button type="button" id="btnGerarResumoIndividual" class="btn-sm-outline mt-sm"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#sparkles"></use></svg> Gerar resumo individual</button>
-            </div>
-            <div id="avaliacaoAvaliadores" class="aval-avaliadores mt-sm">
-                <h4 class="aval-avaliadores__title">Avaliadores</h4>
-                <div id="avaliacaoAvaliadoresList" class="aval-avaliadores__list"></div>
-            </div>
-        {% endcall %}
+  {% set paineis = {
+    "resumo": painel_resumo,
+    "tarefas": painel_tarefas,
+    "reunioes": painel_reunioes,
+    "pessoas": painel_pessoas,
+    "avaliacao": painel_avaliacao,
+    "historico": painel_historico,
+  } %}
+  {% set tabsets = [] %}
+  {% for a in abas %}
+    {% set rotulo = a.rotulo %}
+    {% if a.chave == "tarefas" and pg.tarefas.total %}{% set rotulo = rotulo ~ ' <span class="pj-cnt">' ~ pg.tarefas.total ~ '</span>' %}{% endif %}
+    {% if a.chave == "pessoas" %}{% set rotulo = rotulo ~ ' <span class="pj-cnt">' ~ pessoas | length ~ '</span>' %}{% endif %}
+    {% if a.chave == "avaliacao" and avaliacao %}{% set rotulo = rotulo ~ ' <span class="pj-cnt">' ~ avaliacao.concluidas_individuais ~ '/' ~ avaliacao.total_individuais ~ '</span>' %}{% endif %}
+    {% set _ = tabsets.append({"tab": rotulo, "panel": paineis[a.chave], "tab_attrs": {"data-aba": a.chave}}) %}
+  {% endfor %}
+  {{ tabs(id="pjAbas", tabsets=tabsets, default_tab_index=aba_indice, main_attrs={"class": "pj-abas"}) }}
 
-        {% call card(title="Avaliação geral do projeto") %}
-            <div id="avaliacaoObjetivosSection">
-                {% call field(label="Objetivos atingidos") %}
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Objetivo</th>
-                                    <th style="width:200px">Atingido</th>
-                                    <th>Motivo (se não atingido)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="avaliacaoObjetivosBody"></tbody>
-                        </table>
-                    </div>
-                {% endcall %}
-            </div>
-            <div class="aval-general-fields projeto-grid projeto-grid--2 mt-sm">
-                {% call field(label="O que funcionou bem?") %}
-                    <textarea id="aval_funcionou_bem" class="textarea" rows="4"></textarea>
-                {% endcall %}
-                {% call field(label="O que não funcionou?") %}
-                    <textarea id="aval_nao_funcionou" class="textarea" rows="4"></textarea>
-                {% endcall %}
-                {% call field(label="Aprendizado") %}
-                    <textarea id="aval_aprendizado" class="textarea" rows="4"></textarea>
-                {% endcall %}
-                {% call field(label="Impacto") %}
-                    <textarea id="aval_impacto" class="textarea" rows="4"></textarea>
-                {% endcall %}
-                {% call field(label="Pontos positivos") %}
-                    <textarea id="aval_pontos_positivos" class="textarea" rows="4"></textarea>
-                {% endcall %}
-                {% call field(label="Pontos de melhoria") %}
-                    <textarea id="aval_pontos_melhoria" class="textarea" rows="4"></textarea>
-                {% endcall %}
-            </div>
-            <div class="aval-general-actions mt-sm">
-                <button type="button" id="btnSalvarAvaliacaoGeral" class="btn-sm-primary">Salvar avaliação geral</button>
-            </div>
-            <div id="avaliacaoResumoCompleto" class="d-none mt-sm">
-                {% call field(label="Resumo da avaliação completa") %}
-                    <div id="avaliacaoResumoCompletoContent" class="readonly-markdown">-</div>
-                {% endcall %}
-                <button type="button" id="btnGerarResumoCompleto" class="btn-sm-outline mt-sm"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#sparkles"></use></svg> Gerar avaliação completa</button>
-            </div>
-        {% endcall %}
+  {# ─── Diálogos ───────────────────────────────────────────── #}
+  {{ dialog(
+    id="dlgEnviar",
+    title="Enviar para aprovação?",
+    description="Depois de enviado, o termo de abertura só volta a ser editado se alguém pedir ajustes.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="enviar">Enviar para aprovação</button>',
+    close_button=false
+  ) }}
+  {{ dialog(
+    id="dlgAprovar",
+    title="Aprovar a etapa " ~ ((passo.etapa or "") | e) ~ "?",
+    description="Sua aprovação fica registrada no histórico. Se for a última da etapa, quem aprova a próxima recebe o aviso pelo WhatsApp.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="aprovar">Aprovar etapa</button>',
+    close_button=false
+  ) }}
+  {% call dialog(
+    id="dlgAjustes",
+    title="Pedir ajustes",
+    description="O projeto volta para a coordenação, que recebe seu comentário pelo WhatsApp.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="ajustes">Enviar pedido</button>',
+    close_button=true
+  ) %}
+    <div class="field">
+      <label class="label" for="pjAjustesTexto">O que precisa mudar? <span class="req" aria-hidden="true">*</span></label>
+      <textarea class="textarea" id="pjAjustesTexto" rows="5" required placeholder="Ex.: combine com as outras seções o sábado do plantio"></textarea>
+      <p class="pj-mut pj-pq0">Seja específico: cada pedido vira um item que a coordenação marca como resolvido.</p>
     </div>
-    {% endset %}
+  {% endcall %}
+  {{ dialog(
+    id="dlgIniciar",
+    title="Iniciar a execução?",
+    description="O quadro de tarefas e a agenda de reuniões ficam disponíveis para a equipe. O termo de abertura não pode mais ser editado.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Agora não</button><button type="button" class="btn-primary" data-pj-acao="iniciar">Iniciar execução</button>',
+    close_button=false
+  ) }}
+  {% call dialog(
+    id="dlgEncerrar",
+    title="Encerrar o projeto",
+    description="Primeiro a equipe avalia; depois você conclui.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="encerrar">Enviar convites</button>',
+    close_button=true
+  ) %}
+    {% if avaliadores_convidados %}
+    <p class="pj-pq">Vamos enviar o convite de avaliação, por e-mail e WhatsApp, para {{ "a pessoa marcada" if avaliadores_convidados | length == 1 else "as " ~ (avaliadores_convidados | length) ~ " pessoas marcadas" }} como “Avalia”:</p>
+    <ul class="pj-mini">{% for p in avaliadores_convidados %}<li><span class="pj-ini pj-ini--p" aria-hidden="true">{{ p.iniciais }}</span>{{ p.nome | e }}</li>{% endfor %}</ul>
+    <p class="pj-mut pj-pq0">Para mudar quem avalia, use a aba Pessoas antes de enviar.</p>
+    {% else %}
+    <p class="pj-pq">Ninguém está marcado como “Avalia”. Marque as pessoas na aba Pessoas antes de enviar os convites.</p>
+    {% endif %}
+  {% endcall %}
+  {% call dialog(
+    id="dlgConcluir",
+    title="Concluir sem terminar a avaliação?",
+    footer='<button type="button" class="btn-outline" data-dialog-close data-pj-aba="avaliacao">Completar a avaliação</button><button type="button" class="btn-primary" data-pj-acao="concluir">Concluir mesmo assim</button>',
+    close_button=true
+  ) %}
+    <p id="pjConcluirTexto" class="pj-pq0"></p>
+  {% endcall %}
+  {{ dialog(
+    id="dlgCancelar",
+    title="Cancelar o projeto?",
+    description="O projeto sai do quadro e fica guardado só para consulta. Tarefas e reuniões param, e não dá para desfazer pelo portal.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Manter projeto</button><button type="button" class="btn-destructive" data-pj-acao="cancelar">Cancelar projeto</button>',
+    close_button=false
+  ) }}
 
-    {{ tabs(id="project-tabs", tabsets=[
-        {"id": "1", "tab": "Dados gerais",     "panel": panel_1},
-        {"id": "2", "tab": "Participantes",     "panel": panel_2},
-        {"id": "3", "tab": "Gestão de tarefas", "panel": panel_3},
-        {"id": "4", "tab": "Reuniões",          "panel": panel_4},
-        {"id": "5", "tab": "Avaliações",        "panel": panel_5}
-    ]) }}
+  {% if perm.pode_editar_execucao %}
+  {% call dialog(
+    id="dlgPessoa",
+    title="Adicionar pessoa",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Cancelar</button><button type="button" class="btn-primary" data-pj-acao="pessoa">Salvar</button>',
+    close_button=true,
+    dialog_attrs={"class": "pj-dlg-pessoa"}
+  ) %}
+    <form class="pj-form" id="pjFormPessoa" novalidate>
+      <div data-so-nova>
+        <fieldset class="pj-tipo">
+          <legend class="label">Quem é</legend>
+          <label class="pj-seg-op"><input type="radio" name="tipo_pessoa" value="Associado" checked><span>Associado</span></label>
+          <label class="pj-seg-op"><input type="radio" name="tipo_pessoa" value="Responsavel"><span>Responsável</span></label>
+          <label class="pj-seg-op"><input type="radio" name="tipo_pessoa" value="Outro"><span>Outra pessoa</span></label>
+        </fieldset>
+        <div class="field" data-tipo="Associado">
+          <label class="label" for="pjPesAssociado-trigger">Associado <span class="req" aria-hidden="true">*</span></label>
+          {{ select(id="pjPesAssociado", items=itens_associados, is_combobox=true, search_placeholder="Buscar pelo nome…", trigger_attrs={"id": "pjPesAssociado-trigger"}) }}
+        </div>
+        <div class="field" data-tipo="Responsavel" hidden>
+          <label class="label" for="pjPesResponsavel-trigger">Responsável <span class="req" aria-hidden="true">*</span></label>
+          {{ select(id="pjPesResponsavel", items=itens_responsaveis, is_combobox=true, search_placeholder="Buscar pelo nome…", trigger_attrs={"id": "pjPesResponsavel-trigger"}) }}
+        </div>
+        <div class="pj-g2" data-tipo="Outro" hidden>
+          <div class="field"><label class="label" for="pjPesNome">Nome <span class="req" aria-hidden="true">*</span></label><input class="input" type="text" id="pjPesNome" autocomplete="off"></div>
+          <div class="field"><label class="label" for="pjPesEmail">E-mail <span class="req" aria-hidden="true">*</span></label><input class="input" type="email" id="pjPesEmail" autocomplete="off"></div>
+          <div class="field"><label class="label" for="pjPesTelefone">Telefone <span class="req" aria-hidden="true">*</span></label><input class="input" type="tel" id="pjPesTelefone" autocomplete="off"></div>
+        </div>
+      </div>
+      <p class="pj-pes-nome" data-so-edicao hidden></p>
+      <div class="field">
+        <label class="label" for="pjPesFuncao">Função no projeto</label>
+        <input class="input" type="text" id="pjPesFuncao" placeholder="Ex.: Logística" autocomplete="off">
+      </div>
+      <label class="pj-switch">
+        <input type="checkbox" role="switch" class="input" id="pjPesAvalia" checked>
+        <span>Recebe o convite de avaliação no encerramento</span>
+      </label>
+    </form>
+  {% endcall %}
+  {{ dialog(
+    id="dlgRemoverPessoa",
+    title="Remover do projeto?",
+    description="A pessoa sai da equipe e deixa de ver as tarefas deste projeto. Tarefas que já são dela continuam no quadro.",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Manter</button><button type="button" class="btn-destructive" data-pj-acao="remover">Remover</button>',
+    close_button=false
+  ) }}
+  {% endif %}
 
-    <div class="project-footer-actions">
-        <button type="button" id="btnCancelarProjeto" class="btn-sm-destructive">
-            {{ lucide_icon("trash-2", size="xs") }}
-            Cancelar projeto
-        </button>
-    </div>
+  {% if "reunioes" in pg.abas %}
+  {% call dialog(
+    id="dlgReuniao",
+    title="Reunião",
+    footer=('<button type="button" class="btn-outline" data-dialog-close>Fechar</button><button type="button" class="btn-primary" data-pj-acao="reuniao">Salvar reunião</button>' if perm.pode_editar_execucao else '<button type="button" class="btn-outline" data-dialog-close>Fechar</button>'),
+    close_button=true,
+    dialog_attrs={"class": "pj-dlg-largo"}
+  ) %}
+    <form class="pj-form" id="pjFormReuniao" novalidate>
+      <div class="field">
+        <label class="label" for="pjReuDescricao">Assunto <span class="req" aria-hidden="true">*</span></label>
+        <input class="input" type="text" id="pjReuDescricao" placeholder="Ex.: Planejamento do plantio" {{ 'disabled' if not perm.pode_editar_execucao }}>
+      </div>
+      <div class="field">
+        <label class="label" for="pjReuData-trigger">Data e hora <span class="req" aria-hidden="true">*</span></label>
+        {{ datepicker(id="pjReuData", with_time=true, placeholder="Escolha a data", trigger_attrs={"id": "pjReuData-trigger"}) }}
+      </div>
+      <div class="field">
+        <span class="label" id="pjReuPautaRot">Pauta</span>
+        <div id="pjReuPauta" class="pj-editor" aria-labelledby="pjReuPautaRot"></div>
+      </div>
+      <div class="field" id="pjReuAtaCampo">
+        <span class="label" id="pjReuAtaRot">Ata</span>
+        <div id="pjReuAta" class="pj-editor" aria-labelledby="pjReuAtaRot"></div>
+        <p class="pj-mut pj-pq0" id="pjReuAtaDica">A ata fica disponível depois que a reunião é salva.</p>
+      </div>
+    </form>
+  {% endcall %}
+  {% endif %}
+
+  {% if avaliacao %}
+  {% call dialog(id="dlgResposta", title="Resposta", close_button=true, footer='<button type="button" class="btn-outline" data-dialog-close>Fechar</button>') %}
+    <dl class="pj-dl" id="pjRespostaCorpo"></dl>
+  {% endcall %}
+  {% endif %}
 </div>
-
-{# ─── Modais ─────────────────────────────────────────────── #}
-
-{% call dialog(id="avaliacaoDetalheModal", title="Detalhes da avaliação",
-    footer='<button type="button" class="btn-sm-outline" onclick="document.getElementById(\'avaliacaoDetalheModal\').close()">Fechar</button>') %}
-    <div id="avaliacaoDetalheContent"></div>
-{% endcall %}
-
-{% call dialog(id="projectStatusConfirmModal", title="Confirmar ação",
-    footer='<button type="button" class="btn-sm-outline" onclick="document.getElementById(\'projectStatusConfirmModal\').close()">Voltar</button><button type="button" id="btnConfirmProjectStatus" class="btn-sm-primary">Confirmar</button>') %}
-    <p id="projectStatusConfirmModalMessage">Deseja confirmar esta alteração de status?</p>
-{% endcall %}
-
-{% call dialog(id="participantModal", title="Envolvido no projeto", dialog_attrs={"class": "participant-dialog"},
-    footer='<button type="button" class="btn-sm-outline" onclick="document.getElementById(\'participantModal\').close()">Cancelar</button><button type="button" id="btnSalvarParticipante" class="btn-sm-primary">Salvar envolvido</button>') %}
-    <input type="hidden" id="participant_index" />
-    <div class="projeto-grid projeto-grid--2">
-        {% call field(label="Tipo de pessoa *") %}
-            {{ select(id="participant_tipo_pessoa", selected="Associado", items=[
-                {"value": "Associado", "label": "Associado"},
-                {"value": "Responsavel", "label": "Responsável"},
-                {"value": "Outro", "label": "Outro"}
-            ]) }}
-        {% endcall %}
-        <div id="participant_associado_group">
-            {% call field(label="Associado") %}
-                <div id="participant_associado_wrapper"></div>
-            {% endcall %}
-        </div>
-        <div id="participant_responsavel_group" class="d-none">
-            {% call field(label="Responsável") %}
-                <div id="participant_responsavel_wrapper"></div>
-            {% endcall %}
-        </div>
-        {% call field(label="Nome *") %}
-            <input id="participant_nome" type="text" class="input" />
-        {% endcall %}
-        {% call field(label="Função") %}
-            <input id="participant_funcao" type="text" class="input" />
-        {% endcall %}
-        {% call field(label="Email *") %}
-            <input id="participant_email" type="email" class="input" />
-        {% endcall %}
-        {% call field(label="Telefone *") %}
-            <input id="participant_telefone" type="text" class="input" />
-        {% endcall %}
-    </div>
-    <div class="mt-sm">
-        <label class="switch">
-            <input id="participant_coordenador" type="checkbox" role="switch" class="input" />
-            <span>Definir como coordenador do projeto</span>
-        </label>
-    </div>
-    <div class="mt-sm">
-        <label class="switch">
-            <input id="participant_participa_avaliacao" type="checkbox" role="switch" class="input" checked />
-            <span>Participa da avaliação do projeto</span>
-        </label>
-    </div>
-{% endcall %}
-
-{% call dialog(id="meetingModal", title="Reunião do projeto",
-    footer='<button type="button" class="btn-sm-outline" onclick="document.getElementById(\'meetingModal\').close()">Cancelar</button><button type="button" id="btnSalvarReuniao" class="btn-sm-primary">Salvar reunião</button>') %}
-    <input type="hidden" id="meeting_name" />
-    <div class="projeto-grid projeto-grid--2">
-        {% call field(label="Data e hora *") %}
-            {{ datepicker(id="meeting_data_hora", with_time=true, placeholder="Selecione data e hora") }}
-        {% endcall %}
-        {% call field(label="Descrição *") %}
-            <input id="meeting_descricao" type="text" class="input" />
-        {% endcall %}
-    </div>
-    {% call field(label="Pauta") %}
-        <div id="meeting_pauta_editor_host" class="meeting-editor-host"></div>
-    {% endcall %}
-    <div id="meetingAtaSection">
-        {% call field(label="Ata") %}
-            <div id="meeting_ata_editor_host" class="meeting-editor-host"></div>
-        {% endcall %}
-    </div>
-{% endcall %}
-
-{% call dialog(id="cronogramaModal", title="Cronograma do projeto",
-    footer='<button type="button" class="btn-sm-outline" onclick="document.getElementById(\'cronogramaModal\').close()">Fechar</button>') %}
-    <p class="gantt-card__subtitle">Linha do tempo de atividades do projeto.</p>
-    <div id="modal_cronograma_gantt" class="cronograma-gantt" aria-live="polite"></div>
-{% endcall %}
+{% endif %}
 {% endblock %}
+
+{# CSS e JS co-localizados (projeto.css e projeto.js) entram sozinhos. #}
+{% block extra_style %}{% endblock %}
+{% block extra_script %}{% endblock %}

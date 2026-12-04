@@ -776,8 +776,13 @@
 
 	function redirectToApprovalPage() {
 		if (!state.projetoName) return;
+		// O aviso aparece na casa do projeto, depois do redirecionamento.
+		sessionStorage.setItem(
+			"gris:projeto-aviso",
+			"Enviado para aprovação. Quem aprova recebeu o aviso."
+		);
 		window.location.assign(
-			`/projetos/aprovacao_projeto?projeto=${encodeURIComponent(state.projetoName)}`
+			`/projetos/projeto?projeto=${encodeURIComponent(state.projetoName)}`
 		);
 	}
 
@@ -855,16 +860,11 @@
 		);
 	}
 
-	function updateCommentsCardVisibility(value) {
+	// Observações ficam sempre à vista: antes o cartão só aparecia se já tivesse texto,
+	// e um projeto novo nunca conseguia preenchê-lo.
+	function updateCommentsCardVisibility() {
 		const card = document.getElementById("project-comments-card");
-		if (!card) return;
-
-		const content =
-			typeof value === "string"
-				? value
-				: document.getElementById("observacoes_e_comentarios")?.value || "";
-
-		card.classList.toggle("d-none", !String(content || "").trim());
+		if (card) card.classList.remove("d-none");
 	}
 
 	function getTrashButtonHtml() {

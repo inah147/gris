@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from gris.api.gestao_de_projetos.rotas import url_projeto
 from gris.api.portal_access import enrich_context
 from gris.api.portal_cache_utils import get_uel_cached
 
@@ -33,7 +34,28 @@ def get_context(context):
 	else:
 		context.sidebar_title = "Portal"
 
+	projeto_name = (frappe.form_dict.get("projeto") or "").strip()
 	context.active_link = "/projetos/cadastrar_novo_projeto"
-	context.projeto_name = (frappe.form_dict.get("projeto") or "").strip()
+	context.projeto_name = projeto_name
+	context.titulo_pagina = _("Novo projeto")
 	enrich_context(context, "/projetos/cadastrar_novo_projeto")
+
+	if projeto_name:
+		projeto = frappe.db.get_value(
+			"Projeto", projeto_name, ["name", "status", "nome_do_projeto"], as_dict=True
+		)
+		if not projeto:
+			frappe.local.flags.redirect_location = "/projetos/visao_geral"
+			raise frappe.Redirect
+		# O termo só muda em rascunho: fora disso, a casa do projeto mostra o que fazer.
+		if projeto.status not in (None, "", "Rascunho"):
+			frappe.local.flags.redirect_location = url_projeto(projeto_name)
+			raise frappe.Redirect
+		titulo = projeto.nome_do_projeto or projeto_name
+		context.titulo_pagina = _("Editar termo de abertura")
+		context.portal_breadcrumbs = [
+			{"label": "Projetos", "url": "/projetos/visao_geral"},
+			{"label": titulo, "url": url_projeto(projeto_name)},
+			{"label": _("Editar termo de abertura")},
+		]
 	return context

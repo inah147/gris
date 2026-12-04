@@ -579,9 +579,9 @@ class TestProjeto(FrappeTestCase):
 			)
 
 		def fake_link(path: str, projeto_name: str) -> str:
-			self.assertEqual(path, "/projetos/aprovacao_projeto")
+			self.assertEqual(path, projeto_module.URL_PROJETO)
 			self.assertEqual(projeto_name, "PROJ-0002")
-			return "https://gris.local/projetos/aprovacao_projeto?projeto=PROJ-0002"
+			return "https://gris.local/projetos/projeto?projeto=PROJ-0002"
 
 		def fake_send_whatsapp(
 			numero: str,
@@ -639,8 +639,10 @@ class TestProjeto(FrappeTestCase):
 		original_get_approved_map = projeto_module._get_approved_keys_by_stage
 		original_append_review = projeto_module._append_review_row
 		original_enqueue = projeto_module._enqueue_project_whatsapp_job
+		original_registrar = projeto_module._registrar_evento
 
 		enqueued: list[dict] = []
+		eventos: list[str] = []
 
 		class _ApprovalDoc:
 			def __init__(self):
@@ -711,9 +713,11 @@ class TestProjeto(FrappeTestCase):
 		projeto_module._get_approved_keys_by_stage = fake_get_approved_map
 		projeto_module._append_review_row = fake_append_review
 		projeto_module._enqueue_project_whatsapp_job = fake_enqueue
+		projeto_module._registrar_evento = lambda _doc, tipo, _texto: eventos.append(tipo)
 
 		try:
 			result = projeto_module.aprovar_projeto_etapa(doc.name)
+			self.assertEqual(eventos, [projeto_module.EVENTO_APROVACAO_ETAPA])
 			self.assertTrue(doc._saved)
 			self.assertEqual(result["status"], projeto_module.STATUS_EM_APROVACAO)
 			self.assertEqual(result["proximo_passo"], "Diretor Presidente")
@@ -732,6 +736,7 @@ class TestProjeto(FrappeTestCase):
 			projeto_module._get_approved_keys_by_stage = original_get_approved_map
 			projeto_module._append_review_row = original_append_review
 			projeto_module._enqueue_project_whatsapp_job = original_enqueue
+			projeto_module._registrar_evento = original_registrar
 
 	def test_execution_edit_context_requires_active_user_and_involvement(self):
 		original_get_roles = projeto_module.frappe.get_roles
@@ -1015,6 +1020,8 @@ class TestProjeto(FrappeTestCase):
 		original_require_exec_access = projeto_module._require_project_execution_edit_access
 		original_assert_execution = projeto_module._assert_project_in_execution
 		original_enqueue_cleanup = projeto_module._enqueue_project_drive_folder_cleanup
+		original_situacao = projeto_module._situacao_encerramento
+		original_registrar = projeto_module._registrar_evento
 
 		enqueued: list[str] = []
 
@@ -1064,6 +1071,8 @@ class TestProjeto(FrappeTestCase):
 		projeto_module._require_project_execution_edit_access = fake_require_exec_access
 		projeto_module._assert_project_in_execution = fake_assert_execution
 		projeto_module._enqueue_project_drive_folder_cleanup = fake_enqueue_cleanup
+		projeto_module._situacao_encerramento = lambda _name: {"completo": True}
+		projeto_module._registrar_evento = lambda *_args: None
 
 		try:
 			result = projeto_module.concluir_projeto_execucao(doc.name)
@@ -1077,6 +1086,8 @@ class TestProjeto(FrappeTestCase):
 			projeto_module._require_project_execution_edit_access = original_require_exec_access
 			projeto_module._assert_project_in_execution = original_assert_execution
 			projeto_module._enqueue_project_drive_folder_cleanup = original_enqueue_cleanup
+			projeto_module._situacao_encerramento = original_situacao
+			projeto_module._registrar_evento = original_registrar
 
 	def test_gerar_pdf_projeto_requires_projeto_name(self):
 		original_require_read = projeto_module._require_project_read_access

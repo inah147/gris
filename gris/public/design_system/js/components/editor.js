@@ -268,7 +268,11 @@
 			try {
 				const lista = JSON.parse(dados._server_messages || "[]");
 				const ultima = lista.length ? JSON.parse(lista[lista.length - 1]) : null;
-				if (ultima && ultima.message) mensagem = ultima.message.replace(/<[^>]+>/g, "");
+				// Texto puro da mensagem do servidor (pode vir com HTML do frappe.throw).
+				if (ultima && ultima.message)
+					mensagem =
+						new DOMParser().parseFromString(String(ultima.message), "text/html").body
+							.textContent || mensagem;
 			} catch (_e) {
 				/* fica a mensagem padrão */
 			}

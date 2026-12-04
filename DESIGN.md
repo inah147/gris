@@ -300,11 +300,11 @@ Ativado pela classe `.dark` no `<html>`; os papéis são os mesmos.
 No escuro a profundidade vem do degrau fundo (#0f1417) → cartão (#151c20); as sombras viram preto translúcido.
 
 ### Named Rules
-**A Regra do Azul Único.** O azul Gris é a única cor de ação. Se um elemento não é clicável nem está em foco ou selecionado, ele não é azul (exceção: a tinta azul suave dos círculos de atalho e ícones de módulo, que são clicáveis).
+**A Regra do Azul Único.** O azul Gris é a única cor de ação. Se um elemento não é clicável nem está em foco ou selecionado, ele não é azul (exceções: a tinta azul suave dos círculos de atalho e ícones de módulo, que são clicáveis, e a pastilha de ícone dos títulos de cartão e dos fatos da ficha, que orienta o olho — sempre em névoa azul, nunca em azul cheio).
 
 **A Regra do Par Fundo/Tinta.** Estado se escreve com o par pastel + tinta escura (`*-bg` + `*-ink`), nunca com texto branco sobre cor saturada. A cor sólida (`--success`, `--warning`, `--destructive`) só aparece em pontos de 7–9px, bolinhas de coluna e no círculo de atalho "quente".
 
-**A Regra do Ramo Intocável.** As cores `--ramo-*` nunca mudam e só aparecem coladas ao nome do ramo, como bolinha (8px) + nome. Nunca como fundo tingido, borda colorida ou cor de destaque de outra coisa.
+**A Regra do Ramo Intocável.** As cores `--ramo-*` nunca mudam e só aparecem coladas ao nome do ramo, como bolinha (8px) + nome. Nunca como fundo tingido, borda colorida ou cor de destaque de outra coisa. Exceção: o emblema oficial do ramo (recorte do círculo de `gris/public/images/logos_ramos/Logo_ramo_*_principal.png`, sem a palavra, em `emblema-<ramo>.webp` de 160px) no cartão de identidade da ficha do associado.
 
 ## Typography
 
@@ -377,7 +377,7 @@ Híbrido contido: a página é plana e branca, e a profundidade vem de uma sombr
 
 ## Shapes
 
-Cantos suaves e consistentes, derivados de `--radius` = 10px: selos 6px, itens de menu e botões de mês 8px, botões e campos 10px, itens de lista e de navegação 12px, cartões, colunas de quadro e diálogos 14px. O arredondado total (9999px) é reservado a chips de contexto, pílulas de status, contadores e etiquetas de ramo; o círculo, a avatares/iniciais, círculos de atalho (58px; 54px no celular), ícones de módulo (36px), pontos de estado e bolinhas de ramo. No celular o diálogo vira folha com raio 14 só em cima. A barra inferior flutuante é uma pílula de 34px de raio. O círculo "Todos" dos atalhos é o único traço tracejado do sistema (1.5px). Linhas topográficas finas (curvas de nível em azul a 22% de opacidade; 16% no celular) ficam atrás do mascote na saudação — o único elemento decorativo.
+Cantos suaves e consistentes, derivados de `--radius` = 10px: selos 6px, itens de menu e botões de mês 8px, botões e campos 10px, itens de lista e de navegação 12px, cartões, colunas de quadro e diálogos 14px. O arredondado total (9999px) é reservado a chips de contexto, pílulas de status, contadores e etiquetas de ramo; o círculo, a avatares/iniciais, círculos de atalho (58px; 54px no celular), ícones de módulo (36px), pontos de estado e bolinhas de ramo. No celular o diálogo vira folha com raio 14 só em cima. A barra inferior flutuante é uma pílula de 34px de raio. O círculo "Todos" dos atalhos é o único traço tracejado do sistema (1.5px). Linhas topográficas finas (curvas de nível em azul a 22% de opacidade; 16% no celular) ficam atrás do mascote na saudação e no cartão de identidade da ficha do associado (26%, desbotando para a esquerda) — o único elemento decorativo.
 
 **A Regra do Botão Não-Pílula.** Botão tem 10px de raio, sempre. Pílula é para o que informa (chip, status, contagem), não para o que age.
 
@@ -447,6 +447,9 @@ Branco, raio 10px, padding 12×14px, anel de 1px desenhado pela sombra; selos no
 
 ### Gráficos
 Sempre ECharts via `window.GrisCharts`: paleta Paul Tol em `--chart-*`, texto Figtree 13px cinza, eixos e linhas de grade em `--border` (grade tracejada), sem marcas de eixo, tooltip em fundo de cartão com borda, legenda no topo à esquerda com ícone circular de 9px, `aria` ligado; redesenha ao trocar o tema. Sem gradiente decorativo.
+
+### Ficha de pessoa (assinatura)
+`/associados/detalhe` e `/meu_painel/minha_ficha`. **Cartão de identidade** no topo: emblema do ramo em círculo branco de 72px (sem ramo, iniciais Bricolage em névoa azul), nome em `h1`, pílula de status (a validade vencida força "Vencido"), contexto "ramo · categoria · seção" e uma faixa de fatos (Registro, Validade, No grupo desde), cada um com ícone numa pastilha de 28px em névoa azul; validade com estado em texto e ponto (verde "em dia", âmbar a 60 dias, carmim vencido). **Cartões** com pastilha de 32px (raio 10, névoa azul, ícone Lucide azul) antes do título. **Linhas** rótulo/valor com ícone Lucide cinza de 16px antes do rótulo; ações da linha (WhatsApp, copiar, lápis) em azul Gris de 28px, névoa azul no hover, nessa ordem. **Histórico** como linha do tempo: trilho cinza de 2px, ponto verde com halo no período em andamento. Um mascote só por página.
 
 ### Estados vazios
 Macro `empty`. Lista vazia usa o mascote `gris-sad`, busca sem resultado usa `gris-search`; ícone Lucide (passado como SVG via `lucide_icon`) só em vazio utilitário. Tamanhos de imagem 96 / 160 / 240px.

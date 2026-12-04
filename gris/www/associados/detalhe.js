@@ -1,387 +1,517 @@
-// detalhe.js - lógica JS da página detalhe do Associado
+// Ficha do associado — /associados/detalhe e /meu_painel/minha_ficha.
+//
+// A ficha é de leitura. E-mail, id@escoteiros e telefone têm botão de copiar (e o
+// telefone, de abrir o WhatsApp). Só os anos de afastamento e a guarda se editam, cada
+// um no seu bloco, pelo lápis; salvar reescreve o texto de leitura sem recarregar.
 (function () {
+	const AVISO_APOS_RECARGA = "gris:ficha-aviso";
+
+	function toast(categoria, titulo) {
+		document.dispatchEvent(
+			new CustomEvent("basecoat:toast", {
+				detail: { config: { category: categoria, title: titulo, duration: 4000 } },
+			})
+		);
+	}
+
+	/** Texto puro da mensagem do servidor (que pode vir em HTML). */
+	function textoSimples(html) {
+		const doc = new DOMParser().parseFromString(String(html == null ? "" : html), "text/html");
+		return (doc.body.textContent || "").trim();
+	}
+
+	// `frappe.call` no portal não chama `error` (ver frappe-call-do-portal): sem o
+	// fetch, a mensagem do `frappe.throw` se perderia.
+	async function chamar(metodo, argumentos) {
+		const resposta = await fetch(`/api/method/${metodo}`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				"X-Frappe-CSRF-Token": (window.frappe && frappe.csrf_token) || "",
+			},
+			credentials: "same-origin",
+			body: JSON.stringify(argumentos || {}),
+		});
+		const corpo = await resposta.json().catch(() => ({}));
+		if (!resposta.ok) {
+			let mensagem = "Não foi possível concluir. Tente de novo.";
+			try {
+				const lista = JSON.parse(corpo._server_messages || "[]");
+				if (lista.length) mensagem = textoSimples(JSON.parse(lista[0]).message);
+			} catch (e) {
+				/* fica a mensagem genérica */
+			}
+			throw new Error(mensagem);
+		}
+		return corpo.message;
+	}
+
+	function recarregarComAviso(mensagem) {
+		try {
+			sessionStorage.setItem(AVISO_APOS_RECARGA, mensagem);
+		} catch (e) {
+			/* sem sessionStorage o aviso só não aparece */
+		}
+		window.location.reload();
+	}
+
 	document.addEventListener("DOMContentLoaded", function () {
-		const editableSelectors = "input[name], select[name]";
-		const changed = {}; // field -> value
-		const saveBtn = document.getElementById("btn-salvar");
-		const afastarBtn = document.getElementById("btn-afastar");
-		const createUserBtn = document.getElementById("btn-criar-usuario");
-		const flagsEl = document.getElementById("assoc-flags");
-		const associadoName = flagsEl?.dataset.name || "";
-		const CAN_EDIT = flagsEl?.dataset.canEdit === "1";
-		const HAS_OPEN_HIST = flagsEl?.dataset.hasOpen === "1";
-
-		// Guardian visibility - read values from hidden inputs or native inputs
-		function getFieldValue(name) {
-			return (
-				document.querySelector(`input[type="hidden"][name="${name}"]`)?.value ||
-				document.querySelector(`input[name="${name}"]:not([type="hidden"])`)?.value ||
-				""
-			).trim();
+		try {
+			const aviso = sessionStorage.getItem(AVISO_APOS_RECARGA);
+			if (aviso) {
+				sessionStorage.removeItem(AVISO_APOS_RECARGA);
+				toast("success", aviso);
+			}
+		} catch (e) {
+			/* nada a mostrar */
 		}
 
-		function updateGuardianVisibility() {
-			const paisDivVal = getFieldValue("pais_divorciados");
-			const tipoGuardaVal = getFieldValue("tipo_guarda");
-			const show =
-				paisDivVal === "Sim" &&
-				tipoGuardaVal &&
-				tipoGuardaVal.toLowerCase() === "unilateral";
-			document.querySelectorAll("[data-guardian-field]").forEach((el) => {
-				el.style.display = show ? "" : "none";
-			});
+		// Botões "Cancelar" dos dialogs da página.
+		document.addEventListener("click", function (evento) {
+			const botao = evento.target.closest("[data-dialog-close]");
+			if (botao) botao.closest("dialog")?.close();
+		});
+
+		const ficha = document.getElementById("ficha");
+		if (!ficha) return;
+		const associado = ficha.dataset.name || "";
+
+		// ====================================================== copiar
+		// `navigator.clipboard` só existe em contexto seguro (https/localhost); fora dele
+		// o atalho antigo do textarea ainda funciona.
+		async function copiarTexto(texto) {
+			if (navigator.clipboard && window.isSecureContext) {
+				await navigator.clipboard.writeText(texto);
+				return;
+			}
+			const area = document.createElement("textarea");
+			area.value = texto;
+			area.setAttribute("readonly", "");
+			area.style.position = "fixed";
+			area.style.opacity = "0";
+			document.body.appendChild(area);
+			area.select();
+			const ok = document.execCommand("copy");
+			area.remove();
+			if (!ok) throw new Error("copy");
 		}
 
-		// Attach change listeners to native selects (for non-Basecoat selects)
-		["pais_divorciados", "tipo_guarda"].forEach((n) => {
-			const el = document.querySelector(`select[name="${n}"]`);
-			if (el) {
-				el.addEventListener("change", updateGuardianVisibility);
+		ficha.addEventListener("click", async function (evento) {
+			const botao = evento.target.closest("[data-copiar]");
+			if (!botao) return;
+			try {
+				await copiarTexto(botao.dataset.copiar);
+				botao.setAttribute("data-copiado", "");
+				botao.dataset.tooltip = "Copiado";
+				clearTimeout(botao._timer);
+				botao._timer = setTimeout(() => {
+					botao.removeAttribute("data-copiado");
+					botao.dataset.tooltip = "Copiar";
+				}, 1600);
+			} catch (e) {
+				toast("error", "Não foi possível copiar.");
 			}
 		});
-		updateGuardianVisibility();
 
-		function markChanged(field, value) {
-			if (!CAN_EDIT) return;
-			changed[field] = value;
-			if (saveBtn && saveBtn.hidden) saveBtn.hidden = false;
+		// ====================================================== edição em bloco
+		// Só os anos de afastamento e a guarda se editam. Cada um é um `[data-edicao]`
+		// com lápis (`[data-editar]`), salvar e cancelar; as linhas editáveis de dentro
+		// guardam o valor salvo em `data-original`.
+		function controleDe(linha) {
+			return linha.querySelector("[data-controle]");
 		}
 
-		// Configure form fields
-		if (!CAN_EDIT) {
-			document.querySelectorAll(editableSelectors).forEach((el) => {
-				el.setAttribute("disabled", "disabled");
-			});
-			if (saveBtn) saveBtn.remove();
-		} else {
-			// Listen to native inputs and selects
-			document.querySelectorAll(editableSelectors).forEach((el) => {
-				if (el.disabled) return;
-				el.addEventListener("change", () => {
-					let val;
-					if (el.type === "checkbox") val = el.checked ? 1 : 0;
-					else val = el.value;
-					markChanged(el.name, val);
-				});
+		function linhasDe(bloco) {
+			return bloco.matches(".ficha-campo--editavel")
+				? [bloco]
+				: Array.from(bloco.querySelectorAll(".ficha-campo--editavel"));
+		}
+
+		function valorAtual(linha) {
+			const controle = controleDe(linha);
+			if (!controle) return linha.dataset.original || "";
+			switch (linha.dataset.tipo) {
+				case "check":
+					return controle.querySelector('input[type="checkbox"]').checked ? "1" : "0";
+				case "select":
+					return controle.querySelector('.select input[type="hidden"]')?.value || "";
+				default:
+					return (controle.querySelector("input")?.value || "").trim();
+			}
+		}
+
+		function editando(bloco) {
+			return bloco.hasAttribute("data-editando");
+		}
+
+		function valorDoCampo(nome) {
+			const linha = ficha.querySelector(`.ficha-campo[data-campo="${nome}"]`);
+			if (!linha) return "";
+			const bloco = linha.closest("[data-edicao]");
+			return bloco && editando(bloco) ? valorAtual(linha) : linha.dataset.original || "";
+		}
+
+		// Os dois "é guardião legal" só fazem sentido com pais divorciados e guarda
+		// unilateral — a regra é a mesma de `montar_ficha`.
+		function atualizarGuardioes() {
+			const mostrar =
+				valorDoCampo("pais_divorciados") === "Sim" &&
+				valorDoCampo("tipo_guarda").toLowerCase() === "unilateral";
+			ficha.querySelectorAll("[data-guardiao]").forEach((linha) => {
+				linha.hidden = !mostrar;
 			});
 		}
 
-		// Listen to Basecoat select changes via delegated click on [role="option"]
-		document.addEventListener("click", (e) => {
-			const opt = e.target.closest('[role="option"]');
-			if (!opt) return;
-			const selectEl = opt.closest(".select");
-			if (!selectEl) return;
-			// Await select.js to update the hidden input
-			setTimeout(() => {
-				const hidden = selectEl.querySelector('input[type="hidden"]');
-				if (hidden?.name) markChanged(hidden.name, hidden.value);
-				updateGuardianVisibility(); // re-evaluate guardian visibility
-			}, 0);
-		});
-
-		function notify(msg, cls = "info") {
-			if (window.frappe?.show_alert) {
-				frappe.show_alert({ message: msg, indicator: cls });
+		function restaurar(linha) {
+			const controle = controleDe(linha);
+			const original = linha.dataset.original || "";
+			if (!controle) return;
+			if (linha.dataset.tipo === "check") {
+				controle.querySelector('input[type="checkbox"]').checked = original === "1";
+			} else if (linha.dataset.tipo === "select") {
+				const select = controle.querySelector(".select");
+				if (select && "value" in select) select.value = original;
 			} else {
-				console.log(msg);
+				const input = controle.querySelector("input");
+				if (input) {
+					input.value = original || "0";
+					input.removeAttribute("aria-invalid");
+				}
 			}
 		}
 
-		const createUserConfirmDlg = document.getElementById("modalCreateUserConfirm");
-		const createUserResultDlg = document.getElementById("modalCreateUserResult");
-		const confirmCreateUserBtn = document.getElementById("btn-confirm-create-user");
-		const createUserResultBody = document.getElementById("create-user-result-body");
-
-		function showCreateUserResult(bodyHtml) {
-			if (!createUserResultDlg || !createUserResultBody) return;
-			createUserResultBody.innerHTML = bodyHtml;
-			createUserResultDlg.showModal();
-		}
-
-		if (createUserBtn) {
-			createUserBtn.onclick = () => createUserConfirmDlg?.showModal();
-
-			// Listener para confirmar criação
-			if (confirmCreateUserBtn) {
-				confirmCreateUserBtn.onclick = async () => {
-					const originalConfirmText = confirmCreateUserBtn.textContent;
-					const originalButtonText = createUserBtn.textContent;
-
-					confirmCreateUserBtn.disabled = true;
-					confirmCreateUserBtn.textContent = "Processando...";
-					createUserBtn.disabled = true;
-					createUserBtn.textContent = "Processando...";
-
-					try {
-						const response = await frappe.call({
-							method: "gris.api.users.user_manager.create_associate_user_manually",
-							args: { associate_name: associadoName },
-						});
-
-						createUserConfirmDlg?.close();
-
-						const result = response.message || {};
-						if (result.created) {
-							showCreateUserResult(
-								`<p style="margin: 0; color: hsl(var(--muted-foreground));">Usuário criado para <strong>${frappe.utils.escape_html(
-									result.email || ""
-								)}</strong>.</p>`
-							);
-							createUserBtn.remove();
-						} else {
-							showCreateUserResult(
-								`<p style="margin: 0; color: hsl(var(--muted-foreground));">Já existe usuário para <strong>${frappe.utils.escape_html(
-									result.email || ""
-								)}</strong>.</p>`
-							);
-							createUserBtn.remove();
-						}
-					} catch (error) {
-						createUserConfirmDlg?.close();
-						showCreateUserResult(
-							'<p style="margin: 0; color: hsl(var(--muted-foreground));">Não foi possível concluir a criação do usuário deste associado.</p>'
-						);
-					} finally {
-						confirmCreateUserBtn.disabled = false;
-						confirmCreateUserBtn.textContent = originalConfirmText;
-						if (document.getElementById("btn-criar-usuario")) {
-							createUserBtn.disabled = false;
-							createUserBtn.textContent = originalButtonText;
-						}
-					}
-				};
-			}
-
-			// Listener para botões de cancelar no dialog de criar usuário
-			if (createUserConfirmDlg) {
-				createUserConfirmDlg.querySelectorAll("[data-dialog-close]").forEach((btn) => {
-					btn.addEventListener("click", () => createUserConfirmDlg?.close());
-				});
+		/** Texto de leitura do valor salvo. Tudo por textContent. */
+		function pintarLeitura(linha, valor) {
+			const alvo = linha.querySelector("[data-valor]");
+			if (!alvo) return;
+			alvo.replaceChildren();
+			const tipo = linha.dataset.tipo;
+			if (tipo === "check") {
+				alvo.textContent = valor === "1" ? "Sim" : "Não";
+			} else if (linha.dataset.campo === "anos_afastamento") {
+				const anos = parseInt(valor, 10) || 0;
+				alvo.textContent = anos <= 0 ? "Nenhum" : anos === 1 ? "1 ano" : `${anos} anos`;
+			} else if (!valor || valor === "-") {
+				const vazio = document.createElement("span");
+				vazio.className = "ficha-campo__vazio";
+				vazio.textContent = "Não informado";
+				alvo.appendChild(vazio);
+			} else {
+				alvo.textContent = valor;
 			}
 		}
 
-		saveBtn?.addEventListener("click", () => {
-			if (Object.keys(changed).length === 0) return;
-			saveBtn.disabled = true;
-			saveBtn.textContent = "Salvando...";
-			frappe
-				.call({
-					method: "gris.api.members_portal.update_member",
-					args: { name: associadoName, changes: JSON.stringify(changed) },
-				})
-				.then((r) => {
-					saveBtn.disabled = false;
-					saveBtn.textContent = "Salvar";
-					if (r.message && r.message.success) {
-						notify("Alterações salvas", "green");
-						for (const k in changed) delete changed[k];
-						saveBtn.hidden = true;
-					} else {
-						notify("Falha ao salvar", "red");
-					}
-				})
-				.catch(() => {
-					saveBtn.disabled = false;
-					saveBtn.textContent = "Salvar";
-					notify("Erro de comunicação", "red");
-				});
-		});
-
-		// Afastar dialog
-		const confirmAfastarDlg = document.getElementById("confirmAfastarDialog");
-		const btnConfirmAfastar = document.getElementById("btn-confirm-afastar");
-
-		afastarBtn?.addEventListener("click", () => {
-			confirmAfastarDlg?.showModal();
-		});
-
-		btnConfirmAfastar?.addEventListener("click", () => {
-			afastarBtn.disabled = true;
-			afastarBtn.textContent = "Processando...";
-			confirmAfastarDlg?.close();
-			frappe
-				.call({
-					method: "gris.api.members_portal.set_member_leave",
-					args: { name: associadoName },
-				})
-				.then((r) => {
-					afastarBtn.disabled = false;
-					afastarBtn.textContent = "Afastar Associado";
-					if (r.message && r.message.success) {
-						notify("Afastamento registrado", "orange");
-						window.location.reload();
-					} else {
-						notify(
-							r.message && r.message.message ? r.message.message : "Nada a afastar",
-							"yellow"
-						);
-					}
-				})
-				.catch(() => {
-					afastarBtn.disabled = false;
-					afastarBtn.textContent = "Afastar Associado";
-					notify("Erro ao afastar", "red");
-				});
-		});
-
-		// Adicionar listeners para botões de cancelar nos diálogos
-		confirmAfastarDlg?.querySelectorAll("[data-dialog-close]").forEach((btn) => {
-			btn.addEventListener("click", () => confirmAfastarDlg?.close());
-		});
-
-		// ========== GERENCIAMENTO DE HISTÓRICO ==========
-		const modalHistorico = document.getElementById("modalHistorico");
-		const btnEditHistorico = document.getElementById("btn-edit-historico");
-		const btnAddHistorico = document.getElementById("btn-add-historico");
-		const btnSaveHistorico = document.getElementById("btn-save-historico");
-		const historicoList = document.getElementById("historico-list");
-		const confirmRemoveHistoricoDlg = document.getElementById("confirmRemoveHistoricoDialog");
-		const btnConfirmRemoveHistorico = document.getElementById("btn-confirm-remove-historico");
-		let historicoData = [];
-		let pendingRemoveIdx = null;
-
-		function openHistoricoModal() {
-			if (!modalHistorico) return;
-			frappe
-				.call({
-					method: "gris.api.members_portal.get_member_history",
-					args: { name: associadoName },
-				})
-				.then((r) => {
-					if (r.message && r.message.success) {
-						historicoData = r.message.history || [];
-						renderHistoricoList();
-						modalHistorico.showModal();
-					} else {
-						notify("Erro ao carregar histórico", "red");
-					}
-				})
-				.catch((err) => {
-					console.error("Erro ao carregar histórico:", err);
-					notify("Erro ao carregar histórico", "red");
-				});
+		function abrir(bloco) {
+			// Um bloco por vez: abrir outro descarta o que estava aberto.
+			ficha.querySelectorAll("[data-edicao][data-editando]").forEach(fechar);
+			bloco.setAttribute("data-editando", "");
+			atualizarGuardioes();
+			const alvo = linhasDe(bloco)
+				.map(controleDe)
+				.find(Boolean)
+				?.querySelector("input:not([type=hidden]), button");
+			alvo?.focus();
+			if (alvo?.select) alvo.select();
 		}
 
-		function closeHistoricoModal() {
-			if (modalHistorico) modalHistorico.close();
+		function fechar(bloco, { focar = false } = {}) {
+			linhasDe(bloco).forEach(restaurar);
+			bloco.removeAttribute("data-editando");
+			atualizarGuardioes();
+			if (focar) bloco.querySelector("[data-editar]")?.focus();
 		}
 
-		function renderHistoricoList() {
-			if (!historicoList) return;
-			if (historicoData.length === 0) {
-				historicoList.innerHTML =
-					'<div style="padding: calc(var(--spacing) * 4); text-align: center; color: hsl(var(--muted-foreground)); font-size: 0.875rem;">Nenhum período registrado. Clique em "Adicionar Período" para criar o primeiro.</div>';
+		function valorParaEnvio(linha, valor) {
+			if (linha.dataset.tipo === "check") return valor === "1" ? 1 : 0;
+			if (linha.dataset.tipo === "int") return valor === "" ? 0 : parseInt(valor, 10);
+			return valor;
+		}
+
+		async function salvar(bloco) {
+			const linhas = linhasDe(bloco);
+			const invalido = linhas
+				.map((linha) => controleDe(linha)?.querySelector("input.input"))
+				.find((input) => input && !input.checkValidity());
+			if (invalido) {
+				invalido.setAttribute("aria-invalid", "true");
+				invalido.reportValidity();
 				return;
 			}
 
-			let html = "";
-			historicoData.forEach((item, idx) => {
-				html += `
-          <div class="historico-item" data-idx="${idx}">
-            <div class="detalhe-historico-row">
-              <div class="field">
-                <label class="label">Data de Ingresso</label>
-                <input type="date" class="input" data-field="ingresso" value="${
-					item.ingresso || ""
-				}" required>
-              </div>
-              <div class="field">
-                <label class="label">Data de Desligamento</label>
-                <input type="date" class="input" data-field="desligamento" value="${
-					item.desligamento || ""
-				}">
-              </div>
-              <div class="detalhe-historico-row__action">
-                <button type="button" class="btn-destructive btn-sm w-100" data-remove="${idx}">
-                  Remover
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-			});
-			historicoList.innerHTML = html;
-
-			// Event listeners para campos
-			historicoList.querySelectorAll("input[data-field]").forEach((input) => {
-				input.addEventListener("change", (e) => {
-					const item = e.target.closest(".historico-item");
-					const idx = parseInt(item.dataset.idx);
-					const field = e.target.dataset.field;
-					historicoData[idx][field] = e.target.value;
-				});
+			const mudou = linhas.filter(
+				(linha) => valorAtual(linha) !== (linha.dataset.original || "")
+			);
+			if (!mudou.length) {
+				fechar(bloco, { focar: true });
+				return;
+			}
+			const alteracoes = {};
+			mudou.forEach((linha) => {
+				alteracoes[linha.dataset.campo] = valorParaEnvio(linha, valorAtual(linha));
 			});
 
-			// Event listeners para botões remover
-			historicoList.querySelectorAll("[data-remove]").forEach((btn) => {
-				btn.addEventListener("click", (e) => {
-					pendingRemoveIdx = parseInt(e.currentTarget.dataset.remove);
-					confirmRemoveHistoricoDlg?.showModal();
+			const botoes = bloco.querySelectorAll("[data-salvar], [data-cancelar]");
+			botoes.forEach((b) => (b.disabled = true));
+			bloco.setAttribute("aria-busy", "true");
+			try {
+				const resposta = await chamar("gris.api.members_portal.update_member", {
+					name: associado,
+					changes: JSON.stringify(alteracoes),
 				});
-			});
+				const aplicados = (resposta && resposta.applied) || {};
+				if (!resposta || !resposta.success || !Object.keys(aplicados).length) {
+					throw new Error((resposta && resposta.message) || "Não foi possível salvar.");
+				}
+				mudou.forEach((linha) => {
+					if (!(linha.dataset.campo in aplicados)) return;
+					const valor = valorAtual(linha);
+					linha.dataset.original = valor;
+					pintarLeitura(linha, valor);
+				});
+				fechar(bloco, { focar: true });
+				toast("success", bloco.dataset.sucesso || "Alteração salva.");
+			} catch (erro) {
+				toast("error", erro.message || "Não foi possível salvar.");
+			} finally {
+				botoes.forEach((b) => (b.disabled = false));
+				bloco.removeAttribute("aria-busy");
+			}
 		}
 
-		btnEditHistorico?.addEventListener("click", openHistoricoModal);
-
-		btnAddHistorico?.addEventListener("click", () => {
-			historicoData.push({ ingresso: "", desligamento: "" });
-			renderHistoricoList();
+		ficha.addEventListener("click", function (evento) {
+			const alvo = evento.target.closest("[data-editar], [data-salvar], [data-cancelar]");
+			const bloco = alvo?.closest("[data-edicao]");
+			if (!bloco) return;
+			if (alvo.hasAttribute("data-editar")) abrir(bloco);
+			else if (alvo.hasAttribute("data-salvar")) salvar(bloco);
+			else fechar(bloco, { focar: true });
 		});
 
-		btnConfirmRemoveHistorico?.addEventListener("click", () => {
-			if (pendingRemoveIdx !== null) {
-				historicoData.splice(pendingRemoveIdx, 1);
-				renderHistoricoList();
-				pendingRemoveIdx = null;
-				confirmRemoveHistoricoDlg?.close();
+		// Enter salva e Esc cancela, dentro do bloco aberto.
+		ficha.addEventListener("keydown", function (evento) {
+			const bloco = evento.target.closest?.("[data-edicao][data-editando]");
+			if (!bloco) return;
+			if (evento.key === "Enter" && evento.target.matches("input.input")) {
+				evento.preventDefault();
+				salvar(bloco);
+			} else if (
+				evento.key === "Escape" &&
+				!evento.target.closest('[aria-expanded="true"]')
+			) {
+				evento.preventDefault();
+				fechar(bloco, { focar: true });
 			}
 		});
 
-		// Adicionar listeners para botões de cancelar nos diálogos de histórico
-		confirmRemoveHistoricoDlg?.querySelectorAll("[data-dialog-close]").forEach((btn) => {
-			btn.addEventListener("click", () => {
-				pendingRemoveIdx = null;
-				confirmRemoveHistoricoDlg?.close();
-			});
+		ficha.addEventListener("change", function (evento) {
+			if (evento.target.closest?.("[data-edicao][data-editando]")) atualizarGuardioes();
 		});
 
-		btnSaveHistorico?.addEventListener("click", () => {
-			// Valida dados
-			for (let i = 0; i < historicoData.length; i++) {
-				if (!historicoData[i].ingresso) {
-					notify("Todos os períodos devem ter data de ingresso", "red");
-					return;
-				}
+		// ====================================================== criar usuário
+		const btnCriarUsuario = document.getElementById("btn-criar-usuario");
+		const dlgCriarUsuario = document.getElementById("modalCreateUserConfirm");
+		const btnConfirmarUsuario = document.getElementById("btn-confirm-create-user");
+
+		btnCriarUsuario?.addEventListener("click", () => dlgCriarUsuario?.showModal());
+		btnConfirmarUsuario?.addEventListener("click", async function () {
+			btnConfirmarUsuario.disabled = true;
+			const texto = btnConfirmarUsuario.textContent;
+			btnConfirmarUsuario.textContent = "Criando…";
+			try {
+				const resultado =
+					(await chamar("gris.api.users.user_manager.create_associate_user_manually", {
+						associate_name: associado,
+					})) || {};
+				dlgCriarUsuario?.close();
+				toast(
+					"success",
+					resultado.created
+						? `Usuário criado: ${resultado.email || ""}`
+						: `Já existia um usuário para ${resultado.email || "este associado"}.`
+				);
+				btnCriarUsuario.remove();
+			} catch (erro) {
+				dlgCriarUsuario?.close();
+				toast("error", erro.message || "Não foi possível criar o usuário.");
+			} finally {
+				btnConfirmarUsuario.disabled = false;
+				btnConfirmarUsuario.textContent = texto;
 			}
+		});
 
-			btnSaveHistorico.disabled = true;
-			btnSaveHistorico.textContent = "Salvando...";
+		// ====================================================== afastamento
+		const btnAfastar = document.getElementById("btn-afastar");
+		const dlgAfastar = document.getElementById("confirmAfastarDialog");
+		const btnConfirmarAfastar = document.getElementById("btn-confirm-afastar");
 
-			frappe
-				.call({
-					method: "gris.api.members_portal.update_member_history",
-					args: {
-						name: associadoName,
-						history: JSON.stringify(historicoData),
-					},
-				})
-				.then((r) => {
-					btnSaveHistorico.disabled = false;
-					btnSaveHistorico.textContent = "Salvar Alterações";
-					if (r.message && r.message.success) {
-						notify("Histórico atualizado com sucesso", "green");
-						closeHistoricoModal();
-						window.location.reload();
-					} else {
-						notify(r.message?.message || "Erro ao salvar histórico", "red");
-					}
-				})
-				.catch(() => {
-					btnSaveHistorico.disabled = false;
-					btnSaveHistorico.textContent = "Salvar Alterações";
-					notify("Erro ao salvar histórico", "red");
+		btnAfastar?.addEventListener("click", () => dlgAfastar?.showModal());
+		btnConfirmarAfastar?.addEventListener("click", async function () {
+			btnConfirmarAfastar.disabled = true;
+			try {
+				const resposta = await chamar("gris.api.members_portal.set_member_leave", {
+					name: associado,
 				});
+				if (!resposta || !resposta.success) {
+					throw new Error("Não há período em andamento para encerrar.");
+				}
+				recarregarComAviso("Afastamento registrado.");
+			} catch (erro) {
+				dlgAfastar?.close();
+				btnConfirmarAfastar.disabled = false;
+				toast("error", erro.message || "Não foi possível registrar o afastamento.");
+			}
 		});
+
+		// ====================================================== histórico no grupo
+		const dlgHistorico = document.getElementById("modalHistorico");
+		const btnGerenciar = document.getElementById("btn-edit-historico");
+		const lista = document.getElementById("historico-list");
+		const molde = document.getElementById("tpl-historico-linha");
+		const btnAdicionarPeriodo = document.getElementById("btn-add-historico");
+		const btnSalvarHistorico = document.getElementById("btn-save-historico");
+		let sequencia = 0;
+
+		function mostrarVazio() {
+			if (!lista || lista.querySelector("[data-linha]")) {
+				lista?.querySelector(".ficha-hist-vazio")?.remove();
+				return;
+			}
+			if (!lista.querySelector(".ficha-hist-vazio")) {
+				const vazio = document.createElement("p");
+				vazio.className = "ficha-hist-vazio";
+				vazio.textContent =
+					"Nenhum período. Use “Adicionar período” para registrar o primeiro.";
+				lista.appendChild(vazio);
+			}
+		}
+
+		function adicionarPeriodo(periodo) {
+			if (!lista || !molde) return null;
+			sequencia += 1;
+			const caixa = document.createElement("div");
+			caixa.innerHTML = molde.innerHTML.replaceAll("__ID__", `hist-${sequencia}`);
+			const linha = caixa.firstElementChild;
+			// O datepicker lê o valor inicial do input escondido ao inicializar.
+			const ingresso = linha.querySelector(
+				'[data-campo-hist="ingresso"] [data-datepicker-value]'
+			);
+			const desligamento = linha.querySelector(
+				'[data-campo-hist="desligamento"] [data-datepicker-value]'
+			);
+			if (ingresso) ingresso.value = (periodo && periodo.ingresso) || "";
+			if (desligamento) desligamento.value = (periodo && periodo.desligamento) || "";
+			lista.appendChild(linha);
+			mostrarVazio();
+			return linha;
+		}
+
+		function valorHist(linha, campo) {
+			return (
+				linha.querySelector(`[data-campo-hist="${campo}"] [data-datepicker-value]`)
+					?.value || ""
+			);
+		}
+
+		function fecharCalendarios() {
+			dlgHistorico?.querySelectorAll("[data-datepicker]").forEach((raiz) => raiz.close?.());
+		}
+
+		btnGerenciar?.addEventListener("click", async function () {
+			if (!dlgHistorico || !lista) return;
+			btnGerenciar.disabled = true;
+			try {
+				const resposta = await chamar("gris.api.members_portal.get_member_history", {
+					name: associado,
+				});
+				lista.replaceChildren();
+				((resposta && resposta.history) || []).forEach(adicionarPeriodo);
+				// Sem período nenhum, o diálogo já abre com uma linha para o ingresso.
+				if (!lista.querySelector("[data-linha]")) adicionarPeriodo(null);
+				mostrarVazio();
+				dlgHistorico.showModal();
+			} catch (erro) {
+				toast("error", erro.message || "Não foi possível abrir o histórico.");
+			} finally {
+				btnGerenciar.disabled = false;
+			}
+		});
+
+		dlgHistorico?.addEventListener("close", fecharCalendarios);
+
+		btnAdicionarPeriodo?.addEventListener("click", function () {
+			const linha = adicionarPeriodo(null);
+			linha?.querySelector(".datepicker-trigger")?.focus();
+		});
+
+		lista?.addEventListener("click", function (evento) {
+			const botao = evento.target.closest("[data-remover]");
+			if (!botao) return;
+			botao.closest("[data-linha]")?.remove();
+			mostrarVazio();
+		});
+
+		lista?.addEventListener("change", function (evento) {
+			evento.target
+				.closest("[data-linha]")
+				?.querySelectorAll(".datepicker-trigger[aria-invalid]")
+				.forEach((t) => t.removeAttribute("aria-invalid"));
+		});
+
+		btnSalvarHistorico?.addEventListener("click", async function () {
+			const periodos = Array.from(lista.querySelectorAll("[data-linha]")).map((linha) => ({
+				linha,
+				ingresso: valorHist(linha, "ingresso"),
+				desligamento: valorHist(linha, "desligamento"),
+			}));
+
+			const semIngresso = periodos.find((p) => !p.ingresso);
+			if (semIngresso) {
+				const gatilho = semIngresso.linha.querySelector(
+					'[data-campo-hist="ingresso"] .datepicker-trigger'
+				);
+				gatilho?.setAttribute("aria-invalid", "true");
+				gatilho?.focus();
+				toast("error", "Informe a data de ingresso de todos os períodos.");
+				return;
+			}
+			const invertido = periodos.find((p) => p.desligamento && p.desligamento < p.ingresso);
+			if (invertido) {
+				const gatilho = invertido.linha.querySelector(
+					'[data-campo-hist="desligamento"] .datepicker-trigger'
+				);
+				gatilho?.setAttribute("aria-invalid", "true");
+				gatilho?.focus();
+				toast("error", "O desligamento não pode ser antes do ingresso.");
+				return;
+			}
+
+			btnSalvarHistorico.disabled = true;
+			const texto = btnSalvarHistorico.textContent;
+			btnSalvarHistorico.textContent = "Salvando…";
+			try {
+				const resposta = await chamar("gris.api.members_portal.update_member_history", {
+					name: associado,
+					history: JSON.stringify(
+						periodos.map((p) => ({
+							ingresso: p.ingresso,
+							desligamento: p.desligamento,
+						}))
+					),
+				});
+				if (!resposta || !resposta.success) {
+					throw new Error(
+						(resposta && resposta.message) || "Não foi possível salvar o histórico."
+					);
+				}
+				recarregarComAviso("Histórico atualizado.");
+			} catch (erro) {
+				toast("error", erro.message || "Não foi possível salvar o histórico.");
+				btnSalvarHistorico.disabled = false;
+				btnSalvarHistorico.textContent = texto;
+			}
+		});
+
+		atualizarGuardioes();
 	});
 })();

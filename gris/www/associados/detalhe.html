@@ -1,33 +1,197 @@
 {% extends "templates/web_sidebar_base.html" %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, badge, checkbox, alert, accordion %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import alert %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/composed/simple_icons.html.jinja" import simple_icon %}
 
-{% block title %}{% if ficha_propria %}Minha ficha{% else %}Associado - Detalhes{% endif %}{% endblock %}
+{% block title %}{% if ficha_propria %}Minha ficha{% else %}{{ head_nome or "Associado" }}{% endif %}{% endblock %}
 {# A mesma ficha serve a `/meu_painel/minha_ficha`, que passa o próprio `active_link`. #}
 {% set active_link = active_link or '/associados' %}
 
-{% block page_header %}
-  {% if ficha_propria %}
-  <div class="page-header-row mb-6">
-    <div>
-      <h1 class="text-3xl font-bold tracking-tight">Minha ficha</h1>
-      <p class="text-muted-foreground">Seus dados cadastrados no grupo. Para corrigir algo, fale com a secretaria.</p>
-    </div>
+{#
+  Uma linha da ficha: rótulo à esquerda, valor à direita, ações (copiar, WhatsApp, lápis)
+  na ponta. Campo editável traz o controle ao lado do texto; quem liga a edição é o
+  `[data-edicao]` em volta (a própria linha, ou a seção da guarda), e o CSS troca um
+  pelo outro. `data-original` é o que o "Cancelar" restaura.
+#}
+{% macro campo(f, extra_attrs="", edicao_em_linha=false) %}
+  {% if not f.oculto %}
+  {% set cid = "campo-" ~ f.fieldname %}
+  <div class="ficha-campo{% if f.editable %} ficha-campo--editavel{% endif %}"
+       data-campo="{{ f.fieldname }}"
+       data-tipo="{{ f.kind }}"
+       data-original="{{ f.value | e }}"
+       {% if edicao_em_linha %}data-edicao data-sucesso="Alteração salva."{% endif %}
+       {{ extra_attrs }}>
+    <dt>
+      {% if f.icone %}{{ lucide_icon(f.icone, size="sm", class_name="ficha-campo__icone") }}{% endif %}
+      {% if f.editable and f.kind != "check" %}
+        <label for="{{ cid ~ ('-trigger' if f.kind == 'select' else '') }}">{{ f.label | e }}</label>
+      {% else %}
+        <span>{{ f.label | e }}</span>
+      {% endif %}
+    </dt>
+    <dd>
+      <span class="ficha-campo__valor" data-valor>
+        {%- if f.display -%}
+          {%- if f.href -%}
+            <a href="{{ f.href | e }}" class="ficha-link" title="{{ f.display | e }}">{{ f.display | e }}</a>
+          {%- else -%}
+            {{ f.display | e }}
+          {%- endif -%}
+          {%- if f.detalhe %} <span class="ficha-campo__detalhe">{{ f.detalhe | e }}</span>{% endif -%}
+        {%- else -%}
+          <span class="ficha-campo__vazio">Não informado</span>
+        {%- endif -%}
+      </span>
+      {% if f.editable %}
+      <span class="ficha-campo__controle" data-controle>
+        {% if f.kind == "select" %}
+          {{ select(id=cid, name=f.fieldname, selected=f.value or '', items=f.options_items) }}
+        {% elif f.kind == "check" %}
+          <label class="ficha-check">
+            <input id="{{ cid }}" type="checkbox" name="{{ f.fieldname }}" {% if f.value %}checked{% endif %}>
+            <span>Sim</span>
+          </label>
+        {% else %}
+          <span class="ficha-campo__numero">
+            <input id="{{ cid }}" type="number" min="0" max="99" step="1" inputmode="numeric" class="input" name="{{ f.fieldname }}" value="{{ f.value or 0 }}" aria-describedby="{{ cid }}-unidade">
+            <span id="{{ cid }}-unidade" class="ficha-campo__unidade">anos</span>
+          </span>
+        {% endif %}
+      </span>
+      {% endif %}
+      {% if f.copiavel or f.whatsapp or edicao_em_linha %}
+      <span class="ficha-campo__acoes">
+        {% if f.whatsapp %}
+        <a class="btn-sm-icon-ghost ficha-acao ficha-acao--whatsapp" href="{{ f.whatsapp | e }}" target="_blank" rel="noopener"
+           aria-label="Conversar no WhatsApp com {{ f.display | e }}" data-tooltip="Abrir no WhatsApp" data-side="top">
+          {{ simple_icon("whatsapp", size="sm") }}
+        </a>
+        {% endif %}
+        {% if f.copiavel %}
+        <button type="button" class="btn-sm-icon-ghost ficha-acao" data-copiar="{{ f.display | e }}"
+                aria-label="Copiar {{ f.label | lower | e }}" data-tooltip="Copiar" data-side="top">
+          <span class="ficha-acao__icone" data-icone="copiar">{{ lucide_icon("copy", size="sm") }}</span>
+          <span class="ficha-acao__icone" data-icone="copiado">{{ lucide_icon("check", size="sm") }}</span>
+        </button>
+        {% endif %}
+        {% if edicao_em_linha %}
+        <button type="button" class="btn-sm-icon-ghost ficha-acao" data-editar
+                aria-label="Editar {{ f.label | lower | e }}" data-tooltip="Editar" data-side="top">
+          {{ lucide_icon("pencil", size="sm") }}
+        </button>
+        <button type="button" class="btn-sm-icon-ghost ficha-acao ficha-acao--salvar" data-salvar aria-label="Salvar {{ f.label | lower | e }}">
+          {{ lucide_icon("check", size="sm") }}
+        </button>
+        <button type="button" class="btn-sm-icon-ghost ficha-acao" data-cancelar aria-label="Cancelar edição">
+          {{ lucide_icon("x", size="sm") }}
+        </button>
+        {% endif %}
+      </span>
+      {% endif %}
+    </dd>
   </div>
+  {% endif %}
+{% endmacro %}
+
+{# Curvas de nível do cabeçalho: as mesmas linhas finas da saudação do Início, o único
+   decorativo do sistema. Desenho fixo, recortado pelo cartão e desbotado à esquerda. #}
+{% macro curvas_de_nivel() %}
+<svg class="ficha-id__topo" viewBox="0 0 520 204" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+  <path d="M522 64 L504 55 L480 44 L462 40 L444 46 L432 56 L420 68 L408 78 L391 90 L378 98 L360 106 L342 114 L324 120 L306 125 L288 130 L270 136 L252 142 L234 149 L220 156 L204 166 L192 176 L180 189 L170 204"/>
+  <path d="M348 0 L364 12 L378 24 L387 36 L391 54 L384 72 L372 84 L360 93 L342 102 L327 108 L309 114 L288 120 L270 125 L252 130 L234 136 L216 144 L204 150 L186 161 L174 169 L161 180 L150 192 L142 204"/>
+  <path d="M311 0 L324 11 L336 21 L348 33 L358 48 L360 60 L351 78 L336 90 L324 96 L306 103 L288 109 L269 114 L247 120 L228 126 L211 132 L197 138 L180 146 L163 156 L150 164 L134 174 L120 184 L108 193 L93 204"/>
+  <path d="M278 0 L291 12 L305 24 L317 36 L326 48 L329 60 L321 78 L306 88 L288 95 L270 101 L252 106 L234 111 L216 116 L198 123 L180 130 L162 138 L148 144 L132 151 L114 158 L96 162 L72 162 L54 156 L36 146 L24 137 L12 125 L0 112"/>
+  <path d="M246 0 L258 12 L270 24 L282 38 L292 54 L291 66 L279 78 L264 85 L246 92 L228 97 L210 103 L192 109 L174 115 L156 122 L138 128 L120 133 L96 137 L72 135 L54 129 L39 120 L24 108 L13 96 L5 84 L0 75"/>
+  <path d="M213 0 L224 12 L234 25 L244 42 L246 54 L234 71 L221 78 L204 85 L186 92 L168 99 L150 105 L132 110 L108 114 L84 113 L66 108 L48 98 L36 88 L24 72 L18 56 L17 36 L23 18 L31 6 L36 0"/>
+  <path d="M170 0 L184 12 L193 24 L198 42 L192 57 L180 67 L162 77 L144 83 L126 87 L102 89 L78 84 L66 77 L50 60 L46 42 L50 24 L60 10 L72 0"/>
+</svg>
+{% endmacro %}
+
+{# Cabeçalho de cartão: pastilha em névoa azul com o ícone, título e, pelo `caller`,
+   a ação à direita. #}
+{% macro cabeca(id, titulo, icone, descricao="") %}
+<header class="ficha-card__cabeca">
+  <span class="ficha-pastilha" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+  <div class="ficha-card__titulo">
+    <h2 id="{{ id }}">{{ titulo }}</h2>
+    {% if descricao %}<p>{{ descricao }}</p>{% endif %}
+  </div>
+  {{ caller() if caller }}
+</header>
+{% endmacro %}
+
+{% block page_header %}
+  {% if not not_found %}
+  <section class="ficha-id" aria-labelledby="ficha-nome">
+    {{ curvas_de_nivel() }}
+    <div class="ficha-id__principal">
+      {% if head_emblema %}
+      <span class="ficha-id__emblema"><img src="{{ head_emblema }}" alt="Ramo {{ head_ramo | e }}" width="64" height="64"></span>
+      {% else %}
+      <span class="ficha-id__emblema ficha-id__emblema--iniciais" aria-hidden="true">{{ head_iniciais }}</span>
+      {% endif %}
+      <div class="ficha-id__texto">
+        <div class="ficha-id__nome">
+          <h1 id="ficha-nome">{{ head_nome | e }}</h1>
+          <span class="ficha-status ficha-status--{{ head_status_tom }}">
+            <span class="ficha-status__ponto" aria-hidden="true"></span>{{ head_status | e }}
+          </span>
+        </div>
+        <p class="ficha-id__contexto">
+          {% if head_ramo %}
+            <span class="ficha-ramo"><span class="ficha-ramo__ponto" style="--c: var(--ramo-{{ head_ramo_chave }})" aria-hidden="true"></span>{{ head_ramo | e }}</span>
+          {% endif %}
+          {% if head_categoria %}<span>{{ head_categoria | e }}</span>{% endif %}
+          {% if head_secao %}<span>{{ head_secao | e }}</span>{% endif %}
+        </p>
+        {% if ficha_propria %}
+        <p class="ficha-id__nota">Sua ficha no grupo. Para corrigir algo, fale com o administrativo da UEL.</p>
+        {% endif %}
+      </div>
+      {% if can_create_associate_user %}
+      <div class="ficha-id__acoes">
+        <button type="button" id="btn-criar-usuario" class="btn-sm-outline">
+          {{ lucide_icon("user-plus", size="sm") }} Criar usuário
+        </button>
+      </div>
+      {% endif %}
+    </div>
+    <dl class="ficha-fatos">
+      <div class="ficha-fato">
+        <span class="ficha-pastilha ficha-pastilha--p" aria-hidden="true">{{ lucide_icon("id-card", size="sm") }}</span>
+        <div>
+          <dt>Registro</dt>
+          <dd>{{ head_registro or "Sem número" }}{% if head_tipo_registro %} <span class="ficha-fato__extra">· {{ head_tipo_registro | e }}</span>{% endif %}</dd>
+        </div>
+      </div>
+      <div class="ficha-fato">
+        <span class="ficha-pastilha ficha-pastilha--p{% if head_validade_tom == 'danger' %} ficha-pastilha--perigo{% endif %}" aria-hidden="true">
+          {{ lucide_icon("calendar-x" if head_validade_tom == "danger" else "calendar-check", size="sm") }}
+        </span>
+        <div>
+          <dt>Validade</dt>
+          <dd>{{ head_validade or "—" }}{% if head_validade_aviso %}<span class="ficha-estado ficha-estado--{{ head_validade_tom }}"><span aria-hidden="true"></span>{{ head_validade_aviso }}</span>{% endif %}</dd>
+        </div>
+      </div>
+      {% if no_grupo_desde %}
+      <div class="ficha-fato">
+        <span class="ficha-pastilha ficha-pastilha--p" aria-hidden="true">{{ lucide_icon("tent", size="sm") }}</span>
+        <div>
+          <dt>No grupo desde</dt>
+          <dd>{{ no_grupo_desde }}{% if no_grupo_ha %} <span class="ficha-fato__extra">· {{ no_grupo_ha }}</span>{% endif %}</dd>
+        </div>
+      </div>
+      {% endif %}
+    </dl>
+  </section>
   {% else %}
   <div class="page-header-row mb-6">
     <div>
-      <h1 class="text-3xl font-bold tracking-tight">Detalhes do Associado</h1>
-      <p class="text-muted-foreground">Visualize e edite informações do associado.</p>
-    </div>
-    <div class="page-header-actions">
-      <button type="button" id="btn-salvar" class="btn-sm-primary" hidden>Salvar</button>
-      {% if can_create_associate_user %}
-      <button type="button" id="btn-criar-usuario" class="btn-sm-outline">Criar usuário</button>
-      {% endif %}
-      <a href="/associados/lista" class="btn-sm-ghost">{{ lucide_icon("arrow-left", size="sm") }} Voltar</a>
+      <h1>{% if ficha_propria %}Minha ficha{% else %}Associado{% endif %}</h1>
     </div>
   </div>
   {% endif %}
@@ -41,303 +205,261 @@
       variant="warning"
     ) }}
   {% else %}
-    <div id="assoc-flags" data-name="{{ associado.name }}" data-has-open="{{ 1 if has_open_historico else 0 }}" data-can-edit="{{ 1 if can_edit_member else 0 }}" hidden></div>
+  <div class="ficha" id="ficha"
+       data-name="{{ associado.name }}"
+       data-nome="{{ head_nome | e }}">
+    <div class="ficha-grade">
+      <div class="ficha-coluna">
 
-    <!-- Card de Cabeçalho com informações principais -->
-    {% call card(attrs={"class": "mb-4"}) %}
-      <div class="detalhe-header">
-        <div class="detalhe-header__name">
-          <h2 class="text-xl font-semibold">{{ head_nome }}</h2>
-          <span class="text-muted-foreground text-sm">Registro: {{ head_registro }}</span>
-        </div>
-        <div class="detalhe-header__meta">
-          <div>
-            <div class="text-xs text-muted-foreground mb-1">Tipo</div>
-            {{ badge(head_tipo_registro, head_tipo_registro_variant) }}
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground mb-1">Status</div>
-            {{ badge(head_status, head_status_variant) }}
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground mb-1">Validade</div>
-            <div class="font-medium">{{ head_validade }}</div>
-          </div>
-        </div>
-      </div>
-    {% endcall %}
+        <article class="card ficha-card ficha-card--cadastro" aria-labelledby="ficha-cadastro-titulo">
+          {% call cabeca("ficha-cadastro-titulo", "Cadastro", "contact-round") %}{% endcall %}
+          <section class="ficha-card__corpo ficha-secoes ficha-secoes--cadastro">
+            <section class="ficha-secao" aria-labelledby="ficha-contato-titulo">
+              <h3 id="ficha-contato-titulo" class="ficha-secao__titulo">Contato</h3>
+              <dl class="ficha-campos">
+                {% for f in group_contato %}{{ campo(f) }}{% endfor %}
+              </dl>
+            </section>
+            <section class="ficha-secao" aria-labelledby="ficha-registro-titulo">
+              <h3 id="ficha-registro-titulo" class="ficha-secao__titulo">Registro</h3>
+              <dl class="ficha-campos">
+                {% for f in group_registro %}{{ campo(f, edicao_em_linha=f.editable) }}{% endfor %}
+              </dl>
+            </section>
+          </section>
+        </article>
 
-    <!-- Dados de Registro -->
-    {% call card(title="Dados de Registro", description="Informações do registro do associado", attrs={"class": "mb-4"}) %}
-      <div class="detalhe-fields-grid">
-        {% for f in group_registro %}
-          {% if f.fieldname == 'eleito' and associado.funcao not in ['Diretor','Diretor Presidente'] %}
-            {# hidden #}
-          {% else %}
-          <div class="field">
-            {% if f.fieldtype == 'Check' %}
-              {% if f.editable %}
-                {{ checkbox(id="check_" ~ f.fieldname, label=f.label|e, checked=f.value, attrs={"name": f.fieldname}) }}
-              {% else %}
-                {{ checkbox(id="check_" ~ f.fieldname, label=f.label|e, checked=f.value, attrs={"name": f.fieldname, "disabled": ""}) }}
-              {% endif %}
-            {% elif f.fieldtype == 'Select' %}
-              <label class="label">{{ f.label|e }}</label>
-              {{ select(
-                id="sel_" ~ f.fieldname,
-                name=f.fieldname,
-                selected=f.value or '',
-                items=f.options_items,
-                is_combobox=(f.fieldname == 'area'),
-                search_placeholder=("Buscar área…" if f.fieldname == 'area' else ""),
-                trigger_attrs=({"disabled": ""} if not f.editable else {})
-              ) }}
-            {% elif f.fieldtype == 'Date' %}
-              <label class="label">{{ f.label|e }}</label>
-              <input type="date" class="input" name="{{ f.fieldname }}" value="{{ f.value or '' }}" {% if not f.editable %}disabled{% endif %}>
-            {% elif f.fieldname == 'anos_afastamento' %}
-              <label class="label">{{ f.label|e }}</label>
-              <input type="number" class="input" name="{{ f.fieldname }}" value="{{ f.value or '' }}" {% if not f.editable %}disabled{% endif %}>
-            {% else %}
-              <label class="label">{{ f.label|e }}</label>
-              <input type="text" class="input" name="{{ f.fieldname }}" value="{{ f.value or '' }}" {% if not f.editable %}disabled{% endif %}>
+        {% if is_beneficiario or responsaveis_vinculados %}
+        <article class="card ficha-card ficha-card--responsaveis" aria-labelledby="ficha-resp-titulo">
+          {% call cabeca("ficha-resp-titulo", "Responsáveis", "users-round") %}{% endcall %}
+          <section class="ficha-card__corpo">
+            {% if responsaveis_vinculados %}
+            <ul class="ficha-pessoas">
+              {% for r in responsaveis_vinculados %}
+              <li>
+                {% if r.url %}<a href="{{ r.url }}" class="ficha-pessoa ficha-pessoa--link">{% else %}<div class="ficha-pessoa">{% endif %}
+                  <span class="ficha-iniciais" aria-hidden="true">{{ r.iniciais }}</span>
+                  <span class="ficha-pessoa__texto">
+                    <span class="ficha-pessoa__nome">{{ r.nome | e }}</span>
+                    {% if r.papel %}<span class="ficha-pessoa__papel">{{ r.papel }}</span>{% endif %}
+                  </span>
+                  {% if r.url %}<span class="ficha-pessoa__seta">{{ lucide_icon("chevron-right", size="sm") }}</span>{% endif %}
+                {% if r.url %}</a>{% else %}</div>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
             {% endif %}
-          </div>
-          {% endif %}
-        {% endfor %}
-      </div>
-    {% endcall %}
 
-    {% if is_beneficiario or responsaveis_vinculados %}
-    <!-- Responsáveis -->
-    {% call card(title="Responsáveis", description="Informações dos responsáveis pelo beneficiário", attrs={"class": "mb-4"}) %}
-      {% if responsaveis_vinculados %}
-      <ul class="responsaveis-vinculados">
-        {% for r in responsaveis_vinculados %}
-        <li class="responsaveis-vinculados__item">
-          <div class="responsaveis-vinculados__pessoa">
-            <span class="responsaveis-vinculados__nome">{{ r.nome }}</span>
-            <span class="responsaveis-vinculados__selos">
-              {% if r.primeiro %}{{ badge("1º responsável", variant="secondary") }}{% endif %}
-              {% if r.guardiao_legal %}{{ badge("Guardião legal", variant="secondary") }}{% endif %}
-              {% if r.e_associado %}{{ badge("Também é associado", variant="default") }}{% endif %}
-            </span>
-          </div>
-          {% if r.url %}
-          <a href="{{ r.url }}" class="btn-sm-outline">
-            Ver detalhes do responsável {{ lucide_icon("arrow-right", size="sm") }}
-          </a>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      <div class="detalhe-fields-grid">
-        {% for f in group_responsaveis %}
-          {% set is_guardian_flag = f.fieldname in ['guardiao_legal_responsavel_1','guardiao_legal_responsavel_2'] %}
-          {% if is_guardian_flag %}
-          <div class="field" data-guardian-field {% if not show_guardian_toggles %}style="display:none;"{% endif %}>
-          {% else %}
-          <div class="field">
-          {% endif %}
-            {% if f.fieldtype == 'Check' %}
-              {% if f.editable %}
-                {{ checkbox(id="check_" ~ f.fieldname, label=f.label, checked=f.value, attrs={"name": f.fieldname}) }}
-              {% else %}
-                {{ checkbox(id="check_" ~ f.fieldname, label=f.label, checked=f.value, attrs={"name": f.fieldname, "disabled": ""}) }}
-              {% endif %}
-            {% elif f.fieldtype == 'Select' %}
-              <label class="label">{{ f.label }}</label>
-              {{ select(
-                id="sel_" ~ f.fieldname,
-                name=f.fieldname,
-                selected=f.value or '',
-                items=f.options_items,
-                trigger_attrs=({"disabled": ""} if not f.editable else {})
-              ) }}
-            {% else %}
-              <label class="label">{{ f.label }}</label>
-              <input type="text" class="input" name="{{ f.fieldname }}" value="{{ f.value or '' }}" {% if not f.editable %}disabled{% endif %}>
+            {% if blocos_responsavel %}
+            <div class="ficha-secoes ficha-secoes--responsaveis{% if responsaveis_vinculados %} ficha-secoes--apos-lista{% endif %}">
+              {% for bloco in blocos_responsavel %}
+              <section class="ficha-secao{% if bloco.vazio %} ficha-secao--vazia{% endif %}">
+                <h3 class="ficha-secao__titulo">{{ bloco.titulo }}</h3>
+                {% if bloco.vazio %}<p class="ficha-secao__vazio">Não informado no registro.</p>{% endif %}
+                <dl class="ficha-campos ficha-campos--curtos">
+                  {% for f in bloco.campos %}{{ campo(f) }}{% endfor %}
+                </dl>
+              </section>
+              {% endfor %}
+              {% set guarda_editavel = group_guarda | selectattr("editable") | list | length > 0 %}
+              <section class="ficha-secao ficha-secao--guarda"{% if guarda_editavel %} data-edicao data-sucesso="Guarda atualizada."{% endif %}>
+                <div class="ficha-secao__cabeca">
+                  <h3 class="ficha-secao__titulo">Guarda</h3>
+                  {% if guarda_editavel %}
+                  <button type="button" class="btn-sm-icon-ghost ficha-acao" data-editar
+                          aria-label="Editar guarda" data-tooltip="Editar" data-side="top">
+                    {{ lucide_icon("pencil", size="sm") }}
+                  </button>
+                  {% endif %}
+                </div>
+                <dl class="ficha-campos ficha-campos--curtos ficha-campos--duas">
+                  {% for f in group_guarda %}
+                    {% if f.fieldname in campos_guardiao %}
+                      {{ campo(f, 'data-guardiao' ~ ('' if show_guardian_toggles else ' hidden')) }}
+                    {% else %}
+                      {{ campo(f) }}
+                    {% endif %}
+                  {% endfor %}
+                </dl>
+                {% if guarda_editavel %}
+                <div class="ficha-secao__acoes">
+                  <button type="button" class="btn-sm-outline" data-cancelar>Cancelar</button>
+                  <button type="button" class="btn-sm-primary" data-salvar>Salvar guarda</button>
+                </div>
+                {% endif %}
+              </section>
+            </div>
             {% endif %}
-          </div>
-        {% endfor %}
-      </div>
-    {% endcall %}
-    {% endif %}
+          </section>
+        </article>
+        {% endif %}
 
-    {% if hobbies_texto or habilidades_list %}
-    <!-- Hobbies e interesses -->
-    {% call card(title="Hobbies e interesses", description="O que esta pessoa gosta de fazer e em que pode ajudar", attrs={"class": "mb-4"}) %}
-      {% if hobbies_texto %}
-      <p class="detalhe-hobbies__texto">{{ hobbies_texto }}</p>
-      {% endif %}
-      {% if habilidades_list %}
-      <div class="detalhe-hobbies__habilidades">
-        {% for habilidade in habilidades_list %}{{ badge(habilidade, variant="secondary") }}{% endfor %}
-      </div>
-      {% endif %}
-    {% endcall %}
-    {% endif %}
+        {% if pode_gerenciar_funcoes %}
+        <article class="card ficha-card ficha-card--funcoes" aria-labelledby="ficha-funcoes-titulo">
+          {% call cabeca("ficha-funcoes-titulo", "Funções no organograma", "network", "Onde atua no grupo e o que faz em cada área.") %}{% endcall %}
+          <section class="ficha-card__corpo">
+            {# A cascata área → função sai daqui: uma carga só, sem ida e volta por área.
+               `forceescape` é obrigatório — sem ele o JSON trunca no atributo. #}
+            <div class="funcoes-organograma"
+                 data-pessoa="associado:{{ associado.name }}"
+                 data-nome="{{ associado.nome_completo or associado.name }}"
+                 data-areas="{{ areas_com_funcoes | tojson | forceescape }}"
+                 data-linhas="{{ funcoes_internas_rows | tojson | forceescape }}">
 
-    {% if pode_gerenciar_funcoes %}
-    <!-- Funções no organograma -->
-    {% call card(attrs={"class": "mb-4"}) %}
-      <div class="detalhe-card-header">
-        <div>
-          <h3 class="font-semibold">Funções no organograma</h3>
-          <p class="text-muted-foreground text-sm">Onde esta pessoa atua e o que ela faz em cada área</p>
-        </div>
-      </div>
+              <div class="funcoes-organograma__tabela-wrap">
+                <table class="table funcoes-organograma__tabela">
+                  <thead>
+                    <tr>
+                      <th scope="col">Área</th>
+                      <th scope="col">Função</th>
+                      <th scope="col">Período</th>
+                      <th scope="col">ATV</th>
+                      <th scope="col"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="funcoes-organograma-corpo"></tbody>
+                </table>
+              </div>
 
-      {# A cascata área → função sai daqui: uma carga só, sem ida e volta por área.
-         `forceescape` é obrigatório — sem ele o JSON trunca no atributo. #}
-      <div class="funcoes-organograma"
-           data-pessoa="associado:{{ associado.name }}"
-           data-nome="{{ associado.nome_completo or associado.name }}"
-           data-areas="{{ areas_com_funcoes | tojson | forceescape }}"
-           data-linhas="{{ funcoes_internas_rows | tojson | forceescape }}">
-
-        <div class="funcoes-organograma__tabela-wrap">
-          <table class="table funcoes-organograma__tabela">
-            <thead>
-              <tr>
-                <th scope="col">Área</th>
-                <th scope="col">Função</th>
-                <th scope="col">Período</th>
-                <th scope="col">ATV</th>
-                <th scope="col"><span class="sr-only">Ações</span></th>
-              </tr>
-            </thead>
-            <tbody id="funcoes-organograma-corpo"></tbody>
-          </table>
-        </div>
-
-        <div class="funcoes-organograma__novo">
-          <div class="field">
-            <label class="label" for="funcao-area">Área</label>
-            {{ select(id="funcao-area", name="funcao_area", items=[], placeholder="Selecione a área…") }}
-          </div>
-          <div class="field">
-            <label class="label" for="funcao-funcao">Função</label>
-            {{ select(id="funcao-funcao", name="funcao_funcao", items=[], placeholder="Escolha a área primeiro") }}
-          </div>
-          <button type="button" class="btn-primary" id="btn-adicionar-funcao">
-            {{ lucide_icon("plus", size="sm") }}
-            <span>Adicionar</span>
-          </button>
-        </div>
-      </div>
-    {% endcall %}
-    {% include "gris/templates/includes/funcao_organograma_dialog.html" %}
-    {% endif %}
-
-    <!-- Histórico no Grupo -->
-    {% call card(attrs={"class": "mb-4"}) %}
-      <div class="detalhe-card-header">
-        <div>
-          <h3 class="font-semibold">Histórico no Grupo</h3>
-          <p class="text-muted-foreground text-sm">Períodos de atividade do associado</p>
-        </div>
-        {% if can_manage_member_admin %}
-        <button type="button" id="btn-edit-historico" class="btn-sm-outline">
-          {{ lucide_icon("pencil", size="sm") }} Gerenciar
-        </button>
+              <div class="funcoes-organograma__novo">
+                <div class="field">
+                  <label class="label" for="funcao-area-trigger">Área</label>
+                  {{ select(id="funcao-area", name="funcao_area", items=[], placeholder="Selecione a área…") }}
+                </div>
+                <div class="field">
+                  <label class="label" for="funcao-funcao-trigger">Função</label>
+                  {{ select(id="funcao-funcao", name="funcao_funcao", items=[{"value": "", "label": "Escolha a área primeiro"}]) }}
+                </div>
+                <button type="button" class="btn-outline" id="btn-adicionar-funcao">
+                  {{ lucide_icon("plus", size="sm") }}
+                  <span>Adicionar função</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </article>
+        {% include "gris/templates/includes/funcao_organograma_dialog.html" %}
         {% endif %}
       </div>
-      {% if historico_no_grupo_rows %}
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Ingresso</th>
-              <th>Desligamento</th>
-            </tr>
-          </thead>
-          <tbody>
-          {% for r in historico_no_grupo_rows %}
-            <tr>
-              <td>{{ r.ingresso or '—' }}</td>
-              <td>{{ r.desligamento or '—' }}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      {% else %}
-        <p class="text-muted-foreground text-sm text-center py-4">Nenhum histórico registrado.</p>
-      {% endif %}
-    {% endcall %}
 
-    <!-- Ações Perigosas em Alert com Accordion -->
-    {% if can_manage_member_admin and has_open_historico %}
-    {% set chevron_icon = lucide_icon("chevron-down", size="sm") %}
-    {% set danger_title %}<span class="dangerous-actions-title"><span>Ações Perigosas</span>{{ chevron_icon }}</span>{% endset %}
-    {% set danger_content %}<p class="text-muted-foreground text-sm mb-4">Essas ações podem afetar permanentemente o registro do associado dentro do Gris.</p><button type="button" id="btn-afastar" class="btn-sm-destructive">Afastar Associado</button>{% endset %}
-    {% set accordion_html %}{{ accordion(items=[{"title": danger_title, "content": danger_content, "open": false}], attrs={"class": "dangerous-actions-accordion"}) }}{% endset %}
-    {{ alert(
-      icon=lucide_icon("triangle-alert", size="sm"),
-      description=accordion_html,
-      variant="error",
-      attrs={"class": "dangerous-actions-alert mb-4"}
-    ) }}
-    {% endif %}
+      <aside class="ficha-coluna ficha-coluna--lateral">
+        <article class="card ficha-card ficha-card--historico" aria-labelledby="ficha-hist-titulo">
+          {% call cabeca("ficha-hist-titulo", "Histórico", "history") %}
+            {% if can_manage_member_admin and historico_no_grupo_rows %}
+            <button type="button" id="btn-edit-historico" class="ficha-link-acao">
+              Gerenciar {{ lucide_icon("chevron-right", size="sm") }}
+            </button>
+            {% endif %}
+          {% endcall %}
+          <section class="ficha-card__corpo">
+            {% if historico_no_grupo_rows %}
+            <ol class="ficha-tempo">
+              {% for r in historico_no_grupo_rows %}
+              <li class="ficha-tempo__item{% if r.em_aberto %} ficha-tempo__item--aberto{% endif %}">
+                <span class="ficha-tempo__datas">
+                  {{ r.ingresso or "—" }} – {% if r.em_aberto %}hoje{% else %}{{ r.desligamento }}{% endif %}
+                  {% if r.em_aberto %}<span class="ficha-status ficha-status--ok ficha-status--p">Em andamento</span>{% endif %}
+                </span>
+                {% if r.duracao %}<span class="ficha-tempo__duracao">{{ r.duracao }}</span>{% endif %}
+              </li>
+              {% endfor %}
+            </ol>
+            {% else %}
+            <div class="ficha-vazio">
+              <img src="/assets/gris/images/gris-character/gris-sad.webp" alt="" width="76" height="76" loading="lazy">
+              <p class="ficha-vazio__titulo">Nenhum período registrado</p>
+              <p class="ficha-vazio__texto">Sem o ingresso, a ficha não sabe desde quando a pessoa está no grupo.</p>
+              {% if can_manage_member_admin %}
+              <button type="button" id="btn-edit-historico" class="ficha-link-acao">
+                {{ lucide_icon("plus", size="sm") }} Registrar ingresso
+              </button>
+              {% endif %}
+            </div>
+            {% endif %}
 
-    {% if not ficha_propria %}
-    <!-- Modal de Gerenciamento de Histórico -->
+            {% if can_manage_member_admin and has_open_historico %}
+            <div class="ficha-card__rodape">
+              <button type="button" id="btn-afastar" class="btn-sm-ghost ficha-acao-perigo">
+                {{ lucide_icon("log-out", size="sm") }} Registrar afastamento
+              </button>
+            </div>
+            {% endif %}
+          </section>
+        </article>
+
+        {% if hobbies_texto or habilidades_list %}
+        <article class="card ficha-card ficha-card--interesses" aria-labelledby="ficha-interesses-titulo">
+          {% call cabeca("ficha-interesses-titulo", "Interesses", "sparkles") %}{% endcall %}
+          <section class="ficha-card__corpo">
+            {% if hobbies_texto %}<p class="ficha-interesses__texto">{{ hobbies_texto | e }}</p>{% endif %}
+            {% if habilidades_list %}
+            <ul class="ficha-etiquetas" aria-label="Habilidades">
+              {% for habilidade in habilidades_list %}<li>{{ habilidade | e }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+          </section>
+        </article>
+        {% endif %}
+      </aside>
+    </div>
+
+  </div>
+
+    {% if can_manage_member_admin %}
     {% call dialog(
       id="modalHistorico",
-      title="Gerenciar Histórico no Grupo",
-      footer='<button type="button" id="btn-save-historico" class="btn-sm-primary">Salvar Alterações</button>',
-      close_button=true
+      title="Histórico no grupo",
+      description="Períodos em que esta pessoa esteve no grupo. Deixe o desligamento vazio no período em andamento.",
+      footer='<button type="button" class="btn-outline" data-dialog-close>Cancelar</button><button type="button" id="btn-save-historico" class="btn-primary">Salvar histórico</button>',
+      close_button=true,
+      dialog_attrs={"class": "ficha-hist-dialog"}
     ) %}
-      <div id="historico-list"></div>
-      <div class="mt-4">
-        <button type="button" id="btn-add-historico" class="btn-sm-outline">
-          {{ lucide_icon("plus", size="sm") }} Adicionar Período
-        </button>
-      </div>
+      <div id="historico-list" class="ficha-hist-lista"></div>
+      <button type="button" id="btn-add-historico" class="btn-sm-ghost ficha-hist-adicionar">
+        {{ lucide_icon("plus", size="sm") }} Adicionar período
+      </button>
+      {# Molde de uma linha: o JS troca __ID__ por um id único e preenche as datas antes
+         de inserir, porque o datepicker lê o valor inicial do input escondido. #}
+      <template id="tpl-historico-linha">
+        <div class="ficha-hist-linha" data-linha>
+          <div class="field">
+            <label class="label" for="__ID__-ingresso-trigger">Ingresso <span class="req" aria-hidden="true">*</span></label>
+            {{ datepicker(id="__ID__-ingresso", placeholder="dd/mm/aaaa", main_attrs={"data-campo-hist": "ingresso"}, trigger_attrs={"id": "__ID__-ingresso-trigger"}) }}
+          </div>
+          <div class="field">
+            <label class="label" for="__ID__-desligamento-trigger">Desligamento</label>
+            {{ datepicker(id="__ID__-desligamento", placeholder="Em andamento", main_attrs={"data-campo-hist": "desligamento"}, trigger_attrs={"id": "__ID__-desligamento-trigger"}) }}
+          </div>
+          <button type="button" class="btn-sm-icon-ghost ficha-hist-remover" data-remover aria-label="Remover período">
+            {{ lucide_icon("trash-2", size="sm") }}
+          </button>
+        </div>
+      </template>
     {% endcall %}
 
-    <!-- Dialog de Confirmação - Afastar Associado -->
+    {% if has_open_historico %}
     {{ dialog(
       id="confirmAfastarDialog",
-      title="Afastar Associado",
-      description="Confirma o afastamento deste associado? Esta ação não pode ser desfeita.",
-      footer='<button type="button" class="btn-sm-ghost" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-afastar" class="btn-sm-destructive">Confirmar Afastamento</button>',
+      title="Registrar afastamento?",
+      description="O período em andamento no histórico de " ~ (head_nome | e) ~ " será encerrado com a data de hoje. Se precisar, a data pode ser corrigida depois em Gerenciar.",
+      footer='<button type="button" class="btn-outline" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-afastar" class="btn-destructive">Registrar afastamento</button>',
       close_button=false
     ) }}
-
-    <!-- Dialog de Confirmação - Remover Período -->
-    {{ dialog(
-      id="confirmRemoveHistoricoDialog",
-      title="Remover Período",
-      description="Confirma a remoção deste período do histórico? Esta ação não pode ser desfeita.",
-      footer='<button type="button" class="btn-sm-ghost" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-remove-historico" class="btn-sm-destructive">Confirmar Remoção</button>',
-      close_button=false
-    ) }}
+    {% endif %}
     {% endif %}
 
     {% if can_create_associate_user %}
-    <!-- Modal de Confirmação de Criação de Usuário -->
     {{ dialog(
       id="modalCreateUserConfirm",
-      title="Criar usuário do associado",
-      description="Deseja criar o usuário para este associado usando o ID Escoteiros informado?",
-      footer='<button type="button" class="btn-sm-ghost" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-create-user" class="btn-sm-primary">Confirmar</button>',
+      title="Criar usuário?",
+      description="Cria o acesso ao Gris para " ~ (head_nome | e) ~ ", com o login do id@escoteiros dele.",
+      footer='<button type="button" class="btn-outline" data-dialog-close>Cancelar</button><button type="button" id="btn-confirm-create-user" class="btn-primary">Criar usuário</button>',
       close_button=false
     ) }}
-
-    <!-- Modal de Resultado de Criação de Usuário -->
-    {% call dialog(
-      id="modalCreateUserResult",
-      title="Resultado",
-      footer='<button type="button" class="btn-sm-primary" data-dialog-close>Fechar</button>',
-      close_button=true
-    ) %}
-      <div id="create-user-result-body"></div>
-    {% endcall %}
     {% endif %}
   {% endif %}
 {% endblock %}
 
-{# CSS & JS now auto-loaded via detalhe.css and detalhe.js in same folder (Frappe convention) #}
+{# CSS e JS são carregados sozinhos pelo Frappe (detalhe.css e detalhe.js na mesma pasta). #}
 {% block extra_style %}{% endblock %}
 {% block extra_script %}{% endblock %}

@@ -157,7 +157,12 @@
 			if (!corpo) return;
 			linhasAtuais = linhas;
 			if (!linhas.length) {
-				corpo.innerHTML = `<tr><td colspan="${colunas}" class="text-muted-foreground text-sm">Nenhuma função atribuída.</td></tr>`;
+				corpo.innerHTML = `<tr><td colspan="${colunas}" class="funcoes-organograma__vazio">
+					<svg class="ds-lucide ds-lucide--sm" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+						<use href="/assets/gris/design_system/icons/lucide/sprite.svg#network" />
+					</svg>
+					Nenhuma função no organograma.
+				</td></tr>`;
 				return;
 			}
 

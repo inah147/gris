@@ -115,7 +115,7 @@
    a ação à direita. #}
 {% macro cabeca(id, titulo, icone, descricao="") %}
 <header class="ficha-card__cabeca">
-  <span class="ficha-pastilha" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+  <span class="ficha-pastilha agua" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
   <div class="ficha-card__titulo">
     <h2 id="{{ id }}">{{ titulo }}</h2>
     {% if descricao %}<p>{{ descricao }}</p>{% endif %}
@@ -161,15 +161,15 @@
       {% endif %}
     </div>
     <dl class="ficha-fatos">
-      <div class="ficha-fato">
-        <span class="ficha-pastilha ficha-pastilha--p" aria-hidden="true">{{ lucide_icon("id-card", size="sm") }}</span>
+      <div class="ficha-fato agua-gatilho">
+        <span class="ficha-pastilha ficha-pastilha--p agua" aria-hidden="true">{{ lucide_icon("id-card", size="sm") }}</span>
         <div>
           <dt>Registro</dt>
           <dd>{{ head_registro or "Sem número" }}{% if head_tipo_registro %} <span class="ficha-fato__extra">· {{ head_tipo_registro | e }}</span>{% endif %}</dd>
         </div>
       </div>
-      <div class="ficha-fato">
-        <span class="ficha-pastilha ficha-pastilha--p{% if head_validade_tom == 'danger' %} ficha-pastilha--perigo{% endif %}" aria-hidden="true">
+      <div class="ficha-fato agua-gatilho">
+        <span class="ficha-pastilha ficha-pastilha--p{% if head_validade_tom == 'danger' %} ficha-pastilha--perigo{% else %} agua{% endif %}" aria-hidden="true">
           {{ lucide_icon("calendar-x" if head_validade_tom == "danger" else "calendar-check", size="sm") }}
         </span>
         <div>
@@ -178,8 +178,8 @@
         </div>
       </div>
       {% if no_grupo_desde %}
-      <div class="ficha-fato">
-        <span class="ficha-pastilha ficha-pastilha--p" aria-hidden="true">{{ lucide_icon("tent", size="sm") }}</span>
+      <div class="ficha-fato agua-gatilho">
+        <span class="ficha-pastilha ficha-pastilha--p agua" aria-hidden="true">{{ lucide_icon("tent", size="sm") }}</span>
         <div>
           <dt>No grupo desde</dt>
           <dd>{{ no_grupo_desde }}{% if no_grupo_ha %} <span class="ficha-fato__extra">· {{ no_grupo_ha }}</span>{% endif %}</dd>
@@ -211,7 +211,7 @@
     <div class="ficha-grade">
       <div class="ficha-coluna">
 
-        <article class="card ficha-card ficha-card--cadastro" aria-labelledby="ficha-cadastro-titulo">
+        <article class="card ficha-card agua-gatilho ficha-card--cadastro" aria-labelledby="ficha-cadastro-titulo">
           {% call cabeca("ficha-cadastro-titulo", "Cadastro", "contact-round") %}{% endcall %}
           <section class="ficha-card__corpo ficha-secoes ficha-secoes--cadastro">
             <section class="ficha-secao" aria-labelledby="ficha-contato-titulo">
@@ -230,7 +230,7 @@
         </article>
 
         {% if is_beneficiario or responsaveis_vinculados %}
-        <article class="card ficha-card ficha-card--responsaveis" aria-labelledby="ficha-resp-titulo">
+        <article class="card ficha-card agua-gatilho ficha-card--responsaveis" aria-labelledby="ficha-resp-titulo">
           {% call cabeca("ficha-resp-titulo", "Responsáveis", "users-round") %}{% endcall %}
           <section class="ficha-card__corpo">
             {% if responsaveis_vinculados %}
@@ -295,7 +295,7 @@
         {% endif %}
 
         {% if pode_gerenciar_funcoes %}
-        <article class="card ficha-card ficha-card--funcoes" aria-labelledby="ficha-funcoes-titulo">
+        <article class="card ficha-card agua-gatilho ficha-card--funcoes" aria-labelledby="ficha-funcoes-titulo">
           {% call cabeca("ficha-funcoes-titulo", "Funções no organograma", "network", "Onde atua no grupo e o que faz em cada área.") %}{% endcall %}
           <section class="ficha-card__corpo">
             {# A cascata área → função sai daqui: uma carga só, sem ida e volta por área.
@@ -343,7 +343,7 @@
       </div>
 
       <aside class="ficha-coluna ficha-coluna--lateral">
-        <article class="card ficha-card ficha-card--historico" aria-labelledby="ficha-hist-titulo">
+        <article class="card ficha-card agua-gatilho ficha-card--historico" aria-labelledby="ficha-hist-titulo">
           {% call cabeca("ficha-hist-titulo", "Histórico", "history") %}
             {% if can_manage_member_admin and historico_no_grupo_rows %}
             <button type="button" id="btn-edit-historico" class="ficha-link-acao">
@@ -388,7 +388,7 @@
         </article>
 
         {% if hobbies_texto or habilidades_list %}
-        <article class="card ficha-card ficha-card--interesses" aria-labelledby="ficha-interesses-titulo">
+        <article class="card ficha-card agua-gatilho ficha-card--interesses" aria-labelledby="ficha-interesses-titulo">
           {% call cabeca("ficha-interesses-titulo", "Interesses", "sparkles") %}{% endcall %}
           <section class="ficha-card__corpo">
             {% if hobbies_texto %}<p class="ficha-interesses__texto">{{ hobbies_texto | e }}</p>{% endif %}

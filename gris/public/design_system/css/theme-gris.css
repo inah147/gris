@@ -462,6 +462,66 @@ h1[class] {
   border-color: var(--card-line);
 }
 
+/* ------------------------------------------- pastilha que enche de água */
+/* Pastilha de seção (névoa azul) enche de azul Gris, com borda em onda, quando o
+   componente em volta recebe o ponteiro ou o foco. A pastilha leva `.agua`; o
+   componente que dispara, `.agua-gatilho`. Hover só em ponteiro fino (no toque não há
+   hover); no teclado, o foco visível dentro do componente faz o mesmo. */
+.agua {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  /* Esvaziando: o ícone volta ao azul quando a água já passou dele. */
+  transition: color 0.2s ease 0.35s;
+}
+.agua > * {
+  position: relative;
+  z-index: 1;
+}
+.agua::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 105%;
+  width: 230%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border-radius: 42%;
+  background: var(--primary);
+  transition: top 0.85s cubic-bezier(0.45, 0, 0.25, 1);
+  animation: agua-onda 5s linear infinite;
+  animation-play-state: paused;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agua-gatilho:hover .agua {
+    color: var(--primary-foreground);
+    /* Enchendo: o ícone fica branco quando a água chega no meio dele. */
+    transition-delay: 0.22s;
+  }
+  .agua-gatilho:hover .agua::before {
+    top: -30%;
+    animation-play-state: running;
+  }
+}
+/* Teclado: só foco visível, para o clique num botão do cartão não deixar a pastilha cheia. */
+.agua-gatilho:has(:focus-visible) .agua {
+  color: var(--primary-foreground);
+}
+.agua-gatilho:has(:focus-visible) .agua::before {
+  top: -30%;
+}
+@keyframes agua-onda {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agua::before {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------- foco e movimento */
 
 :focus-visible {

@@ -107,7 +107,8 @@ def get_context(context):
 	context.url_projeto = url_projeto(projeto_name)
 	context.data_curta = _data_curta
 	context.data = _data
-	context.dados_js = json.dumps(_dados_js(pg, context), default=str)
+	# Vai dentro de <script>: "<" escapado impede que um nome com "</script>" feche a tag.
+	context.dados_js = json.dumps(_dados_js(pg, context), default=str).replace("<", "\\u003c")
 	opcoes = pg.get("opcoes_de_pessoa") or {}
 	context.itens_associados = _itens_de_select(opcoes.get("associados"))
 	context.itens_responsaveis = _itens_de_select(opcoes.get("responsaveis"))
@@ -380,7 +381,8 @@ def _dados_js(pg: dict, context) -> dict:
 		"etapa": pg["etapa"],
 		"permissoes": pg["permissoes"],
 		"encerramento": pg["encerramento"],
-		"envolvidos": pj.get("envolvidos") or [],
+		# Lista completa (com contato) só para quem edita a equipe; o resto vê a aba Pessoas.
+		"envolvidos": (pj.get("envolvidos") or []) if pg["permissoes"]["pode_editar_execucao"] else [],
 		"tarefas": pj.get("tarefas") or [],
 		"reunioes": pj.get("reunioes") or [],
 		"responsavel_options": pg.get("responsavel_options") or [],

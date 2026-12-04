@@ -163,7 +163,11 @@ def _get_associado_payload(name: str) -> dict[str, Any]:
 
 	email = data.get("id_escoteiros") or data.get("email")
 	if not email or not data.get("telefone"):
-		frappe.throw(_("Associado selecionado nao possui email ou telefone preenchido."))
+		frappe.throw(
+			_("O cadastro de {0} está sem e-mail ou telefone. Complete no cadastro do associado.").format(
+				data.get("nome_completo") or name
+			)
+		)
 
 	return {
 		"nome": data.get("nome_completo") or name,
@@ -185,7 +189,11 @@ def _get_responsavel_payload(name: str) -> dict[str, Any]:
 
 	telefone = data.get("celular") or data.get("telefone_secundario")
 	if not data.get("email") or not telefone:
-		frappe.throw(_("Responsavel selecionado nao possui email ou telefone preenchido."))
+		frappe.throw(
+			_("O cadastro de {0} está sem e-mail ou telefone. Complete no cadastro do responsável.").format(
+				data.get("nome_completo") or name
+			)
+		)
 
 	return {
 		"nome": data.get("nome_completo") or name,

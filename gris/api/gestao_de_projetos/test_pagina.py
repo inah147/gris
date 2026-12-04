@@ -77,8 +77,11 @@ class TestProximoPasso(FrappeTestCase):
 
 	def test_rascunho_mostra_checklist_para_quem_edita(self):
 		doc = _Doc(status=P.STATUS_RASCUNHO, comentarios_revisao_aprovacao=[])
-		with patch.object(
-			P, "_coletar_pendencias_envio", return_value=[P._pendencia("riscos", "nenhum risco")]
+		with (
+			patch.object(
+				P, "_coletar_pendencias_envio", return_value=[P._pendencia("riscos", "nenhum risco")]
+			),
+			patch.object(P, "_assert_aprovadores_rules"),
 		):
 			passo = self._passo(doc, "rascunho", _perm(pode_editar_termo=True))
 		self.assertEqual(passo["tipo"], "termo")
@@ -86,6 +89,22 @@ class TestProximoPasso(FrappeTestCase):
 		self.assertFalse(passo["pode_enviar"])
 		riscos = next(item for item in passo["checklist"] if item["secao"] == "riscos")
 		self.assertEqual((riscos["ok"], riscos["faltando"]), (False, ["nenhum risco"]))
+
+	def test_checklist_inclui_problema_de_aprovadores(self):
+		"""Sem isso o checklist dizia "tudo pronto" e o envio falhava (visto no E2E)."""
+		doc = _Doc(status=P.STATUS_RASCUNHO, comentarios_revisao_aprovacao=[])
+
+		def recusa(_doc):
+			frappe.throw("O cadastro de Ana está sem e-mail ou telefone.")
+
+		with (
+			patch.object(P, "_coletar_pendencias_envio", return_value=[]),
+			patch.object(P, "_assert_aprovadores_rules", side_effect=recusa),
+		):
+			passo = self._passo(doc, "rascunho", _perm(pode_editar_termo=True))
+		self.assertFalse(passo["pode_enviar"])
+		pessoas = next(item for item in passo["checklist"] if item["secao"] == "pessoas")
+		self.assertEqual(pessoas["faltando"], ["O cadastro de Ana está sem e-mail ou telefone."])
 
 	def test_rascunho_so_leitura(self):
 		doc = _Doc(status=P.STATUS_RASCUNHO, comentarios_revisao_aprovacao=[])

@@ -205,6 +205,14 @@ def _proxima_reuniao(doc) -> dict[str, Any] | None:
 
 def _checklist_do_termo(doc) -> list[dict[str, Any]]:
 	pendencias = P._coletar_pendencias_envio(doc)
+	# As regras de aprovadores também barram o envio (cadastro sem contato, padrinho fora
+	# da lista): sem isso o checklist diria "tudo pronto" e o envio falharia.
+	try:
+		P._assert_aprovadores_rules(doc)
+	except frappe.ValidationError as erro:
+		pendencias.append(P._pendencia("pessoas", frappe.utils.strip_html(str(erro)) or _("aprovadores")))
+	finally:
+		frappe.local.message_log = []
 	por_secao: dict[str, list[str]] = {}
 	for item in pendencias:
 		por_secao.setdefault(item["secao"], []).append(item["detalhe"])

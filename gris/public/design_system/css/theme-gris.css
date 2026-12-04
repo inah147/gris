@@ -504,3 +504,20 @@ h1[class] {
 .tabs [role="tablist"] [role="tab"] {
   flex: none;
 }
+
+/* Interruptor desligado: o --input quase some no branco; trilho cinza com contraste de componente (3:1). */
+:is(.form, .field, .input) :is(input[type="checkbox"][role="switch"]):not(:checked),
+.input[type="checkbox"][role="switch"]:not(:checked) {
+	background-color: #7d8994;
+}
+
+.dark :is(.form, .field) input[type="checkbox"][role="switch"]:not(:checked),
+.dark .input[type="checkbox"][role="switch"]:not(:checked) {
+	background-color: #4a5864;
+}
+
+/* Campo obrigatório: o asterisco é vermelho e não é lido (o campo já diz required). */
+.req {
+	color: var(--destructive);
+	font-weight: 500;
+}

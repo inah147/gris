@@ -62,12 +62,12 @@
         <section class="project-form-card__body">
             <div class="project-form-grid project-form-grid--general">
                 <div class="field">
-                    <label class="label" for="nome_do_projeto">Título do projeto *</label>
+                    <label class="label" for="nome_do_projeto">Título do projeto <span class="req" aria-hidden="true">*</span></label>
                     <input id="nome_do_projeto" type="text" class="input" placeholder="Digite o título do projeto" />
                 </div>
 
                 <div class="field">
-                    <label class="label" for="coordenador-trigger">Coordenador *</label>
+                    <label class="label" for="coordenador-trigger">Coordenador <span class="req" aria-hidden="true">*</span></label>
                     {{ select(
                         id="coordenador",
                         name="coordenador",
@@ -99,7 +99,7 @@
                 </div>
 
                 <div class="field">
-                    <label class="label" for="tipo_padrinho_ou_orientador-trigger">Tipo do padrinho/orientador *</label>
+                    <label class="label" for="tipo_padrinho_ou_orientador-trigger">Tipo do padrinho/orientador <span class="req" aria-hidden="true">*</span></label>
                     {{ select(
                         id="tipo_padrinho_ou_orientador",
                         name="tipo_padrinho_ou_orientador",
@@ -110,7 +110,7 @@
                 </div>
 
                 <div class="field" id="fieldPadrinhoAssociado">
-                    <label class="label" for="padrinho_associado-trigger">Padrinho associado *</label>
+                    <label class="label" for="padrinho_associado-trigger">Padrinho associado <span class="req" aria-hidden="true">*</span></label>
                     {{ select(
                         id="padrinho_associado",
                         name="padrinho_associado",
@@ -122,7 +122,7 @@
                 </div>
 
                 <div class="field d-none" id="fieldPadrinhoResponsavel">
-                    <label class="label" for="padrinho_responsavel-trigger">Padrinho responsável *</label>
+                    <label class="label" for="padrinho_responsavel-trigger">Padrinho responsável <span class="req" aria-hidden="true">*</span></label>
                     {{ select(
                         id="padrinho_responsavel",
                         name="padrinho_responsavel",
@@ -139,7 +139,7 @@
     <article class="card project-form-card project-form-card--aprovadores">
         <header class="project-form-card__header">
             <div>
-                <h2 class="project-form-card__title">Aprovadores *</h2>
+                <h2 class="project-form-card__title">Aprovadores <span class="req" aria-hidden="true">*</span></h2>
                 <p class="project-form-card__subtitle">Diretores presidentes entram por padrão e podem ser removidos. Padrinho ou orientador é obrigatório.</p>
             </div>
         </header>
@@ -221,7 +221,7 @@
         <section class="project-form-card__body project-form-stack">
             <div class="field">
                 <div class="project-label-row">
-                    <label class="label" for="justificativa">Descrição e justificativa *</label>
+                    <label class="label" for="justificativa">Descrição e justificativa <span class="req" aria-hidden="true">*</span></label>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="justificativa" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre descrição e justificativa">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -230,7 +230,7 @@
             </div>
             <div class="field">
                 <div class="project-label-row">
-                    <label class="label" for="alinhamento_com_escotismo">Como o projeto se alinha com o escotismo? *</label>
+                    <label class="label" for="alinhamento_com_escotismo">Como o projeto se alinha com o escotismo? <span class="req" aria-hidden="true">*</span></label>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="alinhamento_com_escotismo" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre alinhamento com o escotismo">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -244,7 +244,7 @@
         <header class="project-form-card__header">
             <div>
                 <div class="project-title-row">
-                    <h2 class="project-form-card__title">Equipe de interesse *</h2>
+                    <h2 class="project-form-card__title">Equipe de interesse <span class="req" aria-hidden="true">*</span></h2>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="equipe_de_interesse" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre equipe de interesse">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -328,7 +328,7 @@
         <header class="project-form-card__header">
             <div>
                 <div class="project-title-row">
-                    <h2 class="project-form-card__title">Objetivos *</h2>
+                    <h2 class="project-form-card__title">Objetivos <span class="req" aria-hidden="true">*</span></h2>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="objetivos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre objetivos">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -420,7 +420,7 @@
         <header class="project-form-card__header">
             <div>
                 <div class="project-title-row">
-                    <h2 class="project-form-card__title">Cronograma *</h2>
+                    <h2 class="project-form-card__title">Cronograma <span class="req" aria-hidden="true">*</span></h2>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="cronograma" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre cronograma">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -465,7 +465,7 @@
         <header class="project-form-card__header">
             <div>
                 <div class="project-title-row">
-                    <h2 class="project-form-card__title">Recursos *</h2>
+                    <h2 class="project-form-card__title">Recursos <span class="req" aria-hidden="true">*</span></h2>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="recursos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre recursos">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -499,7 +499,7 @@
         <header class="project-form-card__header">
             <div>
                 <div class="project-title-row">
-                    <h2 class="project-form-card__title">Riscos *</h2>
+                    <h2 class="project-form-card__title">Riscos <span class="req" aria-hidden="true">*</span></h2>
                     <button type="button" class="btn-icon-outline project-help-trigger" data-info-key="riscos" data-tooltip="Clique para saber mais" aria-label="Ajuda sobre riscos">
                         {{ lucide_icon("info", size="sm") }}
                     </button>
@@ -558,9 +558,9 @@
     </article>
 
     <div class="project-form-actions">
-        <button type="button" id="btnAvaliacaoIA" class="btn-ghost">
+        <button type="button" id="btnAvaliacaoIA" class="btn-ghost project-form-actions__ia" aria-label="Revisão por IA">
             {{ lucide_icon("sparkles", size="sm") }}
-            Revisão por IA
+            <span class="project-form-actions__rotulo">Revisão por IA</span>
         </button>
         <button type="button" id="btnSalvarRascunho" class="btn-outline">Salvar rascunho</button>
         <button type="button" id="btnSubmeter" class="btn-primary">

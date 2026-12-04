@@ -94,11 +94,14 @@
 	function axisLabelConfig() {
 		return {
 			interval: 0,
-			rotate: isMobile() ? 35 : 0,
+			rotate: 0,
 			hideOverlap: true,
 			fontSize: isMobile() ? 10 : 12,
-			formatter: (label) => {
+			formatter: (label, indice) => {
 				if (!isMobile()) return label;
+				// "jan 2026" → "jan" (o subtítulo já diz o período); o ano só marca a virada.
+				const mes = /^([a-zç]{3})\.? (\d{4})$/i.exec(label);
+				if (mes) return indice > 0 && mes[1] === "jan" ? `jan/${mes[2].slice(2)}` : mes[1];
 				const map = {
 					"Não se aplica": "N/A",
 					Escoteiro: "Esc.",
@@ -128,14 +131,16 @@
 			},
 			legend: {
 				...(tema.legend || {}),
-				type: "scroll",
+				// Legenda simples que quebra linha (a paginada "◀ 1/2 ▶" cortava no celular).
+				type: "plain",
 				top: legendTop,
 			},
 			grid: {
 				left: 12,
 				right: 12,
 				top: gridTop,
-				bottom: isMobile() ? 64 : 36,
+				// containLabel já reserva o espaço dos rótulos; margem extra só deixava um vazio.
+				bottom: 8,
 				containLabel: true,
 			},
 			xAxis: {
@@ -150,7 +155,8 @@
 			yAxis: {
 				...(tema.yAxis || {}),
 				type: "value",
-				name: yAxisName,
+				// O título do cartão já diz a unidade; o nome do eixo grudava na legenda.
+				name: "",
 				minInterval: 1,
 			},
 		};
@@ -288,7 +294,7 @@
 
 		chart.setOption(
 			{
-				...baseOption({ yAxisName: "Associados" }),
+				...baseOption({ yAxisName: "Associados", gridTop: datasets.length > 1 ? 56 : 28 }),
 				xAxis: {
 					...baseOption().xAxis,
 					data: chartData.labels,
@@ -307,14 +313,36 @@
 						return `<strong>${params[0]?.axisValue || ""}</strong><br/>${rows}`;
 					},
 				},
-				series: datasets.map((ds) => ({
-					name: ds.name,
-					type: "bar",
-					stack: "vencimentos",
-					barMaxWidth: 34,
-					emphasis: { focus: "series" },
-					data: Array.isArray(ds.values) ? ds.values : [],
-				})),
+				legend: { ...baseOption().legend, show: datasets.length > 1 },
+				series: datasets.map((ds, indice) => {
+					const valores = Array.isArray(ds.values) ? ds.values : [];
+					const ultima = indice === datasets.length - 1;
+					const ambar = window.GrisCharts
+						? window.GrisCharts.token("--warning")
+						: "#f59e0b";
+					return {
+						name: ds.name,
+						type: "bar",
+						stack: "vencimentos",
+						barMaxWidth: 34,
+						emphasis: { focus: "series" },
+						// Com uma série só, o mês corrente (o primeiro) vai em âmbar: é o que vence já.
+						data:
+							datasets.length === 1
+								? valores.map((v, i) =>
+										i === 0 ? { value: v, itemStyle: { color: ambar } } : v
+								  )
+								: valores,
+						label: ultima
+							? {
+									show: true,
+									position: "top",
+									fontWeight: 600,
+									formatter: (p) => (p.value ? p.value : ""),
+							  }
+							: undefined,
+					};
+				}),
 			},
 			true
 		);
@@ -332,7 +360,8 @@
 
 		chart.setOption(
 			{
-				...baseOption({ yAxisName: "Ativos" }),
+				...baseOption({ yAxisName: "Ativos", gridTop: 16 }),
+				legend: { show: false },
 				xAxis: {
 					...baseOption().xAxis,
 					data: chartData.labels,
@@ -376,7 +405,8 @@
 
 		chart.setOption(
 			{
-				...baseOption({ yAxisName: "Novos" }),
+				...baseOption({ yAxisName: "Novos", gridTop: 16 }),
+				legend: { show: false },
 				xAxis: {
 					...baseOption().xAxis,
 					data: chartData.labels,

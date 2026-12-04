@@ -189,6 +189,7 @@ function aplicarFiltros() {
 	const campoNome = document.getElementById("filtroNome");
 	const filtroNome = normalizarTexto(campoNome ? campoNome.value : "");
 	const temFiltro = Boolean(filtroRamo || filtroNome);
+	let total = 0;
 
 	document.querySelectorAll(".kanban-column").forEach((coluna) => {
 		let visiveis = 0;
@@ -206,7 +207,16 @@ function aplicarFiltros() {
 		// uma coluna vazia continua vazia como antes.
 		const vazio = coluna.querySelector(".kanban-column__vazio");
 		if (vazio) vazio.classList.toggle("hidden", !temFiltro || visiveis > 0);
+		total += visiveis;
 	});
+
+	const totalEl = document.querySelector("[data-funil-total]");
+	const rotuloEl = document.querySelector("[data-funil-total-rotulo]");
+	if (totalEl) totalEl.textContent = String(total);
+	if (rotuloEl) {
+		const plural = total === 1 ? "família" : "famílias";
+		rotuloEl.textContent = temFiltro ? `${plural} no filtro` : `${plural} no funil`;
+	}
 }
 
 // ---------- Listeners globais ---------------------------------------------

@@ -14,6 +14,7 @@ Também guarda os atalhos fixados pela pessoa (`frappe.defaults` do usuário).
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import frappe
@@ -287,6 +288,11 @@ def _sugestoes_aguardando(user: str) -> list[frappe._dict]:
 # -------------------------------------------------------------------- agenda
 
 
+def _sem_data_no_fim(titulo: str | None) -> str:
+	"""Tira o " — 05/12/2026" do fim: a agenda e o destaque já mostram a data."""
+	return re.sub(r"\s*[\u2014\u2013-]\s*\d{2}/\d{2}/\d{4}\s*$", "", titulo or "").strip()
+
+
 def _agenda(secoes: set[str], dirigente: bool, hoje) -> list[frappe._dict]:
 	fim = add_days(hoje, JANELA_AGENDA_DIAS)
 	alvo = {s for s in secoes if s}
@@ -332,11 +338,16 @@ def _agenda(secoes: set[str], dirigente: bool, hoje) -> list[frappe._dict]:
 			detalhe.append(str(a.hora_primeira_convocacao)[:5].replace(":00", "h").replace(":", "h"))
 		if a.local:
 			detalhe.append(a.local)
+		hora = (
+			get_datetime(f"{getdate(a.data)} {a.hora_primeira_convocacao}")
+			if a.hora_primeira_convocacao
+			else None
+		)
 		eventos.append(
 			frappe._dict(
 				data=getdate(a.data),
-				hora=None,
-				titulo=a.titulo or f"Assembleia {(a.tipo or '').lower()}".strip(),
+				hora=hora,
+				titulo=_sem_data_no_fim(a.titulo) or f"Assembleia {(a.tipo or '').lower()}".strip(),
 				detalhe=" · ".join(detalhe) or "Edital publicado",
 				tag="Assembleia",
 				url="/assembleias",
@@ -377,14 +388,14 @@ def _proximo(agenda: list[frappe._dict], hoje) -> frappe._dict | None:
 	if not agenda:
 		return None
 	ev = next((e for e in agenda if e.tipo == "atividade"), agenda[0])
+	# O destaque diz quando de fato: "sáb., 5 de dez., 14h30" (ou "Hoje, 9h").
+	data_curta = f"{ev.data.day} de {MESES[ev.data.month - 1][:3]}."
 	if ev.data == hoje:
 		quando = "Hoje"
 	elif ev.data == add_days(hoje, 1):
 		quando = "Amanhã"
-	elif (ev.data - hoje).days < 7:
-		quando = DIAS_SEMANA[ev.data.weekday()].split("-")[0].capitalize()
 	else:
-		quando = f"{ev.data.day} de {MESES[ev.data.month - 1][:3]}."
+		quando = f"{DIAS_CURTOS[ev.data.weekday()]}., {data_curta}"
 	if ev.hora:
 		quando += ", " + ev.hora.strftime("%Hh%M").replace("h00", "h")
 	return frappe._dict(

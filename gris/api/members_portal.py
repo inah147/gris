@@ -4,42 +4,18 @@ from frappe.utils import today
 
 from gris.api.portal_access import _responsavel_has_associado_access
 
-COMMON_ALLOWED_UPDATE_FIELDS = {
-	"etnia",
-	"sexo",
-	"data_de_nascimento",
-	"religiao",
-	"estado_civil",
-	"email",
-	"telefone",
-	"cep_residencia",
-	"numero_residencia",
-	"nome_responsavel_1",
-	"telefone_responsavel_1",
-	"email_responsavel_1",
-	"estado_civil_responsavel_1",
-	"nome_responsavel_2",
-	"telefone_responsavel_2",
-	"email_responsavel_2",
-	"estado_civil_responsavel_2",
+# O cadastro vem do SIGUE e é corrigido lá; pelo portal só se mexe no que o SIGUE não
+# sabe. A guarda (quem decide pelo jovem) o responsável vinculado também pode informar.
+GUARDA_FIELDS = {
+	"pais_divorciados",
+	"tipo_guarda",
 	"guardiao_legal_responsavel_1",
 	"guardiao_legal_responsavel_2",
-	"tipo_guarda",
-	"pais_divorciados",
 }
 
-GESTOR_ALLOWED_UPDATE_FIELDS = COMMON_ALLOWED_UPDATE_FIELDS | {
-	"guardiao_legal_responsavel_1",
-	"guardiao_legal_responsavel_2",
-	"anos_afastamento",
-	"eleito",
-	# Matilha ou patrulha: vem do Paxtu, mas a gestão corrige quando falta.
-	"equipe",
-	"tipo_guarda",
-	"pais_divorciados",
-}
+GESTOR_ALLOWED_UPDATE_FIELDS = GUARDA_FIELDS | {"anos_afastamento"}
 
-RESPONSAVEL_ALLOWED_UPDATE_FIELDS = COMMON_ALLOWED_UPDATE_FIELDS
+RESPONSAVEL_ALLOWED_UPDATE_FIELDS = set(GUARDA_FIELDS)
 
 
 def _ensure_logged_in():

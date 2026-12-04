@@ -188,3 +188,34 @@
 		flex: 1 1 100%;
 	}
 }
+
+/* O gatilho do select do Basecoat tem a largura do texto: sem isto o campo "Função"
+   nasce com 3rem e cresce aos saltos conforme a opção escolhida. */
+.funcoes-organograma__novo .select,
+.funcoes-organograma__novo .select > button {
+	width: 100%;
+}
+
+/* O `.sr-only` do build do Basecoat só traz `width: auto` e o rótulo "Ações" aparece
+   no cabeçalho; o recorte visual fica aqui. */
+.funcoes-organograma__tabela .sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.funcoes-organograma__vazio {
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.funcoes-organograma__vazio .ds-lucide {
+	margin-right: 0.5rem;
+	vertical-align: -0.1875rem;
+}

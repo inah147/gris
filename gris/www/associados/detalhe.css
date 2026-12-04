@@ -1,268 +1,1106 @@
-/* detalhe.css - estilos específicos da página detalhe do Associado */
+/* Ficha do associado — /associados/detalhe e /meu_painel/minha_ficha.
 
-/* Page header actions alinhadas à direita */
-.page-header-actions {
-  margin-left: auto;
-  display: flex;
-  gap: calc(var(--spacing) * 2);
-  flex-wrap: wrap;
-  justify-content: flex-end;
+   Leitura em rótulo e valor, com ações na ponta da linha (copiar, WhatsApp, lápis).
+   Só os anos de afastamento e a guarda se editam: o lápis liga `data-editando` no
+   `[data-edicao]` do bloco e o CSS troca o texto pelo controle. */
+
+/* ------------------------------------------------------------ identidade */
+
+/* O topo da ficha é um cartão, no espírito da saudação do Início: emblema do ramo (ou
+   iniciais), nome, contexto e os fatos do registro, com curvas de nível em azul ao
+   fundo. */
+.ficha-id {
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+	margin-bottom: 1.375rem;
+	background: var(--card);
+	border: 1px solid var(--card-line);
+	border-radius: var(--radius-xl, 0.875rem);
+	box-shadow: var(--shadow-card);
 }
 
-/* Botão voltar no topo */
-.btn-sm-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+.ficha-id__topo {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: -1;
+	width: min(35rem, 70%);
+	height: 100%;
+	color: var(--primary);
+	opacity: 0.26;
+	/* Desbota para a esquerda: as linhas nunca passam por trás do nome. */
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 55%);
+	mask-image: linear-gradient(to right, transparent, #000 55%);
 }
 
-/* Accordion dentro do alert de Ações Perigosas */
-.dangerous-actions-accordion details > summary {
-  cursor: pointer;
-  font-weight: 600;
-  user-select: none;
-  list-style: none;
-  padding: calc(var(--spacing) * 1) 0;
+.ficha-id__topo path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.25;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
 }
 
-.dangerous-actions-accordion details > summary::-webkit-details-marker {
-  display: none;
+.ficha-id__principal {
+	display: flex;
+	align-items: center;
+	gap: 1.125rem;
+	padding: 1.375rem 1.625rem 1.125rem;
 }
 
-.dangerous-actions-accordion details > section {
-  margin-top: calc(var(--spacing) * 2);
-  padding-top: calc(var(--spacing) * 2);
-  border-top: 1px solid hsl(var(--destructive) / 0.3);
+.ficha-id__emblema {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 4.5rem;
+	height: 4.5rem;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 0 1px var(--card-line), 0 4px 12px -6px rgb(15 23 42 / 0.2);
+	overflow: hidden;
 }
 
-/* Título com ícones Lucide */
-.dangerous-actions-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
+.ficha-id__emblema img {
+	width: 4rem;
+	height: 4rem;
+	object-fit: contain;
 }
 
-.dangerous-actions-title .ds-lucide {
-  flex-shrink: 0;
+.ficha-id__emblema--iniciais {
+	background: var(--tint);
+	color: var(--tint-foreground);
+	box-shadow: none;
+	font-family: var(--font-heading);
+	font-size: 1.5rem;
+	font-weight: 600;
+	letter-spacing: 0.01em;
 }
 
-/* Ícone de seta (chevron) gira ao expandir */
-.dangerous-actions-accordion details[open] .dangerous-actions-title > .ds-lucide {
-  transform: rotate(180deg);
+.ficha-id__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	flex: 1 1 auto;
+	min-width: 0;
 }
 
-.dangerous-actions-title > .ds-lucide {
-  transition: transform 0.2s ease;
-  margin-left: auto;
+.ficha-id__nome {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem 0.75rem;
 }
 
-/* Layout do card de cabeçalho */
-.detalhe-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--spacing) * 4);
-  align-items: flex-start;
+.ficha-id__nome h1 {
+	margin: 0;
+	font-size: clamp(1.75rem, 2.6vw, 2.125rem);
+	line-height: 1.1;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
 }
 
-.detalhe-header__name {
-  flex: 1 1 16rem;
+.ficha-id__contexto {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
 }
 
-.detalhe-header__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--spacing) * 6);
+.ficha-id__contexto > span + span::before {
+	content: "·";
+	margin: 0 0.5rem;
+	color: var(--muted-foreground);
 }
 
-/* Cabeçalho de card com botão de ação */
-.detalhe-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: calc(var(--spacing) * 4);
-  margin-bottom: calc(var(--spacing) * 4);
+.ficha-id__contexto:empty {
+	display: none;
 }
 
-@media (max-width: 640px) {
-  .detalhe-card-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
+.ficha-id__nota {
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
 }
 
-/* Grid de campos do formulário */
-.detalhe-fields-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: calc(var(--spacing) * 4);
+.ficha-id__acoes {
+	display: flex;
+	gap: 0.5rem;
+	align-self: flex-start;
 }
 
-@media (max-width: 640px) {
-  .detalhe-fields-grid {
-    grid-template-columns: 1fr;
-  }
+.ficha-ramo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	color: var(--foreground);
+	font-weight: 500;
 }
 
-/* Item do histórico dentro do dialog */
-.historico-item {
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  padding: calc(var(--spacing) * 4);
-  margin-bottom: calc(var(--spacing) * 4);
-  background: hsl(var(--muted) / 0.3);
-  transition: background-color 0.2s ease;
+.ficha-ramo__ponto {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--c, var(--muted-foreground));
+	flex: none;
 }
 
-.historico-item:hover {
-  background: hsl(var(--muted) / 0.5);
-  border-color: hsl(var(--border) / 0.8);
+/* Registro, validade e ingresso, cada um com o ícone numa pastilha. */
+.ficha-fatos {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 0;
+	margin: 0;
+	padding: 0.875rem 1.625rem 1rem;
+	border-top: 1px solid var(--card-line);
 }
 
-/* Layout de linha do item de histórico */
-.detalhe-historico-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: calc(var(--spacing) * 4);
-  align-items: end;
+.ficha-fato {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding-inline: 1.75rem;
+	border-left: 1px solid var(--border);
 }
 
-@media (max-width: 600px) {
-  .detalhe-historico-row {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-
-  .detalhe-historico-row__action {
-    width: 100%;
-  }
+.ficha-fato:first-child {
+	padding-left: 0;
+	border-left: 0;
 }
 
-/* Espaçamento de utilidade */
-.mt-4 {
-  margin-top: calc(var(--spacing) * 4);
+.ficha-fato dt {
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+	line-height: 1.2;
 }
 
-.mb-6 {
-  margin-bottom: calc(var(--spacing) * 6);
+.ficha-fato dd {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
 }
 
-.py-4 {
-  padding-top: calc(var(--spacing) * 4);
-  padding-bottom: calc(var(--spacing) * 4);
+.ficha-fato__extra {
+	color: var(--muted-foreground);
+	font-weight: 400;
 }
 
-.text-center {
-  text-align: center;
+/* Estado em texto com ponto: verde em dia, âmbar perto de vencer, carmim vencido. */
+.ficha-estado {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	margin-left: 0.5rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
 }
 
-.text-3xl {
-  font-size: 1.875rem;
-  line-height: 2.25rem;
+.ficha-estado > span {
+	width: 0.4375rem;
+	height: 0.4375rem;
+	border-radius: 50%;
+	background: currentColor;
 }
 
-.text-xl {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
+.ficha-estado--ok {
+	color: var(--success-ink);
 }
 
-.text-sm {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+.ficha-estado--warn {
+	color: var(--warning-ink);
 }
 
-.text-xs {
-  font-size: 0.75rem;
-  line-height: 1rem;
+.ficha-estado--danger {
+	color: var(--destructive-ink);
 }
 
-.font-bold {
-  font-weight: 700;
+/* Pastilha de ícone em névoa azul: orienta o olho pelos cartões e pelos fatos. */
+.ficha-pastilha {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 10px;
+	background: var(--tint);
+	color: var(--tint-foreground);
 }
 
-.font-semibold {
-  font-weight: 600;
+.ficha-pastilha .ds-lucide {
+	width: 1.125rem;
+	height: 1.125rem;
 }
 
-.font-medium {
-  font-weight: 500;
+.ficha-pastilha--p {
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 8px;
 }
 
-.tracking-tight {
-  letter-spacing: -0.02em;
+.ficha-pastilha--p .ds-lucide {
+	width: 1rem;
+	height: 1rem;
 }
 
-.mb-1 {
-  margin-bottom: 0.25rem;
+.ficha-pastilha--perigo {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
 }
 
-.text-muted-foreground {
-  color: hsl(var(--muted-foreground));
+/* Pílula de status: par fundo + tinta com bolinha, igual à lista de associados. */
+.ficha-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: 1.5rem;
+	padding: 0 0.625rem;
+	border-radius: 999px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	white-space: nowrap;
+	background: var(--soft);
+	color: var(--muted-foreground);
 }
 
-.text-destructive {
-  color: hsl(var(--destructive));
+.ficha-status__ponto {
+	width: 0.4375rem;
+	height: 0.4375rem;
+	border-radius: 50%;
+	background: currentColor;
 }
 
-.mb-2 {
-  margin-bottom: 0.5rem;
+.ficha-status--ok {
+	background: var(--success-bg);
+	color: var(--success-ink);
 }
 
-/* A grade "Funções no organograma" mora em public/css/funcao_organograma.css, junto do
-   dialog: a ficha do responsável monta a mesma grade. */
+.ficha-status--danger {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
 
-/* Responsáveis vinculados: lista acima da grade de campos achatados do cadastro. */
-.responsaveis-vinculados {
+.ficha-status--p {
+	height: 1.25rem;
+	padding: 0 0.5rem;
+	font-size: 0.75rem;
+}
+
+/* ------------------------------------------------------------ grade */
+
+.ficha-grade {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.125rem;
+	align-items: start;
+}
+
+.ficha-coluna {
+	display: flex;
+	flex-direction: column;
+	gap: 1.125rem;
+	min-width: 0;
+}
+
+@media (min-width: 1280px) {
+	.ficha-grade {
+		grid-template-columns: minmax(0, 1fr) 20rem;
+		gap: 1.375rem;
+	}
+
+	.ficha-coluna {
+		gap: 1.375rem;
+	}
+}
+
+/* ------------------------------------------------------------ cartões */
+
+/* Menos ar que o cartão padrão do Basecoat: a ficha é consulta rápida. */
+.ficha-card {
+	padding-block: 0;
+	gap: 0;
+}
+
+.ficha-card__cabeca {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 1rem 1.25rem 0;
+	min-height: 2rem;
+}
+
+.ficha-card__titulo {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ficha-card__cabeca h2 {
+	margin: 0;
+	font-size: 1.0625rem;
+	letter-spacing: -0.01em;
+}
+
+.ficha-card__cabeca p {
+	margin: 0.125rem 0 0;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+
+/* Ação de cartão em azul, no padrão "Ver calendário ›" do Início. */
+.ficha-link-acao {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.125rem;
+	padding: 0.25rem 0.375rem;
+	margin: -0.25rem -0.375rem;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--primary);
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 500;
+	cursor: pointer;
+	transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.ficha-link-acao:hover {
+	color: var(--primary-hover, var(--primary));
+	background: var(--tint);
+}
+
+.ficha-link-acao:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.ficha-card__corpo {
+	padding: 0.875rem 1.25rem 1.25rem;
+}
+
+.ficha-card__rodape {
+	margin-top: 0.75rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--card-line);
+}
+
+/* ------------------------------------------------------------ seções e campos */
+
+.ficha-secoes {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+	.ficha-secoes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1.25rem 2rem;
+	}
+
+	/* 1º e 2º responsável lado a lado; a guarda ocupa a largura toda embaixo, com os
+	   campos também em duas colunas, para as linhas se alinharem às de cima. */
+	.ficha-secao--guarda {
+		grid-column: 1 / -1;
+	}
+
+	.ficha-campos--duas {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 2rem;
+	}
+
+	.ficha-campos--duas > .ficha-campo:nth-child(2) {
+		border-top: 0;
+	}
+}
+
+.ficha-secoes--apos-lista {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--card-line);
+}
+
+.ficha-secao {
+	min-width: 0;
+}
+
+.ficha-secao__titulo {
+	margin: 0 0 0.375rem;
+	font-family: var(--font-sans, inherit);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0;
+	color: var(--muted-foreground);
+}
+
+.ficha-secao__vazio {
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.ficha-campos {
+	margin: 0;
+}
+
+/* Rótulo à esquerda, valor à direita; vira pilha quando a coluna é estreita. */
+.ficha-campo {
+	display: grid;
+	grid-template-columns: 8.25rem minmax(0, 1fr);
+	gap: 0.75rem;
+	align-items: center;
+	padding: 0.4375rem 0;
+	border-top: 1px solid var(--card-line);
+}
+
+.ficha-campo:first-child {
+	border-top: 0;
+}
+
+.ficha-campo[hidden] {
+	display: none;
+}
+
+.ficha-campos--curtos .ficha-campo {
+	grid-template-columns: 8.5rem minmax(0, 1fr);
+}
+
+/* O contato tem e-mails longos e dois ícones na ponta; o registro, valores curtos. */
+@media (min-width: 768px) {
+	.ficha-secoes--cadastro {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	}
+}
+
+.ficha-campo dt {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.ficha-campo__icone {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+}
+
+.ficha-campo dt label {
+	font: inherit;
+	color: inherit;
+}
+
+.ficha-campo dd {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	min-width: 0;
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.ficha-campo__valor {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* E-mail e telefone numa linha só: quebrar no meio do endereço ou no hífen do número
+   atrapalha a leitura, e o texto inteiro está no title e no botão de copiar. */
+.ficha-campo:is([data-tipo="email"], [data-tipo="phone"]) .ficha-campo__valor {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.ficha-campo__numero {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.ficha-campo__unidade {
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+/* Copiar, WhatsApp e lápis: ícones pequenos alinhados na ponta da linha. A margem
+   negativa impede que os 28px do botão aumentem a altura da linha. */
+.ficha-campo__acoes {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	flex: none;
+	margin-block: -0.375rem;
+}
+
+/* Copiar, WhatsApp e lápis são clicáveis: azul Gris, com névoa azul no hover. */
+.ficha-acao {
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	color: var(--primary);
+}
+
+.ficha-acao:hover {
+	color: var(--primary);
+	background: var(--tint);
+}
+
+.ficha-acao__icone {
+	display: inline-flex;
+}
+
+.ficha-acao__icone[data-icone="copiado"],
+.ficha-acao[data-copiado] .ficha-acao__icone[data-icone="copiar"] {
+	display: none;
+}
+
+.ficha-acao[data-copiado] .ficha-acao__icone[data-icone="copiado"] {
+	display: inline-flex;
+	color: var(--success-ink);
+}
+
+.ficha-campo__detalhe {
+	margin-left: 0.25rem;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.ficha-campo__vazio {
+	color: var(--muted-foreground);
+}
+
+/* O valor é texto; quem chama atenção são os ícones. O link só aparece no hover. */
+.ficha-link {
+	color: inherit;
+	text-decoration: none;
+	text-underline-offset: 3px;
+	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
+}
+
+.ficha-link:hover {
+	color: var(--primary);
+	text-decoration: underline;
+}
+
+.ficha-link:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+/* Em leitura, os vazios de leitura somem: só ficam os que dá para preencher. */
+.ficha-secao--vazia .ficha-campos {
+	display: none;
+}
+
+/* ------------------------------------------------------------ edição em bloco */
+
+.ficha-campo__controle {
+	display: none;
+}
+
+/* O `data-editando` fica na própria linha (anos) ou na seção em volta (guarda). */
+:is([data-editando] .ficha-campo--editavel, .ficha-campo--editavel[data-editando]) .ficha-campo__valor {
+	display: none;
+}
+
+:is([data-editando] .ficha-campo--editavel, .ficha-campo--editavel[data-editando]) .ficha-campo__controle {
+	display: block;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+:is([data-editando] .ficha-campo--editavel, .ficha-campo--editavel[data-editando]) {
+	padding-block: 0.3125rem;
+}
+
+[aria-busy="true"] {
+	opacity: 0.7;
+	pointer-events: none;
+}
+
+.ficha-campo__controle .select,
+.ficha-campo__controle .select > button {
+	width: 100%;
+}
+
+/* Dois dígitos bastam; sem as setas o campo cabe ao lado da unidade e do ✓ ✕. */
+.ficha-campo[data-tipo="int"] .ficha-campo__controle .input {
+	width: 3.5rem;
+	text-align: center;
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+
+.ficha-campo[data-tipo="int"] .ficha-campo__controle .input::-webkit-inner-spin-button,
+.ficha-campo[data-tipo="int"] .ficha-campo__controle .input::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.ficha-campo__controle .input[aria-invalid="true"] {
+	border-color: var(--destructive);
+}
+
+.ficha-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.5rem;
+	font-size: 0.9375rem;
+	cursor: pointer;
+}
+
+/* Linha editada em linha (anos de afastamento): lápis em leitura, ✓ e ✕ em edição. */
+.ficha-acao[data-salvar],
+.ficha-acao[data-cancelar],
+[data-editando] .ficha-campo__acoes [data-editar] {
+	display: none;
+}
+
+.ficha-campo[data-editando] .ficha-acao[data-salvar],
+.ficha-campo[data-editando] .ficha-acao[data-cancelar] {
+	display: inline-flex;
+}
+
+.ficha-acao--salvar {
+	color: var(--primary);
+}
+
+/* Seção editada em bloco (guarda): lápis ao lado do título, botões embaixo. */
+.ficha-secao__cabeca {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-height: 1.75rem;
+	margin-bottom: 0.25rem;
+}
+
+.ficha-secao__cabeca .ficha-secao__titulo {
+	margin: 0;
+}
+
+.ficha-secao__cabeca .ficha-acao {
+	margin-block: -0.25rem;
+}
+
+.ficha-secao[data-editando] .ficha-secao__cabeca [data-editar] {
+	visibility: hidden;
+}
+
+.ficha-secao__acoes {
+	display: none;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.ficha-secao[data-editando] .ficha-secao__acoes {
+	display: flex;
+}
+
+/* ------------------------------------------------------------ responsáveis */
+
+.ficha-pessoas {
 	list-style: none;
-	margin: 0 0 1.25rem;
-	padding: 0 0 1.25rem;
-	border-bottom: 1px solid var(--border);
+	margin: 0 -0.5rem;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.ficha-pessoa {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem;
+	border-radius: 12px;
+	color: inherit;
+	text-decoration: none;
+}
+
+.ficha-pessoa--link {
+	transition: background-color 150ms var(--ease-out);
+}
+
+.ficha-pessoa--link:hover {
+	background: var(--soft);
+}
+
+.ficha-pessoa--link:hover .ficha-pessoa__seta {
+	color: var(--primary);
+}
+
+.ficha-pessoa--link:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+.ficha-iniciais {
+	display: inline-grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 50%;
+	background: var(--tint);
+	color: var(--tint-foreground);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	flex: none;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.ficha-pessoa__texto {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ficha-pessoa__nome {
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.ficha-pessoa__papel {
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+
+.ficha-pessoa__seta {
+	color: var(--muted-foreground);
+	display: inline-flex;
+}
+
+/* ------------------------------------------------------------ histórico */
+
+/* Linha do tempo: trilho fino, ponto verde no período em andamento. */
+.ficha-tempo {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ficha-tempo::before {
+	content: "";
+	position: absolute;
+	left: 5px;
+	top: 0.5rem;
+	bottom: 0.5rem;
+	width: 2px;
+	border-radius: 2px;
+	background: var(--soft-2);
+}
+
+.ficha-tempo__item {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	padding-left: 1.5rem;
+}
+
+.ficha-tempo__item::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0.3125rem;
+	width: 0.75rem;
+	height: 0.75rem;
+	border-radius: 50%;
+	background: var(--card);
+	box-shadow: inset 0 0 0 2px var(--border);
+}
+
+.ficha-tempo__item--aberto::before {
+	background: var(--success);
+	box-shadow: 0 0 0 3px var(--success-bg);
+}
+
+.ficha-tempo__datas {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.ficha-tempo__duracao {
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+
+/* Vazio com o mascote: o único da página. */
+.ficha-vazio {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.25rem 0;
+	text-align: center;
+}
+
+.ficha-vazio img {
+	width: 4.75rem;
+	height: 4.75rem;
+	object-fit: contain;
+}
+
+.ficha-vazio__titulo {
+	margin: 0;
+	font-weight: 500;
+}
+
+.ficha-vazio__texto {
+	margin: 0 0 0.25rem;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+	text-wrap: balance;
+}
+
+.ficha-acao-perigo {
+	color: var(--destructive-ink);
+}
+
+.ficha-acao-perigo:hover {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+
+/* ------------------------------------------------------------ interesses */
+
+.ficha-interesses__texto {
+	margin: 0;
+	white-space: pre-line;
+	font-size: 0.9375rem;
+}
+
+.ficha-etiquetas {
+	list-style: none;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+
+.ficha-interesses__texto:empty + .ficha-etiquetas,
+.ficha-etiquetas:first-child {
+	margin-top: 0;
+}
+
+.ficha-etiquetas li {
+	display: inline-flex;
+	align-items: center;
+	height: 1.5rem;
+	padding: 0 0.625rem;
+	border-radius: 999px;
+	background: var(--soft);
+	font-size: 0.8125rem;
+}
+
+/* ------------------------------------------------------------ dialog do histórico */
+
+.ficha-hist-dialog > div {
+	width: min(34rem, calc(100vw - 2rem));
+	max-width: none;
+}
+
+.ficha-hist-lista {
 	display: flex;
 	flex-direction: column;
 	gap: 0.75rem;
 }
 
-.responsaveis-vinculados__item {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
+.ficha-hist-linha {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 	gap: 0.75rem;
+	align-items: end;
 }
 
-.responsaveis-vinculados__pessoa {
+.ficha-hist-linha .field {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.5rem;
+	flex-direction: column;
+	gap: 0.375rem;
 	min-width: 0;
 }
 
-.responsaveis-vinculados__nome {
-	font-weight: 600;
+.ficha-hist-linha .datepicker,
+.ficha-hist-linha .datepicker-trigger {
+	width: 100%;
 }
 
-.responsaveis-vinculados__selos {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.25rem;
+.ficha-hist-remover {
+	margin-bottom: 0.25rem;
+	color: var(--muted-foreground);
 }
 
-@media (max-width: 640px) {
-	.responsaveis-vinculados__item > .btn-sm-outline {
-		flex: 1 1 100%;
-		justify-content: center;
+.ficha-hist-remover:hover {
+	color: var(--destructive-ink);
+}
+
+.ficha-hist-adicionar {
+	margin-top: 0.75rem;
+}
+
+.ficha-hist-vazio {
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.req {
+	color: var(--destructive);
+}
+
+@media (max-width: 639px) {
+	.ficha-hist-linha {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		padding-bottom: 0.75rem;
+		border-bottom: 1px solid var(--card-line);
+	}
+
+	.ficha-hist-remover {
+		grid-column: 1 / -1;
+		justify-self: end;
+		margin: 0;
 	}
 }
 
-.detalhe-hobbies__texto {
-	margin: 0;
-	white-space: pre-line;
+/* ------------------------------------------------------------ celular */
+
+@media (max-width: 767px) {
+	.ficha-id {
+		margin-bottom: 1.125rem;
+	}
+
+	/* Emblema e nome na primeira linha; contexto, nota e botão em largura cheia embaixo.
+	   O `contents` deixa os filhos do texto entrarem direto na grade. */
+	.ficha-id__principal {
+		display: grid;
+		grid-template-columns: 3.5rem minmax(0, 1fr);
+		gap: 0.625rem 0.875rem;
+		padding: 1.125rem 1.125rem 0.875rem;
+	}
+
+	.ficha-id__texto {
+		display: contents;
+	}
+
+	.ficha-id__contexto,
+	.ficha-id__nota,
+	.ficha-id__acoes {
+		grid-column: 1 / -1;
+	}
+
+	/* Só atrás do bloco do nome: descendo até os fatos, viravam riscos soltos. */
+	.ficha-id__topo {
+		width: 60%;
+		height: 7.5rem;
+		opacity: 0.18;
+	}
+
+	.ficha-id__emblema {
+		width: 3.5rem;
+		height: 3.5rem;
+	}
+
+	.ficha-id__emblema img {
+		width: 3.125rem;
+		height: 3.125rem;
+	}
+
+	.ficha-id__emblema--iniciais {
+		font-size: 1.25rem;
+	}
+
+	.ficha-id__nome h1 {
+		font-size: 1.625rem;
+	}
+
+	.ficha-id__acoes {
+		flex: 1 1 100%;
+	}
+
+	.ficha-id__acoes > * {
+		flex: 1 1 0;
+		justify-content: center;
+	}
+
+	/* Fatos um embaixo do outro: em duas colunas "1234567 · Definitivo" quebrava, e na
+	   quebra de linha o divisor vertical ficaria solto. */
+	.ficha-fatos {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.75rem;
+		padding: 0.875rem 1.125rem 1rem;
+	}
+
+	.ficha-fato {
+		padding-inline: 0;
+		border-left: 0;
+	}
+
+	.ficha-card__cabeca {
+		padding: 0.875rem 1rem 0;
+	}
+
+	.ficha-card__corpo {
+		padding: 0.75rem 1rem 1rem;
+	}
+
+	/* No celular o rótulo vai acima do valor em todas as linhas: lado a lado, sobra
+	   pouco mais de 100px para um e-mail com dois ícones. */
+	.ficha-campo,
+	.ficha-campos--curtos .ficha-campo {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.125rem;
+	}
+
+	.ficha-campo dt {
+		font-size: 0.8125rem;
+	}
 }
 
-.detalhe-hobbies__habilidades {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.375rem;
-	margin-top: 0.75rem;
+/* Uma coluna só (abaixo de 1280px): o histórico sobe para logo depois do cadastro e
+   dos responsáveis, antes da tabela de funções, que é a parte mais longa. */
+@media (max-width: 1279px) {
+	.ficha-coluna {
+		display: contents;
+	}
+
+	.ficha-card--cadastro { order: 1; }
+	.ficha-card--responsaveis { order: 2; }
+	.ficha-card--historico { order: 3; }
+	.ficha-card--interesses { order: 4; }
+	.ficha-card--funcoes { order: 5; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+	.ficha-link,
+	.ficha-link-acao,
+	.ficha-pessoa--link,
+	.ficha-iniciais {
+		transition: none;
+	}
+}
+

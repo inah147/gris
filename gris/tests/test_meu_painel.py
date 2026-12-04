@@ -151,8 +151,8 @@ class TestMeuPainel(FrappeTestCase):
 		self.assertEqual(contexto.associado.name, self.pioneiro)
 		self.assertTrue(contexto.ficha_propria)
 		self.assertFalse(contexto.can_edit_member)
-		self.assertIn("assoc-flags", contexto.colocated_js)
-		self.assertIn(".detalhe-header", contexto.colocated_css)
+		self.assertIn("data-editando", contexto.colocated_js)
+		self.assertIn(".ficha-id", contexto.colocated_css)
 
 	def test_ficha_propria_trava_tudo_mesmo_para_gestor(self):
 		doc = frappe.get_doc("Associado", self.pioneiro)

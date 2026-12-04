@@ -574,7 +574,12 @@
 			return await window.gris.editor.create(host, {
 				initialValue: "",
 				height: "220px",
-				toolbarItems: [["heading", "bold", "italic"], ["ul", "ol", "task"], ["link"]],
+				imagens: true,
+				toolbarItems: [
+					["heading", "bold", "italic"],
+					["ul", "ol", "task"],
+					["link", "image"],
+				],
 			});
 		} catch (e) {
 			return null;

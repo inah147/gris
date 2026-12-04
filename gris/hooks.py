@@ -207,6 +207,8 @@ doc_events = {
 	"Projeto": {
 		"on_update": [
 			"gris.gestao_de_tarefas.board_sync.sync_projeto_envolvidos",
+			# Imagens do editor na pauta/ata das reuniões: anexa ao projeto.
+			"gris.api.editor_imagens.vincular_imagens_do_texto",
 		],
 	},
 	"Novo Associado": {
@@ -278,11 +280,13 @@ doc_events = {
 		"on_update": [
 			"gris.gestao_de_tarefas.board_sync_sugestoes.sincronizar_tarefa_da_sugestao",
 			"gris.api.sugestoes.notificacoes.on_sugestao_atualizada",
+			"gris.api.editor_imagens.vincular_imagens_do_texto",
 		],
 	},
 	"Gestao de Tarefas": {
 		"on_update": [
 			"gris.gestao_de_tarefas.board_sync_sugestoes.sincronizar_sugestao_da_tarefa",
+			"gris.api.editor_imagens.vincular_imagens_do_texto",
 		],
 		"on_trash": [
 			"gris.gestao_de_tarefas.board_sync_sugestoes.soltar_vinculo_da_tarefa",

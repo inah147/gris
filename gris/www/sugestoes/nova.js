@@ -192,7 +192,11 @@
 			return;
 		}
 		window.gris.editor
-			.create(document.getElementById("sugestoes-descricao-editor"), { height: "320px" })
+			.create(document.getElementById("sugestoes-descricao-editor"), {
+				height: "320px",
+				// Print do erro ajuda muito: colar, arrastar ou pelo botão.
+				imagens: true,
+			})
 			.then((instancia) => {
 				editor = instancia;
 			})

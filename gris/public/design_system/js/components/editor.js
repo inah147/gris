@@ -37,6 +37,8 @@
 		link: ["link"],
 		code: ["code"],
 		codeblock: ["code-block"],
+		// Só com `imagens: true` (sobe como arquivo, ver gris/api/editor_imagens.py).
+		image: ["image"],
 		// Tabela não existe no Quill sem módulo extra; fica de fora da barra.
 		table: [],
 	};
@@ -70,6 +72,7 @@
 		link: "Link",
 		code: "Código",
 		"code-block": "Bloco de código",
+		image: "Imagem",
 		"header:2": "Título",
 		"header:3": "Subtítulo",
 		"list:bullet": "Lista",
@@ -125,6 +128,7 @@
 			link: icone("link"),
 			code: icone("code"),
 			"code-block": icone("square-code"),
+			image: icone("image"),
 			clean: icone("remove-formatting"),
 		});
 		icones.header = { ...(icones.header || {}), 2: icone("heading-2"), 3: icone("heading-3") };
@@ -163,11 +167,15 @@
 	/** Marca cada item de lista de tarefas com `data-list`, venha de onde vier: do próprio
 	 * Quill (`<ul data-list>`), do editor anterior (`li.task-list-item`) ou do Markdown
 	 * (`<li><input type="checkbox">`). */
-	function normalizarEntrada(doc) {
+	function normalizarEntrada(doc, comImagens) {
 		// Nada de código nem mídia: o editor só guarda texto formatado.
 		doc.querySelectorAll(
-			"script, style, template, iframe, object, embed, img, video, audio"
+			"script, style, template, iframe, object, embed, video, audio"
 		).forEach((no) => no.remove());
+		// Imagem só quando o campo aceita e só a que já está no Gris (enviada pelo editor).
+		doc.querySelectorAll("img").forEach((img) => {
+			if (!comImagens || !imagemDoGris(img.getAttribute("src"))) img.remove();
+		});
 		// Tachado do Markdown chega como <del>; o Quill reconhece <s>.
 		doc.querySelectorAll("del, strike").forEach((no) => {
 			const s = doc.createElement("s");
@@ -201,6 +209,72 @@
 		doc.querySelectorAll("li > p").forEach((p) => {
 			p.replaceWith(...p.childNodes);
 		});
+	}
+
+	function imagemDoGris(src) {
+		return /^\/(private\/)?files\/[^\s"'<>]+$/.test(String(src || ""));
+	}
+
+	// ─── imagens: reduzir no navegador e subir como arquivo ─────
+
+	const URL_DE_ENVIO = "/api/method/gris.api.editor_imagens.enviar_imagem";
+	const MAIOR_LADO = 1600;
+	const TIPOS_DE_IMAGEM = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"];
+
+	function avisar(categoria, titulo) {
+		document.dispatchEvent(
+			new CustomEvent("basecoat:toast", {
+				detail: { config: { category: categoria, title: titulo, duration: 5000 } },
+			})
+		);
+	}
+
+	/** Foto de celular tem 4000 px e 5 MB: reduz antes de subir. O servidor regrava de
+	 * qualquer jeito (tamanho, formato e sem metadados); aqui é só para o envio ser rápido. */
+	async function reduzir(arquivo) {
+		try {
+			const bitmap = await createImageBitmap(arquivo);
+			const escala = Math.min(1, MAIOR_LADO / Math.max(bitmap.width, bitmap.height));
+			if (escala === 1 && arquivo.size < 1.5 * 1024 * 1024) return arquivo;
+			const tela = document.createElement("canvas");
+			tela.width = Math.round(bitmap.width * escala);
+			tela.height = Math.round(bitmap.height * escala);
+			tela.getContext("2d").drawImage(bitmap, 0, 0, tela.width, tela.height);
+			const blob = await new Promise((ok) => tela.toBlob(ok, "image/webp", 0.85));
+			return blob || arquivo;
+		} catch (_erro) {
+			return arquivo;
+		}
+	}
+
+	async function subirImagem(arquivo) {
+		const corpo = new FormData();
+		corpo.append("file", await reduzir(arquivo), "imagem.webp");
+		const resposta = await fetch(URL_DE_ENVIO, {
+			method: "POST",
+			headers: {
+				Accept: "application/json",
+				"X-Frappe-CSRF-Token": (global.frappe && global.frappe.csrf_token) || "",
+			},
+			credentials: "same-origin",
+			body: corpo,
+		});
+		const dados = await resposta.json().catch(() => ({}));
+		if (!resposta.ok || !dados.message || !dados.message.file_url) {
+			let mensagem =
+				resposta.status === 429
+					? "Muitas imagens enviadas na última hora. Tente mais tarde."
+					: "Não foi possível enviar a imagem.";
+			try {
+				const lista = JSON.parse(dados._server_messages || "[]");
+				const ultima = lista.length ? JSON.parse(lista[lista.length - 1]) : null;
+				if (ultima && ultima.message) mensagem = ultima.message.replace(/<[^>]+>/g, "");
+			} catch (_e) {
+				/* fica a mensagem padrão */
+			}
+			throw new Error(mensagem);
+		}
+		return dados.message.file_url;
 	}
 
 	// ─── HTML de saída ──────────────────────────────────────────
@@ -356,17 +430,95 @@
 			area.className = "gris-editor__area";
 			host.appendChild(area);
 
+			const comImagens = op.imagens === true;
+			const barraItens = (op.toolbarItems || BARRA_PADRAO).map((grupo) =>
+				grupo.filter((nome) => nome !== "image" || comImagens)
+			);
+			if (comImagens && !barraItens.some((g) => g.includes("image")))
+				barraItens.push(["image"]);
+			let enviando = 0;
+			const status = document.createElement("p");
+			status.className = "gris-editor__status";
+			status.setAttribute("aria-live", "polite");
+
+			async function inserirImagens(indice, arquivos) {
+				const imagens = Array.from(arquivos || []).filter((a) =>
+					TIPOS_DE_IMAGEM.includes(a.type)
+				);
+				if (!imagens.length) {
+					if (arquivos && arquivos.length)
+						avisar("error", "Envie uma imagem PNG, JPEG, WebP ou GIF.");
+					return;
+				}
+				enviando += 1;
+				host.classList.add("gris-editor--enviando");
+				status.textContent =
+					imagens.length > 1
+						? `Enviando ${imagens.length} imagens…`
+						: "Enviando imagem…";
+				let posicao = indice;
+				try {
+					for (const arquivo of imagens) {
+						const url = await subirImagem(arquivo);
+						quill.insertEmbed(posicao, "image", url, Quill.sources.USER);
+						posicao += 1;
+					}
+					quill.setSelection(posicao, Quill.sources.SILENT);
+				} catch (erro) {
+					avisar("error", erro.message);
+				} finally {
+					enviando -= 1;
+					if (!enviando) {
+						host.classList.remove("gris-editor--enviando");
+						status.textContent = "";
+					}
+				}
+			}
+
 			const quill = new Quill(area, {
 				theme: "snow",
 				// A caixa do link fica dentro da área (que rola), sem ser cortada.
 				bounds: area,
 				placeholder: op.placeholder || "",
 				// Só o que a barra oferece: colar de outro lugar não traz cor, fonte nem imagem.
-				formats: FORMATOS.concat(op.formatosExtras || []),
+				formats: FORMATOS.concat(comImagens ? ["image"] : [], op.formatosExtras || []),
 				modules: {
+					// Colar ou arrastar arquivo: sobe para o servidor (nunca base64 no texto).
+					uploader: {
+						mimetypes: TIPOS_DE_IMAGEM,
+						handler(intervalo, arquivos) {
+							if (comImagens) inserirImagens(intervalo.index, arquivos);
+						},
+					},
+					clipboard: {
+						// HTML colado de outro site: imagem de fora (ou em base64) fica de fora.
+						matchers: [
+							[
+								"img",
+								(no, delta) =>
+									comImagens && imagemDoGris(no.getAttribute("src"))
+										? delta
+										: new (Quill.import("delta"))(),
+							],
+						],
+					},
 					toolbar: {
-						container: montarBarra(op.toolbarItems),
+						container: montarBarra(barraItens),
 						handlers: {
+							image() {
+								const escolher = document.createElement("input");
+								escolher.type = "file";
+								escolher.accept = TIPOS_DE_IMAGEM.join(",");
+								escolher.multiple = true;
+								escolher.addEventListener("change", () => {
+									const r = quill.getSelection(true);
+									inserirImagens(
+										r ? r.index : quill.getLength(),
+										escolher.files
+									);
+								});
+								escolher.click();
+							},
 							divider() {
 								const r = this.quill.getSelection(true);
 								this.quill.insertEmbed(
@@ -389,6 +541,7 @@
 			if (op.ariaLabel) quill.root.setAttribute("aria-label", op.ariaLabel);
 			const barra = host.querySelector(".ql-toolbar");
 			if (barra) rotularBarra(barra);
+			if (comImagens) host.appendChild(status);
 			const tooltip = quill.theme && quill.theme.tooltip;
 			if (tooltip && tooltip.textbox) tooltip.textbox.setAttribute("data-link", "https://…");
 
@@ -397,7 +550,7 @@
 
 			function carregarHtml(html) {
 				const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
-				normalizarEntrada(doc);
+				normalizarEntrada(doc, comImagens);
 				if (typeof op.antesDeCarregar === "function") op.antesDeCarregar(doc);
 				const delta = quill.clipboard.convert({ html: doc.body.innerHTML, text: "" });
 				quill.setContents(delta, Quill.sources.SILENT);

@@ -540,11 +540,12 @@
 		editorPromise = window.gris.editor
 			.create(host, {
 				height: "100%",
+				imagens: true,
 				toolbarItems: [
 					["heading", "bold", "italic", "strike"],
 					["hr", "quote"],
 					["ul", "ol", "task"],
-					["table", "link"],
+					["link", "image"],
 					["code", "codeblock"],
 				],
 			})

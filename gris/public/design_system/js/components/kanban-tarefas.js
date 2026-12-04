@@ -282,6 +282,7 @@
 			// As observações são gravadas em Markdown.
 			return await window.gris.editor.create(host, {
 				formato: "markdown",
+				imagens: true,
 				initialValue: "",
 				// Preenche toda a altura do card.
 				height: "100%",
@@ -289,7 +290,7 @@
 					["heading", "bold", "italic", "strike"],
 					["hr", "quote"],
 					["ul", "ol", "task"],
-					["link"],
+					["link", "image"],
 					["code", "codeblock"],
 				],
 			});

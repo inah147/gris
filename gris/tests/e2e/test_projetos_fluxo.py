@@ -590,6 +590,18 @@ def rodar(pw, name):
 	coord.keyboard.press("Enter")
 	coord.locator('#pjReuPauta button.ql-list[value="bullet"]').click()
 	coord.keyboard.type("Dividir os canteiros")
+	# Imagem pela barra: sobe como arquivo privado e entra no texto só como URL.
+	from PIL import Image
+
+	figura = SHOTS / "e2e-canteiro.png"
+	Image.new("RGB", (2400, 1200), (30, 120, 60)).save(figura)
+	# Dois Enter: o segundo, num item vazio, sai da lista.
+	coord.keyboard.press("Enter")
+	coord.keyboard.press("Enter")
+	with coord.expect_file_chooser() as escolha:
+		coord.locator("#pjReuPauta button.ql-image").click()
+	escolha.value.set_files(str(figura))
+	coord.wait_for_selector('#pjReuPauta .ql-editor img[src^="/private/files/editor-"]', timeout=15000)
 	coord.screenshot(path=str(SHOTS / "projetos-reuniao-editor.png"))
 	with coord.expect_navigation():
 		coord.locator('#dlgReuniao [data-pj-acao="reuniao"]').click()
@@ -599,11 +611,25 @@ def rodar(pw, name):
 	pauta = next(
 		r.pauta for r in frappe.get_doc("Projeto", name).reunioes if r.descricao == "Planejamento do plantio"
 	)
+	import re
+
+	imagem = re.search(r'<img src="(/private/files/editor-[^"]+\.webp)">', pauta)
 	checa(
 		"pauta gravada em HTML do editor",
-		pauta,
+		re.sub(r"<p><img [^>]+></p>$", "", pauta),
 		"<p>Comprar <strong>sementes</strong></p><ul><li>Dividir os canteiros</li></ul>",
 	)
+	checa("imagem na pauta como URL privada", bool(imagem), True)
+	url_imagem = imagem.group(1) if imagem else ""
+	checa(
+		"imagem anexada ao projeto",
+		frappe.db.get_value("File", {"file_url": url_imagem}, "attached_to_name"),
+		name,
+	)
+	checa("membro abre a imagem", membro.request.get(f"{BASE}{url_imagem}").status, 200)
+	estranho = browser.new_context()
+	checa("anônimo não abre a imagem", estranho.request.get(f"{BASE}{url_imagem}").status in (403, 404), True)
+	estranho.close()
 
 	print("7. Encerramento: convites e resposta pelo link")
 	abrir(coord, name)

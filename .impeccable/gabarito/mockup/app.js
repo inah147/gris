@@ -617,7 +617,9 @@ function go() {
 				? a.setAttribute("aria-current", "page")
 				: a.removeAttribute("aria-current")
 		);
-		$$(".demo [data-only]").forEach((x) => (x.hidden = !x.dataset.only.split(" ").includes(key)));
+		$$(".demo [data-only]").forEach(
+			(x) => (x.hidden = !x.dataset.only.split(" ").includes(key))
+		);
 		$("#app").classList.toggle("clean", !!R.clean);
 		const sc = document.body.classList.contains("phone")
 			? $("#scroller")

@@ -10,7 +10,11 @@ import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-ler = lambda nome: (AQUI / nome).read_text()
+
+
+def ler(nome):
+	return (AQUI / nome).read_text()
+
 
 s = ler("shell.html")
 s = s.replace("/*CSS*/", ler("base.css") + "\n" + ler("pages.css") + "\n" + ler("pages3.css"))
@@ -24,7 +28,9 @@ if "--publicar" in sys.argv:
 	destino.mkdir(parents=True, exist_ok=True)
 	pagina = (
 		'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
-		'<meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + s + "</body></html>"
+		'<meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'
+		+ s
+		+ "</body></html>"
 	)
 	(destino / "index.html").write_text(pagina)
 	for arq in AQUI.iterdir():

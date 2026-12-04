@@ -2723,6 +2723,23 @@ def submeter_projeto(payload: str | dict[str, Any], projeto_name: str | None = N
 		doc = frappe.new_doc("Projeto")
 
 	_apply_portal_payload(doc, data)
+	return _enviar_para_aprovacao(doc)
+
+
+@frappe.whitelist()
+def enviar_projeto_para_aprovacao(projeto_name: str) -> dict[str, Any]:
+	"""Envia o termo como está gravado, pela casa do projeto (sem o formulário)."""
+	_require_project_editor_access()
+	if not projeto_name:
+		frappe.throw(_("Projeto não informado."))
+	doc = frappe.get_doc("Projeto", projeto_name)
+	if not doc.has_permission("write"):
+		frappe.throw(_("Você não tem permissão para enviar este projeto."), frappe.PermissionError)
+	_assert_termo_editavel(doc)
+	return _enviar_para_aprovacao(doc)
+
+
+def _enviar_para_aprovacao(doc: Document) -> dict[str, Any]:
 	_bootstrap_aprovadores_if_empty(doc)
 	_sync_sponsor_approver(doc)
 	_assert_submit_rules(doc)

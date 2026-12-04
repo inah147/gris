@@ -3,7 +3,7 @@
 {% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
-{% block title %}Cadastrar novo projeto{% endblock %}
+{% block title %}{{ titulo_pagina }}{% endblock %}
 {% set active_link = '/projetos/cadastrar_novo_projeto' %}
 
 {% set sponsor_type_items = [
@@ -12,16 +12,13 @@
 ] %}
 {% set team_type_items = sponsor_type_items + [{"label": "Outro", "value": "Outro"}] %}
 
-{% block head_include %}
-{{ super() }}
-<link rel="stylesheet" href="/projetos/cadastrar_novo_projeto.css" />
-{% endblock %}
+{# cadastrar_novo_projeto.css e .js co-localizados entram sozinhos. #}
 
 {% block page_header %}
 <section class="project-page-header" aria-labelledby="project-page-title">
     <div class="flex flex-col gap-2 max-w-3xl">
-        <h1 id="project-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Cadastrar novo projeto</h1>
-        <p class="m-0 text-base leading-relaxed text-muted-foreground">Preencha os dados gerais, equipe, objetivos, cronograma e riscos do projeto.</p>
+        <h1 id="project-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">{{ titulo_pagina }}</h1>
+        <p class="m-0 text-base leading-relaxed text-muted-foreground">{% if projeto_name %}Ajuste o termo de abertura. Salve o rascunho quando quiser e envie para aprovação quando estiver completo.{% else %}Escreva o termo de abertura: dados gerais, equipe, objetivos, cronograma e riscos. Dá para salvar o rascunho e continuar depois.{% endif %}</p>
     </div>
     <div class="project-page-header__actions">
         <a id="btnAbrirGoogleDrive" class="btn-outline d-none" href="#" target="_blank" rel="noopener noreferrer">
@@ -35,7 +32,7 @@
 {% block main %}
 <div class="projeto-layout">
 <div class="project-form-page">
-    <input type="hidden" id="projetoName" value="{{ projeto_name or '' }}" />
+    <input type="hidden" id="projetoName" value="{{ (projeto_name or '') | e }}" />
 
     <div id="pendingReviewBanner" class="alert project-review-banner d-none" role="status">
         <div class="project-review-banner__content">
@@ -530,7 +527,7 @@
         </section>
     </article>
 
-    <article id="project-comments-card" class="card project-form-card d-none">
+    <article id="project-comments-card" class="card project-form-card">
         <header class="project-form-card__header">
             <div>
                 <h2 class="project-form-card__title">Observações e comentários</h2>
@@ -565,7 +562,7 @@
         <button type="button" id="btnSalvarRascunho" class="btn-outline">Salvar rascunho</button>
         <button type="button" id="btnSubmeter" class="btn-primary">
             {{ lucide_icon("send", size="sm") }}
-            Submeter
+            Enviar para aprovação
         </button>
     </div>
 </div>
@@ -616,17 +613,17 @@
 
 {% set submit_confirm_footer %}
 <button type="button" class="btn-outline" data-submit-confirm-close>Cancelar</button>
-<button type="button" id="btnConfirmSubmitProjeto" class="btn-primary">Confirmar submissão</button>
+<button type="button" id="btnConfirmSubmitProjeto" class="btn-primary">Enviar para aprovação</button>
 {% endset %}
 {% call dialog(
     id="submitConfirmModal",
-    title="Confirmar submissão",
-    description="Deseja submeter este projeto para aprovação agora?",
+    title="Enviar para aprovação?",
+    description="Depois de enviado, o termo de abertura só volta a ser editado se alguém pedir ajustes.",
     footer=submit_confirm_footer,
     close_button=true,
     dialog_attrs={"class": "project-dialog project-dialog--confirm"},
     body_attrs={"class": "project-dialog__body"}
 ) %}
-    <p class="project-dialog__text">A submissão vai encaminhar o projeto para o fluxo de aprovação e manter o histórico de revisão disponível para os aprovadores.</p>
+    <p class="project-dialog__text">Quem aprova recebe o aviso pelo WhatsApp. Você acompanha a aprovação na página do projeto.</p>
 {% endcall %}
 {% endblock %}

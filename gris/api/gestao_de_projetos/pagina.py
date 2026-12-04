@@ -88,7 +88,14 @@ def get_projeto_pagina_data(projeto_name: str) -> dict[str, Any]:
 		"url_edicao": url_edicao(doc.name),
 		"avaliacao": P._serialize_avaliacao(avaliacao_doc) if avaliacao_doc else None,
 		"responsavel_options": P._get_responsavel_options(doc),
+		# Listas de associados e responsáveis só para quem pode mudar a equipe.
+		"opcoes_de_pessoa": _opcoes_de_pessoa() if permissoes["pode_editar_execucao"] else None,
 	}
+
+
+def _opcoes_de_pessoa() -> dict[str, list[dict[str, str]]]:
+	opcoes = P._get_selection_options()
+	return {"associados": opcoes.get("associados") or [], "responsaveis": opcoes.get("responsaveis") or []}
 
 
 def _etapa_ui(status: str, avaliacao_doc) -> str:

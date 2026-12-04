@@ -298,7 +298,7 @@
 .project-table thead th {
     padding: 0.9rem 1rem;
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
     color: var(--muted-foreground);
@@ -427,7 +427,7 @@
 
 .cronograma-gantt__header-label {
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
     color: var(--muted-foreground);
@@ -438,7 +438,7 @@
     min-height: 2.5rem;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius) + 4px);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--background) 92%, transparent), color-mix(in srgb, var(--muted) 28%, transparent));
+    background: var(--soft);
     overflow: hidden;
 }
 
@@ -502,7 +502,7 @@
     padding: 0 0.5rem;
     border: 0;
     border-radius: 999px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 94%, white 6%), color-mix(in srgb, var(--primary) 78%, black 22%));
+    background: var(--primary);
     color: var(--primary-foreground);
     box-shadow: var(--shadow-sm);
     transform: translateY(-50%);

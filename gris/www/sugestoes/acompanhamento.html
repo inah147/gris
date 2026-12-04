@@ -1,5 +1,6 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card, field %}
+{% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import field %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
@@ -37,7 +38,6 @@
 
 <div class="sugestoes-quadro" data-pode-triar="{{ '1' if pode_triar else '0' }}">
 
-	{% call card(attrs={"class": "sugestoes-quadro__card"}) %}
 		<div class="sugestoes-filtros">
 			<div class="sugestoes-filtros__campo">
 				{% call field(label="Tipo") %}
@@ -55,7 +55,7 @@
 			</button>
 		</div>
 
-		{# Estado de erro fora do .task-kanban: aquele container é um grid de
+		{# Estado de erro fora do quadro (.kanban-container): aquele container é um grid de
 		   altura fixa com rolagem horizontal, e um parágrafo dentro dele fica
 		   esticado e ilegível. #}
 		<p class="sugestoes-erro" data-erro hidden>
@@ -63,20 +63,13 @@
 			<button type="button" class="btn-sm-outline" data-erro-retry>Tentar de novo</button>
 		</p>
 
-		<div id="sugestoesKanban" class="task-kanban" data-kanban aria-live="polite" aria-busy="true">
+		{% call kanban_quadro(attrs={"id": "sugestoesKanban", "data-kanban": "", "aria-live": "polite", "aria-busy": "true", "aria-label": "Solicitações por andamento"}) %}
 			{% for coluna in colunas %}
-			<section class="task-column">
-				<header class="task-column__header">
-					<div class="task-column__heading">
-						<h4 class="task-column__title">{{ coluna }}</h4>
-						<p class="task-column__subtitle">Carregando...</p>
-					</div>
-				</header>
-				<div class="task-column__body"></div>
-			</section>
+			{% call kanban_coluna(titulo=coluna, contagem="–", attrs={"class": "task-column"}, corpo_attrs={"class": "task-column__body"}) %}
+				<p class="kanban-column__vazio">Carregando…</p>
+			{% endcall %}
 			{% endfor %}
-		</div>
-	{% endcall %}
+		{% endcall %}
 
 </div>
 

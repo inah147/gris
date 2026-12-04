@@ -292,3 +292,31 @@ Variante imagem (mascote Gris):
 ```
 
 Imagens disponíveis em `public/images/gris-character/` (servidas em `/assets/gris/images/gris-character/`): `gris-search`, `gris-confused`, `gris-idea`, `gris-idea-stand-up`, `gris-idle`, `gris-cientist`, `gris-police`, `gris-ramo-filhotes`, `gris-ramo-filhotes-sentado`. A escolha entre variante ícone vs. imagem deve ser confirmada com o usuário antes da implementação (ver `gris-brand-guide/references/components.md`, seção "Componente `empty`").
+
+## Quadro kanban (`composed/kanban.html.jinja`)
+
+Componente único para todo quadro do portal. CSS em `css/kanban.css` (carregado em `base.html`).
+
+```jinja
+{% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
+{% call kanban_quadro(attrs={"aria-label": "Funil de novos associados"}) %}
+  {% for status in colunas %}
+    {% call kanban_coluna(titulo=status, contagem=dados[status]|length, tom="azul", attrs={"data-status": status}) %}
+      <article class="kanban-card">
+        <div class="kanban-card__top">{{ badge("Lobinho", variant="lobinho") }}</div>
+        <h4 class="kanban-card__title">Nome</h4>
+        <p class="kanban-card__subtitle">Linha de apoio</p>
+        <div class="kanban-card__meta">Rodapé</div>
+      </article>
+    {% else %}
+      <p class="kanban-column__vazio">Nada por aqui.</p>
+    {% endfor %}
+  {% endcall %}
+  {% endfor %}
+{% endcall %}
+```
+
+- `tom`: neutro | azul | vermelho | ambar | verde | filhotes | lobinho | escoteiro | senior | pioneiro.
+- `nota`: HTML numa linha abaixo do título (ex.: vagas do ramo).
+- Arrastar: marque o corpo com `.is-drop-target` e o card com `.is-dragging`.
+- Quadro montado em JS (tarefas, captação, sugestões) emite a mesma marcação.

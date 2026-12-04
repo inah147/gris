@@ -21,6 +21,13 @@
 		Concluido: "Concluído",
 		Cancelado: "Cancelado",
 	};
+	// Cor da bolinha de cada coluna (data-tom do componente kanban.css).
+	const TASK_STATUS_TOM = {
+		"Em andamento": "azul",
+		Atrasado: "vermelho",
+		Validar: "ambar",
+		Concluido: "verde",
+	};
 	const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 	/* ───────────────── Helpers de string/datas ───────────────── */
@@ -529,19 +536,23 @@
 						: "";
 					const taskWord = tasks.length !== 1 ? "tarefas" : "tarefa";
 					return `
-                    <section class="task-column" data-task-column="${escapeHtml(status)}">
-                        <header class="task-column__header">
-                            <div class="task-column__heading">
-                                <span class="task-column__dot" aria-hidden="true"></span>
-                                <h4 class="task-column__title">${escapeHtml(
+                    <section class="kanban-column task-column" data-task-column="${escapeHtml(
+						status
+					)}" data-tom="${TASK_STATUS_TOM[status] || "neutro"}">
+                        <header class="kanban-column__header">
+                            <div class="kanban-column__heading">
+                                <span class="kanban-column__dot" aria-hidden="true"></span>
+                                <h4 class="kanban-column__title">${escapeHtml(
 									TASK_STATUS_LABELS[status] || status
 								)}</h4>
                             </div>
-                            <span class="task-column__count" aria-label="${
+                            <span class="kanban-column__count" aria-label="${
 								tasks.length
 							} ${taskWord}">${tasks.length}</span>
                         </header>
-                        <div class="task-column__body" data-task-status="${escapeHtml(status)}">
+                        <div class="kanban-column__body task-column__body" data-task-status="${escapeHtml(
+							status
+						)}">
                             ${bodyHtml}
                         </div>
                     </section>
@@ -611,17 +622,17 @@
 				: "";
 
 			return `
-                <article class="task-card" data-task-name="${escapeHtml(
+                <article class="kanban-card task-card" data-task-name="${escapeHtml(
 					task.name || ""
 				)}" draggable="${draggable}">
-                    ${extraTopHtml ? `<div class="task-card__top">${extraTopHtml}</div>` : ""}
+                    ${extraTopHtml ? `<div class="kanban-card__top">${extraTopHtml}</div>` : ""}
                     <div class="task-card__header">
-                        <h4 class="task-card__title" title="${escapeHtml(
+                        <h4 class="kanban-card__title task-card__title" title="${escapeHtml(
 							task.descricao || "-"
 						)}">${escapeHtml(task.descricao || "-")}</h4>
                         ${deleteBtnHtml}
                     </div>
-                    <div class="task-card__footer">
+                    <div class="kanban-card__meta task-card__footer">
                         <span class="task-card__deadline${prazoClasse}" title="Prazo: ${escapeHtml(
 				deadline
 			)}">

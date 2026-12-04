@@ -215,7 +215,7 @@ components:
     backgroundColor: "{colors.soft}"
     rounded: "{rounded.xl}"
     padding: "10px"
-    width: "288px"
+    width: "272px"
   kanban-card:
     backgroundColor: "{colors.card}"
     textColor: "{colors.foreground}"
@@ -344,7 +344,7 @@ Ambas servidas localmente de `gris/public/design_system/fonts/` (nunca Google Fo
 
 **Filtros como barra.** Filtros ficam direto na página, sem cartão: campos de 12rem lado a lado, o de busca por nome flexível (mín. 14rem), ações ("Colunas", "Aplicar", "Limpar") à direita. Abaixo de 768px a barra empilha e recolhe num botão contorno "Filtros", deixando só a busca por nome visível.
 
-**Quadros (kanban).** Também sem cartão em volta. Colunas de 18rem em cinza névoa, raio 14, padding 10px, sem borda nem sombra; cabeçalho com bolinha de status (cinza; azul "Em andamento"; vermelho "Atrasado"; âmbar "Validar"; verde "Concluído"), título em Figtree 600 0.875rem e contagem numa pílula branca. Cartões brancos com 10px de intervalo. Altura mínima `min(70vh, 36rem)`.
+**Quadros (kanban).** Um componente só para todo quadro do portal (tarefas, funil e fila da recepção, projetos, captação, sugestões): `design_system/css/kanban.css` + macros `kanban_quadro`/`kanban_coluna` em `components/composed/kanban.html.jinja`; quadros montados em JS emitem as mesmas classes `kanban-*`. Sem cartão em volta. Colunas de no mínimo 17rem em cinza névoa, raio 14, padding 10px, sem borda nem sombra; cabeçalho com bolinha (`data-tom`: neutro, azul, vermelho, âmbar, verde ou a cor do ramo), título em Figtree 600 0.875rem, contagem numa pílula branca e, se preciso, uma nota cinza abaixo (vagas do ramo). Cartões brancos com 10px de intervalo: selos no topo, título 500, subtítulo cinza, rodapé. O quadro tem a altura da tela (`100dvh − 6rem`, no celular `− 11rem`) e cada coluna rola por dentro, para a barra de rolagem horizontal ficar sempre à vista.
 
 **Faixa de indicadores.** Um único cartão dividido em colunas por linhas verticais de 1px (primeira coluna 1.6× mais larga), cada uma com rótulo, número e percentual colorido pelo estado. No celular vira grade 2×N com a primeira célula ocupando a linha toda.
 

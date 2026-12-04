@@ -54,7 +54,7 @@
     {% if show_actions %}
     <div class="kanban-tarefas-actions card-actions card-actions--end mb-sm" data-kanban-actions>
         <label class="kanban-tarefas-toggle" data-kanban-hide-done-wrapper>
-            <input type="checkbox" data-kanban-hide-done />
+            <input type="checkbox" role="switch" class="input" data-kanban-hide-done />
             <span>Ocultar concluídas</span>
         </label>
         {% for action in custom_actions %}
@@ -71,7 +71,7 @@
     <p class="card-hint" data-kanban-hint>{{ effective_hint }}</p>
     {% endif %}
 
-    <div id="{{ id }}" class="task-kanban"
+    <div id="{{ id }}" class="kanban-container task-kanban"
         data-kanban-tarefas
         data-modo="{{ modo }}"
         data-dialog-id="{{ dialog_id }}"

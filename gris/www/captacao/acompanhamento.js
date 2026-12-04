@@ -29,17 +29,21 @@
 		const valor = card.valor_total
 			? `<span class="captacao-card__valor">${escapeHtml(moeda(card.valor_total))}</span>`
 			: "";
-		return `<a class="task-card captacao-card" href="/captacao/projeto?name=${encodeURIComponent(
+		return `<a class="kanban-card task-card captacao-card" href="/captacao/projeto?name=${encodeURIComponent(
 			card.name
 		)}" data-item="${escapeHtml(card.name)}" draggable="${
 			arrastavel(status) ? "true" : "false"
 		}">
-			<h4 class="task-card__title" title="${escapeHtml(card.titulo)}">${escapeHtml(card.titulo)}</h4>
-			<div class="captacao-card__badges">
+			${
+				card.tipo || pendencias
+					? `<div class="kanban-card__top captacao-card__badges">
 				${card.tipo ? `<span class="badge-outline">${escapeHtml(card.tipo)}</span>` : ""}
 				${pendencias}
-			</div>
-			<div class="task-card__footer">
+			</div>`
+					: ""
+			}
+			<h4 class="kanban-card__title" title="${escapeHtml(card.titulo)}">${escapeHtml(card.titulo)}</h4>
+			<div class="kanban-card__meta">
 				<span class="captacao-card__meta">${escapeHtml(card.proponente || "")}</span>
 				${valor}
 			</div>
@@ -52,22 +56,30 @@
 				const cards = coluna.cards || [];
 				const corpo = cards.length
 					? cards.map((c) => cardHtml(c, coluna.status)).join("")
-					: '<p class="captacao-coluna-vazia">Nenhum projeto.</p>';
+					: '<p class="kanban-column__vazio">Nenhum projeto.</p>';
 				const trava =
 					podeMover && !coluna.aceita_arraste
-						? `<span class="captacao-coluna__trava" title="Esta etapa muda pelas decisões no projeto">${icone(
+						? `<span class="captacao-coluna__trava" title="Esta etapa muda pelas decisões no projeto" aria-label="Esta etapa muda pelas decisões no projeto" role="img">${icone(
 								"lock",
 								"xs"
 						  )}</span>`
 						: "";
-				return `<section class="task-column" data-coluna="${escapeHtml(coluna.status)}">
-					<header class="task-column__header">
-						<div class="task-column__heading">
-							<h4 class="task-column__title">${escapeHtml(coluna.status)} ${trava}</h4>
-							<p class="task-column__subtitle">${cards.length} ${cards.length === 1 ? "projeto" : "projetos"}</p>
+				return `<section class="kanban-column task-column" data-coluna="${escapeHtml(
+					coluna.status
+				)}" data-tom="neutro">
+					<header class="kanban-column__header">
+						<div class="kanban-column__heading">
+							<span class="kanban-column__dot" aria-hidden="true"></span>
+							<h4 class="kanban-column__title">${escapeHtml(coluna.status)}</h4>
+							${trava}
 						</div>
+						<span class="kanban-column__count" aria-label="${cards.length} ${
+					cards.length === 1 ? "projeto" : "projetos"
+				}">${cards.length}</span>
 					</header>
-					<div class="task-column__body" data-status="${escapeHtml(coluna.status)}">${corpo}</div>
+					<div class="kanban-column__body task-column__body" data-status="${escapeHtml(
+						coluna.status
+					)}">${corpo}</div>
 				</section>`;
 			})
 			.join("");

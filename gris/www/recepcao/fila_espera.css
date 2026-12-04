@@ -1,63 +1,19 @@
 /* ---------------------------------------------------------------
    Fila de Espera da Recepção
-   Estilos específicos do Kanban de fila de espera. O dialog de
-   vagas é compartilhado (public/css/vagas_do_ramo.css). Componentes
-   globais (card, badge, dialog, alert, button) vêm do design system
-   Basecoat (gris/public/design_system).
+   Quadro, coluna e card vêm do componente kanban do design system
+   (design_system/css/kanban.css); aqui ficam as vagas do ramo e o
+   arrasto para reordenar. O dialog de vagas é compartilhado
+   (public/css/vagas_do_ramo.css).
    --------------------------------------------------------------- */
 
-/* Kanban -------------------------------------------------------- */
-.kanban-container {
-	display: flex;
-	gap: calc(var(--spacing) * 4);
-	overflow-x: auto;
-	padding-bottom: calc(var(--spacing) * 4);
-	min-height: 60vh;
-}
 
-.kanban-column {
-	flex: 0 0 320px;
-	display: flex;
-	flex-direction: column;
-	background-color: var(--color-muted);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-md);
-	padding: calc(var(--spacing) * 3);
-	max-height: calc(100vh - 220px);
-}
-
-.kanban-column__header {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-start;
-	gap: calc(var(--spacing) * 2);
-	padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1) calc(var(--spacing) * 3);
-	margin-bottom: calc(var(--spacing) * 2);
-	border-bottom: 1px solid var(--color-border);
-}
-
-.kanban-column__heading {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--spacing) * 1);
-	min-width: 0;
-}
-
-.kanban-column__title {
-	font-size: 0.75rem;
-	font-weight: 600;
-	color: var(--color-muted-foreground);
-	text-transform: none;
-	letter-spacing: 0;
-	margin: 0;
-}
 
 .kanban-column__vagas {
 	all: unset;
 	display: inline-flex;
 	align-items: center;
 	gap: calc(var(--spacing) * 1);
-	font-size: 0.75rem;
+	font-size: inherit;
 	color: var(--color-muted-foreground);
 	cursor: pointer;
 	border-radius: var(--radius-sm);
@@ -75,73 +31,6 @@
 .kanban-column__vagas:focus-visible {
 	outline: 2px solid var(--color-ring);
 	outline-offset: 2px;
-}
-
-.kanban-column__body {
-	flex: 1;
-	overflow-y: auto;
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--spacing) * 3);
-	padding-right: calc(var(--spacing) * 1);
-}
-
-.kanban-column__body::-webkit-scrollbar {
-	width: 6px;
-}
-
-.kanban-column__body::-webkit-scrollbar-track {
-	background: transparent;
-}
-
-.kanban-column__body::-webkit-scrollbar-thumb {
-	background-color: var(--color-border);
-	border-radius: 9999px;
-}
-
-/* Card do Kanban (estende .card do Basecoat) */
-.kanban-card {
-	padding: calc(var(--spacing) * 4);
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--spacing) * 2);
-	cursor: pointer;
-	transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-}
-
-.kanban-card:hover {
-	transform: translateY(-1px);
-	border-color: var(--color-primary);
-	box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-foreground) 12%, transparent);
-}
-
-.kanban-card__top {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: calc(var(--spacing) * 1.5);
-	min-height: 24px;
-}
-
-.kanban-card__main {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--spacing) * 1);
-}
-
-.kanban-card__title {
-	font-size: 0.95rem;
-	font-weight: 600;
-	color: var(--color-foreground);
-	margin: 0;
-	line-height: 1.4;
-}
-
-.kanban-card__subtitle {
-	font-size: 0.75rem;
-	color: var(--color-muted-foreground);
-	margin: 0;
-	line-height: 1.3;
 }
 
 /* Dialogs com conteúdo rolável: cabeçalho/rodapé fixos, corpo rola. */
@@ -233,12 +122,8 @@ dialog.dialog.fila-dialog > div > section {
 	-webkit-touch-callout: none;
 }
 
-.kanban-card:focus-visible {
-	outline: 2px solid var(--color-ring);
-	outline-offset: 2px;
-}
-
 .kanban-card.is-dragging {
+	opacity: 1;
 	position: fixed;
 	z-index: 50;
 	pointer-events: none;
@@ -310,12 +195,8 @@ body.fila-arrastando * {
 
 /* Responsivo ---------------------------------------------------- */
 @media (max-width: 768px) {
-	.kanban-column {
-		flex: 0 0 280px;
-		max-height: none;
-	}
 
-	.dialog-info-grid {
+.dialog-info-grid {
 		grid-template-columns: 1fr;
 		gap: calc(var(--spacing) * 3);
 	}

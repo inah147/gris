@@ -1,0 +1,278 @@
+/* GRIS Design System — Quadro kanban (componente único)
+ *
+ * Todo quadro do portal usa estas classes: tarefas (pessoal, projeto, festa),
+ * funil e fila de espera da recepção, visão geral de projetos, captação e
+ * sugestões. A página só acrescenta o conteúdo do card (selos, molduras);
+ * coluna, cabeçalho, contagem, corpo e moldura do card vêm daqui.
+ *
+ * Marcação (servidor: macros em components/composed/kanban.html.jinja):
+ *
+ *   .kanban-container
+ *     .kanban-column[data-tom]
+ *       .kanban-column__header
+ *         .kanban-column__heading > .kanban-column__dot + .kanban-column__title
+ *         .kanban-column__count
+ *         .kanban-column__nota            (opcional: linha abaixo do título)
+ *       .kanban-column__body
+ *         .kanban-column__vazio            (opcional)
+ *         .kanban-card                     (article, a ou button)
+ *           .kanban-card__top              (selos)
+ *           .kanban-card__title
+ *           .kanban-card__subtitle
+ *           .kanban-card__meta             (rodapé: prazo, responsável…)
+ *
+ * Tom da bolinha (data-tom na coluna): neutro (padrão), azul, vermelho, ambar,
+ * verde, ou a cor de um ramo (filhotes, lobinho, escoteiro, senior, pioneiro).
+ */
+
+/* ── Quadro ───────────────────────────────────────────────── */
+.kanban-container {
+	--kanban-altura: max(28rem, calc(100dvh - 6rem));
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(17rem, 1fr);
+	gap: 0.875rem;
+	height: var(--kanban-altura);
+	padding-bottom: 0.5rem;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+	-webkit-overflow-scrolling: touch;
+}
+
+/* ── Coluna ───────────────────────────────────────────────── */
+.kanban-column {
+	--kanban-tom: var(--muted-foreground);
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	padding: 0.625rem;
+	border: 0;
+	border-radius: var(--radius-xl);
+	background: var(--soft);
+	box-shadow: none;
+}
+
+.kanban-column[data-tom="azul"] {
+	--kanban-tom: var(--primary);
+}
+.kanban-column[data-tom="vermelho"] {
+	--kanban-tom: var(--destructive);
+}
+.kanban-column[data-tom="ambar"] {
+	--kanban-tom: var(--warning);
+}
+.kanban-column[data-tom="verde"] {
+	--kanban-tom: var(--success);
+}
+.kanban-column[data-tom="filhotes"] {
+	--kanban-tom: var(--ramo-filhotes);
+}
+.kanban-column[data-tom="lobinho"] {
+	--kanban-tom: var(--ramo-lobinho);
+}
+.kanban-column[data-tom="escoteiro"] {
+	--kanban-tom: var(--ramo-escoteiro);
+}
+.kanban-column[data-tom="senior"] {
+	--kanban-tom: var(--ramo-senior);
+}
+.kanban-column[data-tom="pioneiro"] {
+	--kanban-tom: var(--ramo-pioneiro);
+}
+
+.kanban-column__header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.25rem 0.5rem;
+	flex-shrink: 0;
+	padding: 0.25rem 0.375rem 0.125rem;
+	border: 0;
+	background: none;
+}
+
+.kanban-column__heading {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+	flex: 1;
+}
+
+.kanban-column__dot {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--kanban-tom);
+	flex: none;
+}
+
+.kanban-column__title {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.3;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--foreground);
+}
+
+.kanban-column__count {
+	min-width: 1.5rem;
+	padding: 0.0625rem 0.5rem;
+	border-radius: 999px;
+	background: var(--card);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.25rem;
+	text-align: center;
+	color: var(--muted-foreground);
+	flex: none;
+}
+
+/* Linha de apoio abaixo do título (ex.: vagas do ramo, trava da etapa). */
+.kanban-column__nota {
+	flex-basis: 100%;
+	margin: 0;
+	padding-left: 1rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.kanban-column__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-height: 0;
+	margin: -2px;
+	padding: 2px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	border: 0;
+	border-radius: var(--radius-lg);
+	background: none;
+	transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.kanban-column__body.is-drop-target {
+	background: var(--tint);
+	box-shadow: inset 0 0 0 2px var(--primary);
+	outline: 0;
+}
+
+.kanban-column__vazio {
+	margin: 0;
+	padding: 1rem 0.5rem;
+	font-size: 0.8125rem;
+	text-align: center;
+	color: var(--muted-foreground);
+}
+
+/* ── Card ─────────────────────────────────────────────────── */
+.kanban-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	flex-shrink: 0;
+	padding: 0.75rem 0.875rem;
+	border: 0;
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px var(--card-line);
+	color: var(--foreground);
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	user-select: none;
+	transition: box-shadow 150ms ease, transform 150ms var(--ease-out, ease-out), opacity 150ms ease;
+}
+
+.kanban-card:hover {
+	transform: none;
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 18px -10px rgb(15 23 42 / 0.25),
+		0 0 0 1px var(--border);
+}
+
+.dark .kanban-card,
+.dark .kanban-card:hover {
+	box-shadow: 0 0 0 1px var(--border);
+}
+
+.kanban-card:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.kanban-card.is-dragging {
+	opacity: 0.45;
+	cursor: grabbing;
+}
+
+.kanban-card__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+	margin: 0;
+}
+
+/* Agrupador opcional (título + subtítulo + rodapé): não cria espaçamento próprio. */
+.kanban-card__main {
+	display: contents;
+}
+
+.kanban-card__title {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.35;
+	letter-spacing: 0;
+	color: var(--foreground);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+
+.kanban-card__subtitle {
+	margin: -0.25rem 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	color: var(--muted-foreground);
+}
+
+.kanban-card__meta {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 0.5rem;
+	min-width: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+/* ── Celular ──────────────────────────────────────────────── */
+@media (max-width: 640px) {
+	.kanban-container {
+		/* Desconta a barra superior e a barra inferior fixa. */
+		--kanban-altura: max(24rem, calc(100dvh - 11rem));
+		grid-auto-columns: minmax(14rem, 82vw);
+		scroll-snap-type: x proximity;
+	}
+
+	.kanban-column {
+		scroll-snap-align: start;
+	}
+}

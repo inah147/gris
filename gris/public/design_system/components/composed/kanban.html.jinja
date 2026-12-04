@@ -1,0 +1,72 @@
+{#
+  Quadro kanban do Portal GRIS — componente único (CSS: design_system/css/kanban.css).
+
+  Uso:
+    {% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
+
+    {% call kanban_quadro(attrs={"aria-label": "Funil de novos associados"}) %}
+      {% for status in colunas %}
+        {% call kanban_coluna(
+            titulo=status,
+            contagem=dados[status]|length,
+            tom="azul",
+            attrs={"data-status": status},
+            contagem_attrs={"class": "js-column-count"}
+        ) %}
+          <article class="kanban-card">…</article>
+        {% endcall %}
+      {% endfor %}
+    {% endcall %}
+
+  kanban_quadro(attrs={})
+    attrs   - atributos extras do contêiner (id, aria-label, data-*; "class" soma).
+
+  kanban_coluna(titulo, contagem, tom="neutro", nota="", attrs={}, corpo_attrs={},
+                contagem_attrs={})
+    titulo          - nome da coluna.
+    contagem        - número de cards (pílula à direita do título).
+    tom             - cor da bolinha: neutro | azul | vermelho | ambar | verde |
+                      filhotes | lobinho | escoteiro | senior | pioneiro.
+    nota            - HTML opcional numa linha abaixo do título (ex.: vagas do ramo).
+    attrs           - atributos extras da coluna ("class" soma).
+    corpo_attrs     - atributos extras do corpo (onde os cards ficam e onde se solta).
+    contagem_attrs  - atributos extras da pílula de contagem (o JS pode trocar o número).
+  O conteúdo do bloco {% call %} vai no corpo da coluna.
+
+  Card: <article|a|button class="kanban-card"> com .kanban-card__top (selos),
+  .kanban-card__title, .kanban-card__subtitle e .kanban-card__meta.
+#}
+
+{% macro _atributos(attrs, pular=("class",)) -%}
+{%- for chave, valor in attrs.items() if chave not in pular %} {{ chave }}="{{ valor|string|e }}"{% endfor -%}
+{%- endmacro %}
+
+{% macro kanban_quadro(attrs={}) -%}
+<div class="kanban-container {{ attrs.get('class', '') }}"{{ _atributos(attrs) }}>
+	{{ caller() if caller }}
+</div>
+{%- endmacro %}
+
+{% macro kanban_coluna(
+	titulo,
+	contagem,
+	tom="neutro",
+	nota="",
+	attrs={},
+	corpo_attrs={},
+	contagem_attrs={}
+) -%}
+<section class="kanban-column {{ attrs.get('class', '') }}" data-tom="{{ tom|e }}"{{ _atributos(attrs) }}>
+	<header class="kanban-column__header">
+		<div class="kanban-column__heading">
+			<span class="kanban-column__dot" aria-hidden="true"></span>
+			<h3 class="kanban-column__title">{{ titulo|e }}</h3>
+		</div>
+		<span class="kanban-column__count {{ contagem_attrs.get('class', '') }}"{{ _atributos(contagem_attrs) }}>{{ contagem }}</span>
+		{% if nota %}<div class="kanban-column__nota">{{ nota }}</div>{% endif %}
+	</header>
+	<div class="kanban-column__body {{ corpo_attrs.get('class', '') }}"{{ _atributos(corpo_attrs) }}>
+		{{ caller() if caller }}
+	</div>
+</section>
+{%- endmacro %}

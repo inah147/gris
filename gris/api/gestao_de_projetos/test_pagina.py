@@ -5,6 +5,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe import _
 from frappe.tests.utils import FrappeTestCase
 
 from gris.api.gestao_de_projetos import pagina as PG
@@ -95,7 +96,7 @@ class TestProximoPasso(FrappeTestCase):
 		doc = _Doc(status=P.STATUS_RASCUNHO, comentarios_revisao_aprovacao=[])
 
 		def recusa(_doc):
-			frappe.throw("O cadastro de Ana está sem e-mail ou telefone.")
+			frappe.throw(_("O cadastro de Ana está sem e-mail ou telefone."))
 
 		with (
 			patch.object(P, "_coletar_pendencias_envio", return_value=[]),

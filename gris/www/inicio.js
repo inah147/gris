@@ -2,7 +2,9 @@
 (function () {
 	const SPRITE = "/assets/gris/design_system/icons/lucide/sprite.svg";
 	const icone = (nome, tamanho = "md") =>
-		`<svg class="ds-lucide ds-lucide--${tamanho}" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="${SPRITE}#${nome}"/></svg>`;
+		`<svg class="ds-lucide ds-lucide--${tamanho}" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="${SPRITE}#${esc(
+			nome
+		)}"/></svg>`;
 	const esc = (valor) =>
 		String(valor ?? "").replace(
 			/[&<>"']/g,
@@ -158,7 +160,8 @@
 			}
 			fixados.forEach((c) => {
 				const m = porChave[c];
-				const n = contadores[c];
+				// Número sempre: o contador vem do JSON da página e vai para o innerHTML.
+				const n = Number(contadores[c]) || 0;
 				const a = document.createElement("a");
 				a.href = m.url;
 				a.className = "inicio-atalho" + (n ? " is-quente" : "");

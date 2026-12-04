@@ -68,6 +68,9 @@
 .kanban-column[data-tom="verde"] {
 	--kanban-tom: var(--success);
 }
+.kanban-column[data-tom="verde-azulado"] {
+	--kanban-tom: var(--teal-ink);
+}
 .kanban-column[data-tom="filhotes"] {
 	--kanban-tom: var(--ramo-filhotes);
 }

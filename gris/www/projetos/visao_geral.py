@@ -1,33 +1,17 @@
+"""Entrada do módulo: "Projetos".
+
+Junta o que antes eram "Todos os projetos" (quadro) e "Meus projetos" (grade):
+o que espera por você no topo, Meus/Todos, quadro ou lista. Filtro e busca rodam
+no navegador sobre a lista já montada; os dados vêm de `pagina.listar_projetos`.
+"""
+
 import frappe
 from frappe import _
 
+from gris.api.gestao_de_projetos.pagina import colunas_do_quadro, listar_projetos
 from gris.api.portal_access import enrich_context, user_has_access
-from gris.api.portal_cache_utils import get_uel_cached
 
 no_cache = 1
-
-PROJECT_STATUSES = ["Rascunho", "Em aprovacao", "Aprovado", "Em execucao", "Concluido", "Cancelado"]
-STATUS_LABELS = {
-	"Rascunho": "Rascunho",
-	"Em aprovacao": "Em aprovação",
-	"Aprovado": "Aprovado",
-	"Em execucao": "Em execução",
-	"Concluido": "Concluído",
-	"Cancelado": "Cancelado",
-}
-
-
-def _resolve_coordinators_names(projects):
-	coordinator_ids = {project.get("coordenador") for project in projects if project.get("coordenador")}
-	if not coordinator_ids:
-		return {}
-
-	coordinators = frappe.get_all(
-		"Associado",
-		filters={"name": ["in", list(coordinator_ids)]},
-		fields=["name", "nome_completo"],
-	)
-	return {item.get("name"): item.get("nome_completo") for item in coordinators}
 
 
 def get_context(context):
@@ -35,49 +19,30 @@ def get_context(context):
 		frappe.local.flags.redirect_location = "/login?redirect-to=/projetos/visao_geral"
 		raise frappe.Redirect
 
+	context.active_link = "/projetos/visao_geral"
+	enrich_context(context, "/projetos/visao_geral")
 	if not user_has_access("/projetos/visao_geral"):
 		frappe.throw(_("Você não tem permissão para acessar esta página."), frappe.PermissionError)
 
-	uel_data = get_uel_cached()
-	if uel_data:
-		context.portal_logo = uel_data.get("logo")
-		if uel_data.get("nome_da_uel"):
-			context.sidebar_title = f"{uel_data.get('tipo_uel')} {uel_data.get('nome_da_uel')}"
-		else:
-			context.sidebar_title = "Portal"
-	else:
-		context.sidebar_title = "Portal"
+	dados = listar_projetos(frappe.session.user)
+	projetos = dados["projetos"]
+	meus = [p for p in projetos if p["meu"]]
 
-	context.active_link = "/projetos/visao_geral"
-	enrich_context(context, "/projetos/visao_geral")
+	escopo = (frappe.form_dict.get("escopo") or "").strip()
+	if escopo not in ("meus", "todos"):
+		escopo = "meus" if meus else "todos"
+	vista = (frappe.form_dict.get("vista") or "").strip()
+	if vista not in ("quadro", "lista"):
+		vista = "quadro"
 
-	projects = frappe.get_all(
-		"Projeto",
-		fields=["name", "nome_do_projeto", "coordenador", "status"],
-		order_by="modified desc",
-	)
-
-	coordinator_names = _resolve_coordinators_names(projects)
-	columns = PROJECT_STATUSES
-	kanban_data = {status: [] for status in columns}
-
-	for project in projects:
-		status = project.get("status")
-		if status not in kanban_data:
-			continue
-		kanban_data[status].append(
-			{
-				"name": project.get("name"),
-				"titulo": project.get("nome_do_projeto") or project.get("name"),
-				"coordenador": coordinator_names.get(project.get("coordenador"))
-				or project.get("coordenador")
-				or "Não informado",
-				"status": status,
-				"status_label": STATUS_LABELS.get(status, status),
-			}
-		)
-
-	context.kanban_columns = columns
-	context.kanban_data = kanban_data
-	context.status_labels = STATUS_LABELS
+	context.title = _("Projetos")
+	context.portal_breadcrumbs = [{"label": _("Projetos")}]
+	context.projetos = projetos
+	context.pendencias = dados["pendencias"]
+	context.colunas = colunas_do_quadro()
+	context.escopo = escopo
+	context.vista = vista
+	context.total_meus = sum(1 for p in meus if p["status"] != "Cancelado")
+	context.total_todos = sum(1 for p in projetos if p["status"] != "Cancelado")
+	context.pode_criar = user_has_access("/projetos/cadastrar_novo_projeto")
 	return context

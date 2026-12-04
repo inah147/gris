@@ -584,6 +584,13 @@ def _to_design_system_sidebar_items(
 	current_path: str,
 ) -> list[dict[str, object]]:
 	menu: list[dict[str, object]] = []
+	atual = _normalize_path(current_path)
+	# Quando um irmão bate exatamente com a rota, só ele é o atual: "/gestao_tarefas"
+	# (Quadros) é prefixo de "/gestao_tarefas/tarefas" e não pode roubar o destaque.
+	ha_exato = any(
+		not item.get("children") and item.get("path") and _normalize_path(str(item.get("path"))) == atual
+		for item in items
+	)
 
 	for item in items:
 		label_value = item.get("label")
@@ -628,7 +635,7 @@ def _to_design_system_sidebar_items(
 				"label": label,
 				"icon": icon,
 				"url": path,
-				"current": _is_current_path(path, current_path),
+				"current": (path == atual) if ha_exato else _is_current_path(path, current_path),
 			}
 		)
 

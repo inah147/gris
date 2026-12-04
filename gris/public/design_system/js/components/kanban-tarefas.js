@@ -14,11 +14,11 @@
 		"Cancelado",
 	];
 	const TASK_STATUS_LABELS = {
-		"Nao iniciado": "Nao iniciado",
+		"Nao iniciado": "Não iniciado",
 		"Em andamento": "Em andamento",
 		Atrasado: "Atrasado",
 		Validar: "Validar",
-		Concluido: "Concluido",
+		Concluido: "Concluído",
 		Cancelado: "Cancelado",
 	};
 	const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -422,7 +422,12 @@
 		}
 
 		_initHideDoneToggle() {
-			const toggle = this.container.parentElement?.querySelector("[data-kanban-hide-done]");
+			// O controle pode ficar junto do quadro ou no cabeçalho da página (modo bare).
+			const toggle =
+				this.container.parentElement?.querySelector("[data-kanban-hide-done]") ||
+				document.querySelector(
+					`[data-kanban-hide-done][data-kanban-for="${CSS.escape(this.container.id)}"]`
+				);
 			this.hideDoneToggle = toggle || null;
 			if (!toggle) return;
 			toggle.checked = this.ocultarConcluidos;
@@ -527,12 +532,14 @@
                     <section class="task-column" data-task-column="${escapeHtml(status)}">
                         <header class="task-column__header">
                             <div class="task-column__heading">
+                                <span class="task-column__dot" aria-hidden="true"></span>
                                 <h4 class="task-column__title">${escapeHtml(
 									TASK_STATUS_LABELS[status] || status
 								)}</h4>
-                                <p class="task-column__subtitle">${tasks.length} ${taskWord}</p>
                             </div>
-                            <span class="g-badge g-badge--secondary">${tasks.length}</span>
+                            <span class="task-column__count" aria-label="${
+								tasks.length
+							} ${taskWord}">${tasks.length}</span>
                         </header>
                         <div class="task-column__body" data-task-status="${escapeHtml(status)}">
                             ${bodyHtml}
@@ -545,6 +552,29 @@
 
 		_renderCardHtml(task) {
 			const deadline = formatTaskDeadline(task.prazo);
+			const prazoData = parseDateFlexible(task.prazo);
+			const finalizada = task.status === "Concluido" || task.status === "Cancelado";
+			let prazoTexto = deadline;
+			let prazoClasse = "";
+			if (prazoData) {
+				const hoje = new Date();
+				hoje.setHours(0, 0, 0, 0);
+				const dias = Math.round((prazoData.getTime() - hoje.getTime()) / MS_PER_DAY);
+				const curta = prazoData.toLocaleDateString("pt-BR", {
+					day: "2-digit",
+					month: "2-digit",
+				});
+				prazoTexto = curta;
+				if (!finalizada && dias < 0) {
+					prazoTexto = `${curta} · ${-dias} ${-dias === 1 ? "dia" : "dias"} de atraso`;
+					prazoClasse = " is-late";
+				} else if (!finalizada && dias <= 3) {
+					prazoTexto = `${curta} · ${
+						dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`
+					}`;
+					prazoClasse = " is-soon";
+				}
+			}
 			const draggable = this.canEdit ? "true" : "false";
 
 			let extraTopHtml = "";
@@ -563,7 +593,7 @@
 			} else {
 				const responsavelDisplay = task.responsavel_full_name || task.responsavel || "";
 				const initials = getInitials(responsavelDisplay);
-				const label = responsavelDisplay || "Sem responsavel";
+				const label = responsavelDisplay || "Sem responsável";
 				const cls = responsavelDisplay ? "" : " is-empty";
 				footerExtraHtml = `<span class="task-card__responsavel${cls}" title="${escapeHtml(
 					label
@@ -584,20 +614,22 @@
                 <article class="task-card" data-task-name="${escapeHtml(
 					task.name || ""
 				)}" draggable="${draggable}">
+                    ${extraTopHtml ? `<div class="task-card__top">${extraTopHtml}</div>` : ""}
                     <div class="task-card__header">
                         <h4 class="task-card__title" title="${escapeHtml(
 							task.descricao || "-"
 						)}">${escapeHtml(task.descricao || "-")}</h4>
                         ${deleteBtnHtml}
                     </div>
-                    ${extraTopHtml}
                     <div class="task-card__footer">
-                        <span class="task-card__deadline" title="Prazo">
+                        <span class="task-card__deadline${prazoClasse}" title="Prazo: ${escapeHtml(
+				deadline
+			)}">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                <circle cx="12" cy="12" r="8"></circle>
-                                <path d="M12 8v4l2.5 1.5"></path>
+                                <rect x="4" y="5" width="16" height="15" rx="2"></rect>
+                                <path d="M16 3v4M8 3v4M4 10h16"></path>
                             </svg>
-                            ${escapeHtml(deadline)}
+                            ${escapeHtml(prazoTexto)}
                         </span>
                         ${footerExtraHtml}
                     </div>
@@ -681,7 +713,7 @@
 
 			wrapper.innerHTML = buildSelectHtml(id, items, {
 				isCombobox: true,
-				searchPlaceholder: "Buscar responsavel...",
+				searchPlaceholder: "Buscar responsável…",
 			});
 
 			if (selected) {
@@ -714,8 +746,8 @@
 			const text = this._dlg("[data-kanban-subtitle-text]");
 			if (!text) return;
 			text.textContent = task?.name
-				? "Atualize os detalhes e registre atividades nos comentarios."
-				: "Preencha os dados e salve para habilitar comentarios.";
+				? "Atualize os detalhes e registre atividades nos comentários."
+				: "Preencha os dados e salve para habilitar comentários.";
 		}
 
 		/* ── Timeline infografica ── */
@@ -750,9 +782,9 @@
 			const isCompleted = status === "Concluido";
 			if (!isCompleted) {
 				// "Validar" ja tem o desenvolvimento entregue; o que falta e a
-				// conferencia, e a linha do tempo diz isso em vez de "Em execucao".
+				// conferencia, e a linha do tempo diz isso em vez de "Em execução".
 				if (endDateEl)
-					endDateEl.textContent = status === "Validar" ? "Em validacao" : "Em execucao";
+					endDateEl.textContent = status === "Validar" ? "Em validação" : "Em execução";
 				return;
 			}
 
@@ -963,7 +995,7 @@
 			const saveBtn = this.saveButtonId && document.getElementById(this.saveButtonId);
 			const payload = this._collectPayload();
 			if (!payload.descricao) {
-				showToast("Informe o titulo da tarefa.", "error");
+				showToast("Informe o título da tarefa.", "error");
 				return;
 			}
 			const prazoWrapper = this._dlg("[data-kanban-prazo-wrapper]");
@@ -1022,7 +1054,7 @@
 				this.tarefas = data?.tarefas || this.tarefas.filter((t) => t.name !== taskName);
 				if (this.activeTask?.name === taskName) this._closeDialog();
 				this._renderKanban();
-				showToast("Tarefa excluida.", "success");
+				showToast("Tarefa excluída.", "success");
 			} catch (err) {
 				showToast(err?.message || "Falha ao excluir tarefa.", "error");
 			}
@@ -1039,14 +1071,13 @@
 			if (button) button.disabled = !canCompose;
 			if (!hint) return;
 			if (!hasTask) {
-				hint.textContent = "Salve a tarefa para habilitar comentarios.";
+				hint.textContent = "Salve a tarefa para habilitar comentários.";
 			} else if (!this.canEdit) {
-				hint.textContent =
-					"Voce possui acesso de leitura para os comentarios desta tarefa.";
+				hint.textContent = "Você tem acesso de leitura aos comentários desta tarefa.";
 			} else if (this.taskCommentsLoading) {
-				hint.textContent = "Atualizando comentarios...";
+				hint.textContent = "Atualizando comentários…";
 			} else {
-				hint.textContent = "Use os comentarios para registrar decisoes e andamento.";
+				hint.textContent = "Use os comentários para registrar decisões e andamento.";
 			}
 		}
 
@@ -1060,12 +1091,12 @@
 			}
 			if (!this.activeTask?.name) {
 				list.innerHTML =
-					'<div class="task-comments-empty">Salve a tarefa para liberar o historico de comentarios.</div>';
+					'<div class="task-comments-empty">Salve a tarefa para liberar o histórico de comentários.</div>';
 				return;
 			}
 			if (!this.taskComments.length) {
 				list.innerHTML =
-					'<div class="task-comments-empty">Nenhum comentario registrado para esta tarefa.</div>';
+					'<div class="task-comments-empty">Nenhum comentário registrado para esta tarefa.</div>';
 				return;
 			}
 
@@ -1220,7 +1251,7 @@
 			const input = this._dlg("[data-kanban-comment-input]");
 			const texto = (input?.value || "").trim();
 			if (!texto) {
-				showToast("Digite um comentario antes de enviar.", "error");
+				showToast("Digite um comentário antes de enviar.", "error");
 				return;
 			}
 			const requested = this.activeTask.name;
@@ -1262,7 +1293,7 @@
 			);
 			const texto = (input?.value || "").trim();
 			if (!texto) {
-				showToast("O comentario nao pode ficar vazio.", "error");
+				showToast("O comentário não pode ficar vazio.", "error");
 				return;
 			}
 			try {
@@ -1272,7 +1303,10 @@
 				this.editingCommentDraft = "";
 				this._renderComments();
 			} catch (err) {
-				showToast(err?.message || "Falha ao salvar edicao do comentario.", "error");
+				showToast(
+					err?.message || "Não foi possível salvar a edição do comentário.",
+					"error"
+				);
 			}
 		}
 

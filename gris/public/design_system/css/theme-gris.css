@@ -472,7 +472,7 @@ h1[class] {
   isolation: isolate;
   overflow: hidden;
   /* Esvaziando: o ícone volta ao azul quando a água já passou dele. */
-  transition: color 0.2s ease 0.35s;
+  transition: color 0.15s ease 0.16s;
 }
 .agua > * {
   position: relative;
@@ -489,15 +489,15 @@ h1[class] {
   translate: -50% 0;
   border-radius: 42%;
   background: var(--primary);
-  transition: top 0.85s cubic-bezier(0.45, 0, 0.25, 1);
-  animation: agua-onda 5s linear infinite;
+  transition: top 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: agua-onda 3s linear infinite;
   animation-play-state: paused;
 }
 @media (hover: hover) and (pointer: fine) {
   .agua-gatilho:hover .agua {
     color: var(--primary-foreground);
     /* Enchendo: o ícone fica branco quando a água chega no meio dele. */
-    transition-delay: 0.22s;
+    transition-delay: 0.1s;
   }
   .agua-gatilho:hover .agua::before {
     top: -30%;

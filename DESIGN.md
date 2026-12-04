@@ -466,7 +466,7 @@ Curto e com saída suave; nada decorativo em loop.
 - **Hover de linha, item e navegação:** 150ms em fundo e cor.
 - **Atalhos:** 200ms; hover sobe 2px (só em ponteiro fino), press `scale(0.94)`.
 - **Cartão de quadro:** 150ms de sombra e transform.
-- **Pastilha que enche de água (assinatura):** ao passar o mouse no componente que contém a pastilha de seção (cartão, fato da ficha, cabeçalho da casa do projeto), a névoa azul enche de azul Gris de baixo para cima, com a borda em onda (forma arredondada girando), em 0.85s `cubic-bezier(0.45, 0, 0.25, 1)`; o ícone fica branco quando a água passa do meio dele (atraso de 0.22s) e volta ao azul ao esvaziar. Classes `.agua` (pastilha) e `.agua-gatilho` (componente) em `theme-gris.css`. Só em ponteiro fino; no teclado, foco visível dentro do componente. Movimento reduzido: enche sem a onda.
+- **Pastilha que enche de água (assinatura):** ao passar o mouse no componente que contém a pastilha de seção (cartão, fato da ficha, cabeçalho da casa do projeto), a névoa azul enche de azul Gris de baixo para cima, com a borda em onda (forma arredondada girando), em 0.42s `cubic-bezier(0.4, 0, 0.2, 1)`; o ícone fica branco quando a água passa do meio dele (atraso de 0.1s) e volta ao azul ao esvaziar. Classes `.agua` (pastilha) e `.agua-gatilho` (componente) em `theme-gris.css`. Só em ponteiro fino; no teclado, foco visível dentro do componente. Movimento reduzido: enche sem a onda.
 - **Seta de ordenação:** aparece com opacidade em 150ms.
 - **Mascote da saudação:** pulinho único de 0.55s ao carregar (sobe 10px, passa 6px, assenta).
 - **Movimento reduzido:** `prefers-reduced-motion: reduce` zera toda transição e animação, inclusive o pulinho.

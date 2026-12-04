@@ -490,3 +490,17 @@ h1[class] {
 :is(.form, .field) textarea {
   font-size: 0.9375rem;
 }
+
+/* ----------------------------------------- abas que não cabem no celular */
+/* A lista de abas rola na horizontal em vez de alargar a página
+   (ex.: /financeiro/contribuicoes tinha 490px de abas numa tela de 390px). */
+.tabs [role="tablist"] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  justify-content: flex-start;
+}
+
+.tabs [role="tablist"] [role="tab"] {
+  flex: none;
+}

@@ -35,14 +35,8 @@
 /* Instituições financeiras: grid em mobile/tablet, linha única em desktop */
 .contas-grid {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
 	gap: calc(var(--spacing) * 3);
-}
-
-@media (min-width: 40rem) {
-	.contas-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
 }
 
 @media (min-width: 64rem) {

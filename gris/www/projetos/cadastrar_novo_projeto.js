@@ -2568,3 +2568,96 @@
 
 	document.addEventListener("DOMContentLoaded", bootstrap);
 })();
+
+// Redesign 2026-12: índice "Nesta página" (desktop) e rótulos das colunas nas
+// tabelas editáveis, usados quando elas viram blocos empilhados no celular.
+(function () {
+	function slug(texto) {
+		return (
+			"secao-" +
+			texto
+				.normalize("NFD")
+				.replace(/[̀-ͯ]/g, "")
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, "-")
+				.replace(/^-|-$/g, "")
+		);
+	}
+
+	function montarIndice() {
+		const indice = document.querySelector("[data-projeto-indice]");
+		if (!indice) return;
+		const cartoes = [...document.querySelectorAll(".project-form-card")].filter(
+			(c) => !c.classList.contains("d-none")
+		);
+		const itens = cartoes
+			.map((cartao) => {
+				const titulo = cartao.querySelector(".project-form-card__title");
+				if (!titulo) return null;
+				const texto = titulo.textContent.replace("*", "").trim();
+				if (!cartao.id) cartao.id = slug(texto);
+				return { id: cartao.id, texto };
+			})
+			.filter(Boolean);
+		indice.innerHTML =
+			'<p class="projeto-indice__titulo">Nesta página</p>' +
+			itens
+				.map(
+					(i) =>
+						`<a class="projeto-indice__link" href="#${i.id}">${i.texto.replace(
+							/[&<>"']/g,
+							(c) =>
+								({
+									"&": "&amp;",
+									"<": "&lt;",
+									">": "&gt;",
+									'"': "&quot;",
+									"'": "&#39;",
+								}[c])
+						)}</a>`
+				)
+				.join("");
+
+		if (typeof IntersectionObserver !== "function") return;
+		const links = Object.fromEntries(
+			[...indice.querySelectorAll("a")].map((a) => [a.getAttribute("href").slice(1), a])
+		);
+		const observador = new IntersectionObserver(
+			(entradas) => {
+				entradas.forEach((e) => {
+					if (!e.isIntersecting) return;
+					Object.values(links).forEach((l) => l.removeAttribute("aria-current"));
+					const link = links[e.target.id];
+					if (link) link.setAttribute("aria-current", "true");
+				});
+			},
+			{ rootMargin: "-20% 0px -70% 0px" }
+		);
+		cartoes.forEach((c) => observador.observe(c));
+	}
+
+	function rotularCelulas(tabela) {
+		const cabecalhos = [...tabela.querySelectorAll("thead th")].map((th) =>
+			th.textContent.trim()
+		);
+		tabela.querySelectorAll("tbody tr").forEach((tr) => {
+			[...tr.children].forEach((td, i) => {
+				if (cabecalhos[i] && !td.dataset.rotulo) td.dataset.rotulo = cabecalhos[i];
+			});
+		});
+	}
+
+	function iniciar() {
+		montarIndice();
+		document.querySelectorAll(".project-table").forEach((tabela) => {
+			rotularCelulas(tabela);
+			new MutationObserver(() => rotularCelulas(tabela)).observe(tabela, {
+				childList: true,
+				subtree: true,
+			});
+		});
+	}
+
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
+	else iniciar();
+})();

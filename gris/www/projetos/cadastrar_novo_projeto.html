@@ -33,6 +33,7 @@
 {% endblock %}
 
 {% block main %}
+<div class="projeto-layout">
 <div class="project-form-page">
     <input type="hidden" id="projetoName" value="{{ projeto_name or '' }}" />
 
@@ -557,13 +558,18 @@
     </article>
 
     <div class="project-form-actions">
-        <button type="button" id="btnSalvarRascunho" class="btn-outline">Salvar rascunho</button>
-        <button type="button" id="btnSubmeter" class="btn-primary">Submeter</button>
-        <button type="button" id="btnAvaliacaoIA" class="btn-outline">
+        <button type="button" id="btnAvaliacaoIA" class="btn-ghost">
             {{ lucide_icon("sparkles", size="sm") }}
             Revisão por IA
         </button>
+        <button type="button" id="btnSalvarRascunho" class="btn-outline">Salvar rascunho</button>
+        <button type="button" id="btnSubmeter" class="btn-primary">
+            {{ lucide_icon("send", size="sm") }}
+            Submeter
+        </button>
     </div>
+</div>
+<nav class="projeto-indice" aria-label="Nesta página" data-projeto-indice></nav>
 </div>
 
 {% set info_footer %}

@@ -274,21 +274,22 @@
 		);
 	}
 
-	/* ───────────────── Editor Toast UI opcional ───────────────── */
+	/* ───────────────── Editor de texto rico (Quill) opcional ───────────────── */
 	async function createObservacoesEditor(host) {
 		if (!host || !window.gris?.editor?.create) return null;
 		host.innerHTML = "";
 		try {
+			// As observações são gravadas em Markdown.
 			return await window.gris.editor.create(host, {
+				formato: "markdown",
 				initialValue: "",
-				// Preenche toda a altura do card (sobrescreve o default "auto",
-				// que deixava a area de edicao so na metade do container).
+				// Preenche toda a altura do card.
 				height: "100%",
 				toolbarItems: [
 					["heading", "bold", "italic", "strike"],
 					["hr", "quote"],
 					["ul", "ol", "task"],
-					["table", "link"],
+					["link"],
 					["code", "codeblock"],
 				],
 			});
@@ -315,12 +316,9 @@
 		}
 	}
 
-	function setEditorReadOnly(host, readOnly) {
-		if (!host) return;
-		host.classList.toggle("is-readonly", Boolean(readOnly));
-		host.querySelectorAll("[contenteditable]").forEach((el) => {
-			el.setAttribute("contenteditable", readOnly ? "false" : "true");
-		});
+	function setEditorReadOnly(editor, readOnly) {
+		if (!editor || typeof editor.enable !== "function") return;
+		editor.enable(!readOnly);
 	}
 
 	/* ───────────────── Classe principal ───────────────── */
@@ -865,10 +863,7 @@
 			const statusSelect = this._dlg('[data-kanban-field="status"] > button');
 			if (statusSelect) statusSelect.disabled = !editable;
 
-			if (this.observacoesEditor) {
-				const host = this._dlg("[data-kanban-observacoes-editor-host]");
-				setEditorReadOnly(host, !editable);
-			}
+			if (this.observacoesEditor) setEditorReadOnly(this.observacoesEditor, !editable);
 
 			this.dialog?.querySelectorAll("[data-kanban-markdown-action]").forEach((btn) => {
 				btn.disabled = !editable || Boolean(this.observacoesEditor);

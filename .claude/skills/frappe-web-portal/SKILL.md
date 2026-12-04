@@ -61,7 +61,7 @@ Use macros geradas para componentes interativos e macros compostas para elemento
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 ```
 
-Componentes disponíveis incluem `calendar`, `command`, `datepicker`, `dialog`, `dropdown-menu`, `phone-input`, `popover`, `select`, `sidebar`, `tabs`, `toast`, além de macros compostas como `alert`, `avatar`, `badge`, `button`, `card`, `field`, `form`, `input`, `table`, `skeleton`, `spinner`, `switch` e `tooltip`. Para texto rico há ainda o componente JS `editor` (Toast UI), descrito em "Editor de texto rico (WYSIWYG)" abaixo.
+Componentes disponíveis incluem `calendar`, `command`, `datepicker`, `dialog`, `dropdown-menu`, `phone-input`, `popover`, `select`, `sidebar`, `tabs`, `toast`, além de macros compostas como `alert`, `avatar`, `badge`, `button`, `card`, `field`, `form`, `input`, `table`, `skeleton`, `spinner`, `switch` e `tooltip`. Para texto rico há ainda o componente JS `editor` (Quill), descrito em "Editor de texto rico (WYSIWYG)" abaixo.
 
 ### Empty states
 Para qualquer estado vazio (lista sem registros, filtro sem resultado, primeira vez, erro amigável), usar **sempre** a macro `empty` do design system. Antes de adicionar a chamada, escolher entre variante com ícone (Lucide) e variante com imagem do mascote Gris — quando imagem, escolher um dos arquivos de `public/images/gris-character/`. Detalhes da assinatura, lista de imagens disponíveis e regra mandatória de escolha em `gris-brand-guide/references/components.md` (seção "Componente `empty`").
@@ -76,24 +76,25 @@ Em páginas de Portal, usar **sempre** a macro `select` de `public/design_system
 Em páginas de Portal, usar **sempre** a macro `datepicker` de `public/design_system/components/generated/datepicker.html.jinja`. **Nunca** usar `<input type="date">` — o input nativo varia entre navegadores, ignora o tema shadcn e quebra a consistência com `select`/`input`/`combobox` do mesmo formulário. Use `mode="single"` para data simples e `mode="range"` para intervalos (gera `name_start`/`name_end` em hidden inputs). O hidden input do macro entra em `FormData` normalmente, então submits GET continuam funcionando.
 
 ### Editor de texto rico (WYSIWYG)
-Para qualquer campo de texto longo formatado (descrições, observações, conteúdo editorial), usar **sempre** o wrapper `gris.editor.create(...)` baseado no [Toast UI Editor](https://github.com/nhn/tui.editor). **Nunca** carregar Toast UI por CDN, **nunca** usar modo `markdown` e **nunca** habilitar `hideModeSwitch: false` — o Portal trabalha exclusivamente em WYSIWYG.
+Para qualquer campo de texto longo formatado (descrições, observações, conteúdo editorial), usar **sempre** o wrapper `gris.editor.create(...)` baseado no [Quill 2](https://quilljs.com/) (tema "snow", vestido com os tokens do portal e ícones Lucide). **Nunca** carregar Quill por CDN nem instanciar `new Quill(...)` direto na página — o wrapper aplica barra em português, formatos permitidos, modo escuro e a correção de espaços do `getSemanticHTML`.
 
-Assets vendor (carregamento on-demand, não pré-carregar em `base.html`):
-- `/assets/gris/vendor/toastui-editor/toastui-editor-all.min.js`
-- `/assets/gris/vendor/toastui-editor/toastui-editor.min.css`
-- `/assets/gris/vendor/toastui-editor/i18n/pt-br.min.js`
-
-Wrapper do design system: `gris/public/design_system/js/components/toastui-editor.js` (expõe `window.gris.editor`). Para refresh dos vendors: `npm run design-system:sync:toastui-editor`.
+Script da página (o wrapper carrega o resto sob demanda — não pré-carregar em `base.html`):
+```html
+<script src="/assets/gris/design_system/js/components/editor.js?v={{ design_system_asset_version }}" defer></script>
+```
+Vendor local: `/assets/gris/vendor/quill/quill-editor.min.js` (Quill + `marked` + `turndown` + DOMPurify) e `quill.snow.min.css`; o visual do Gris fica em `design_system/css/editor.css`. Refresh: `npm run design-system:sync:quill-editor`.
 
 Uso:
 ```html
-<div id="descricao-editor"></div>
+<div id="descricao-editor" aria-labelledby="descricao-rotulo"></div>
 <input type="hidden" name="descricao" id="descricao-input">
 ```
 ```javascript
 gris.editor.create(document.getElementById("descricao-editor"), {
   initialValue: window.gris_initial_descricao || "",
-  height: "320px",
+  height: "320px",              // "auto" cresce com o texto; "100%" ocupa o pai
+  placeholder: "Conte o que aconteceu…",
+  toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task"], ["quote", "link"]],
 }).then(function (editor) {
   document.querySelector("form").addEventListener("submit", function () {
     document.getElementById("descricao-input").value = editor.getHTML();
@@ -101,7 +102,9 @@ gris.editor.create(document.getElementById("descricao-editor"), {
 });
 ```
 
-O wrapper força `initialEditType: 'wysiwyg'`, `hideModeSwitch: true`, `language: 'pt-BR'` e `usageStatistics: false`. Passar essas chaves em `options` não tem efeito — são travadas após o merge.
+API do objeto devolvido: `getHTML()`/`setHTML(html)`, `getMarkdown()`/`setMarkdown(md)`, `on("change", fn)` (não dispara em `setHTML`/`setMarkdown`; devolve a função que desliga), `enable(false)` (somente leitura, esconde a barra), `focus()` e `quill` (instância crua, para casos especiais). Botões da barra: `heading` (título e subtítulo), `bold`, `italic`, `strike`, `underline`, `hr`, `quote`, `ul`, `ol`, `task`, `link`, `code`, `codeblock`. Não há tabela nem imagem: colar de outro lugar mantém só esses formatos.
+
+Campo que grava **Markdown** (observações de tarefa, texto da ata): passe `formato: "markdown"` e use `getMarkdown`/`setMarkdown`. Blot próprio (ex.: as bolinhas `[A CONFIRMAR]` da ata): registre no `Quill` de `gris.editor.ensure()` e use as opções `formatosExtras`, `antesDeCarregar(doc)` e `antesDoMarkdown(doc)` (o turndown trata embed sem texto como vazio — o blot precisa voltar a texto antes da conversão).
 
 Persistência: o backend recebe HTML. Sanitizar/escapar antes de gravar (ver skill `frappe-security-performance`); nunca renderizar HTML do editor com `| safe` sem sanitização.
 
@@ -262,7 +265,7 @@ Antes de criar componente novo, revisar:
 - Usar `gris/public/components` ou `components.css` como padrão de nova UI quando existir equivalente em Basecoat.
 - Usar `<select>` nativo em página de Portal quando existe a macro `select` do design system.
 - Usar `<textarea>` ou `contenteditable` cru quando o formulário do Portal precisa de formatação rica — usar o wrapper `gris.editor.create(...)`.
-- Carregar Toast UI Editor por CDN ou habilitar modo `markdown`/`hideModeSwitch: false` no Portal — o uso é vendor local em WYSIWYG fixo.
+- Carregar Quill por CDN ou instanciar `new Quill(...)` direto na página — o uso é o vendor local pelo wrapper `gris.editor`.
 - Carregar Basecoat ou macros de Portal no Desk para corrigir formulário, list view ou dashboard interno do Frappe.
 - Colocar lógica de API pesada diretamente no template em vez de centralizar em Python.
 - Entregar página apenas para desktop ou apenas para mobile.

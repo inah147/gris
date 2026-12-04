@@ -581,10 +581,29 @@ def rodar(pw, name):
 	coord.wait_for_selector('#dlgReuniao [data-pj-acao="reuniao"]', state="visible")
 	coord.fill("#pjReuDescricao", "Planejamento do plantio")
 	coord.evaluate("() => { document.getElementById('pjReuData').value = '2027-01-10T10:00'; }")
+	# Pauta no editor de texto rico (Quill): negrito pelo atalho e lista pela barra.
+	coord.locator("#pjReuPauta .ql-editor").click()
+	coord.keyboard.type("Comprar ")
+	coord.keyboard.press("Control+b")
+	coord.keyboard.type("sementes")
+	coord.keyboard.press("Control+b")
+	coord.keyboard.press("Enter")
+	coord.locator('#pjReuPauta button.ql-list[value="bullet"]').click()
+	coord.keyboard.type("Dividir os canteiros")
+	coord.screenshot(path=str(SHOTS / "projetos-reuniao-editor.png"))
 	with coord.expect_navigation():
 		coord.locator('#dlgReuniao [data-pj-acao="reuniao"]').click()
 	coord.wait_for_selector("#pjProximo")
 	checa("reunião na lista", coord.locator(".pj-reun", has_text="Planejamento do plantio").count(), 1)
+	frappe.db.rollback()
+	pauta = next(
+		r.pauta for r in frappe.get_doc("Projeto", name).reunioes if r.descricao == "Planejamento do plantio"
+	)
+	checa(
+		"pauta gravada em HTML do editor",
+		pauta,
+		"<p>Comprar <strong>sementes</strong></p><ul><li>Dividir os canteiros</li></ul>",
+	)
 
 	print("7. Encerramento: convites e resposta pelo link")
 	abrir(coord, name)

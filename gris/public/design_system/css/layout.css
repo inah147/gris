@@ -186,7 +186,7 @@
 
 /* --- Dialog: body rolável quando o conteúdo excede o max-height do dialog ---
  * O Basecoat aplica max-height em `dialog > *` mas não trata overflow do <section>.
- * Sem este bloco, conteúdos longos (editores ToastUI, formulários grandes) vazam
+ * Sem este bloco, conteúdos longos (editores de texto, formulários grandes) vazam
  * para fora do dialog. Mantém header e footer fixos.
  */
 .dialog > div {

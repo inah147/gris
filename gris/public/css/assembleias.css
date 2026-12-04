@@ -2504,8 +2504,9 @@
 	outline-offset: 2px;
 }
 
-/* Dentro do editor, o CSS do Toast UI troca raio, fonte e altura da bolinha. */
-.asm-editor .ProseMirror .asm-trecho {
+/* No editor (Quill), a bolinha é um blot embutido: o texto do [A CONFIRMAR] fica só no
+   atributo, e o número vem do data-numero que a página escreve. */
+.asm-editor .ql-editor .asm-trecho {
 	box-sizing: border-box;
 	height: 1.375rem;
 	border-radius: 999px;
@@ -2515,12 +2516,8 @@
 	vertical-align: 0.0625rem;
 }
 
-/* No editor, o texto do [A CONFIRMAR] fica escondido atrás da bolinha. Tamanho zero, e
-   não display: none: o navegador precisa do texto no lugar para saber onde está o cursor. */
-.asm-marcador-oculto {
-	font-size: 0;
-	letter-spacing: 0;
-	color: transparent;
+.asm-editor .ql-editor .asm-trecho::after {
+	content: attr(data-numero);
 }
 
 .asm-trecho__numero {

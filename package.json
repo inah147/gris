@@ -27,7 +27,7 @@
     "basecoat-css": "^0.3.11",
     "dompurify": "^3.5.1",
     "lucide-static": "^1.8.0",
-    "marked": "^18.4.0",
+    "marked": "^15.0.12",
     "quill": "2.0.3",
     "turndown": "^7.2.5"
   },

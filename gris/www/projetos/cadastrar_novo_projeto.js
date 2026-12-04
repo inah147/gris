@@ -1,2663 +1,1210 @@
+// Termo de abertura em partes — /projetos/cadastrar_novo_projeto[?projeto=<name>&parte=<parte>]
+//
+// Uma parte por vez, com a trilha ao lado. Cada parte grava sozinha
+// (`termo.salvar_parte_do_termo`) logo depois que a pessoa para de digitar; o rascunho
+// nasce quando título e coordenação existem. "Revisar e enviar" mostra o que falta,
+// quem aprova, a revisão por IA e envia.
 (function () {
-	const METHODS = {
-		bootstrap: "gris.gestao_de_projetos.doctype.projeto.projeto.get_projeto_form_data",
-		getContatoPessoa: "gris.gestao_de_projetos.doctype.projeto.projeto.get_contato_pessoa",
-		getMandatoryAprovadores:
-			"gris.gestao_de_projetos.doctype.projeto.projeto.get_aprovadores_obrigatorios_preview",
-		salvarRascunho: "gris.gestao_de_projetos.doctype.projeto.projeto.salvar_rascunho_projeto",
-		submeter: "gris.gestao_de_projetos.doctype.projeto.projeto.submeter_projeto",
-		resolverComentarioRevisao:
-			"gris.gestao_de_projetos.doctype.projeto.projeto.resolver_comentario_revisao",
-		solicitarIA: "gris.gestao_de_projetos.doctype.projeto.projeto.solicitar_avaliacao_tap_llm",
-		consultarIA: "gris.gestao_de_projetos.doctype.projeto.projeto.consultar_avaliacao_tap",
+	const API = "gris.api.gestao_de_projetos.termo.";
+	const RAIZ = "gris.gestao_de_projetos.doctype.projeto.projeto.";
+	const AVISO_APOS_RECARGA = "gris:projeto-aviso";
+	const GERANDO_IA = "Gerando avaliação...";
+	const ESPERA_DIGITANDO = 900;
+
+	const raiz = document.getElementById("tmTermo");
+	if (!raiz) return;
+	const dados = JSON.parse(document.getElementById("tmDados").textContent || "{}");
+
+	const estado = {
+		projeto: dados.projeto || "",
+		parte: dados.parte || "dados_gerais",
+		ordem: dados.ordem || [],
+		coord: dados.coordenacao && dados.coordenacao.docname ? dados.coordenacao : null,
+		padrinho: null,
+		equipe: [],
+		extras: [],
+		checklist: dados.checklist || [],
+		aprovacao: dados.aprovacao || [],
+		ajustesAbertos: dados.ajustes_abertos || 0,
 	};
+	const pessoasIniciais = dados.pessoas || {};
+	if (pessoasIniciais.padrinho) estado.padrinho = pessoaDoServidor(pessoasIniciais.padrinho);
+	estado.equipe = (pessoasIniciais.equipe || []).map(pessoaDoServidor);
+	estado.extras = extrasDaAprovacao(estado.aprovacao);
 
-	const TABLE_CONFIG = {
-		equipe_de_interesse: {
-			fields: [
-				"tipo_pessoa",
-				"associado",
-				"responsavel",
-				"nome",
-				"email",
-				"telefone",
-				"funcao",
-			],
-		},
-		aprovadores: {
-			fields: [
-				"tipo_pessoa",
-				"associado",
-				"responsavel",
-				"nome",
-				"email",
-				"telefone",
-				"origem_regra",
-				"permite_remover",
-			],
-		},
-		objetivos: {
-			fields: ["objetivo", "metrica_de_sucesso"],
-		},
-		ods: {
-			fields: ["ods"],
-		},
-		cronograma: {
-			fields: ["data_inicio", "data_termino", "tarefa"],
-		},
-		recursos: {
-			fields: ["recurso"],
-		},
-		riscos: {
-			fields: ["risco", "mitigacao"],
-		},
-	};
+	const $ = (sel, el) => (el || raiz).querySelector(sel);
+	const $$ = (sel, el) => Array.from((el || raiz).querySelectorAll(sel));
 
-	const INFO_CONTENT = {
-		justificativa: {
-			title: "Descrição e Justificativa",
-			body: `
-                <p>Explique com clareza o problema/oportunidade e por que o projeto é necessário agora.</p>
-                <p><strong>O que incluir:</strong> contexto, público impactado, dor principal e resultado esperado.</p>
-                <p><strong>Exemplo:</strong> "Observamos baixa participação de jovens nas atividades de fim de semana. O projeto busca elevar a adesão com trilhas práticas e acompanhamento de responsáveis, fortalecendo permanência e desenvolvimento progressivo."</p>
-            `,
-		},
-		alinhamento_com_escotismo: {
-			title: "Alinhamento com o Escotismo",
-			body: `
-                <p>Descreva como o projeto aplica valores, método e propósito educativo do escotismo.</p>
-                <p><strong>O que incluir:</strong> protagonismo juvenil, aprendizagem pela prática, vida em equipe, serviço e relação com a comunidade.</p>
-                <p><strong>Exemplo:</strong> "As atividades serão conduzidas em patrulhas, com definição de papéis e ciclos de reflexão pós-atividade, reforçando autonomia, cooperação e cidadania ativa."</p>
-            `,
-		},
-		equipe_de_interesse: {
-			title: "Equipe de Interesse",
-			body: `
-                <p>Registre as pessoas-chave envolvidas no projeto e a função de cada uma.</p>
-                <p><strong>O que incluir:</strong> nome, contato atualizado e papel esperado (coordenação, execução, apoio técnico, comunicação etc.).</p>
-                <p><strong>Exemplo:</strong> "Maria Silva - Coordenação Geral; João Costa - Logística; Ana Souza - Comunicação com famílias."</p>
-            `,
-		},
-		objetivos: {
-			title: "Objetivos",
-			body: `
-                <p>Cadastre objetivos específicos, mensuráveis e conectados ao propósito do projeto.</p>
-                <p><strong>O que incluir:</strong> objetivo claro + métrica de sucesso para comprovar resultado.</p>
-                <p><strong>Exemplo:</strong> "Aumentar participação média mensal de 40 para 55 jovens até dezembro"; métrica: "presença registrada por encontro".</p>
-            `,
-		},
-		competencias: {
-			title: "Competências e Blocos de Aprendizagem",
-			body: `
-                <p>Indique quais competências serão desenvolvidas e quais blocos de aprendizagem serão trabalhados.</p>
-                <p><strong>O que incluir:</strong> competências socioemocionais, técnicas e atitudes esperadas ao final.</p>
-                <p><strong>Exemplo:</strong> "Trabalho em equipe, liderança situacional, planejamento de atividade, comunicação não violenta e resolução de conflitos."</p>
-            `,
-		},
-		especialidade: {
-			title: "Especialidades",
-			body: `
-                <p>Informe as especialidades relacionadas ao projeto e como elas contribuem para a proposta.</p>
-                <p><strong>O que incluir:</strong> nomes de especialidades e vínculo prático com as atividades.</p>
-                <p><strong>Exemplo:</strong> "Primeiros Socorros, Acampamento e Conservação Ambiental, aplicadas em oficinas práticas e saídas de campo."</p>
-            `,
-		},
-		ods: {
-			title: "ODS (Objetivos de Desenvolvimento Sustentável)",
-			body: `
-                <p>Selecione apenas os ODS que tenham relação direta com os resultados do projeto.</p>
-                <p><strong>Orientação:</strong> prefira poucos ODS bem justificados, em vez de marcar muitos sem conexão clara.</p>
-                <p><strong>Lista completa dos 17 ODS:</strong></p>
-                <ol>
-                    <li><strong>ODS 1 - Erradicação da Pobreza:</strong> acabar com a pobreza em todas as suas formas, em todos os lugares.</li>
-                    <li><strong>ODS 2 - Fome Zero e Agricultura Sustentável:</strong> acabar com a fome, alcançar segurança alimentar e promover agricultura sustentável.</li>
-                    <li><strong>ODS 3 - Saúde e Bem-Estar:</strong> assegurar vida saudável e promover bem-estar para todas as idades.</li>
-                    <li><strong>ODS 4 - Educação de Qualidade:</strong> garantir educação inclusiva, equitativa e de qualidade, com oportunidades de aprendizagem ao longo da vida.</li>
-                    <li><strong>ODS 5 - Igualdade de Gênero:</strong> alcançar igualdade de gênero e empoderar mulheres e meninas.</li>
-                    <li><strong>ODS 6 - Água Potável e Saneamento:</strong> garantir disponibilidade e gestão sustentável da água e saneamento para todos.</li>
-                    <li><strong>ODS 7 - Energia Limpa e Acessível:</strong> garantir acesso à energia confiável, sustentável, moderna e a preço acessível.</li>
-                    <li><strong>ODS 8 - Trabalho Decente e Crescimento Econômico:</strong> promover crescimento econômico sustentado, inclusivo e sustentável, emprego pleno e produtivo e trabalho decente para todos.</li>
-                    <li><strong>ODS 9 - Indústria, Inovação e Infraestrutura:</strong> construir infraestrutura resiliente, promover industrialização inclusiva e sustentável e fomentar inovação.</li>
-                    <li><strong>ODS 10 - Redução das Desigualdades:</strong> reduzir desigualdades dentro dos países e entre eles.</li>
-                    <li><strong>ODS 11 - Cidades e Comunidades Sustentáveis:</strong> tornar cidades e assentamentos humanos inclusivos, seguros, resilientes e sustentáveis.</li>
-                    <li><strong>ODS 12 - Consumo e Produção Responsáveis:</strong> assegurar padrões de produção e de consumo sustentáveis.</li>
-                    <li><strong>ODS 13 - Ação Contra a Mudança Global do Clima:</strong> adotar medidas urgentes para combater a mudança do clima e seus impactos.</li>
-                    <li><strong>ODS 14 - Vida na Água:</strong> conservar e usar de forma sustentável oceanos, mares e recursos marinhos.</li>
-                    <li><strong>ODS 15 - Vida Terrestre:</strong> proteger, recuperar e promover uso sustentável dos ecossistemas terrestres e da biodiversidade.</li>
-                    <li><strong>ODS 16 - Paz, Justiça e Instituições Eficazes:</strong> promover sociedades pacíficas e inclusivas, com acesso à justiça e instituições eficazes.</li>
-                    <li><strong>ODS 17 - Parcerias e Meios de Implementação:</strong> fortalecer meios de implementação e revitalizar parcerias para o desenvolvimento sustentável.</li>
-                </ol>
-                <p><strong>Exemplo:</strong> projeto de formação ambiental pode marcar ODS 4, 12, 13 e 15 quando houver atividades e metas concretas para cada um.</p>
-            `,
-		},
-		cronograma: {
-			title: "Cronograma",
-			body: `
-                <p>Detalhe etapas do projeto com datas de início e término e a tarefa correspondente.</p>
-                <p><strong>O que incluir:</strong> marcos principais, sequência lógica e prazo realista para cada entrega.</p>
-                <p><strong>Exemplo:</strong> "01/04 a 15/04 - Planejamento"; "16/04 a 30/06 - Execução das oficinas"; "01/07 a 15/07 - Avaliação final".</p>
-            `,
-		},
-		recursos: {
-			title: "Recursos",
-			body: `
-                <p>Liste recursos necessários para viabilizar o projeto.</p>
-                <p><strong>O que incluir:</strong> recursos humanos, materiais, infraestrutura, parcerias e serviços.</p>
-                <p><strong>Exemplo:</strong> "2 facilitadores voluntários, kit de primeiros socorros, transporte local para saída de campo e apoio de parceiro comunitário."</p>
-            `,
-		},
-		riscos: {
-			title: "Riscos",
-			body: `
-                <p>Registre os principais riscos do projeto e a estratégia de mitigação para cada um.</p>
-                <p><strong>O que incluir:</strong> risco objetivo, impacto esperado e ação preventiva/corretiva.</p>
-                <p><strong>Exemplo:</strong> risco: "baixa adesão nas primeiras semanas"; mitigação: "campanha prévia com responsáveis, calendário divulgado com antecedência e acompanhamento por equipe de comunicação".</p>
-            `,
-		},
-	};
+	// ─── utilitários ────────────────────────────────────────────
 
-	const state = {
-		projetoName: "",
-		isCoordinator: false,
-		choices: {
-			associados: [],
-			associados_padrinho: [],
-			responsaveis: [],
-			ods: [],
-		},
-		pollingId: null,
-		pollingAttempts: 0,
-		saving: false,
-		reviewComments: [],
-		defaultAprovadores: [],
-		cronogramaSeq: 0,
-		ganttDrag: null,
-		cronogramaTableDragId: "",
-	};
-
-	const MS_PER_DAY = 24 * 60 * 60 * 1000;
-	const API_TIMEOUT_MS = 30000;
-	const APROVADOR_ORIGEM_LABELS = {
-		manual: "Adicionado manualmente",
-		diretor_presidente: "Diretor presidente (padrão)",
-		padrinho_orientador: "Padrinho/orientador (obrigatório)",
-		chefe_secao: "Chefe de seção (obrigatório)",
-	};
-	const SELECT_RUNTIME_CONFIG = {
-		coordenador: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar coordenador...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		padrinho_associado: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar associado...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		padrinho_responsavel: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar responsável...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		equipe_associado: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar associado...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		equipe_responsavel: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar responsável...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		aprovador_associado: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar associado...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		aprovador_responsavel: {
-			isCombobox: true,
-			searchPlaceholder: "Buscar responsável...",
-			triggerClass: "project-select__trigger w-full",
-		},
-		ods: {
-			isCombobox: false,
-			searchPlaceholder: "Buscar ODS...",
-			triggerClass: "project-table__select-trigger w-full",
-		},
-	};
-
-	function normalizeEquipeTipoPessoa(value) {
-		const raw = String(value || "").trim();
-		if (!raw) return "Outro";
-
-		if (raw === "Associado" || raw === "Responsavel" || raw === "Outro") {
-			return raw;
-		}
-
-		if (raw.toLowerCase() === "nome livre") {
-			return "Outro";
-		}
-
-		return "Outro";
-	}
-
-	function toFlag(value, defaultValue) {
-		if (value === null || value === undefined || value === "") {
-			return defaultValue ? 1 : 0;
-		}
-		return Number(value) === 1 ? 1 : 0;
-	}
-
-	function normalizeAprovadorTipoPessoa(value) {
-		return String(value || "").trim() === "Responsavel" ? "Responsavel" : "Associado";
-	}
-
-	function splitRowsFromEnvolvidos(envolvidos) {
-		const sourceRows = Array.isArray(envolvidos) ? envolvidos : [];
-
-		const equipeRows = sourceRows
-			.filter((row) => toFlag(row?.aprovador, 0) !== 1 && toFlag(row?.coordenador, 0) !== 1)
-			.map((row) => {
-				const tipoPessoa = normalizeEquipeTipoPessoa(row?.tipo_pessoa);
-				return {
-					tipo_pessoa: tipoPessoa,
-					associado:
-						tipoPessoa === "Associado" ? String(row?.associado || "").trim() : "",
-					responsavel:
-						tipoPessoa === "Responsavel" ? String(row?.responsavel || "").trim() : "",
-					nome: String(row?.nome || "").trim(),
-					email: String(row?.email || "").trim(),
-					telefone: String(row?.telefone || "").trim(),
-					funcao: String(row?.funcao || "").trim(),
-				};
-			});
-
-		const aprovadorRows = sourceRows
-			.filter((row) => toFlag(row?.aprovador, 0) === 1)
-			.map((row) => {
-				const tipoPessoa = normalizeAprovadorTipoPessoa(row?.tipo_pessoa);
-				const origemRegra =
-					String(row?.origem_regra_aprovador || row?.origem_regra || "manual").trim() ||
-					"manual";
-
-				let permiteRemover = toFlag(row?.permite_remover, 1);
-				if (origemRegra === "padrinho_orientador" || origemRegra === "chefe_secao") {
-					permiteRemover = 0;
-				}
-
-				return {
-					tipo_pessoa: tipoPessoa,
-					associado:
-						tipoPessoa === "Associado" ? String(row?.associado || "").trim() : "",
-					responsavel:
-						tipoPessoa === "Responsavel" ? String(row?.responsavel || "").trim() : "",
-					nome: String(row?.nome || "").trim(),
-					email: String(row?.email || "").trim(),
-					telefone: String(row?.telefone || "").trim(),
-					origem_regra: origemRegra,
-					permite_remover: permiteRemover,
-				};
+	function toast(categoria, titulo) {
+		document.dispatchEvent(
+			new CustomEvent("basecoat:toast", {
+				detail: { config: { category: categoria, title: titulo, duration: 4500 } },
 			})
-			.filter((row) => {
-				if (row.tipo_pessoa === "Associado") {
-					return Boolean(row.associado);
-				}
-				return Boolean(row.responsavel);
-			});
-
-		return {
-			equipeRows,
-			aprovadorRows,
-		};
+		);
 	}
 
-	function escapeHtml(value) {
-		return String(value || "")
+	/** Escapa para texto e para atributo (aspas incluídas). */
+	function esc(valor) {
+		return String(valor == null ? "" : valor)
 			.replace(/&/g, "&amp;")
 			.replace(/</g, "&lt;")
 			.replace(/>/g, "&gt;")
-			.replace(/\"/g, "&quot;")
+			.replace(/"/g, "&quot;")
 			.replace(/'/g, "&#39;");
 	}
 
-	function nextRuntimeFieldId(prefix) {
-		state.cronogramaSeq += 1;
-		return `${prefix}_${state.cronogramaSeq}`;
+	function textoSimples(html) {
+		const doc = new DOMParser().parseFromString(String(html == null ? "" : html), "text/html");
+		return (doc.body.textContent || "").trim();
 	}
 
-	function getFieldElementById(fieldId) {
-		return document.getElementById(fieldId);
-	}
-
-	function getFieldValueById(fieldId) {
-		const element = getFieldElementById(fieldId);
-		if (!element) return "";
-		return element.value || "";
-	}
-
-	function setFieldValueWhenReady(element, value) {
-		if (!element) return;
-
-		const apply = () => {
-			element.value = value || "";
-		};
-
-		if (
-			(element.classList?.contains("select") &&
-				element.dataset.selectInitialized === "true") ||
-			(element.classList?.contains("datepicker") &&
-				element.dataset.datepickerInitialized === "true") ||
-			(!element.classList?.contains("select") &&
-				!element.classList?.contains("datepicker") &&
-				typeof element.value !== "undefined")
-		) {
-			apply();
-			return;
-		}
-
-		element.addEventListener("basecoat:initialized", apply, { once: true });
-	}
-
-	function getSelectConfig(selectId) {
+	function iniciais(nome) {
+		const partes = String(nome || "")
+			.split(/\s+/)
+			.filter((p) => p.length > 2 || /^[A-ZÀ-Ý]/.test(p));
+		if (!partes.length) return "?";
 		return (
-			SELECT_RUNTIME_CONFIG[selectId] || {
-				isCombobox: false,
-				searchPlaceholder: "Buscar opção...",
-				triggerClass: "project-select__trigger w-full",
+			partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : "")
+		).toUpperCase();
+	}
+
+	function icone(nome) {
+		return `<svg class="ds-lucide ds-lucide--sm" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#${nome}"></use></svg>`;
+	}
+
+	// `frappe.call` no portal não chama `error`: com fetch, a mensagem do `frappe.throw`
+	// chega até a tela.
+	async function chamar(metodo, argumentos) {
+		const resposta = await fetch(`/api/method/${metodo}`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				"X-Frappe-CSRF-Token": (window.frappe && frappe.csrf_token) || "",
+			},
+			credentials: "same-origin",
+			body: JSON.stringify(argumentos || {}),
+		});
+		const corpo = await resposta.json().catch(() => ({}));
+		if (!resposta.ok) {
+			let mensagem = "Não foi possível concluir. Tente de novo.";
+			try {
+				const lista = JSON.parse(corpo._server_messages || "[]");
+				const ultima = lista.length ? JSON.parse(lista[lista.length - 1]) : null;
+				if (ultima && ultima.message) mensagem = textoSimples(ultima.message);
+			} catch (e) {
+				if (corpo.exception)
+					mensagem = textoSimples(String(corpo.exception).split(":").slice(1).join(":"));
 			}
-		);
-	}
-
-	function renderSelectOptionsHtml(selectId, options, selectedValue) {
-		return (options || [])
-			.map((opt, index) => {
-				const value = String(opt?.value || "");
-				const label = String(opt?.label || opt?.value || "");
-				const isSelected = value === String(selectedValue || "");
-				return `
-                    <div
-                        id="${escapeHtml(selectId)}-items-${index + 1}"
-                        role="option"
-                        data-value="${escapeHtml(value)}"
-                        ${isSelected ? 'aria-selected="true"' : ""}
-                    >
-                        ${escapeHtml(label)}
-                    </div>
-                `;
-			})
-			.join("");
-	}
-
-	function renderSelectComponentHtml(selectId, options, placeholder, selectedValue, extraAttrs) {
-		const config = getSelectConfig(selectId);
-		const normalizedOptions = [
-			{ value: "", label: placeholder || "Selecione..." },
-			...(options || []).map((opt) => ({
-				value: String(opt?.value || ""),
-				label: String(opt?.label || opt?.value || ""),
-			})),
-		];
-		const selectedOption =
-			normalizedOptions.find((opt) => opt.value === String(selectedValue || "")) ||
-			normalizedOptions[0];
-		const icon = config.isCombobox
-			? '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevrons-up-down-icon lucide-chevrons-up-down text-muted-foreground opacity-50 shrink-0"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg>'
-			: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down-icon lucide-chevron-down text-muted-foreground opacity-50 shrink-0"><path d="m6 9 6 6 6-6"></path></svg>';
-		const attrs = Object.entries(extraAttrs || {})
-			.map(([key, val]) => `${key}="${escapeHtml(val)}"`)
-			.join(" ");
-
-		return `
-            <div id="${escapeHtml(selectId)}" class="select project-select" ${attrs}>
-                <button
-                    type="button"
-                    class="btn-outline ${escapeHtml(
-						config.triggerClass || "project-select__trigger w-full"
-					)}"
-                    id="${escapeHtml(selectId)}-trigger"
-                    aria-haspopup="listbox"
-                    aria-expanded="false"
-                    aria-controls="${escapeHtml(selectId)}-listbox"
-                >
-                    <span class="truncate${
-						selectedOption?.value ? "" : " text-muted-foreground"
-					}">${escapeHtml(selectedOption?.label || placeholder || "Selecione...")}</span>
-                    ${icon}
-                </button>
-                <div id="${escapeHtml(selectId)}-popover" data-popover aria-hidden="true">
-                    ${
-						config.isCombobox
-							? `
-                        <header>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search-icon lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-                            <input
-                                type="text"
-                                value=""
-                                placeholder="${escapeHtml(
-									config.searchPlaceholder || "Buscar opção..."
-								)}"
-                                autocomplete="off"
-                                autocorrect="off"
-                                spellcheck="false"
-                                aria-autocomplete="list"
-                                role="combobox"
-                                aria-expanded="false"
-                                aria-controls="${escapeHtml(selectId)}-listbox"
-                                aria-labelledby="${escapeHtml(selectId)}-trigger"
-                            >
-                        </header>
-                    `
-							: ""
-					}
-                    <div role="listbox" id="${escapeHtml(
-						selectId
-					)}-listbox" aria-orientation="vertical" aria-labelledby="${escapeHtml(
-			selectId
-		)}-trigger">
-                        ${renderSelectOptionsHtml(
-							selectId,
-							normalizedOptions,
-							selectedOption?.value || ""
-						)}
-                    </div>
-                </div>
-                <input type="hidden" name="${escapeHtml(selectId)}" value="${escapeHtml(
-			selectedOption?.value || ""
-		)}">
-            </div>
-        `;
-	}
-
-	function renderDatepickerComponentHtml(componentId, fieldname, value, placeholder) {
-		const isoValue = parseBrToIsoDate(value || "") || String(value || "").trim();
-		return `
-            <div
-                id="${escapeHtml(componentId)}"
-                class="datepicker project-datepicker"
-                data-field="${escapeHtml(fieldname)}"
-                data-datepicker
-                data-mode="single"
-                data-locale="pt-BR"
-                data-placeholder="${escapeHtml(placeholder || "Selecione uma data")}"
-            >
-                <button
-                    type="button"
-                    class="datepicker-trigger input project-datepicker__trigger"
-                    aria-haspopup="dialog"
-                    aria-expanded="false"
-                    aria-controls="${escapeHtml(componentId)}-popover"
-                >
-                    <svg class="ds-lucide ds-lucide--sm datepicker-trigger__icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <use href="/assets/gris/design_system/icons/lucide/sprite.svg#calendar"></use>
-                    </svg>
-                    <span class="datepicker-trigger__label" data-datepicker-label>${escapeHtml(
-						placeholder || "Selecione uma data"
-					)}</span>
-                </button>
-                <input type="hidden" data-datepicker-value value="${escapeHtml(isoValue || "")}">
-                <div
-                    id="${escapeHtml(componentId)}-popover"
-                    class="datepicker-popover"
-                    data-datepicker-popover
-                    role="dialog"
-                    aria-modal="false"
-                    aria-label="Selecionar data"
-                    hidden
-                >
-                    <header class="datepicker-popover__header">
-      <div class="datepicker-popover__row datepicker-popover__row--year">
-        <button type="button" class="datepicker-popover__nav" data-datepicker-year-prev aria-label="Ano anterior"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#chevron-left"></use></svg></button>
-        <button type="button" class="datepicker-popover__year" data-datepicker-year-toggle aria-expanded="false" title="Escolher o ano"><span data-datepicker-year-label aria-live="polite"></span></button>
-        <button type="button" class="datepicker-popover__nav" data-datepicker-year-next aria-label="Proximo ano"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#chevron-right"></use></svg></button>
-      </div>
-      <div class="datepicker-popover__row datepicker-popover__row--month" data-datepicker-month-row>
-        <button type="button" class="datepicker-popover__nav" data-datepicker-prev aria-label="Mes anterior"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#chevron-left"></use></svg></button>
-        <span class="datepicker-popover__title" data-datepicker-title aria-live="polite"></span>
-        <button type="button" class="datepicker-popover__nav" data-datepicker-next aria-label="Proximo mes"><svg class="ds-lucide ds-lucide--sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/gris/design_system/icons/lucide/sprite.svg#chevron-right"></use></svg></button>
-      </div>
-                    </header>
-                    <div class="datepicker-popover__weekdays" aria-hidden="true" data-datepicker-weekdays></div>
-                    <div class="datepicker-popover__grid" role="grid" data-datepicker-grid></div>
-                    <footer class="datepicker-popover__footer">
-                        <button type="button" class="datepicker-popover__action" data-datepicker-clear>Limpar</button>
-                        <button type="button" class="datepicker-popover__action" data-datepicker-today>Hoje</button>
-                    </footer>
-                </div>
-            </div>
-        `;
-	}
-
-	function openDialogById(dialogId) {
-		const dialog = document.getElementById(dialogId);
-		if (dialog && typeof dialog.showModal === "function" && !dialog.open) {
-			dialog.showModal();
+			throw new Error(mensagem);
 		}
+		return corpo.message;
 	}
 
-	function closeDialogById(dialogId) {
-		const dialog = document.getElementById(dialogId);
-		if (dialog && typeof dialog.close === "function" && dialog.open) {
-			dialog.close();
-		}
+	function pessoaDoServidor(p) {
+		return {
+			tipo_pessoa: p.tipo_pessoa || "Outro",
+			docname: p.associado || p.responsavel || p.docname || "",
+			nome: p.nome || "",
+			email: p.email || "",
+			telefone: p.telefone || "",
+			funcao: p.funcao || "",
+			participa_avaliacao: p.participa_avaliacao === 0 ? 0 : 1,
+		};
 	}
 
-	function showToast(message, category) {
-		document.dispatchEvent(
-			new CustomEvent("basecoat:toast", {
-				detail: {
-					config: {
-						category: category || "success",
-						title: message,
-					},
-				},
+	function extrasDaAprovacao(etapas) {
+		const extras = [];
+		(etapas || []).forEach((etapa) =>
+			(etapa.aprovadores || []).forEach((a) => {
+				if (a.manual && a.docname)
+					extras.push({ tipo_pessoa: a.tipo_pessoa, docname: a.docname, nome: a.nome });
 			})
 		);
+		return extras;
 	}
 
-	function updateGoogleDriveButton(link) {
-		const button = document.getElementById("btnAbrirGoogleDrive");
-		if (!button) return;
+	const chaveDe = (p) => `${p.tipo_pessoa}:${p.docname || (p.nome || "").toLowerCase()}`;
 
-		const url = String(link || "").trim();
-		if (!url) {
-			button.classList.add("d-none");
-			button.setAttribute("href", "#");
-			button.setAttribute("aria-hidden", "true");
-			return;
+	// Aviso guardado por outra página (ex.: "Editar termo" vindo da casa do projeto).
+	const avisoGuardado = sessionStorage.getItem(AVISO_APOS_RECARGA);
+	if (avisoGuardado) {
+		sessionStorage.removeItem(AVISO_APOS_RECARGA);
+		setTimeout(() => toast("success", avisoGuardado), 150);
+	}
+
+	// ─── estado de gravação ─────────────────────────────────────
+
+	const salvo = document.getElementById("tmSalvo");
+	const pendentes = new Set();
+	let relogio = null;
+	let fila = Promise.resolve();
+	let emVoo = 0;
+	let falhou = false;
+
+	function mostrarSalvo(tipo, texto) {
+		salvo.dataset.tipo = tipo;
+		const icones = {
+			salvando: "loader-circle",
+			salvo: "cloud-check",
+			erro: "cloud-alert",
+			aviso: "info",
+		};
+		salvo.innerHTML = `${icone(icones[tipo] || "info")}<span>${esc(texto)}</span>`;
+		if (tipo === "erro") {
+			const botao = document.createElement("button");
+			botao.type = "button";
+			botao.className = "tm-link";
+			botao.textContent = "Tentar de novo";
+			botao.addEventListener("click", () => descarregar());
+			salvo.appendChild(botao);
 		}
-
-		button.classList.remove("d-none");
-		button.setAttribute("href", url);
-		button.setAttribute("aria-hidden", "false");
 	}
 
-	function formatIsoToBrDate(value) {
-		const iso = String(value || "").trim();
-		const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-		if (!match) return "";
-		return `${match[3]}/${match[2]}/${match[1]}`;
+	function agendar(parte, atraso) {
+		pendentes.add(parte);
+		clearTimeout(relogio);
+		relogio = setTimeout(descarregar, atraso == null ? ESPERA_DIGITANDO : atraso);
 	}
 
-	function parseBrToIsoDate(value) {
-		const br = String(value || "").trim();
-		if (!br) return "";
+	/** Grava já o que estiver pendente; devolve a promessa da fila. */
+	function descarregar() {
+		clearTimeout(relogio);
+		relogio = null;
+		// O rascunho nasce em "dados_gerais": ela vai na frente.
+		const partes = Array.from(pendentes).sort((a, b) =>
+			a === "dados_gerais" ? -1 : b === "dados_gerais" ? 1 : 0
+		);
+		pendentes.clear();
+		partes.forEach((parte) => {
+			fila = fila.then(() => gravar(parte));
+		});
+		return fila;
+	}
 
-		const isoMatch = br.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-		if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-
-		const match = br.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-		if (!match) return "";
-
-		const day = Number(match[1]);
-		const month = Number(match[2]);
-		const year = Number(match[3]);
-		const date = new Date(year, month - 1, day);
-		if (Number.isNaN(date.getTime())) return "";
-		if (
-			date.getDate() !== day ||
-			date.getMonth() !== month - 1 ||
-			date.getFullYear() !== year
-		) {
-			return "";
+	async function gravar(parte) {
+		const corpo = coletar(parte);
+		if (!corpo) return;
+		emVoo += 1;
+		mostrarSalvo("salvando", "Salvando…");
+		try {
+			const r = await chamar(API + "salvar_parte_do_termo", {
+				parte,
+				dados: JSON.stringify(corpo),
+				projeto_name: estado.projeto || null,
+			});
+			falhou = false;
+			aplicarResposta(r, parte);
+			const hora = new Date().toLocaleTimeString("pt-BR", {
+				hour: "2-digit",
+				minute: "2-digit",
+			});
+			if (!pendentes.size) mostrarSalvo("salvo", `Salvo às ${hora}`);
+		} catch (erro) {
+			falhou = true;
+			pendentes.add(parte);
+			mostrarSalvo("erro", `Não salvou: ${erro.message}`);
+		} finally {
+			emVoo -= 1;
 		}
-
-		return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(
-			day
-		).padStart(2, "0")}`;
 	}
 
-	function normalizeDateDisplayValue(value) {
-		const raw = String(value || "").trim();
-		if (!raw) return "";
+	window.addEventListener("beforeunload", (e) => {
+		if (pendentes.size || emVoo || falhou) {
+			descarregar();
+			e.preventDefault();
+			e.returnValue = "";
+		}
+	});
 
-		const fromIso = formatIsoToBrDate(raw);
-		if (fromIso) return fromIso;
+	// ─── coleta de cada parte ───────────────────────────────────
 
-		const fromBr = parseBrToIsoDate(raw);
-		if (fromBr) return formatIsoToBrDate(fromBr);
-
-		return raw;
+	function secao(parte) {
+		return raiz.querySelector(`.tm-parte[data-parte="${parte}"]`);
 	}
 
-	function applyDateMask(rawValue) {
-		const digits = String(rawValue || "")
-			.replace(/\D/g, "")
-			.slice(0, 8);
-		if (digits.length <= 2) return digits;
-		if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-		return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+	function camposSimples(parte, campos) {
+		const saida = {};
+		$$("[data-campo]", secao(parte)).forEach((el) => {
+			if (!campos || campos.includes(el.dataset.campo)) saida[el.dataset.campo] = el.value;
+		});
+		return saida;
 	}
 
-	function attachDateMask(input) {
-		if (
-			!input ||
-			input.tagName !== "INPUT" ||
-			input.type !== "text" ||
-			input.dataset.dateMaskBound === "1"
-		)
-			return;
-		input.dataset.dateMaskBound = "1";
+	function periodoDe(el) {
+		if (!el) return { start: "", end: "" };
+		return {
+			start: (el.querySelector("[data-datepicker-value-start]") || {}).value || "",
+			end: (el.querySelector("[data-datepicker-value-end]") || {}).value || "",
+		};
+	}
 
-		input.addEventListener("input", () => {
-			const previous = input.value;
-			const masked = applyDateMask(previous);
-			if (masked !== previous) {
-				input.value = masked;
+	function linhasDa(lista) {
+		return $$(":scope > [data-linha]", lista)
+			.map((li) => {
+				const linha = {};
+				$$("[data-col]", li).forEach((el) => (linha[el.dataset.col] = el.value.trim()));
+				const periodo = li.querySelector("[data-periodo]");
+				if (periodo) {
+					const p = periodoDe(periodo);
+					linha.data_inicio = p.start;
+					linha.data_termino = p.end;
+				}
+				return linha;
+			})
+			.filter((linha) => Object.values(linha).some(Boolean));
+	}
+
+	function coletar(parte) {
+		if (parte === "dados_gerais") {
+			const titulo = $("#tmTitulo").value.trim();
+			if (!titulo || !estado.coord) {
+				mostrarSalvo(
+					"aviso",
+					estado.projeto
+						? "O título e a coordenação não podem ficar vazios."
+						: "Escreva o título e escolha a coordenação para guardar o rascunho."
+				);
+				return null;
 			}
-		});
-
-		input.addEventListener("blur", () => {
-			input.value = normalizeDateDisplayValue(input.value);
-		});
+			const periodo = periodoDe(document.getElementById("tmPeriodo"));
+			return {
+				nome_do_projeto: titulo,
+				coordenador: estado.coord.docname,
+				data_de_inicio: periodo.start,
+				data_de_termino: periodo.end,
+			};
+		}
+		if (!estado.projeto) return null;
+		if (parte === "pessoas") {
+			return {
+				padrinho: estado.padrinho
+					? {
+							tipo_pessoa: estado.padrinho.tipo_pessoa,
+							docname: estado.padrinho.docname,
+					  }
+					: null,
+				equipe: estado.equipe,
+				aprovadores_extras: estado.extras.map((e) => ({
+					tipo_pessoa: e.tipo_pessoa,
+					docname: e.docname,
+				})),
+			};
+		}
+		if (parte === "sobre") return camposSimples("sobre");
+		if (parte === "impacto") {
+			return {
+				...camposSimples("impacto"),
+				ods: $$("[data-ods]:checked").map((el) => el.value),
+			};
+		}
+		if (parte === "revisao") {
+			return { observacoes_e_comentarios: document.getElementById("tmObs").value };
+		}
+		const lista = raiz.querySelector(`[data-lista="${parte}"]`);
+		return lista ? { linhas: linhasDa(lista) } : null;
 	}
 
-	function getPendingReviewComments() {
-		return (state.reviewComments || []).filter((row) => {
-			const tipo = String(row?.tipo_revisao || "").trim();
-			const resolvido = Number(row?.resolvido || 0) === 1;
-			return tipo === "Solicitacao de alteracoes" && !resolvido;
-		});
+	// ─── resposta do servidor ───────────────────────────────────
+
+	function aplicarResposta(r, parte) {
+		if (!r) return;
+		if (!estado.projeto && r.name) nasceuRascunho(r.name);
+		estado.checklist = r.checklist || estado.checklist;
+		estado.aprovacao = r.aprovacao || estado.aprovacao;
+		if (parte === "pessoas" || parte === "dados_gerais") {
+			estado.extras = extrasDaAprovacao(estado.aprovacao);
+			const p = r.pessoas || {};
+			estado.padrinho = p.padrinho ? pessoaDoServidor(p.padrinho) : null;
+			if (p.coordenacao) {
+				estado.coord = {
+					docname: p.coordenacao.associado || estado.coord.docname,
+					nome: p.coordenacao.nome || estado.coord.nome,
+				};
+			}
+			// Não redesenhar a equipe enquanto alguém digita a função de uma pessoa.
+			const digitando =
+				document.activeElement && document.activeElement.closest("#tmEquipe");
+			if (!digitando && Array.isArray(p.equipe))
+				estado.equipe = p.equipe.map(pessoaDoServidor);
+			renderPessoas(!digitando);
+		}
+		renderAprovacao();
+		renderChecklist();
 	}
 
-	function renderPendingReviewRows() {
-		const tbody = document.getElementById("rows_pending_review_comments");
-		if (!tbody) return;
+	function nasceuRascunho(name) {
+		estado.projeto = name;
+		const url = new URL(window.location.href);
+		url.searchParams.set("projeto", name);
+		url.searchParams.set("parte", estado.parte);
+		history.replaceState(null, "", url);
+		$$("#tmTrilhaLista a[data-ir]").forEach((a) => {
+			a.removeAttribute("aria-disabled");
+			a.href = `?projeto=${encodeURIComponent(name)}&parte=${a.dataset.ir}`;
+		});
+		const ver = document.getElementById("tmVerProjeto");
+		ver.href = `/projetos/projeto?projeto=${encodeURIComponent(name)}`;
+		ver.hidden = false;
+		$(".tm-topo .tm-mut").textContent =
+			"O rascunho está guardado. Siga pelas partes na ordem que preferir.";
+		atualizarNav();
+		toast("success", "Rascunho criado. As outras partes estão abertas.");
+	}
 
-		const pending = getPendingReviewComments();
-		if (!pending.length) {
-			tbody.innerHTML = "<tr><td colspan='5'>Nenhum comentário pendente.</td></tr>";
+	// ─── trilha e navegação ─────────────────────────────────────
+
+	const trilhaBotao = document.getElementById("tmTrilhaBotao");
+	const trilhaLista = document.getElementById("tmTrilhaLista");
+
+	function rotuloDa(parte) {
+		const a = raiz.querySelector(`#tmTrilhaLista a[data-ir="${parte}"] .tm-trilha__txt`);
+		return a ? a.textContent.trim() : "";
+	}
+
+	function irPara(parte, opcoes) {
+		if (!estado.ordem.includes(parte)) return;
+		if (!estado.projeto && parte !== "dados_gerais") {
+			mostrarSalvo("aviso", "Escreva o título e escolha a coordenação primeiro.");
 			return;
 		}
+		if (pendentes.size) descarregar();
+		estado.parte = parte;
+		$$(".tm-parte").forEach((s) => (s.hidden = s.dataset.parte !== parte));
+		$$("#tmTrilhaLista a[data-ir]").forEach((a) => {
+			if (a.dataset.ir === parte) a.setAttribute("aria-current", "step");
+			else a.removeAttribute("aria-current");
+		});
+		const url = new URL(window.location.href);
+		if (estado.projeto) url.searchParams.set("parte", parte);
+		history.replaceState(null, "", url);
+		trilhaBotao.setAttribute("aria-expanded", "false");
+		trilhaLista.classList.remove("tm-aberta");
+		atualizarNav();
+		if (parte === "cronograma") renderGantt();
+		if (parte === "revisar") {
+			renderChecklist();
+			renderAprovacao();
+		}
+		if (opcoes && opcoes.rolar) {
+			const topo = raiz.getBoundingClientRect().top + window.scrollY - 16;
+			if (window.scrollY > topo) window.scrollTo({ top: topo, behavior: "smooth" });
+		}
+	}
 
-		tbody.innerHTML = pending
+	function atualizarNav() {
+		const i = estado.ordem.indexOf(estado.parte);
+		const anterior = estado.ordem[i - 1];
+		const proxima = estado.ordem[i + 1];
+		const voltar = document.getElementById("tmVoltar");
+		const proximo = document.getElementById("tmProximo");
+		const enviar = document.getElementById("tmEnviar");
+		voltar.hidden = !anterior;
+		if (anterior) voltar.querySelector("span").textContent = rotuloDa(anterior);
+		proximo.hidden = !proxima;
+		if (proxima) {
+			proximo.querySelector("span").textContent =
+				proxima === "revisar" ? "Revisar e enviar" : rotuloDa(proxima);
+			proximo.disabled = !estado.projeto;
+			proximo.className = proxima === "revisar" ? "btn-outline" : "btn-primary";
+		}
+		enviar.hidden = estado.parte !== "revisar";
+
+		const falta = estado.checklist.filter((c) => !c.ok).length;
+		const pronto = estado.projeto && !falta && !estado.ajustesAbertos;
+		enviar.disabled = !pronto;
+		let dica = "";
+		if (!estado.projeto) dica = "Título e coordenação abrem as outras partes.";
+		else if (estado.parte === "revisar")
+			dica = pronto
+				? "Tudo pronto para enviar."
+				: [
+						falta ? `${falta === 1 ? "Falta 1 parte" : `Faltam ${falta} partes`}` : "",
+						estado.ajustesAbertos
+							? `${
+									estado.ajustesAbertos === 1
+										? "1 ajuste aberto"
+										: `${estado.ajustesAbertos} ajustes abertos`
+							  }`
+							: "",
+				  ]
+						.filter(Boolean)
+						.join(" · ");
+		else {
+			const n = estado.ordem.filter((p) => p !== "ajustes" && p !== "revisar");
+			const pos = n.indexOf(estado.parte);
+			if (pos >= 0) dica = `Parte ${pos + 1} de ${n.length}`;
+		}
+		document.getElementById("tmNavDica").textContent = dica;
+
+		// Rótulo do botão da trilha no celular.
+		const partes = estado.ordem.filter((p) => p !== "ajustes" && p !== "revisar");
+		const pos = partes.indexOf(estado.parte);
+		document.getElementById("tmTrilhaRotulo").textContent =
+			pos >= 0
+				? `Parte ${pos + 1} de ${partes.length} · ${rotuloDa(estado.parte)}`
+				: rotuloDa(estado.parte);
+	}
+
+	raiz.addEventListener("click", (e) => {
+		const ir = e.target.closest("[data-ir]");
+		if (ir) {
+			e.preventDefault();
+			if (ir.getAttribute("aria-disabled") === "true") {
+				mostrarSalvo("aviso", "Escreva o título e escolha a coordenação primeiro.");
+				return;
+			}
+			irPara(ir.dataset.ir, { rolar: true });
+		}
+	});
+
+	trilhaBotao.addEventListener("click", () => {
+		const aberta = trilhaBotao.getAttribute("aria-expanded") === "true";
+		trilhaBotao.setAttribute("aria-expanded", aberta ? "false" : "true");
+		trilhaLista.classList.toggle("tm-aberta", !aberta);
+	});
+
+	document.getElementById("tmVoltar").addEventListener("click", () => {
+		const i = estado.ordem.indexOf(estado.parte);
+		if (i > 0) irPara(estado.ordem[i - 1], { rolar: true });
+	});
+	document.getElementById("tmProximo").addEventListener("click", () => {
+		const i = estado.ordem.indexOf(estado.parte);
+		if (i < estado.ordem.length - 1) irPara(estado.ordem[i + 1], { rolar: true });
+	});
+
+	// ─── checklist (trilha + revisar) ───────────────────────────
+
+	function renderChecklist() {
+		const porSecao = {};
+		estado.checklist.forEach((c) => (porSecao[c.secao] = c));
+		$$("#tmTrilhaLista a[data-ir]").forEach((a) => {
+			const item = porSecao[a.dataset.ir];
+			if (!item) return;
+			a.dataset.estado = item.ok ? "ok" : "falta";
+			const falta = a.querySelector("[data-falta]");
+			if (falta) falta.textContent = item.ok ? "" : "falta";
+		});
+		$$("#tmTrilhaBotao [data-pt]").forEach((pt) => {
+			const item = porSecao[pt.dataset.pt];
+			pt.className = item && item.ok ? "tm-pt-ok" : "";
+		});
+
+		const lista = document.getElementById("tmChecklist");
+		if (lista) {
+			const linhas = estado.checklist.map((c) => {
+				const detalhe = c.ok
+					? ""
+					: `<small>${esc((c.faltando || []).join(" · "))}</small>`;
+				return `<li class="${c.ok ? "tm-ok" : "tm-falta"}">
+					<span class="tm-mk" aria-hidden="true">${c.ok ? icone("check") : ""}</span>
+					<span class="tm-ck-tx"><b>${esc(c.rotulo)}</b>${detalhe}</span>
+					${c.ok ? "" : `<button type="button" class="tm-link" data-ir="${esc(c.secao)}">Completar</button>`}
+				</li>`;
+			});
+			if (estado.ajustesAbertos) {
+				linhas.unshift(`<li class="tm-falta">
+					<span class="tm-mk" aria-hidden="true"></span>
+					<span class="tm-ck-tx"><b>Ajustes pedidos</b><small>${
+						estado.ajustesAbertos === 1
+							? "1 pedido ainda aberto"
+							: `${estado.ajustesAbertos} pedidos ainda abertos`
+					}</small></span>
+					<button type="button" class="tm-link" data-ir="ajustes">Ver</button>
+				</li>`);
+			}
+			lista.innerHTML = linhas.join("");
+		}
+		atualizarNav();
+	}
+
+	// ─── aprovação ──────────────────────────────────────────────
+
+	function htmlAprovacao(editavel) {
+		if (!estado.aprovacao.length) {
+			return `<li class="tm-aprov-vazio">${
+				estado.projeto
+					? "Escolha o padrinho ou orientador para montar a aprovação."
+					: "A aprovação aparece quando o rascunho existir."
+			}</li>`;
+		}
+		return estado.aprovacao
 			.map(
-				(row) => `
-                <tr>
-                    <td>${escapeHtml(row.aprovador_label || row.aprovador || "-")}</td>
-                    <td>${escapeHtml(row.etapa_label || row.etapa_aprovacao || "-")}</td>
-                    <td>${escapeHtml(row.comentarios || "-")}</td>
-                    <td>${escapeHtml(row.data_da_revisao || "-")}</td>
-                    <td>
-                        ${
-							state.isCoordinator
-								? `<button
-                            type="button"
-                            class="btn-sm-outline"
-                            data-resolve-review-comment="${escapeHtml(row.name || "")}"
-                        >
-                            Resolver
-                        </button>`
-								: "-"
-						}
-                    </td>
-                </tr>
-            `
+				(etapa, i) => `<li>
+				<span class="tm-n" aria-hidden="true">${i + 1}</span>
+				<div class="tm-aprov-etapa">
+					<b>${esc(etapa.rotulo)}</b>
+					<ul>${(etapa.aprovadores || [])
+						.map(
+							(a) => `<li>
+							<span>${esc(a.nome)}${a.regra && !a.manual ? ` <small>${esc(a.regra)}</small>` : ""}</span>
+							${
+								editavel && a.manual
+									? `<button type="button" class="btn-sm-icon-ghost tm-x" data-remover-extra="${esc(
+											`${a.tipo_pessoa}:${a.docname}`
+									  )}" aria-label="Tirar ${esc(a.nome)} da aprovação">${icone(
+											"x"
+									  )}</button>`
+									: ""
+							}
+						</li>`
+						)
+						.join("")}</ul>
+				</div>
+			</li>`
 			)
 			.join("");
 	}
 
-	function updatePendingReviewBanner() {
-		const banner = document.getElementById("pendingReviewBanner");
-		const countLabel = document.getElementById("pendingReviewCount");
-		if (!banner || !countLabel) return;
+	function renderAprovacao() {
+		const editavel = document.getElementById("tmAprovacao");
+		if (editavel) editavel.innerHTML = htmlAprovacao(true);
+		const leitura = document.getElementById("tmAprovRevisar");
+		if (leitura) leitura.innerHTML = htmlAprovacao(false);
+	}
 
-		const pendingCount = getPendingReviewComments().length;
-		if (!pendingCount) {
-			banner.classList.add("d-none");
-			countLabel.textContent = "";
-			return;
+	raiz.addEventListener("click", (e) => {
+		const botao = e.target.closest("[data-remover-extra]");
+		if (!botao) return;
+		const chave = botao.dataset.removerExtra;
+		estado.extras = estado.extras.filter((x) => `${x.tipo_pessoa}:${x.docname}` !== chave);
+		agendar("pessoas", 0);
+	});
+
+	// ─── pessoas ────────────────────────────────────────────────
+
+	function renderPessoas(redesenharEquipe) {
+		// Coordenação (parte 1 e resumo na parte 2)
+		const escolhida = document.getElementById("tmCoordEscolhida");
+		const buscaCoord = document.getElementById("tmCoordBusca");
+		if (estado.coord) {
+			escolhida.querySelector("[data-nome]").textContent = estado.coord.nome;
+			escolhida.querySelector(".tm-ini").textContent = iniciais(estado.coord.nome);
 		}
+		const resumo = document.getElementById("tmCoordResumo");
+		resumo.innerHTML = estado.coord
+			? `<span class="tm-ini" aria-hidden="true">${esc(iniciais(estado.coord.nome))}</span>
+				<span class="tm-pessoa__tx"><b>${esc(
+					estado.coord.nome
+				)}</b><small>Escolhida nos dados gerais</small></span>
+				<button type="button" class="btn-sm-ghost" data-ir="dados_gerais">Trocar</button>`
+			: `<span class="tm-mut">Escolha a coordenação nos dados gerais.</span>`;
 
-		banner.classList.remove("d-none");
-		countLabel.textContent = `${pendingCount} comentário(s) pendente(s)`;
-	}
-
-	function openPendingReviewModal() {
-		renderPendingReviewRows();
-		openDialogById("pendingReviewModal");
-	}
-
-	function closePendingReviewModal() {
-		closeDialogById("pendingReviewModal");
-	}
-
-	async function resolveReviewComment(commentName) {
-		if (!state.projetoName || !commentName) {
-			return;
-		}
-
-		try {
-			await callApi(METHODS.resolverComentarioRevisao, {
-				projeto_name: state.projetoName,
-				comentario_name: commentName,
-			});
-
-			state.reviewComments = (state.reviewComments || []).map((row) => {
-				if ((row?.name || "") !== commentName) {
-					return row;
-				}
-				return {
-					...row,
-					resolvido: 1,
-				};
-			});
-
-			renderPendingReviewRows();
-			updatePendingReviewBanner();
-			showToast("Comentário marcado como resolvido.", "success");
-		} catch (error) {
-			showToast(error.message || "Falha ao resolver comentário.", "error");
-		}
-	}
-
-	function setButtonsDisabled(disabled) {
-		["btnSalvarRascunho", "btnSubmeter", "btnAvaliacaoIA", "btnConfirmSubmitProjeto"].forEach(
-			(id) => {
-				const btn = document.getElementById(id);
-				if (btn) {
-					btn.disabled = disabled;
-				}
-			}
-		);
-	}
-
-	function resetActionState() {
-		state.saving = false;
-		setButtonsDisabled(false);
-	}
-
-	function openSubmitConfirmModal() {
-		openDialogById("submitConfirmModal");
-	}
-
-	function closeSubmitConfirmModal() {
-		closeDialogById("submitConfirmModal");
-	}
-
-	function redirectToApprovalPage() {
-		if (!state.projetoName) return;
-		// O aviso aparece na casa do projeto, depois do redirecionamento.
-		sessionStorage.setItem(
-			"gris:projeto-aviso",
-			"Enviado para aprovação. Quem aprova recebeu o aviso."
-		);
-		window.location.assign(
-			`/projetos/projeto?projeto=${encodeURIComponent(state.projetoName)}`
-		);
-	}
-
-	function extractServerMessage(response) {
-		if (!response) return "";
-
-		let serverMessages = response._server_messages;
-		if (typeof serverMessages === "string" && serverMessages.trim()) {
-			try {
-				serverMessages = JSON.parse(serverMessages);
-			} catch (e) {
-				serverMessages = [];
-			}
-		}
-
-		if (Array.isArray(serverMessages) && serverMessages.length) {
-			try {
-				const raw = JSON.parse(serverMessages[0]);
-				if (raw && raw.message) {
-					return raw.message;
-				}
-			} catch (e) {
-				// Ignore parse errors and fallback to generic message.
-			}
-		}
-
-		if (typeof response.message === "string" && response.message.trim()) {
-			return response.message.trim();
-		}
-
-		return "";
-	}
-
-	function callApi(method, args) {
-		return new Promise((resolve, reject) => {
-			const timerId = setTimeout(() => {
-				reject(
-					new Error("Tempo limite excedido ao processar requisição. Tente novamente.")
-				);
-			}, API_TIMEOUT_MS);
-
-			frappe.call({
-				method,
-				args,
-				callback: (r) => {
-					clearTimeout(timerId);
-					if (r.exc) {
-						reject(
-							new Error(extractServerMessage(r) || "Erro ao processar requisição.")
-						);
-						return;
-					}
-					resolve(r.message || {});
-				},
-				error: (err) => {
-					clearTimeout(timerId);
-					const message =
-						err && err.message ? err.message : "Erro de comunicação com o servidor.";
-					reject(new Error(message));
-				},
-			});
-		});
-	}
-
-	function fillSelect(selectId, options, placeholder) {
-		const select = document.getElementById(selectId);
-		if (!select) return;
-
-		const selectedValue = select.value || "";
-		select.outerHTML = renderSelectComponentHtml(
-			selectId,
-			options,
-			placeholder,
-			selectedValue
-		);
-	}
-
-	// Observações ficam sempre à vista: antes o cartão só aparecia se já tivesse texto,
-	// e um projeto novo nunca conseguia preenchê-lo.
-	function updateCommentsCardVisibility() {
-		const card = document.getElementById("project-comments-card");
-		if (card) card.classList.remove("d-none");
-	}
-
-	function getTrashButtonHtml() {
-		return `
-            <button type="button" class="btn-icon-destructive btn-delete-row" aria-label="Remover linha" title="Remover linha">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path>
-                    <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"></path>
-                    <line x1="10" y1="11" x2="10" y2="17"></line>
-                    <line x1="14" y1="11" x2="14" y2="17"></line>
-                </svg>
-            </button>
-        `;
-	}
-
-	function updateSponsorVisibility() {
-		const tipo = document.getElementById("tipo_padrinho_ou_orientador")?.value || "Associado";
-		const fieldAssoc = document.getElementById("fieldPadrinhoAssociado");
-		const fieldResp = document.getElementById("fieldPadrinhoResponsavel");
-
-		if (!fieldAssoc || !fieldResp) return;
-
-		if (tipo === "Responsavel") {
-			fieldAssoc.classList.add("d-none");
-			fieldResp.classList.remove("d-none");
+		// Padrinho
+		const pad = document.getElementById("tmPadEscolhido");
+		const padBusca = document.getElementById("tmPadBusca");
+		if (estado.padrinho) {
+			pad.querySelector("[data-nome]").textContent = estado.padrinho.nome;
+			pad.querySelector("[data-ini]").textContent = iniciais(estado.padrinho.nome);
+			pad.hidden = false;
+			padBusca.hidden = true;
 		} else {
-			fieldAssoc.classList.remove("d-none");
-			fieldResp.classList.add("d-none");
+			pad.hidden = true;
+			padBusca.hidden = false;
 		}
+		if (redesenharEquipe !== false) renderEquipe();
+		void buscaCoord;
 	}
 
-	function getBasicPayload() {
-		return {
-			nome_do_projeto: document.getElementById("nome_do_projeto")?.value || "",
-			coordenador: getFieldValueById("coordenador") || "",
-			data_de_inicio: parseBrToIsoDate(getFieldValueById("data_de_inicio") || ""),
-			data_de_termino: parseBrToIsoDate(getFieldValueById("data_de_termino") || ""),
-			tipo_padrinho_ou_orientador:
-				getFieldValueById("tipo_padrinho_ou_orientador") || "Associado",
-			padrinho_associado: getFieldValueById("padrinho_associado") || "",
-			padrinho_responsavel: getFieldValueById("padrinho_responsavel") || "",
-			justificativa: document.getElementById("justificativa")?.value || "",
-			alinhamento_com_escotismo:
-				document.getElementById("alinhamento_com_escotismo")?.value || "",
-			competencias: document.getElementById("competencias")?.value || "",
-			especialidade: document.getElementById("especialidade")?.value || "",
-			observacoes_e_comentarios:
-				document.getElementById("observacoes_e_comentarios")?.value || "",
-		};
-	}
-
-	function parseRows(tableKey) {
-		const tbody = document.getElementById(`rows_${tableKey}`);
-		if (!tbody) return [];
-
-		const fields = TABLE_CONFIG[tableKey].fields;
-		const rows = [];
-
-		tbody.querySelectorAll("tr").forEach((tr) => {
-			const row = {};
-			fields.forEach((fieldname) => {
-				const input = tr.querySelector(`[data-field='${fieldname}']`);
-				row[fieldname] = input ? input.value || "" : "";
-			});
-
-			if (tableKey === "equipe_de_interesse") {
-				row.tipo_pessoa = normalizeEquipeTipoPessoa(row.tipo_pessoa);
-			}
-
-			if (tableKey === "aprovadores") {
-				row.tipo_pessoa = row.tipo_pessoa === "Responsavel" ? "Responsavel" : "Associado";
-				if (row.tipo_pessoa === "Associado") {
-					row.responsavel = "";
-				} else {
-					row.associado = "";
-				}
-				row.origem_regra = row.origem_regra || "manual";
-				row.permite_remover = Number(row.permite_remover || 0) === 1 ? 1 : 0;
-			}
-
-			if (tableKey === "cronograma") {
-				row.data_inicio = parseBrToIsoDate(row.data_inicio || "");
-				row.data_termino = parseBrToIsoDate(row.data_termino || "");
-			}
-
-			rows.push(row);
-		});
-
-		return rows;
-	}
-
-	function buildEnvolvidosPayload(basicPayload, equipeRows, aprovadorRows) {
-		const envolvidos = [];
-
-		const coordenador = String(basicPayload?.coordenador || "").trim();
-		if (coordenador) {
-			envolvidos.push({
-				tipo_pessoa: "Associado",
-				associado: coordenador,
-				responsavel: "",
-				nome: "",
-				email: "",
-				telefone: "",
-				funcao: "",
-				coordenador: 1,
-				padrinho_orientador: 0,
-				aprovador: 0,
-				origem_regra_aprovador: "",
-				permite_remover: 1,
-				participa_avaliacao: 1,
-			});
-		}
-
-		const tipoPadrinho =
-			String(basicPayload?.tipo_padrinho_ou_orientador || "Associado").trim() ===
-			"Responsavel"
-				? "Responsavel"
-				: "Associado";
-		const padrinhoAssociado =
-			tipoPadrinho === "Associado"
-				? String(basicPayload?.padrinho_associado || "").trim()
-				: "";
-		const padrinhoResponsavel =
-			tipoPadrinho === "Responsavel"
-				? String(basicPayload?.padrinho_responsavel || "").trim()
-				: "";
-
-		if (padrinhoAssociado || padrinhoResponsavel) {
-			envolvidos.push({
-				tipo_pessoa: tipoPadrinho,
-				associado: padrinhoAssociado,
-				responsavel: padrinhoResponsavel,
-				nome: "",
-				email: "",
-				telefone: "",
-				funcao: "",
-				coordenador: 0,
-				padrinho_orientador: 1,
-				aprovador: 1,
-				origem_regra_aprovador: "padrinho_orientador",
-				permite_remover: 0,
-				participa_avaliacao: 1,
-			});
-		}
-
-		(equipeRows || []).forEach((row) => {
-			const tipoPessoa = normalizeEquipeTipoPessoa(row?.tipo_pessoa);
-			envolvidos.push({
-				tipo_pessoa: tipoPessoa,
-				associado: tipoPessoa === "Associado" ? String(row?.associado || "").trim() : "",
-				responsavel:
-					tipoPessoa === "Responsavel" ? String(row?.responsavel || "").trim() : "",
-				nome: String(row?.nome || "").trim(),
-				email: String(row?.email || "").trim(),
-				telefone: String(row?.telefone || "").trim(),
-				funcao: String(row?.funcao || "").trim(),
-				coordenador: 0,
-				padrinho_orientador: 0,
-				aprovador: 0,
-				origem_regra_aprovador: "",
-				permite_remover: 1,
-				participa_avaliacao: 1,
-			});
-		});
-
-		(aprovadorRows || []).forEach((row) => {
-			const tipoPessoa = normalizeAprovadorTipoPessoa(row?.tipo_pessoa);
-			const associado =
-				tipoPessoa === "Associado" ? String(row?.associado || "").trim() : "";
-			const responsavel =
-				tipoPessoa === "Responsavel" ? String(row?.responsavel || "").trim() : "";
-			if (!associado && !responsavel) {
-				return;
-			}
-
-			let origemRegra = String(row?.origem_regra || "manual").trim() || "manual";
-			if (
-				!["manual", "diretor_presidente", "padrinho_orientador", "chefe_secao"].includes(
-					origemRegra
-				)
-			) {
-				origemRegra = "manual";
-			}
-
-			let permiteRemover = toFlag(row?.permite_remover, 1);
-			if (origemRegra === "padrinho_orientador" || origemRegra === "chefe_secao") {
-				permiteRemover = 0;
-			}
-
-			envolvidos.push({
-				tipo_pessoa: tipoPessoa,
-				associado,
-				responsavel,
-				nome: String(row?.nome || "").trim(),
-				email: String(row?.email || "").trim(),
-				telefone: String(row?.telefone || "").trim(),
-				funcao: "",
-				coordenador: 0,
-				padrinho_orientador: 0,
-				aprovador: 1,
-				origem_regra_aprovador: origemRegra,
-				permite_remover: permiteRemover,
-				participa_avaliacao: 1,
-			});
-		});
-
-		return envolvidos;
-	}
-
-	function buildPayload() {
-		const basicPayload = getBasicPayload();
-		const equipeRows = parseRows("equipe_de_interesse");
-		const aprovadorRows = parseRows("aprovadores");
-
-		return {
-			...basicPayload,
-			envolvidos: buildEnvolvidosPayload(basicPayload, equipeRows, aprovadorRows),
-			equipe_de_interesse: equipeRows,
-			aprovadores: aprovadorRows,
-			objetivos: parseRows("objetivos"),
-			ods: parseRows("ods"),
-			cronograma: parseRows("cronograma"),
-			recursos: parseRows("recursos"),
-			riscos: parseRows("riscos"),
-		};
-	}
-
-	function setEquipeFieldsReadOnly(readOnly) {
-		["equipe_nome", "equipe_email", "equipe_telefone"].forEach((id) => {
-			const input = document.getElementById(id);
-			if (input) {
-				input.readOnly = readOnly;
-			}
-		});
-	}
-
-	function clearEquipeBuilderPersonalFields() {
-		["equipe_nome", "equipe_email", "equipe_telefone"].forEach((id) => {
-			const input = document.getElementById(id);
-			if (input) {
-				input.value = "";
-			}
-		});
-	}
-
-	function setAprovadorFieldsReadOnly(readOnly) {
-		["aprovador_nome", "aprovador_email", "aprovador_telefone"].forEach((id) => {
-			const input = document.getElementById(id);
-			if (input) {
-				input.readOnly = readOnly;
-			}
-		});
-	}
-
-	function clearAprovadorBuilderPersonalFields() {
-		["aprovador_nome", "aprovador_email", "aprovador_telefone"].forEach((id) => {
-			const input = document.getElementById(id);
-			if (input) {
-				input.value = "";
-			}
-		});
-	}
-
-	function getAprovadorOrigemLabel(origemRegra) {
-		const key = String(origemRegra || "manual").trim() || "manual";
-		return APROVADOR_ORIGEM_LABELS[key] || APROVADOR_ORIGEM_LABELS.manual;
-	}
-
-	function getAprovadorKeyFromRowData(rowData) {
-		const tipo = rowData?.tipo_pessoa === "Responsavel" ? "Responsavel" : "Associado";
-		const docname =
-			tipo === "Associado" ? rowData?.associado || "" : rowData?.responsavel || "";
-		if (!docname) return "";
-		return `${tipo}:${docname}`;
-	}
-
-	function updateAprovadorBuilderMode() {
-		const tipo = document.getElementById("aprovador_tipo_pessoa")?.value || "Associado";
-		const fieldAssociado = document.getElementById("aprovador_field_associado");
-		const fieldResponsavel = document.getElementById("aprovador_field_responsavel");
-
-		if (fieldAssociado && fieldResponsavel) {
-			fieldAssociado.classList.toggle("d-none", tipo !== "Associado");
-			fieldResponsavel.classList.toggle("d-none", tipo !== "Responsavel");
-		}
-
-		setAprovadorFieldsReadOnly(true);
-		clearAprovadorBuilderPersonalFields();
-	}
-
-	async function preencherAprovadorPeloCadastro(tipoPessoa, docname) {
-		if (!docname) {
-			clearAprovadorBuilderPersonalFields();
+	function renderEquipe() {
+		const lista = document.getElementById("tmEquipe");
+		document.getElementById("tmEquipeConta").textContent = estado.equipe.length
+			? `(${estado.equipe.length})`
+			: "";
+		if (!estado.equipe.length) {
+			lista.innerHTML = `<li class="tm-equipe-vazia">Ninguém na equipe ainda. Busque pelo nome abaixo.</li>`;
 			return;
 		}
-
-		try {
-			const doctypeName = tipoPessoa === "Associado" ? "Associado" : "Responsavel";
-			const contato = await callApi(METHODS.getContatoPessoa, {
-				doctype_name: doctypeName,
-				docname,
-			});
-
-			const nome = document.getElementById("aprovador_nome");
-			const email = document.getElementById("aprovador_email");
-			const telefone = document.getElementById("aprovador_telefone");
-			if (nome) nome.value = contato.nome || "";
-			if (email) email.value = contato.email || "";
-			if (telefone) telefone.value = contato.telefone || "";
-		} catch (error) {
-			showToast(error.message || "Falha ao obter dados do aprovador selecionado.", "error");
-		}
-	}
-
-	function createAprovadorRow(rowData) {
-		const tipoPessoa = rowData?.tipo_pessoa === "Responsavel" ? "Responsavel" : "Associado";
-		const associado = rowData?.associado || "";
-		const responsavel = rowData?.responsavel || "";
-		const nome = escapeHtml(rowData?.nome || "");
-		const email = escapeHtml(rowData?.email || "");
-		const telefone = escapeHtml(rowData?.telefone || "");
-		const origemRegra = (rowData?.origem_regra || "manual").trim() || "manual";
-		const podeRemover = Number(rowData?.permite_remover || 0) === 1;
-		const origemLabel = escapeHtml(getAprovadorOrigemLabel(origemRegra));
-		const aprovadorKey = getAprovadorKeyFromRowData({
-			tipo_pessoa: tipoPessoa,
-			associado,
-			responsavel,
-		});
-
-		const tr = document.createElement("tr");
-		tr.dataset.canRemove = podeRemover ? "1" : "0";
-		tr.dataset.origemRegra = origemRegra;
-		tr.dataset.aprovadorKey = aprovadorKey;
-		tr.innerHTML = `
-            <td>
-                <input type="hidden" data-field="tipo_pessoa" value="${escapeHtml(tipoPessoa)}" />
-                <input type="hidden" data-field="associado" value="${escapeHtml(associado)}" />
-                <input type="hidden" data-field="responsavel" value="${escapeHtml(responsavel)}" />
-                <input type="hidden" data-field="origem_regra" value="${escapeHtml(
-					origemRegra
-				)}" />
-                <input type="hidden" data-field="permite_remover" value="${
-					podeRemover ? "1" : "0"
-				}" />
-                <input type="text" data-field="nome" value="${nome}" readonly />
-            </td>
-            <td><input type="text" data-field="email" value="${email}" readonly /></td>
-            <td><input type="text" data-field="telefone" value="${telefone}" readonly /></td>
-            <td><input type="text" data-field="origem_label" value="${origemLabel}" readonly /></td>
-            <td>${getTrashButtonHtml()}</td>
-        `;
-
-		const deleteButton = tr.querySelector(".btn-delete-row");
-		if (deleteButton && !podeRemover) {
-			deleteButton.disabled = true;
-			deleteButton.title = "Este aprovador é obrigatório e não pode ser removido.";
-			deleteButton.setAttribute("aria-label", "Aprovador obrigatório");
-		}
-
-		return tr;
-	}
-
-	async function syncSponsorAprovadorRowInTable() {
-		const tbody = document.getElementById("rows_aprovadores");
-		if (!tbody) return;
-
-		Array.from(tbody.querySelectorAll("tr")).forEach((tr) => {
-			if (["padrinho_orientador", "chefe_secao"].includes(tr.dataset.origemRegra || "")) {
-				tr.remove();
-			}
-		});
-
-		try {
-			const result = await callApi(METHODS.getMandatoryAprovadores, {
-				payload: JSON.stringify({
-					coordenador: document.getElementById("coordenador")?.value || "",
-					tipo_padrinho_ou_orientador:
-						document.getElementById("tipo_padrinho_ou_orientador")?.value ||
-						"Associado",
-					padrinho_associado: document.getElementById("padrinho_associado")?.value || "",
-					padrinho_responsavel:
-						document.getElementById("padrinho_responsavel")?.value || "",
-				}),
-			});
-
-			const mandatoryRows = result.mandatory_aprovadores || [];
-			const mandatoryKeys = new Set(
-				mandatoryRows
-					.map((row) => getAprovadorKeyFromRowData(row))
-					.filter((key) => String(key || "").trim())
-			);
-
-			Array.from(tbody.querySelectorAll("tr")).forEach((tr) => {
-				if (mandatoryKeys.has(tr.dataset.aprovadorKey || "")) {
-					tr.remove();
-				}
-			});
-
-			mandatoryRows
-				.slice()
-				.reverse()
-				.forEach((row) => {
-					tbody.prepend(
-						createAprovadorRow({
-							...row,
-							permite_remover: 0,
-						})
-					);
-				});
-		} catch (error) {
-			showToast(error.message || "Falha ao sincronizar aprovadores obrigatórios.", "error");
-		}
-	}
-
-	function updateEquipeBuilderMode() {
-		const tipo = document.getElementById("equipe_tipo_pessoa")?.value || "Associado";
-		const fieldAssociado = document.getElementById("equipe_field_associado");
-		const fieldResponsavel = document.getElementById("equipe_field_responsavel");
-
-		if (fieldAssociado && fieldResponsavel) {
-			fieldAssociado.classList.toggle("d-none", tipo !== "Associado");
-			fieldResponsavel.classList.toggle("d-none", tipo !== "Responsavel");
-		}
-
-		if (tipo === "Outro") {
-			clearEquipeBuilderPersonalFields();
-			setEquipeFieldsReadOnly(false);
-			return;
-		}
-
-		setEquipeFieldsReadOnly(true);
-		clearEquipeBuilderPersonalFields();
-	}
-
-	async function preencherEquipePeloCadastro(tipoPessoa, docname) {
-		if (!docname) {
-			clearEquipeBuilderPersonalFields();
-			return;
-		}
-
-		try {
-			const doctypeName = tipoPessoa === "Associado" ? "Associado" : "Responsavel";
-			const contato = await callApi(METHODS.getContatoPessoa, {
-				doctype_name: doctypeName,
-				docname,
-			});
-
-			const nome = document.getElementById("equipe_nome");
-			const email = document.getElementById("equipe_email");
-			const telefone = document.getElementById("equipe_telefone");
-			if (nome) nome.value = contato.nome || "";
-			if (email) email.value = contato.email || "";
-			if (telefone) telefone.value = contato.telefone || "";
-		} catch (error) {
-			showToast(error.message || "Falha ao obter dados da pessoa selecionada.", "error");
-		}
-	}
-
-	function createInput(fieldname, value) {
-		const safeValue = escapeHtml(value || "");
-
-		if (fieldname === "ods") {
-			return renderSelectComponentHtml(
-				nextRuntimeFieldId("ods"),
-				state.choices.ods || [],
-				"Selecione um ODS...",
-				safeValue,
-				{ "data-field": fieldname }
-			);
-		}
-
-		if (fieldname.includes("data_")) {
-			return renderDatepickerComponentHtml(
-				nextRuntimeFieldId(fieldname),
-				fieldname,
-				safeValue,
-				"Selecione a data"
-			);
-		}
-
-		return `<input type="text" class="input" data-field="${fieldname}" value="${safeValue}" />`;
-	}
-
-	function createEquipeRow(rowData) {
-		const tipoPessoa = normalizeEquipeTipoPessoa(rowData?.tipo_pessoa);
-		const associado = rowData?.associado || "";
-		const responsavel = rowData?.responsavel || "";
-		const nome = escapeHtml(rowData?.nome || "");
-		const email = escapeHtml(rowData?.email || "");
-		const telefone = escapeHtml(rowData?.telefone || "");
-		const funcao = escapeHtml(rowData?.funcao || "");
-		const isReadOnly = tipoPessoa === "Associado" || tipoPessoa === "Responsavel";
-
-		const tr = document.createElement("tr");
-		tr.innerHTML = `
-            <td>
-                <input type="hidden" data-field="tipo_pessoa" value="${escapeHtml(tipoPessoa)}" />
-                <input type="hidden" data-field="associado" value="${escapeHtml(associado)}" />
-                <input type="hidden" data-field="responsavel" value="${escapeHtml(responsavel)}" />
-                <input type="text" class="input" data-field="nome" value="${nome}" ${
-			isReadOnly ? "readonly" : ""
-		} />
-            </td>
-            <td><input type="text" class="input" data-field="email" value="${email}" ${
-			isReadOnly ? "readonly" : ""
-		} /></td>
-            <td><input type="text" class="input" data-field="telefone" value="${telefone}" ${
-			isReadOnly ? "readonly" : ""
-		} /></td>
-            <td><input type="text" class="input" data-field="funcao" value="${funcao}" /></td>
-            <td>${getTrashButtonHtml()}</td>
-        `;
-		return tr;
-	}
-
-	function getCronogramaDragHandleHtml() {
-		return `
-            <button
-                type="button"
-                class="cronograma-row-handle"
-                data-row-drag-handle
-                draggable="true"
-                aria-label="Arrastar para reordenar"
-                title="Arraste para reordenar"
-            >
-                <span></span><span></span>
-                <span></span><span></span>
-                <span></span><span></span>
-            </button>
-        `;
-	}
-
-	function createCronogramaRow(rowData) {
-		const inicio = rowData?.data_inicio || "";
-		const termino = rowData?.data_termino || "";
-		const tr = document.createElement("tr");
-		tr.innerHTML = `
-            <td class="cronograma-cell-handle">${getCronogramaDragHandleHtml()}</td>
-            <td>${renderDatepickerComponentHtml(
-				nextRuntimeFieldId("cronograma_inicio"),
-				"data_inicio",
-				inicio,
-				"Data inicial"
-			)}</td>
-            <td>${renderDatepickerComponentHtml(
-				nextRuntimeFieldId("cronograma_termino"),
-				"data_termino",
-				termino,
-				"Data final"
-			)}</td>
-            <td><input type="text" class="input" data-field="tarefa" value="${escapeHtml(
-				rowData?.tarefa || ""
-			)}" /></td>
-            <td>${getTrashButtonHtml()}</td>
-        `;
-		return tr;
-	}
-
-	function parseDateIso(value) {
-		const iso = parseBrToIsoDate(value);
-		if (!iso) return null;
-		const parts = String(iso).split("-");
-		if (parts.length !== 3) return null;
-		const year = Number(parts[0]);
-		const month = Number(parts[1]);
-		const day = Number(parts[2]);
-		if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day))
-			return null;
-		const date = new Date(year, month - 1, day);
-		if (Number.isNaN(date.getTime())) return null;
-		date.setHours(0, 0, 0, 0);
-		return date;
-	}
-
-	function formatDateIso(date) {
-		if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
-		const y = String(date.getFullYear());
-		const m = String(date.getMonth() + 1).padStart(2, "0");
-		const d = String(date.getDate()).padStart(2, "0");
-		return `${y}-${m}-${d}`;
-	}
-
-	function addDays(date, days) {
-		const result = new Date(date);
-		result.setDate(result.getDate() + days);
-		result.setHours(0, 0, 0, 0);
-		return result;
-	}
-
-	function diffDays(start, end) {
-		return Math.round((end.getTime() - start.getTime()) / MS_PER_DAY);
-	}
-
-	function ensureCronogramaRowId(tr) {
-		if (!tr) return "";
-		if (!tr.dataset.cronogramaId) {
-			state.cronogramaSeq += 1;
-			tr.dataset.cronogramaId = `crono_${state.cronogramaSeq}`;
-		}
-		return tr.dataset.cronogramaId;
-	}
-
-	function getCronogramaRows() {
-		const tbody = document.getElementById("rows_cronograma");
-		if (!tbody) return [];
-
-		return Array.from(tbody.querySelectorAll("tr")).map((tr) => {
-			const id = ensureCronogramaRowId(tr);
-			const startInput = tr.querySelector("[data-field='data_inicio']");
-			const endInput = tr.querySelector("[data-field='data_termino']");
-			const tarefaInput = tr.querySelector("[data-field='tarefa']");
-
-			const start = parseDateIso(startInput?.value || "");
-			const end = parseDateIso(endInput?.value || "");
-			const tarefa = (tarefaInput?.value || "").trim();
-
-			return {
-				id,
-				tr,
-				startInput,
-				endInput,
-				tarefaInput,
-				tarefa,
-				start,
-				end,
-			};
-		});
-	}
-
-	function applyCronogramaDatesToRow(task, startDate, endDate) {
-		if (!task?.startInput || !task?.endInput) return;
-		task.startInput.value = formatDateIso(startDate);
-		task.endInput.value = formatDateIso(endDate);
-	}
-
-	function renderCronogramaGantt() {
-		const container = document.getElementById("cronogramaGantt");
-		if (!container) return;
-		const drag = state.ganttDrag;
-
-		const rows = getCronogramaRows();
-		const tasks = rows
-			.filter((row) => row.start && row.end && row.tarefa)
-			.map((row) => {
-				const end = row.end < row.start ? row.start : row.end;
-				return {
-					...row,
-					end,
-				};
-			});
-
-		if (!tasks.length) {
-			container.innerHTML = `
-                <div class="cronograma-gantt__empty">
-                    Preencha tarefa, data inicial e data final para visualizar o Gantt.
-                </div>
-            `;
-			return;
-		}
-
-		const minStart = tasks.reduce(
-			(acc, task) => (task.start < acc ? task.start : acc),
-			tasks[0].start
-		);
-		const maxEnd = tasks.reduce(
-			(acc, task) => (task.end > acc ? task.end : acc),
-			tasks[0].end
-		);
-		const chartStart = addDays(minStart, -1);
-		const chartEnd = addDays(maxEnd, 1);
-		const totalDays = Math.max(diffDays(chartStart, chartEnd) + 1, 2);
-
-		const tickEvery = totalDays > 45 ? 7 : totalDays > 20 ? 3 : 1;
-		const tickWidthPct = (tickEvery / totalDays) * 100;
-		const ticks = [];
-		for (let day = 0; day < totalDays; day += tickEvery) {
-			const date = addDays(chartStart, day);
-			const daysInCell = Math.min(tickEvery, totalDays - day);
-			const cellWidthPct = (daysInCell / totalDays) * 100;
-			ticks.push(`
-                <div class="cronograma-gantt__tick" style="width:${cellWidthPct.toFixed(4)}%">
-                    <span>${date.toLocaleDateString("pt-BR", {
-						day: "2-digit",
-						month: "2-digit",
-					})}</span>
-                </div>
-            `);
-		}
-
-		const rowsHtml = tasks
-			.map((task) => {
-				const offsetDays = diffDays(chartStart, task.start);
-				const durationDays = Math.max(diffDays(task.start, task.end) + 1, 1);
-				const leftPct = (offsetDays / totalDays) * 100;
-				const widthPct = (durationDays / totalDays) * 100;
-				const isDraggingRow = drag && drag.rowId === task.id;
-				const isDropTarget =
-					drag &&
-					drag.mode === "move" &&
-					drag.targetRowId === task.id &&
-					drag.rowId !== task.id;
-				const rowClasses = ["cronograma-gantt__row"];
-				const barClasses = ["cronograma-gantt__bar"];
-				if (isDraggingRow) {
-					rowClasses.push("is-drag-source");
-					barClasses.push("is-dragging-source");
-				}
-				if (isDropTarget) {
-					rowClasses.push("is-drop-target");
-				}
-
-				return `
-                    <div class="${rowClasses.join(" ")}" data-row-id="${escapeHtml(task.id)}">
-                        <div class="cronograma-gantt__label" title="${escapeHtml(
-							task.tarefa
-						)}">${escapeHtml(task.tarefa)}</div>
-                        <div class="cronograma-gantt__lane" data-row-id="${escapeHtml(task.id)}">
-                            <div class="${barClasses.join(" ")}" data-row-id="${escapeHtml(
-					task.id
-				)}" style="left:${leftPct}%;width:${widthPct}%;">
-                                <button type="button" class="cronograma-gantt__handle cronograma-gantt__handle--start" data-drag-mode="resize-start" aria-label="Ajustar data inicial"></button>
-                                <span class="cronograma-gantt__bar-text">${escapeHtml(
-									task.tarefa
-								)}</span>
-                                <button type="button" class="cronograma-gantt__handle cronograma-gantt__handle--end" data-drag-mode="resize-end" aria-label="Ajustar data final"></button>
-                                <button type="button" class="cronograma-gantt__delete" data-delete-row="${escapeHtml(
-									task.id
-								)}" aria-label="Excluir atividade" title="Excluir atividade">×</button>
-                            </div>
-                        </div>
-                    </div>
-                `;
+		lista.innerHTML = estado.equipe
+			.map((p, i) => {
+				const contato =
+					p.tipo_pessoa === "Outro"
+						? [p.email, p.telefone].filter(Boolean).join(" · ") ||
+						  "Sem cadastro no Gris"
+						: p.tipo_pessoa === "Responsavel"
+						? "Responsável"
+						: "Associado";
+				return `<li class="tm-membro" data-i="${i}">
+					<span class="tm-ini" aria-hidden="true">${esc(iniciais(p.nome))}</span>
+					<div class="tm-membro__tx">
+						<b>${esc(p.nome)}</b>
+						<small>${esc(contato)}</small>
+					</div>
+					<div class="tm-membro__campos">
+						<label class="tm-sr" for="tmFuncao${i}">Função de ${esc(p.nome)}</label>
+						<input class="input" type="text" id="tmFuncao${i}" data-funcao="${i}" placeholder="Função no projeto…" autocomplete="off" value="${esc(
+					p.funcao
+				)}">
+						<label class="tm-avalia" title="Recebe o convite de avaliação no fim do projeto">
+							<input type="checkbox" role="switch" class="input" data-avalia="${i}" ${
+					p.participa_avaliacao ? "checked" : ""
+				}>
+							<span>Avalia</span>
+						</label>
+					</div>
+					<button type="button" class="btn-sm-icon-ghost tm-x" data-remover-membro="${i}" aria-label="Tirar ${esc(
+					p.nome
+				)} da equipe">${icone("x")}</button>
+				</li>`;
 			})
 			.join("");
+	}
 
-		let dragHint = "";
-		if (drag) {
-			if (drag.mode === "move") {
-				dragHint = `<span class="cronograma-gantt__drag-hint">Reordenando: solte sobre a linha destacada</span>`;
-			} else {
-				dragHint = `<span class="cronograma-gantt__drag-hint">Ajustando datas: arraste a extremidade da barra</span>`;
+	const equipeEl = document.getElementById("tmEquipe");
+	equipeEl.addEventListener("input", (e) => {
+		const el = e.target.closest("[data-funcao]");
+		if (!el) return;
+		estado.equipe[Number(el.dataset.funcao)].funcao = el.value;
+		agendar("pessoas");
+	});
+	equipeEl.addEventListener("change", (e) => {
+		const el = e.target.closest("[data-avalia]");
+		if (!el) return;
+		estado.equipe[Number(el.dataset.avalia)].participa_avaliacao = el.checked ? 1 : 0;
+		agendar("pessoas", 0);
+	});
+	equipeEl.addEventListener("click", (e) => {
+		const el = e.target.closest("[data-remover-membro]");
+		if (!el) return;
+		estado.equipe.splice(Number(el.dataset.removerMembro), 1);
+		renderEquipe();
+		agendar("pessoas", 0);
+	});
+
+	raiz.addEventListener("click", (e) => {
+		const trocar = e.target.closest("[data-trocar]");
+		if (!trocar) return;
+		const qual = trocar.dataset.trocar;
+		if (qual === "coordenacao") {
+			document.getElementById("tmCoordEscolhida").hidden = true;
+			document.getElementById("tmCoordBusca").hidden = false;
+			document.getElementById("busca-coordenacao").focus();
+		} else if (qual === "padrinho") {
+			document.getElementById("tmPadEscolhido").hidden = true;
+			document.getElementById("tmPadBusca").hidden = false;
+			document.getElementById("busca-padrinho").focus();
+		}
+	});
+
+	document.getElementById("tmMaisAprovador").addEventListener("click", (e) => {
+		document.getElementById("tmExtraBusca").hidden = false;
+		e.currentTarget.hidden = true;
+		document.getElementById("busca-aprovador").focus();
+	});
+
+	function escolher(tipo, pessoa) {
+		if (tipo === "coordenacao") {
+			estado.coord = { docname: pessoa.docname, nome: pessoa.nome };
+			document.getElementById("tmCoordEscolhida").hidden = false;
+			document.getElementById("tmCoordBusca").hidden = true;
+			renderPessoas(false);
+			agendar("dados_gerais", 0);
+		} else if (tipo === "padrinho") {
+			estado.padrinho = { ...pessoa };
+			renderPessoas(false);
+			agendar("pessoas", 0);
+		} else if (tipo === "aprovador") {
+			if (!estado.extras.some((x) => chaveDe(x) === chaveDe(pessoa)))
+				estado.extras.push({
+					tipo_pessoa: pessoa.tipo_pessoa,
+					docname: pessoa.docname,
+					nome: pessoa.nome,
+				});
+			document.getElementById("tmExtraBusca").hidden = true;
+			document.getElementById("tmMaisAprovador").hidden = false;
+			agendar("pessoas", 0);
+		} else if (tipo === "equipe") {
+			if (estado.equipe.some((x) => chaveDe(x) === chaveDe(pessoa))) {
+				toast("info", `${pessoa.nome} já está na equipe.`);
+				return;
+			}
+			estado.equipe.push({
+				tipo_pessoa: pessoa.tipo_pessoa,
+				docname: pessoa.docname || "",
+				nome: pessoa.nome,
+				email: pessoa.email || "",
+				telefone: pessoa.telefone || "",
+				funcao: "",
+				participa_avaliacao: 1,
+			});
+			renderEquipe();
+			agendar("pessoas", 0);
+			const ultimo = equipeEl.querySelector(`[data-funcao="${estado.equipe.length - 1}"]`);
+			if (ultimo) ultimo.focus();
+		}
+	}
+
+	// Pessoa sem cadastro no Gris
+	const semCadastro = document.getElementById("tmSemCadastro");
+	function abrirSemCadastro(nome) {
+		semCadastro.hidden = false;
+		document.getElementById("tmOutroNome").value = nome || "";
+		document.getElementById("tmOutroEmail").value = "";
+		document.getElementById("tmOutroTel").value = "";
+		(nome
+			? document.getElementById("tmOutroEmail")
+			: document.getElementById("tmOutroNome")
+		).focus();
+	}
+	semCadastro.addEventListener("click", (e) => {
+		if (e.target.closest("[data-cancelar-outro]")) {
+			semCadastro.hidden = true;
+			return;
+		}
+		if (!e.target.closest("[data-adicionar-outro]")) return;
+		const nome = document.getElementById("tmOutroNome").value.trim();
+		const email = document.getElementById("tmOutroEmail").value.trim();
+		const telefone = document.getElementById("tmOutroTel").value.trim();
+		if (!nome) {
+			document.getElementById("tmOutroNome").focus();
+			toast("error", "Escreva o nome da pessoa.");
+			return;
+		}
+		if (!email && !telefone) {
+			document.getElementById("tmOutroEmail").focus();
+			toast("error", "Informe e-mail ou telefone para o contato.");
+			return;
+		}
+		semCadastro.hidden = true;
+		escolher("equipe", { tipo_pessoa: "Outro", docname: "", nome, email, telefone });
+	});
+
+	// ─── busca única de pessoas (combobox) ──────────────────────
+
+	$$("[data-busca]").forEach(montarBusca);
+
+	function montarBusca(caixa) {
+		const tipo = caixa.dataset.busca;
+		const campo = caixa.querySelector("input");
+		const lista = caixa.querySelector("[role=listbox]");
+		const incluirResponsaveis = caixa.dataset.responsaveis === "1";
+		const permiteSemCadastro = caixa.dataset.semCadastro === "1";
+		let opcoes = [];
+		let ativa = -1;
+		let relogioBusca = null;
+		let pedido = 0;
+
+		function fechar() {
+			lista.hidden = true;
+			campo.setAttribute("aria-expanded", "false");
+			campo.removeAttribute("aria-activedescendant");
+			ativa = -1;
+		}
+
+		function marcar(i) {
+			ativa = i;
+			$$("[role=option]", lista).forEach((op, j) =>
+				op.setAttribute("aria-selected", j === i ? "true" : "false")
+			);
+			const op = lista.querySelector(`[data-i="${i}"]`);
+			if (op) {
+				campo.setAttribute("aria-activedescendant", op.id);
+				op.scrollIntoView({ block: "nearest" });
 			}
 		}
 
-		container.innerHTML = `
-            <div class="cronograma-gantt__header">
-                <div class="cronograma-gantt__header-label">Tarefa</div>
-                <div class="cronograma-gantt__timeline">${ticks.join("")}</div>
-            </div>
-            ${dragHint}
-            <div class="cronograma-gantt__body" data-chart-start="${formatDateIso(
-				chartStart
-			)}" data-total-days="${totalDays}" style="--gantt-tick-width:${tickWidthPct.toFixed(
-			4
-		)}%">
-                ${rowsHtml}
-            </div>
-        `;
-	}
-
-	function findCronogramaTaskById(rowId) {
-		return getCronogramaRows().find((row) => row.id === rowId) || null;
-	}
-
-	function reorderCronogramaRows(draggedId, targetId) {
-		if (!draggedId || !targetId || draggedId === targetId) return;
-
-		const tbody = document.getElementById("rows_cronograma");
-		if (!tbody) return;
-
-		const dragged = tbody.querySelector(`tr[data-cronograma-id='${draggedId}']`);
-		const target = tbody.querySelector(`tr[data-cronograma-id='${targetId}']`);
-		if (!dragged || !target) return;
-
-		const rows = Array.from(tbody.querySelectorAll("tr"));
-		const draggedIndex = rows.indexOf(dragged);
-		const targetIndex = rows.indexOf(target);
-		if (draggedIndex === -1 || targetIndex === -1 || draggedIndex === targetIndex) return;
-
-		if (draggedIndex < targetIndex) {
-			tbody.insertBefore(dragged, target.nextSibling);
-		} else {
-			tbody.insertBefore(dragged, target);
-		}
-	}
-
-	function bindCronogramaTableDrag() {
-		const tbody = document.getElementById("rows_cronograma");
-		if (!tbody || tbody.dataset.dragBound === "1") return;
-		tbody.dataset.dragBound = "1";
-
-		tbody.addEventListener("dragstart", (event) => {
-			const handle = event.target.closest("[data-row-drag-handle]");
-			if (!handle) {
-				event.preventDefault();
-				return;
-			}
-
-			const tr = handle.closest("tr");
-			if (!tr) {
-				event.preventDefault();
-				return;
-			}
-
-			const rowId = ensureCronogramaRowId(tr);
-			state.cronogramaTableDragId = rowId;
-			tr.classList.add("is-drag-source");
-			if (event.dataTransfer) {
-				event.dataTransfer.effectAllowed = "move";
-				event.dataTransfer.setData("text/plain", rowId);
-			}
-		});
-
-		tbody.addEventListener("dragover", (event) => {
-			if (!state.cronogramaTableDragId) return;
-			event.preventDefault();
-
-			const target = event.target.closest("tr");
-			if (!target) return;
-			const targetId = ensureCronogramaRowId(target);
-
-			tbody.querySelectorAll("tr").forEach((row) => {
-				row.classList.remove("is-drop-target-before", "is-drop-target-after");
-			});
-
-			if (targetId === state.cronogramaTableDragId) return;
-
-			const rect = target.getBoundingClientRect();
-			const placeAfter = event.clientY > rect.top + rect.height / 2;
-			target.classList.add(placeAfter ? "is-drop-target-after" : "is-drop-target-before");
-		});
-
-		tbody.addEventListener("drop", (event) => {
-			if (!state.cronogramaTableDragId) return;
-			event.preventDefault();
-
-			const target = event.target.closest("tr");
-			const dragged = tbody.querySelector(
-				`tr[data-cronograma-id='${state.cronogramaTableDragId}']`
-			);
-			if (!target || !dragged || target === dragged) {
-				renderCronogramaGantt();
-				return;
-			}
-
-			const rect = target.getBoundingClientRect();
-			const placeAfter = event.clientY > rect.top + rect.height / 2;
-			if (placeAfter) {
-				tbody.insertBefore(dragged, target.nextSibling);
-			} else {
-				tbody.insertBefore(dragged, target);
-			}
-
-			renderCronogramaGantt();
-		});
-
-		tbody.addEventListener("dragend", () => {
-			state.cronogramaTableDragId = "";
-			tbody.querySelectorAll("tr").forEach((row) => {
-				row.classList.remove(
-					"is-drag-source",
-					"is-drop-target-before",
-					"is-drop-target-after"
-				);
-			});
-		});
-	}
-
-	function bindCronogramaGanttEvents() {
-		const container = document.getElementById("cronogramaGantt");
-		if (!container || container.dataset.bound === "1") return;
-		container.dataset.bound = "1";
-
-		container.addEventListener("click", (event) => {
-			const deleteBtn = event.target.closest("[data-delete-row]");
-			if (!deleteBtn) return;
-
-			const rowId = deleteBtn.getAttribute("data-delete-row") || "";
-			const row = document.querySelector(
-				`#rows_cronograma tr[data-cronograma-id='${rowId}']`
-			);
-			if (row) {
-				row.remove();
-				renderCronogramaGantt();
-			}
-		});
-
-		container.addEventListener("mousedown", (event) => {
-			const bar = event.target.closest(".cronograma-gantt__bar");
-			if (!bar) return;
-
-			const rowId = bar.getAttribute("data-row-id") || "";
-			const task = findCronogramaTaskById(rowId);
-			if (!task || !task.start || !task.end) return;
-
-			const body = container.querySelector(".cronograma-gantt__body");
-			if (!body) return;
-			const totalDays = Number(body.dataset.totalDays || 0);
-			if (!totalDays) return;
-
-			const lane = bar.closest(".cronograma-gantt__lane");
-			if (!lane) return;
-			const laneRect = lane.getBoundingClientRect();
-			const dayWidth = laneRect.width / totalDays;
-			if (!dayWidth) return;
-
-			const mode = event.target.matches("[data-drag-mode='resize-start']")
-				? "resize-start"
-				: event.target.matches("[data-drag-mode='resize-end']")
-				? "resize-end"
-				: "move";
-
-			state.ganttDrag = {
-				rowId,
-				mode,
-				startX: event.clientX,
-				dayWidth,
-				origStart: task.start,
-				origEnd: task.end,
-				workingStart: task.start,
-				workingEnd: task.end,
-				targetRowId: rowId,
+		function desenhar(resultado, texto) {
+			opcoes = [];
+			let html = "";
+			const grupo = (titulo, itens) => {
+				if (!itens.length) return;
+				html += `<div class="tm-busca__grupo" role="presentation">${titulo}</div>`;
+				itens.forEach((p) => {
+					const i = opcoes.push(p) - 1;
+					html += `<div class="tm-busca__op" role="option" id="busca-${tipo}-op${i}" data-i="${i}" aria-selected="false">
+						<span class="tm-ini tm-ini--p" aria-hidden="true">${esc(iniciais(p.nome))}</span>
+						<span><b>${esc(p.nome)}</b>${p.detalhe ? `<small>${esc(p.detalhe)}</small>` : ""}</span>
+					</div>`;
+				});
 			};
-
-			bar.classList.add("is-dragging");
-			document.body.classList.add("gantt-is-dragging");
-			event.preventDefault();
-		});
-
-		document.addEventListener("mousemove", (event) => {
-			if (!state.ganttDrag) return;
-			const drag = state.ganttDrag;
-
-			const deltaDays = Math.round((event.clientX - drag.startX) / drag.dayWidth);
-			let nextStart = drag.origStart;
-			let nextEnd = drag.origEnd;
-
-			if (drag.mode === "resize-start") {
-				nextStart = addDays(drag.origStart, deltaDays);
-				if (nextStart > drag.origEnd) nextStart = new Date(drag.origEnd);
-			} else if (drag.mode === "resize-end") {
-				nextEnd = addDays(drag.origEnd, deltaDays);
-				if (nextEnd < drag.origStart) nextEnd = new Date(drag.origStart);
-			} else {
-				nextStart = addDays(drag.origStart, deltaDays);
-				nextEnd = addDays(drag.origEnd, deltaDays);
-
-				const hoverRow = event.target.closest(".cronograma-gantt__row");
-				drag.targetRowId = hoverRow?.getAttribute("data-row-id") || drag.rowId;
+			grupo("Associados", resultado.associados || []);
+			grupo("Responsáveis", resultado.responsaveis || []);
+			if (!opcoes.length)
+				html += `<div class="tm-busca__nada" role="presentation">Ninguém com esse nome no Gris.</div>`;
+			if (permiteSemCadastro) {
+				const i = opcoes.push({ semCadastro: true, nome: texto }) - 1;
+				html += `<div class="tm-busca__op tm-busca__op--outro" role="option" id="busca-${tipo}-op${i}" data-i="${i}" aria-selected="false">
+					${icone("user-plus")}<span>Adicionar <b>${esc(texto)}</b> sem cadastro</span>
+				</div>`;
 			}
-
-			drag.workingStart = nextStart;
-			drag.workingEnd = nextEnd;
-
-			const task = findCronogramaTaskById(drag.rowId);
-			if (task) {
-				applyCronogramaDatesToRow(task, nextStart, nextEnd);
-				renderCronogramaGantt();
-			}
-		});
-
-		document.addEventListener("mouseup", () => {
-			if (!state.ganttDrag) return;
-			const drag = state.ganttDrag;
-
-			if (drag.mode === "move" && drag.targetRowId && drag.targetRowId !== drag.rowId) {
-				reorderCronogramaRows(drag.rowId, drag.targetRowId);
-			}
-			document.body.classList.remove("gantt-is-dragging");
-			state.ganttDrag = null;
-			renderCronogramaGantt();
-		});
-	}
-
-	function bindCronogramaTableSync() {
-		const tbody = document.getElementById("rows_cronograma");
-		if (!tbody || tbody.dataset.syncBound === "1") return;
-		tbody.dataset.syncBound = "1";
-
-		["input", "change"].forEach((evtName) => {
-			tbody.addEventListener(evtName, () => {
-				renderCronogramaGantt();
-			});
-		});
-	}
-
-	function addRow(tableKey, rowData) {
-		const tbody = document.getElementById(`rows_${tableKey}`);
-		if (!tbody) return;
-
-		if (tableKey === "equipe_de_interesse") {
-			tbody.appendChild(createEquipeRow(rowData || {}));
-			return;
+			lista.innerHTML = html;
+			lista.hidden = false;
+			campo.setAttribute("aria-expanded", "true");
+			marcar(opcoes.length && !opcoes[0].semCadastro ? 0 : -1);
 		}
 
-		if (tableKey === "aprovadores") {
-			if (!rowData) return;
-			tbody.appendChild(createAprovadorRow(rowData));
-			return;
-		}
-
-		const fields = TABLE_CONFIG[tableKey].fields;
-		const tr =
-			tableKey === "cronograma"
-				? createCronogramaRow(rowData)
-				: document.createElement("tr");
-
-		if (tableKey !== "cronograma") {
-			const cells = fields
-				.map(
-					(fieldname) => `<td>${createInput(fieldname, rowData?.[fieldname] || "")}</td>`
-				)
-				.join("");
-
-			tr.innerHTML = `${cells}<td>${getTrashButtonHtml()}</td>`;
-		}
-		tbody.appendChild(tr);
-
-		if (tableKey === "cronograma") {
-			ensureCronogramaRowId(tr);
-		}
-
-		if (rowData && tableKey !== "cronograma") {
-			fields.forEach((fieldname) => {
-				const input = tr.querySelector(`[data-field='${fieldname}']`);
-				if (input) {
-					setFieldValueWhenReady(input, rowData[fieldname] || "");
-				}
-			});
-		}
-
-		if (tableKey === "cronograma") {
-			renderCronogramaGantt();
-		}
-	}
-
-	function replaceRows(tableKey, rows) {
-		const tbody = document.getElementById(`rows_${tableKey}`);
-		if (!tbody) return;
-		tbody.innerHTML = "";
-
-		if (
-			(rows || []).length === 0 &&
-			tableKey !== "equipe_de_interesse" &&
-			tableKey !== "aprovadores"
-		) {
-			addRow(tableKey, {});
-			return;
-		}
-
-		rows.forEach((row) => addRow(tableKey, row));
-
-		if (tableKey === "cronograma") {
-			renderCronogramaGantt();
-		}
-	}
-
-	function fillForm(data) {
-		if (!data) return;
-
-		state.reviewComments = data.comentarios_revisao_aprovacao || [];
-		updatePendingReviewBanner();
-		updateGoogleDriveButton(data.link_pasta_google_drive);
-
-		[
-			"nome_do_projeto",
-			"coordenador",
-			"tipo_padrinho_ou_orientador",
-			"padrinho_associado",
-			"padrinho_responsavel",
-			"justificativa",
-			"alinhamento_com_escotismo",
-			"competencias",
-			"especialidade",
-			"observacoes_e_comentarios",
-		].forEach((fieldname) => {
-			const input = document.getElementById(fieldname);
-			if (input && data[fieldname] !== undefined && data[fieldname] !== null) {
-				setFieldValueWhenReady(input, data[fieldname]);
-			}
-		});
-
-		updateCommentsCardVisibility(data.observacoes_e_comentarios || "");
-
-		const dataInicio = document.getElementById("data_de_inicio");
-		const dataTermino = document.getElementById("data_de_termino");
-		if (dataInicio) setFieldValueWhenReady(dataInicio, data.data_de_inicio || "");
-		if (dataTermino) setFieldValueWhenReady(dataTermino, data.data_de_termino || "");
-
-		updateSponsorVisibility();
-
-		let equipeRows = data.equipe_de_interesse || [];
-		let aprovadorRows = data.aprovadores || [];
-		if (Array.isArray(data.envolvidos) && data.envolvidos.length) {
-			const rowsFromEnvolvidos = splitRowsFromEnvolvidos(data.envolvidos);
-			equipeRows = rowsFromEnvolvidos.equipeRows;
-			aprovadorRows = rowsFromEnvolvidos.aprovadorRows;
-		}
-
-		replaceRows("equipe_de_interesse", equipeRows);
-		replaceRows("aprovadores", aprovadorRows);
-		replaceRows("objetivos", data.objetivos || []);
-		replaceRows("ods", data.ods || []);
-		replaceRows("cronograma", data.cronograma || []);
-		replaceRows("recursos", data.recursos || []);
-		replaceRows("riscos", data.riscos || []);
-
-		const avaliacao = data.avaliacao_tap || "";
-		if (avaliacao) {
-			showAvaliacao(avaliacao);
-			if (avaliacao === "Gerando avaliação...") {
-				startPolling();
-			}
-		}
-	}
-
-	function sanitizeRenderedHtml(html) {
-		const container = document.createElement("div");
-		container.innerHTML = html || "";
-
-		container
-			.querySelectorAll("script, style, iframe, object, embed, link, meta, base, form")
-			.forEach((node) => node.remove());
-
-		container.querySelectorAll("*").forEach((node) => {
-			Array.from(node.attributes).forEach((attribute) => {
-				const name = String(attribute.name || "").toLowerCase();
-				const value = String(attribute.value || "")
-					.trim()
-					.toLowerCase();
-
-				if (name.startsWith("on") || name === "srcdoc") {
-					node.removeAttribute(attribute.name);
-					return;
-				}
-
-				if (
-					(name === "href" || name === "src") &&
-					(value.startsWith("javascript:") || value.startsWith("data:text/html"))
-				) {
-					node.removeAttribute(attribute.name);
-				}
-			});
-		});
-
-		return container.innerHTML;
-	}
-
-	function renderSimpleMarkdown(texto) {
-		const escaped = escapeHtml(texto || "");
-		return escaped
-			.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-			.replace(/\*(.+?)\*/g, "<em>$1</em>")
-			.replace(/\n/g, "<br>");
-	}
-
-	function renderMarkdown(texto) {
-		if (window.frappe && typeof frappe.markdown === "function") {
-			return frappe.markdown(texto);
-		}
-		return renderSimpleMarkdown(texto);
-	}
-
-	function showAvaliacao(value) {
-		const section = document.getElementById("avaliacaoSection");
-		const container = document.getElementById("avaliacao_tap_markdown");
-		if (!section || !container) return;
-
-		const textValue = String(value || "").trim();
-		if (!textValue) return;
-
-		const html = renderMarkdown(textValue);
-		container.innerHTML = sanitizeRenderedHtml(html);
-		section.classList.remove("d-none");
-	}
-
-	function stopPolling() {
-		if (state.pollingId) {
-			clearInterval(state.pollingId);
-			state.pollingId = null;
-		}
-		state.pollingAttempts = 0;
-	}
-
-	async function pollAvaliacao() {
-		if (!state.projetoName) return;
-
-		try {
-			const result = await callApi(METHODS.consultarIA, {
-				projeto_name: state.projetoName,
-			});
-
-			if (result.avaliacao_tap) {
-				showAvaliacao(result.avaliacao_tap);
-			}
-
-			if (!result.pending) {
-				stopPolling();
-				showToast("Revisão por IA concluída.", "success");
-			}
-		} catch (error) {
-			stopPolling();
-			showToast(error.message || "Falha ao consultar revisão por IA.", "error");
-		}
-
-		state.pollingAttempts += 1;
-		if (state.pollingAttempts > 90) {
-			stopPolling();
-			showToast(
-				"A avaliação está demorando mais que o esperado. Tente atualizar a página em instantes.",
-				"error"
-			);
-		}
-	}
-
-	function startPolling() {
-		stopPolling();
-		state.pollingId = setInterval(pollAvaliacao, 4000);
-	}
-
-	async function saveDraft(silent) {
-		if (state.saving) return false;
-
-		state.saving = true;
-		setButtonsDisabled(true);
-
-		try {
-			const payload = buildPayload();
-			const result = await callApi(METHODS.salvarRascunho, {
-				projeto_name: state.projetoName || null,
-				payload: JSON.stringify(payload),
-			});
-
-			syncProjetoReference(result.name);
-
-			if (!silent) {
-				showToast("Rascunho salvo com sucesso.", "success");
-			}
-			return true;
-		} catch (error) {
-			resetActionState();
-			showToast(error.message || "Falha ao salvar rascunho.", "error");
-			return false;
-		} finally {
-			resetActionState();
-		}
-	}
-
-	async function submitProject() {
-		if (state.saving) return;
-
-		const pendingComments = getPendingReviewComments();
-		if (pendingComments.length > 0) {
-			showToast(
-				"Resolva todos os comentários pendentes antes de submeter novamente para aprovação.",
-				"error"
-			);
-			return;
-		}
-
-		state.saving = true;
-		setButtonsDisabled(true);
-
-		try {
-			const payload = buildPayload();
-			const result = await callApi(METHODS.submeter, {
-				projeto_name: state.projetoName || null,
-				payload: JSON.stringify(payload),
-			});
-
-			syncProjetoReference(result.name);
-			redirectToApprovalPage();
-		} catch (error) {
-			resetActionState();
-			showToast(error.message || "Falha ao submeter projeto.", "error");
-		} finally {
-			resetActionState();
-		}
-	}
-
-	async function runAvaliacaoIA() {
-		if (!state.projetoName) {
-			const ok = await saveDraft(true);
-			if (!ok) {
-				showToast("Não foi possível iniciar avaliação sem salvar o projeto.", "error");
+		async function buscar() {
+			const texto = campo.value.trim();
+			if (texto.length < 2) {
+				fechar();
 				return;
 			}
-		}
-
-		setButtonsDisabled(true);
-
-		try {
-			const result = await callApi(METHODS.solicitarIA, {
-				projeto_name: state.projetoName,
-			});
-
-			showAvaliacao(result.avaliacao_tap || "Gerando avaliação...");
-			showToast("Revisão por IA iniciada. Aguarde o processamento.", "success");
-			startPolling();
-		} catch (error) {
-			setButtonsDisabled(false);
-			showToast(error.message || "Falha ao iniciar revisão por IA.", "error");
-		} finally {
-			setButtonsDisabled(false);
-		}
-	}
-
-	function bindTableEvents() {
-		document.querySelectorAll("[data-add-row]").forEach((btn) => {
-			btn.addEventListener("click", () => {
-				const tableKey = btn.getAttribute("data-add-row");
-				addRow(tableKey, {});
-				if (tableKey === "cronograma") {
-					renderCronogramaGantt();
-				}
-			});
-		});
-
-		document.querySelectorAll("tbody[id^='rows_']").forEach((tbody) => {
-			tbody.addEventListener("click", (event) => {
-				const deleteBtn = event.target?.closest?.(".btn-delete-row");
-				if (deleteBtn) {
-					event.preventDefault();
-					const row = deleteBtn.closest("tr");
-					if (row) {
-						if (
-							tbody.id === "rows_aprovadores" &&
-							(row.dataset.canRemove || "0") !== "1"
-						) {
-							showToast(
-								"Este aprovador é obrigatório e não pode ser removido.",
-								"error"
-							);
-							return;
-						}
-						row.remove();
-						if (tbody.id === "rows_cronograma") {
-							renderCronogramaGantt();
-						}
-					}
-				}
-			});
-		});
-	}
-
-	function bindEquipeBuilderActions() {
-		const tipoSelect = document.getElementById("equipe_tipo_pessoa");
-		const associadoSelect = document.getElementById("equipe_associado");
-		const responsavelSelect = document.getElementById("equipe_responsavel");
-		const btnAdicionar = document.getElementById("btnAdicionarEquipe");
-
-		if (tipoSelect) {
-			tipoSelect.addEventListener("change", updateEquipeBuilderMode);
-		}
-
-		if (associadoSelect) {
-			associadoSelect.addEventListener("change", () => {
-				if ((tipoSelect?.value || "") === "Associado") {
-					preencherEquipePeloCadastro("Associado", associadoSelect.value || "");
-				}
-			});
-		}
-
-		if (responsavelSelect) {
-			responsavelSelect.addEventListener("change", () => {
-				if ((tipoSelect?.value || "") === "Responsavel") {
-					preencherEquipePeloCadastro("Responsavel", responsavelSelect.value || "");
-				}
-			});
-		}
-
-		if (btnAdicionar) {
-			btnAdicionar.addEventListener("click", () => {
-				const tipo = tipoSelect?.value || "Associado";
-				const associado = document.getElementById("equipe_associado")?.value || "";
-				const responsavel = document.getElementById("equipe_responsavel")?.value || "";
-				const nome = document.getElementById("equipe_nome")?.value || "";
-				const email = document.getElementById("equipe_email")?.value || "";
-				const telefone = document.getElementById("equipe_telefone")?.value || "";
-				const funcao = document.getElementById("equipe_funcao")?.value || "";
-
-				if (tipo === "Associado" && !associado) {
-					showToast("Selecione o associado para adicionar na equipe.", "error");
-					return;
-				}
-
-				if (tipo === "Responsavel" && !responsavel) {
-					showToast("Selecione o responsável para adicionar na equipe.", "error");
-					return;
-				}
-
-				if (!nome || !email || !telefone) {
-					showToast(
-						"Preencha nome, email e telefone para adicionar na equipe.",
-						"error"
-					);
-					return;
-				}
-
-				addRow("equipe_de_interesse", {
-					tipo_pessoa: tipo,
-					associado: tipo === "Associado" ? associado : "",
-					responsavel: tipo === "Responsavel" ? responsavel : "",
-					nome,
-					email,
-					telefone,
-					funcao,
+			const meu = ++pedido;
+			try {
+				const r = await chamar(API + "buscar_pessoas", {
+					texto,
+					incluir_responsaveis: incluirResponsaveis ? 1 : 0,
 				});
-
-				document.getElementById("equipe_associado").value = "";
-				document.getElementById("equipe_responsavel").value = "";
-				clearEquipeBuilderPersonalFields();
-				document.getElementById("equipe_funcao").value = "";
-				updateEquipeBuilderMode();
-			});
-		}
-	}
-
-	function hasAprovadorKeyInTable(aprovadorKey) {
-		const key = String(aprovadorKey || "").trim();
-		if (!key) return false;
-		const tbody = document.getElementById("rows_aprovadores");
-		if (!tbody) return false;
-		return Array.from(tbody.querySelectorAll("tr")).some(
-			(tr) => (tr.dataset.aprovadorKey || "") === key
-		);
-	}
-
-	function bindAprovadorBuilderActions() {
-		const tipoSelect = document.getElementById("aprovador_tipo_pessoa");
-		const associadoSelect = document.getElementById("aprovador_associado");
-		const responsavelSelect = document.getElementById("aprovador_responsavel");
-		const btnAdicionar = document.getElementById("btnAdicionarAprovador");
-
-		if (tipoSelect) {
-			tipoSelect.addEventListener("change", updateAprovadorBuilderMode);
+				if (meu === pedido && campo.value.trim() === texto) desenhar(r || {}, texto);
+			} catch (erro) {
+				toast("error", erro.message);
+			}
 		}
 
-		if (associadoSelect) {
-			associadoSelect.addEventListener("change", () => {
-				if ((tipoSelect?.value || "") === "Associado") {
-					preencherAprovadorPeloCadastro("Associado", associadoSelect.value || "");
-				}
-			});
+		function confirmar(i) {
+			const p = opcoes[i];
+			if (!p) return;
+			campo.value = "";
+			fechar();
+			if (p.semCadastro) abrirSemCadastro(p.nome);
+			else escolher(tipo, p);
 		}
 
-		if (responsavelSelect) {
-			responsavelSelect.addEventListener("change", () => {
-				if ((tipoSelect?.value || "") === "Responsavel") {
-					preencherAprovadorPeloCadastro("Responsavel", responsavelSelect.value || "");
-				}
-			});
-		}
-
-		if (btnAdicionar) {
-			btnAdicionar.addEventListener("click", () => {
-				const tipo = tipoSelect?.value === "Responsavel" ? "Responsavel" : "Associado";
-				const associado = (associadoSelect?.value || "").trim();
-				const responsavel = (responsavelSelect?.value || "").trim();
-				const nome = (document.getElementById("aprovador_nome")?.value || "").trim();
-				const email = (document.getElementById("aprovador_email")?.value || "").trim();
-				const telefone = (
-					document.getElementById("aprovador_telefone")?.value || ""
-				).trim();
-
-				if (tipo === "Associado" && !associado) {
-					showToast("Selecione o associado para adicionar o aprovador.", "error");
-					return;
-				}
-				if (tipo === "Responsavel" && !responsavel) {
-					showToast("Selecione o responsável para adicionar o aprovador.", "error");
-					return;
-				}
-				if (!nome || !email || !telefone) {
-					showToast("Nome, email e telefone do aprovador são obrigatórios.", "error");
-					return;
-				}
-
-				const aprovadorKey = `${tipo}:${tipo === "Associado" ? associado : responsavel}`;
-				if (hasAprovadorKeyInTable(aprovadorKey)) {
-					showToast("Este aprovador já está na lista.", "error");
-					return;
-				}
-
-				addRow("aprovadores", {
-					tipo_pessoa: tipo,
-					associado: tipo === "Associado" ? associado : "",
-					responsavel: tipo === "Responsavel" ? responsavel : "",
-					nome,
-					email,
-					telefone,
-					origem_regra: "manual",
-					permite_remover: 1,
-				});
-
-				if (associadoSelect) associadoSelect.value = "";
-				if (responsavelSelect) responsavelSelect.value = "";
-				clearAprovadorBuilderPersonalFields();
-				updateAprovadorBuilderMode();
-			});
-		}
-	}
-
-	function bindActions() {
-		const btnSalvar = document.getElementById("btnSalvarRascunho");
-		const btnSubmeter = document.getElementById("btnSubmeter");
-		const btnIA = document.getElementById("btnAvaliacaoIA");
-		const btnPendencias = document.getElementById("btnPendenciasRevisao");
-		const btnConfirmSubmit = document.getElementById("btnConfirmSubmitProjeto");
-		const coordenador = document.getElementById("coordenador");
-		const tipo = document.getElementById("tipo_padrinho_ou_orientador");
-		const padrinhoAssociado = document.getElementById("padrinho_associado");
-		const padrinhoResponsavel = document.getElementById("padrinho_responsavel");
-
-		if (btnSalvar) {
-			btnSalvar.addEventListener("click", () => saveDraft(false));
-		}
-		if (btnSubmeter) {
-			btnSubmeter.addEventListener("click", openSubmitConfirmModal);
-		}
-		if (btnConfirmSubmit) {
-			btnConfirmSubmit.addEventListener("click", submitProject);
-		}
-		if (btnIA) {
-			btnIA.addEventListener("click", runAvaliacaoIA);
-		}
-		if (btnPendencias) {
-			btnPendencias.addEventListener("click", openPendingReviewModal);
-		}
-		if (coordenador) {
-			coordenador.addEventListener("change", async () => {
-				await syncSponsorAprovadorRowInTable();
-			});
-		}
-		if (tipo) {
-			tipo.addEventListener("change", async () => {
-				updateSponsorVisibility();
-				await syncSponsorAprovadorRowInTable();
-			});
-		}
-		if (padrinhoAssociado) {
-			padrinhoAssociado.addEventListener("change", async () => {
-				await syncSponsorAprovadorRowInTable();
-			});
-		}
-		if (padrinhoResponsavel) {
-			padrinhoResponsavel.addEventListener("change", async () => {
-				await syncSponsorAprovadorRowInTable();
-			});
-		}
-
-		document.querySelectorAll("[data-pending-review-close]").forEach((btn) => {
-			btn.addEventListener("click", closePendingReviewModal);
+		campo.addEventListener("input", () => {
+			clearTimeout(relogioBusca);
+			relogioBusca = setTimeout(buscar, 220);
 		});
-
-		document.querySelectorAll("[data-submit-confirm-close]").forEach((btn) => {
-			btn.addEventListener("click", closeSubmitConfirmModal);
-		});
-
-		const pendingTable = document.getElementById("rows_pending_review_comments");
-		if (pendingTable) {
-			pendingTable.addEventListener("click", (event) => {
-				const button = event.target.closest("[data-resolve-review-comment]");
-				if (!button) return;
-				const commentName = button.getAttribute("data-resolve-review-comment") || "";
-				resolveReviewComment(commentName);
-			});
-		}
-
-		bindEquipeBuilderActions();
-		bindAprovadorBuilderActions();
-	}
-
-	function openInfoModal(key) {
-		const title = document.getElementById("infoModalTitle");
-		const body = document.getElementById("infoModalBody");
-		const data = INFO_CONTENT[key];
-		if (!title || !body || !data) return;
-
-		title.textContent = data.title;
-		body.innerHTML = data.body;
-		openDialogById("infoModal");
-	}
-
-	function closeInfoModal() {
-		closeDialogById("infoModal");
-	}
-
-	function bindInfoModal() {
-		document.querySelectorAll("[data-info-key]").forEach((btn) => {
-			btn.addEventListener("click", () => {
-				const key = btn.getAttribute("data-info-key") || "";
-				openInfoModal(key);
-			});
-		});
-
-		document.querySelectorAll("[data-info-close]").forEach((btn) => {
-			btn.addEventListener("click", closeInfoModal);
-		});
-
-		document.addEventListener("keydown", (event) => {
-			if (event.key === "Escape") {
-				closeInfoModal();
-				closePendingReviewModal();
-				closeSubmitConfirmModal();
+		campo.addEventListener("keydown", (e) => {
+			if (e.key === "ArrowDown" && opcoes.length) {
+				e.preventDefault();
+				if (lista.hidden) lista.hidden = false;
+				marcar((ativa + 1) % opcoes.length);
+			} else if (e.key === "ArrowUp" && opcoes.length) {
+				e.preventDefault();
+				marcar(ativa <= 0 ? opcoes.length - 1 : ativa - 1);
+			} else if (e.key === "Enter") {
+				e.preventDefault();
+				if (!lista.hidden && ativa >= 0) confirmar(ativa);
+			} else if (e.key === "Escape" && !lista.hidden) {
+				e.preventDefault();
+				fechar();
 			}
 		});
+		campo.addEventListener("blur", () => setTimeout(fechar, 120));
+		// mousedown para não perder o foco antes do clique.
+		lista.addEventListener("mousedown", (e) => {
+			const op = e.target.closest("[role=option]");
+			if (!op) return;
+			e.preventDefault();
+			confirmar(Number(op.dataset.i));
+		});
 	}
 
-	function syncProjetoReference(projetoName) {
-		const normalized = String(projetoName || "").trim();
-		if (!normalized) {
+	// ─── listas (objetivos, etapas, recursos, riscos) ───────────
+
+	const TEMPLATES = {
+		objetivos: "tplObjetivos",
+		cronograma: "tplCronograma",
+		recursos: "tplRecursos",
+		riscos: "tplRiscos",
+	};
+	let serial = 0;
+
+	function adicionarLinha(parte, foco) {
+		const lista = raiz.querySelector(`[data-lista="${parte}"]`);
+		const tpl = document.getElementById(TEMPLATES[parte]);
+		if (!lista || !tpl) return;
+		serial += 1;
+		const html = tpl.innerHTML.replace(/__ID__/g, `etapaNova${Date.now()}${serial}`);
+		const caixa = document.createElement("template");
+		caixa.innerHTML = html.trim();
+		const li = caixa.content.firstElementChild;
+		lista.appendChild(li);
+		document.dispatchEvent(new CustomEvent("gris:design-system:init"));
+		atualizarVaziosDasListas();
+		if (foco !== false) {
+			const primeiro = li.querySelector("input, textarea");
+			if (primeiro) primeiro.focus();
+		}
+	}
+
+	function atualizarVaziosDasListas() {
+		$$("[data-lista]").forEach((lista) => {
+			lista.classList.toggle("tm-lista--vazia", !lista.querySelector("[data-linha]"));
+		});
+	}
+
+	raiz.addEventListener("click", (e) => {
+		const adicionar = e.target.closest("[data-adicionar]");
+		if (adicionar) {
+			adicionarLinha(adicionar.dataset.adicionar);
 			return;
 		}
-
-		state.projetoName = normalized;
-
-		const hidden = document.getElementById("projetoName");
-		if (hidden) {
-			hidden.value = normalized;
+		const remover = e.target.closest("[data-remover-linha]");
+		if (remover) {
+			const li = remover.closest("[data-linha]");
+			const parte = li.closest("[data-lista]").dataset.lista;
+			li.remove();
+			atualizarVaziosDasListas();
+			if (parte === "cronograma") renderGantt();
+			agendar(parte, 0);
 		}
+	});
 
-		const url = new URL(window.location.href);
-		if (url.searchParams.get("projeto") !== normalized) {
-			url.searchParams.set("projeto", normalized);
-			const nextUrl = `${url.pathname}?${url.searchParams.toString()}${url.hash}`;
-			window.history.replaceState({}, "", nextUrl);
-		}
+	// Lista vazia começa com uma linha pronta para escrever.
+	Object.keys(TEMPLATES).forEach((parte) => {
+		const lista = raiz.querySelector(`[data-lista="${parte}"]`);
+		if (lista && !lista.querySelector("[data-linha]")) adicionarLinha(parte, false);
+	});
+
+	// ─── gravação ao digitar ────────────────────────────────────
+
+	function parteDoEvento(alvo) {
+		if (
+			alvo.closest("[data-busca]") ||
+			alvo.closest("#tmSemCadastro") ||
+			alvo.closest("#tmEquipe")
+		)
+			return null;
+		if (alvo.dataset && alvo.dataset.parteCampo) return alvo.dataset.parteCampo;
+		const s = alvo.closest(".tm-parte");
+		if (!s) return null;
+		const parte = s.dataset.parte;
+		return ["ajustes", "pessoas", "revisar"].includes(parte) ? null : parte;
 	}
 
-	function getProjetoNameFromPage() {
-		const hidden = (document.getElementById("projetoName")?.value || "").trim();
-		if (hidden) return hidden;
+	raiz.addEventListener("input", (e) => {
+		const parte = parteDoEvento(e.target);
+		if (!parte) return;
+		agendar(parte);
+	});
+	raiz.addEventListener("change", (e) => {
+		const parte = parteDoEvento(e.target);
+		if (!parte) return;
+		// O datepicker avisa por "change" nos campos escondidos: grava logo.
+		agendar(
+			parte,
+			e.target.type === "hidden" || e.target.type === "checkbox" ? 300 : undefined
+		);
+	});
+	raiz.addEventListener("datepicker:change", (e) => {
+		if (e.target.closest('[data-parte="cronograma"]')) renderGantt();
+	});
+	// Sair do campo grava sem esperar.
+	raiz.addEventListener("focusout", (e) => {
+		if (parteDoEvento(e.target) && pendentes.size) descarregar();
+	});
 
-		const params = new URLSearchParams(window.location.search);
-		return (params.get("projeto") || "").trim();
+	// ─── cronograma: gantt ao vivo ──────────────────────────────
+
+	const MESES = [
+		"jan",
+		"fev",
+		"mar",
+		"abr",
+		"mai",
+		"jun",
+		"jul",
+		"ago",
+		"set",
+		"out",
+		"nov",
+		"dez",
+	];
+
+	function data(iso) {
+		if (!iso) return null;
+		const [a, m, d] = iso.split("-").map(Number);
+		return new Date(a, m - 1, d);
+	}
+	const fmt = (d) =>
+		`${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+	function renderGantt() {
+		const alvo = document.getElementById("tmGantt");
+		if (!alvo) return;
+		const linhas = linhasDa(raiz.querySelector('[data-lista="cronograma"]'))
+			.map((l) => ({
+				tarefa: l.tarefa || "Etapa sem nome",
+				ini: data(l.data_inicio),
+				fim: data(l.data_termino),
+			}))
+			.filter((l) => l.ini && l.fim)
+			.sort((a, b) => a.ini - b.ini);
+		if (!linhas.length) {
+			alvo.innerHTML = `<p class="tm-dica">As etapas com período aparecem aqui numa linha do tempo.</p>`;
+			return;
+		}
+		const periodo = periodoDe(document.getElementById("tmPeriodo"));
+		const pIni = data(periodo.start);
+		const pFim = data(periodo.end);
+		let inicio = new Date(Math.min(...linhas.map((l) => l.ini), pIni || Infinity));
+		let fim = new Date(Math.max(...linhas.map((l) => l.fim), pFim || -Infinity));
+		inicio = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+		fim = new Date(fim.getFullYear(), fim.getMonth() + 1, 0);
+		const total = fim - inicio + 86400000;
+		const meses = [];
+		for (
+			let d = new Date(inicio);
+			d <= fim;
+			d = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+		)
+			meses.push(MESES[d.getMonth()]);
+		const pos = (d) => ((d - inicio) / total) * 100;
+		const fora = linhas.filter((l) => (pIni && l.ini < pIni) || (pFim && l.fim > pFim));
+		alvo.innerHTML = `
+			<div class="tm-gantt__grade" style="--m:${
+				meses.length
+			}" role="table" aria-label="Linha do tempo das etapas">
+				<div class="tm-gantt__cab" role="row"><span role="columnheader" class="tm-sr">Etapa</span><div class="tm-gantt__meses" role="columnheader">${meses
+					.map((m) => `<span>${m}</span>`)
+					.join("")}</div></div>
+				${linhas
+					.map(
+						(l) => `<div class="tm-gantt__linha" role="row">
+					<span class="tm-gantt__rot" role="cell">${esc(l.tarefa)}<small>${fmt(l.ini)} – ${fmt(
+							l.fim
+						)}</small></span>
+					<div class="tm-gantt__trilho" role="cell"><span class="tm-gantt__barra ${
+						fora.includes(l) ? "tm-fora" : ""
+					}" style="left:${pos(l.ini)}%;width:${Math.max(
+							pos(new Date(l.fim.getTime() + 86400000)) - pos(l.ini),
+							1
+						)}%"></span></div>
+				</div>`
+					)
+					.join("")}
+			</div>
+			${
+				fora.length
+					? `<p class="tm-aviso">${icone("triangle-alert")}${
+							fora.length === 1 ? "1 etapa sai" : `${fora.length} etapas saem`
+					  } do período do projeto (${pIni ? fmt(pIni) : "…"} – ${
+							pFim ? fmt(pFim) : "…"
+					  }).</p>`
+					: ""
+			}`;
 	}
 
-	async function bootstrap() {
-		bindInfoModal();
+	// ─── ajustes pedidos ────────────────────────────────────────
 
-		state.projetoName = getProjetoNameFromPage();
-
+	raiz.addEventListener("click", async (e) => {
+		const botao = e.target.closest("[data-resolver]");
+		if (!botao) return;
+		botao.disabled = true;
 		try {
-			const result = await callApi(METHODS.bootstrap, {
-				projeto_name: state.projetoName || null,
+			await chamar(RAIZ + "resolver_comentario_revisao", {
+				projeto_name: estado.projeto,
+				comentario_name: botao.dataset.resolver,
 			});
-
-			state.choices = result.choices || state.choices;
-			state.defaultAprovadores = result.default_aprovadores || [];
-			state.isCoordinator = Boolean(result.is_coordinator);
-
-			fillSelect("coordenador", state.choices.associados, "Selecione...");
-			fillSelect(
-				"padrinho_associado",
-				state.choices.associados_padrinho || state.choices.associados,
-				"Selecione..."
+			const li = botao.closest("li");
+			li.classList.add("tm-ok");
+			botao.outerHTML = `<span class="tm-resolvido">${icone("check")}Resolvido</span>`;
+			estado.ajustesAbertos = Math.max(0, estado.ajustesAbertos - 1);
+			const marca = raiz.querySelector('#tmTrilhaLista a[data-ir="ajustes"] .tm-marca');
+			if (marca) marca.textContent = estado.ajustesAbertos || "";
+			const link = raiz.querySelector('#tmTrilhaLista a[data-ir="ajustes"]');
+			if (link && !estado.ajustesAbertos) link.dataset.estado = "ok";
+			renderChecklist();
+			toast(
+				"success",
+				estado.ajustesAbertos
+					? "Ajuste marcado como resolvido."
+					: "Todos os ajustes resolvidos."
 			);
-			fillSelect("padrinho_responsavel", state.choices.responsaveis, "Selecione...");
-			fillSelect("equipe_associado", state.choices.associados, "Selecione...");
-			fillSelect("equipe_responsavel", state.choices.responsaveis, "Selecione...");
-			fillSelect("aprovador_associado", state.choices.associados, "Selecione...");
-			fillSelect("aprovador_responsavel", state.choices.responsaveis, "Selecione...");
+		} catch (erro) {
+			botao.disabled = false;
+			toast("error", erro.message);
+		}
+	});
 
-			bindActions();
-			bindTableEvents();
-			bindCronogramaTableSync();
-			bindCronogramaTableDrag();
-			bindCronogramaGanttEvents();
-			updateEquipeBuilderMode();
-			updateAprovadorBuilderMode();
-			updateSponsorVisibility();
+	// ─── revisão por IA ─────────────────────────────────────────
 
-			const projeto = result.projeto;
-			if (projeto) {
-				syncProjetoReference(projeto.name);
-				fillForm(projeto);
-				await syncSponsorAprovadorRowInTable();
-			} else {
-				updateGoogleDriveButton("");
-				state.reviewComments = [];
-				updatePendingReviewBanner();
-				updateCommentsCardVisibility("");
-				replaceRows("equipe_de_interesse", []);
-				replaceRows("aprovadores", state.defaultAprovadores || []);
-				replaceRows("objetivos", []);
-				replaceRows("ods", []);
-				replaceRows("cronograma", []);
-				replaceRows("recursos", []);
-				replaceRows("riscos", []);
-				await syncSponsorAprovadorRowInTable();
+	const ia = document.getElementById("tmIA");
+	const pedirIA = document.getElementById("tmPedirIA");
+
+	function iaGerando() {
+		ia.innerHTML = `<p class="tm-dica tm-ia-lendo">${icone(
+			"loader-circle"
+		)}Lendo o termo… leva cerca de um minuto.</p>`;
+		pedirIA.hidden = true;
+	}
+
+	async function acompanharIA(tentativas) {
+		if (tentativas <= 0) {
+			ia.innerHTML = `<p class="tm-dica">A revisão está demorando. Volte aqui em alguns minutos.</p>`;
+			pedirIA.hidden = false;
+			return;
+		}
+		try {
+			const r = await chamar(RAIZ + "consultar_avaliacao_tap", {
+				projeto_name: estado.projeto,
+			});
+			if (r && r.pending) {
+				setTimeout(() => acompanharIA(tentativas - 1), 5000);
+				return;
 			}
-
-			renderCronogramaGantt();
-		} catch (error) {
-			showToast(error.message || "Falha ao carregar dados do formulário.", "error");
+			const texto = (r && r.avaliacao_tap) || "";
+			ia.innerHTML = texto
+				? `<div class="tm-ia-tx">${esc(texto)}</div>`
+				: `<p class="tm-dica">A revisão não voltou. Tente pedir de novo.</p>`;
+			pedirIA.hidden = false;
+			pedirIA.lastChild.textContent = "Pedir de novo";
+		} catch (erro) {
+			ia.innerHTML = `<p class="tm-dica">${esc(erro.message)}</p>`;
+			pedirIA.hidden = false;
 		}
 	}
 
-	document.addEventListener("DOMContentLoaded", bootstrap);
-})();
-
-// Redesign 2026-12: índice "Nesta página" (desktop) e rótulos das colunas nas
-// tabelas editáveis, usados quando elas viram blocos empilhados no celular.
-(function () {
-	function slug(texto) {
-		return (
-			"secao-" +
-			texto
-				.normalize("NFD")
-				.replace(/[̀-ͯ]/g, "")
-				.toLowerCase()
-				.replace(/[^a-z0-9]+/g, "-")
-				.replace(/^-|-$/g, "")
-		);
+	pedirIA.addEventListener("click", async () => {
+		if (!estado.projeto) return;
+		await descarregar();
+		pedirIA.disabled = true;
+		try {
+			await chamar(RAIZ + "solicitar_avaliacao_tap_llm", { projeto_name: estado.projeto });
+			iaGerando();
+			setTimeout(() => acompanharIA(36), 5000);
+		} catch (erro) {
+			toast("error", erro.message);
+		} finally {
+			pedirIA.disabled = false;
+		}
+	});
+	if (dados.tap_gerando && estado.projeto) {
+		iaGerando();
+		setTimeout(() => acompanharIA(36), 3000);
 	}
 
-	function montarIndice() {
-		const indice = document.querySelector("[data-projeto-indice]");
-		if (!indice) return;
-		const cartoes = [...document.querySelectorAll(".project-form-card")].filter(
-			(c) => !c.classList.contains("d-none")
-		);
-		const itens = cartoes
-			.map((cartao) => {
-				const titulo = cartao.querySelector(".project-form-card__title");
-				if (!titulo) return null;
-				const texto = titulo.textContent.replace("*", "").trim();
-				if (!cartao.id) cartao.id = slug(texto);
-				return { id: cartao.id, texto };
-			})
-			.filter(Boolean);
-		indice.innerHTML =
-			'<p class="projeto-indice__titulo">Nesta página</p>' +
-			itens
-				.map(
-					(i) =>
-						`<a class="projeto-indice__link" href="#${i.id}">${i.texto.replace(
-							/[&<>"']/g,
-							(c) =>
-								({
-									"&": "&amp;",
-									"<": "&lt;",
-									">": "&gt;",
-									'"': "&quot;",
-									"'": "&#39;",
-								}[c])
-						)}</a>`
-				)
-				.join("");
+	// ─── enviar ─────────────────────────────────────────────────
 
-		if (typeof IntersectionObserver !== "function") return;
-		const links = Object.fromEntries(
-			[...indice.querySelectorAll("a")].map((a) => [a.getAttribute("href").slice(1), a])
-		);
-		const observador = new IntersectionObserver(
-			(entradas) => {
-				entradas.forEach((e) => {
-					if (!e.isIntersecting) return;
-					Object.values(links).forEach((l) => l.removeAttribute("aria-current"));
-					const link = links[e.target.id];
-					if (link) link.setAttribute("aria-current", "true");
-				});
-			},
-			{ rootMargin: "-20% 0px -70% 0px" }
-		);
-		cartoes.forEach((c) => observador.observe(c));
+	const enviar = document.getElementById("tmEnviar");
+	enviar.addEventListener("click", async () => {
+		if (!estado.projeto) return;
+		enviar.disabled = true;
+		const rotulo = enviar.innerHTML;
+		enviar.innerHTML = `${icone("loader-circle")}Enviando…`;
+		enviar.classList.add("tm-enviando");
+		try {
+			await descarregar();
+			if (falhou)
+				throw new Error("Há alterações que não salvaram. Tente de novo antes de enviar.");
+			await chamar(RAIZ + "enviar_projeto_para_aprovacao", { projeto_name: estado.projeto });
+			sessionStorage.setItem(
+				AVISO_APOS_RECARGA,
+				"Termo enviado. O primeiro aprovador foi avisado."
+			);
+			window.location.href = `/projetos/projeto?projeto=${encodeURIComponent(
+				estado.projeto
+			)}`;
+		} catch (erro) {
+			toast("error", erro.message);
+			enviar.innerHTML = rotulo;
+			enviar.classList.remove("tm-enviando");
+			enviar.disabled = false;
+		}
+	});
+
+	// ─── início ─────────────────────────────────────────────────
+
+	renderPessoas();
+	renderAprovacao();
+	atualizarVaziosDasListas();
+	irPara(estado.parte);
+	renderChecklist();
+	if (!estado.projeto) {
+		mostrarSalvo("aviso", "Escreva o título e escolha a coordenação para guardar o rascunho.");
+		$("#tmTitulo").focus();
 	}
-
-	function rotularCelulas(tabela) {
-		const cabecalhos = [...tabela.querySelectorAll("thead th")].map((th) =>
-			th.textContent.trim()
-		);
-		tabela.querySelectorAll("tbody tr").forEach((tr) => {
-			[...tr.children].forEach((td, i) => {
-				if (cabecalhos[i] && !td.dataset.rotulo) td.dataset.rotulo = cabecalhos[i];
-			});
-		});
-	}
-
-	function iniciar() {
-		montarIndice();
-		document.querySelectorAll(".project-table").forEach((tabela) => {
-			rotularCelulas(tabela);
-			new MutationObserver(() => rotularCelulas(tabela)).observe(tabela, {
-				childList: true,
-				subtree: true,
-			});
-		});
-	}
-
-	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
-	else iniciar();
 })();

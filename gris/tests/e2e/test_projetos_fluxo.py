@@ -274,6 +274,129 @@ def acao(page, abrir_dialogo, botao_acao, depois=None):
 	page.wait_for_selector("#pjProximo")
 
 
+def parte_visivel(page):
+	return page.evaluate(
+		"() => (Array.from(document.querySelectorAll('.tm-parte')).find((s) => !s.hidden) || {}).dataset?.parte"
+	)
+
+
+def esperar_salvo(page):
+	"""Espera a gravação automática do termo assentar (sai do campo e aguarda "Salvo às")."""
+	page.keyboard.press("Tab")
+	page.wait_for_timeout(1300)
+	page.wait_for_function("() => document.getElementById('tmSalvo').dataset.tipo === 'salvo'", timeout=15000)
+
+
+def escolher_na_busca(page, tipo, texto):
+	page.fill(f"#busca-{tipo}", texto)
+	page.wait_for_selector(f"#busca-{tipo}-lista [role=option][aria-selected=true]")
+	page.keyboard.press("Enter")
+
+
+def termo_em_partes(coord):
+	import frappe
+
+	print("0. Termo em partes: rascunho nasce, pessoas, objetivos e revisão")
+	coord.goto(f"{BASE}/projetos/cadastrar_novo_projeto")
+	coord.wait_for_selector("#tmTitulo")
+	checa("novo projeto começa nos dados gerais", parte_visivel(coord), "dados_gerais")
+	checa(
+		"outras partes travadas sem rascunho",
+		coord.locator('#tmTrilhaLista a[data-ir="pessoas"]').get_attribute("aria-disabled"),
+		"true",
+	)
+	coord.fill("#tmTitulo", f"{PREFIXO} Termo novo")
+	escolher_na_busca(coord, "coordenacao", f"{PREFIXO} Coord")
+	coord.wait_for_function("() => new URL(location.href).searchParams.get('projeto')", timeout=15000)
+	novo = coord.evaluate("() => new URL(location.href).searchParams.get('projeto')")
+	checa(
+		"rascunho nasceu com o título", no_banco("Projeto", novo, "nome_do_projeto"), f"{PREFIXO} Termo novo"
+	)
+	checa(
+		"trilha destravada",
+		coord.locator('#tmTrilhaLista a[data-ir="pessoas"]').get_attribute("aria-disabled"),
+		None,
+	)
+
+	coord.locator('#tmTrilhaLista a[data-ir="pessoas"]').click()
+	checa("foi para pessoas", parte_visivel(coord), "pessoas")
+	escolher_na_busca(coord, "padrinho", f"{PREFIXO} Padrinho")
+	coord.wait_for_selector("#tmPadEscolhido:not([hidden])")
+	escolher_na_busca(coord, "equipe", f"{PREFIXO} Membro")
+	coord.wait_for_selector('[data-funcao="0"]')
+	coord.fill('[data-funcao="0"]', "Logística")
+	esperar_salvo(coord)
+	coord.wait_for_selector("#tmAprovacao li .tm-n")
+	frappe.db.rollback()
+	doc = frappe.get_doc("Projeto", novo)
+	linhas = {r.nome: r for r in doc.envolvidos}
+	checa("padrinho marcado", linhas[f"{PREFIXO} Padrinho"].padrinho_orientador, 1)
+	checa("membro com função", linhas[f"{PREFIXO} Membro"].funcao, "Logística")
+	checa("coordenação mantida", linhas[f"{PREFIXO} Coord"].coordenador, 1)
+	coord.locator("main").screenshot(path=str(SHOTS / "termo-01-pessoas.png"))
+
+	coord.locator("#tmProximo").click()
+	checa("próximo leva a sobre", parte_visivel(coord), "sobre")
+	coord.fill("#tmJust", "Os fundos da sede estão sem uso.")
+	esperar_salvo(coord)
+	coord.locator('#tmTrilhaLista a[data-ir="objetivos"]').click()
+	coord.locator('[data-lista="objetivos"] [data-col="objetivo"]').first.fill("Construir 6 canteiros")
+	coord.locator('[data-lista="objetivos"] [data-col="metrica_de_sucesso"]').first.fill(
+		"6 canteiros prontos"
+	)
+	esperar_salvo(coord)
+	frappe.db.rollback()
+	doc = frappe.get_doc("Projeto", novo)
+	checa("justificativa gravada", doc.justificativa, "Os fundos da sede estão sem uso.")
+	checa(
+		"objetivo gravado",
+		[(o.objetivo, o.metrica_de_sucesso) for o in doc.objetivos],
+		[("Construir 6 canteiros", "6 canteiros prontos")],
+	)
+	checa("pessoas intactas depois de outra parte", len(doc.envolvidos), len(linhas))
+	checa(
+		"objetivos sem 'falta' na trilha",
+		coord.locator('#tmTrilhaLista a[data-ir="objetivos"]').get_attribute("data-estado"),
+		"ok",
+	)
+
+	coord.locator('#tmTrilhaLista a[data-ir="cronograma"]').click()
+	coord.locator('[data-lista="cronograma"] [data-col="tarefa"]').first.fill("Preparo do terreno")
+	coord.locator('[data-adicionar="cronograma"]').click()
+	coord.locator('[data-lista="cronograma"] [data-col="tarefa"]').nth(1).fill("Plantio")
+	coord.evaluate(
+		"""() => {
+			const dps = document.querySelectorAll('[data-lista="cronograma"] [data-periodo]');
+			dps[0].value = {start: '2027-02-06', end: '2027-03-27'};
+			dps[1].value = {start: '2027-03-20', end: '2027-08-14'};
+		}"""
+	)
+	esperar_salvo(coord)
+	frappe.db.rollback()
+	etapas = [
+		(e.tarefa, str(e.data_inicio), str(e.data_termino))
+		for e in frappe.get_doc("Projeto", novo).cronograma
+	]
+	checa(
+		"etapas gravadas com período",
+		etapas,
+		[("Preparo do terreno", "2027-02-06", "2027-03-27"), ("Plantio", "2027-03-20", "2027-08-14")],
+	)
+	checa("gantt desenhado", coord.locator(".tm-gantt__barra").count(), 2)
+	coord.locator("main").screenshot(path=str(SHOTS / "termo-04-cronograma.png"))
+	coord.evaluate("() => document.documentElement.classList.add('dark')")
+	coord.locator("main").screenshot(path=str(SHOTS / "termo-05-cronograma-escuro.png"))
+	coord.evaluate("() => document.documentElement.classList.remove('dark')")
+
+	coord.locator('#tmTrilhaLista a[data-ir="revisar"]').click()
+	checa("revisar mostra o que falta", coord.locator("#tmChecklist li.tm-falta").count() > 0, True)
+	checa("enviar travado com termo incompleto", coord.locator("#tmEnviar").is_disabled(), True)
+	coord.screenshot(path=str(SHOTS / "termo-02-revisar.png"), full_page=True)
+	coord.locator('#tmTrilhaLista a[data-ir="cronograma"]').click()
+	no_celular(coord, "termo-03-celular.png", "termo")
+	checa("sem erro de JS (termo)", coord.erros, [])
+
+
 def sem_rolagem_lateral(page):
 	return page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
 
@@ -309,6 +432,8 @@ def rodar(pw, name):
 		args=["--no-sandbox", f"--host-resolver-rules=MAP {SITE} 127.0.0.1"],
 	)
 	coord, padrinho, diretor, membro = (sessao(browser, e) for e in (COORD, PADRINHO, DIRETOR, MEMBRO))
+
+	termo_em_partes(coord)
 
 	print("1. Coordenação envia pela casa do projeto")
 	coord.goto(f"{BASE}/projetos/visao_geral")
@@ -351,11 +476,18 @@ def rodar(pw, name):
 	checa(
 		"reenviar travado com ajuste aberto", coord.locator('[data-pj-abrir="dlgEnviar"]').is_disabled(), True
 	)
-	with coord.expect_navigation():
-		coord.locator("[data-pj-resolver]").first.click()
+	# Resolve e reenvia pelo termo: ele abre direto nos ajustes pedidos.
+	coord.goto(f"{BASE}/projetos/cadastrar_novo_projeto?projeto={name}")
+	coord.wait_for_selector("#tmTrilha")
+	checa("termo abre nos ajustes", parte_visivel(coord), "ajustes")
+	coord.locator("[data-resolver]").first.click()
+	coord.wait_for_selector(".tm-ajustes .tm-resolvido")
+	coord.locator('#tmTrilhaLista a[data-ir="revisar"]').click()
+	checa("reenviar liberado no termo", coord.locator("#tmEnviar").is_disabled(), False)
+	with coord.expect_navigation(timeout=15000):
+		coord.locator("#tmEnviar").click()
 	coord.wait_for_selector("#pjProximo")
-	checa("depois de resolver", titulo_do_passo(coord), "Ajustes resolvidos. Pode reenviar")
-	acao(coord, "dlgEnviar", "enviar")
+	esperar_toast(coord, "Termo enviado")
 	checa("status depois do reenvio", no_banco("Projeto", name, "status"), "Em aprovacao")
 
 	print("4. Padrinho e diretoria aprovam")

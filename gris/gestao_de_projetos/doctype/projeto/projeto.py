@@ -2964,11 +2964,13 @@ def concluir_projeto_execucao(projeto_name: str, confirmar_sem_avaliacao: int = 
 
 @frappe.whitelist()
 def cancelar_projeto(projeto_name: str) -> dict[str, Any]:
-	_require_project_editor_access()
+	user = _require_project_editor_access()
 	if not projeto_name:
 		frappe.throw(_("Projeto não informado para cancelar."))
 
 	doc = frappe.get_doc("Projeto", projeto_name)
+	# Cancelar é da equipe do projeto, em qualquer fase: mesma regra de iniciar e concluir.
+	_require_project_execution_edit_access(doc, user=user)
 	if not doc.has_permission("write"):
 		frappe.throw(_("Você não tem permissão para cancelar este projeto."), frappe.PermissionError)
 

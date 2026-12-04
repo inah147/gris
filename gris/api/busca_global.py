@@ -288,11 +288,13 @@ def _projetos(palavras: list[str]) -> list[dict[str, str]]:
 		order_by="modified desc",
 		limit_page_length=CANDIDATOS_POR_FONTE,
 	)
+	from gris.api.gestao_de_projetos.rotas import rotulo_status, url_projeto
+
 	return [
 		{
 			"titulo": linha.nome_do_projeto or linha.name,
-			"subtitulo": _juntar(linha.status, linha.name),
-			"url": _url("/projetos/projeto", projeto=linha.name),
+			"subtitulo": _juntar(rotulo_status(linha.status), linha.name),
+			"url": url_projeto(linha.name),
 		}
 		for linha in linhas
 	]

@@ -130,6 +130,7 @@ def get_contato_pessoa(doctype_name: str, docname: str) -> dict[str, Any]:
 	return _shared_get_contato_pessoa(doctype_name, docname)
 
 
+STATUS_RASCUNHO = "Rascunho"
 STATUS_EM_APROVACAO = "Em aprovacao"
 STATUS_APROVADO = "Aprovado"
 STATUS_EM_EXECUCAO = "Em execucao"
@@ -156,6 +157,37 @@ APPROVAL_STAGE_LABELS = {
 	STAGE_CHEFE_SECAO: "Chefe de Seção",
 	STAGE_DIRETOR: "Diretor Presidente",
 }
+
+# Endereço único do projeto no portal, qualquer que seja o status. As rotas antigas
+# (aprovacao_projeto, projeto_aprovado) só redirecionam para cá.
+URL_PROJETO = "/projetos/projeto"
+
+# Avaliação geral: editável na execução e depois de concluído; cancelado fica só leitura.
+STATUS_AVALIACAO_GERAL_EDITAVEL = {STATUS_EM_EXECUCAO, STATUS_CONCLUIDO}
+
+# Eventos do histórico do projeto: Comment "Info" com `subject` = prefixo + tipo.
+EVENTO_PREFIXO = "projeto:"
+EVENTO_ENVIO = "envio"
+EVENTO_REENVIO = "reenvio"
+EVENTO_APROVACAO_ETAPA = "aprovacao_etapa"
+EVENTO_APROVADO = "aprovado"
+EVENTO_AJUSTES = "ajustes"
+EVENTO_INICIO = "inicio"
+EVENTO_ENCERRAMENTO = "encerramento"
+EVENTO_CONCLUSAO = "conclusao"
+EVENTO_CANCELAMENTO = "cancelamento"
+
+# Partes do termo de abertura, na ordem do checklist "o que falta para enviar".
+SECOES_TERMO = [
+	("dados_gerais", "Dados gerais"),
+	("pessoas", "Pessoas e aprovadores"),
+	("sobre", "Sobre o projeto"),
+	("objetivos", "Objetivos"),
+	("impacto", "Impacto e ODS"),
+	("cronograma", "Cronograma"),
+	("recursos", "Recursos"),
+	("riscos", "Riscos"),
+]
 
 MEETING_FIELDS = ["data_hora", "descricao", "pauta", "ata"]
 
@@ -1384,9 +1416,23 @@ def _serialize_review_rows(rows: list[Document]) -> list[dict[str, Any]]:
 	return serialized
 
 
+def _get_approval_dates_by_stage(doc: Document) -> dict[str, dict[str, Any]]:
+	"""{etapa: {chave do aprovador: data da aprovação}} a partir das linhas de revisão."""
+	dates: dict[str, dict[str, Any]] = {}
+	for row in doc.get("comentarios_revisao_aprovacao") or []:
+		if (row.get("tipo_revisao") or "") != REVIEW_TYPE_APROVACAO:
+			continue
+		stage_key = (row.get("etapa_aprovacao") or "").strip()
+		key = _get_review_row_approver_identity(row).get("key")
+		if stage_key and key:
+			dates.setdefault(stage_key, {})[key] = row.get("data_da_revisao")
+	return dates
+
+
 def _serialize_pipeline(doc: Document, user: str) -> dict[str, Any]:
 	pipeline = _build_approval_pipeline(doc)
 	approved_map = _get_approved_keys_by_stage(doc)
+	approval_dates = _get_approval_dates_by_stage(doc)
 	current_stage = _get_current_approval_stage(doc, pipeline)
 
 	stages: list[dict[str, Any]] = []
@@ -1394,6 +1440,7 @@ def _serialize_pipeline(doc: Document, user: str) -> dict[str, Any]:
 		approvers = stage.get("approvers") or []
 		required_keys = {(approver.get("key") or "") for approver in approvers if (approver.get("key") or "")}
 		approved_for_stage = approved_map.get(stage.get("key") or "", set())
+		dates_for_stage = approval_dates.get(stage.get("key") or "", {})
 		is_completed = _is_stage_completed(stage, approved_map)
 		stages.append(
 			{
@@ -1411,15 +1458,24 @@ def _serialize_pipeline(doc: Document, user: str) -> dict[str, Any]:
 						"label": approver.get("nome")
 						or approver.get("associado")
 						or approver.get("responsavel"),
+						"aprovou": (approver.get("key") or "") in approved_for_stage,
+						"aprovado_em": dates_for_stage.get(approver.get("key") or ""),
 					}
 					for approver in approvers
 				],
 			}
 		)
 
+	# Pode decidir quem é aprovador da etapa atual e ainda não aprovou: numa etapa com
+	# vários aprovadores, quem já aprovou espera os outros.
 	can_decide = False
 	if current_stage:
-		can_decide = bool(_get_stage_user_approver(user, current_stage))
+		stage_approver = _get_stage_user_approver(user, current_stage)
+		can_decide = bool(
+			stage_approver
+			and (stage_approver.get("key") or "")
+			not in approved_map.get(current_stage.get("key") or "", set())
+		)
 
 	return {
 		"stages": stages,
@@ -1432,6 +1488,25 @@ def _serialize_pipeline(doc: Document, user: str) -> dict[str, Any]:
 def _build_project_portal_link(path: str, projeto_name: str) -> str:
 	encoded_name = quote((projeto_name or "").strip())
 	return frappe.utils.get_url(f"{path}?projeto={encoded_name}")
+
+
+def _registrar_evento(doc: Document, tipo: str, texto: str) -> None:
+	"""Grava um marco do ciclo no histórico do projeto.
+
+	As linhas de aprovação são apagadas a cada reenvio (o pipeline recomeça), então o
+	histórico não pode depender delas: cada transição vira um Comment "Info" no Projeto.
+	`ignore_permissions`: registro de sistema, feito depois de a ação já ter sido autorizada.
+	"""
+	user = frappe.session.user
+	comentario = frappe.new_doc("Comment")
+	comentario.comment_type = "Info"
+	comentario.reference_doctype = "Projeto"
+	comentario.reference_name = doc.name
+	comentario.subject = f"{EVENTO_PREFIXO}{tipo}"
+	comentario.content = texto
+	comentario.comment_email = user
+	comentario.comment_by = get_fullname(user)
+	comentario.insert(ignore_permissions=True)
 
 
 def _send_whatsapp_notification(
@@ -1641,7 +1716,7 @@ def enviar_notificacao_whatsapp_entrada_aprovacao(projeto_name: str) -> None:
 		return
 
 	projeto_titulo = (doc.get("nome_do_projeto") or "").strip() or doc.name
-	link = _build_project_portal_link("/projetos/aprovacao_projeto", doc.name)
+	link = _build_project_portal_link(URL_PROJETO, doc.name)
 	etapa_label = (current_stage.get("label") or "").strip() or _("Etapa atual")
 
 	for approver in pending_approvers:
@@ -1677,7 +1752,7 @@ def enviar_notificacao_whatsapp_avanco_etapa_aprovacao(projeto_name: str) -> Non
 		return
 
 	projeto_titulo = (doc.get("nome_do_projeto") or "").strip() or doc.name
-	link = _build_project_portal_link("/projetos/aprovacao_projeto", doc.name)
+	link = _build_project_portal_link(URL_PROJETO, doc.name)
 	etapa_label = (current_stage.get("label") or "").strip() or _("Etapa atual")
 
 	for approver in pending_approvers:
@@ -1709,7 +1784,7 @@ def enviar_notificacao_whatsapp_projeto_aprovado(projeto_name: str) -> None:
 		return
 
 	projeto_titulo = (doc.get("nome_do_projeto") or "").strip() or doc.name
-	link = _build_project_portal_link("/projetos/projeto_aprovado", doc.name)
+	link = _build_project_portal_link(URL_PROJETO, doc.name)
 	mensagem = (
 		f"Oi, {contact['nome']}!\n\nO projeto *{projeto_titulo}* foi aprovado.\n\nAcesse os detalhes: {link}"
 	)
@@ -1730,7 +1805,7 @@ def enviar_notificacao_whatsapp_alteracoes_solicitadas(projeto_name: str, coment
 	if len(comentarios_resumo) > 180:
 		comentarios_resumo = f"{comentarios_resumo[:177]}..."
 
-	link = _build_project_portal_link("/projetos/cadastrar_novo_projeto", doc.name)
+	link = _build_project_portal_link(URL_PROJETO, doc.name)
 	mensagem = (
 		f"Ola, {contact['nome']}!\n\n"
 		f'Foram solicitadas alteracoes no projeto "{projeto_titulo}".\n'
@@ -1778,7 +1853,7 @@ def enviar_lembretes_whatsapp_aprovacao_projetos() -> None:
 
 			projeto_titulo = (doc.get("nome_do_projeto") or "").strip() or doc.name
 			etapa_label = (current_stage.get("label") or "").strip() or _("Etapa atual")
-			link = _build_project_portal_link("/projetos/aprovacao_projeto", doc.name)
+			link = _build_project_portal_link(URL_PROJETO, doc.name)
 
 			for approver in pending_approvers:
 				numero = (approver.get("telefone") or "").strip()
@@ -2009,94 +2084,100 @@ def _apply_portal_payload(doc: Document, data: dict[str, Any]) -> None:
 	_sync_legacy_people_from_envolvidos(doc, normalized_envolvidos)
 
 
-def _assert_required_simple_fields(doc: Document) -> None:
-	_sync_legacy_people_from_envolvidos(
-		doc,
-		_get_normalized_envolvidos(doc, strict=False, include_legacy=True),
-	)
-
-	required_fields = {
-		"nome_do_projeto": _("Título do projeto"),
-		"coordenador": _("Coordenador"),
-		"tipo_padrinho_ou_orientador": _("Tipo do padrinho ou orientador"),
-		"justificativa": _("Justificativa"),
-		"alinhamento_com_escotismo": _("Alinhamento com o escotismo"),
-	}
-
-	for fieldname, label in required_fields.items():
-		if not doc.get(fieldname):
-			frappe.throw(_("O campo {0} é obrigatório para submeter o projeto.").format(label))
-
-	tipo = (doc.get("tipo_padrinho_ou_orientador") or "").strip()
-	if tipo == "Associado" and not doc.get("padrinho_associado"):
-		frappe.throw(_("Selecione o padrinho associado para submeter o projeto."))
-	if tipo == "Responsavel" and not doc.get("padrinho_responsavel"):
-		frappe.throw(_("Selecione o padrinho responsável para submeter o projeto."))
+def _pendencia(secao: str, detalhe: str) -> dict[str, str]:
+	rotulo = dict(SECOES_TERMO).get(secao, secao)
+	return {"secao": secao, "rotulo": rotulo, "detalhe": detalhe}
 
 
-def _assert_required_tables(doc: Document) -> None:
+def _coletar_pendencias_envio(doc: Document) -> list[dict[str, str]]:
+	"""Tudo o que falta no termo de abertura para enviar à aprovação, de uma vez.
+
+	Alimenta o checklist da casa do projeto e a mensagem do envio. Cada item diz a
+	parte do termo (`secao`, uma das SECOES_TERMO) e o que falta nela (`detalhe`).
+	"""
 	envolvidos = _get_normalized_envolvidos(doc, strict=False, include_legacy=True)
 	_sync_legacy_people_from_envolvidos(doc, envolvidos)
+	pendencias: list[dict[str, str]] = []
 
-	table_required = {
-		"objetivos": _("Objetivos"),
-		"ods": _("ODS"),
-		"cronograma": _("Cronograma"),
-		"recursos": _("Recursos"),
-		"riscos": _("Riscos"),
-	}
+	if not doc.get("nome_do_projeto"):
+		pendencias.append(_pendencia("dados_gerais", _("título do projeto")))
+	if not doc.get("coordenador"):
+		pendencias.append(_pendencia("dados_gerais", _("coordenação")))
+
+	tipo = (doc.get("tipo_padrinho_ou_orientador") or "").strip()
+	if not tipo:
+		pendencias.append(_pendencia("pessoas", _("padrinho ou orientador")))
+	elif tipo == "Associado" and not doc.get("padrinho_associado"):
+		pendencias.append(_pendencia("pessoas", _("escolha o padrinho associado")))
+	elif tipo == "Responsavel" and not doc.get("padrinho_responsavel"):
+		pendencias.append(_pendencia("pessoas", _("escolha o padrinho responsável")))
 
 	participantes = [
 		row for row in envolvidos if not cint(row.get("aprovador")) and not cint(row.get("coordenador"))
 	]
 	if not participantes:
-		frappe.throw(
-			_("Preencha ao menos uma linha em {0} para submeter o projeto.").format(_("Equipe de interesse"))
-		)
-
-	for fieldname, label in table_required.items():
-		if not doc.get(fieldname):
-			frappe.throw(_("Preencha ao menos uma linha em {0} para submeter o projeto.").format(label))
-
+		pendencias.append(_pendencia("pessoas", _("ninguém na equipe")))
 	for idx, row in enumerate(participantes, start=1):
-		tipo = (row.get("tipo_pessoa") or "").strip()
-		if not tipo:
-			frappe.throw(_("Informe o tipo de pessoa na equipe de interesse (linha {0}).").format(idx))
-		if tipo == "Associado" and not row.get("associado"):
-			frappe.throw(_("Selecione o associado na equipe de interesse (linha {0}).").format(idx))
-		if tipo == "Responsavel" and not row.get("responsavel"):
-			frappe.throw(_("Selecione o responsável na equipe de interesse (linha {0}).").format(idx))
-		if tipo == "Outro":
-			if not row.get("nome") or not row.get("email") or not row.get("telefone"):
-				frappe.throw(
-					_(
-						"Para Outro na equipe de interesse (linha {0}), preencha nome, email e telefone."
-					).format(idx)
-				)
-
-	for idx, row in enumerate(doc.get("objetivos") or [], start=1):
-		if not row.get("objetivo") or not row.get("metrica_de_sucesso"):
-			frappe.throw(_("Cada objetivo deve ter objetivo e métrica de sucesso (linha {0}).").format(idx))
-
-	for idx, row in enumerate(doc.get("ods") or [], start=1):
-		if not row.get("ods"):
-			frappe.throw(_("Cada linha de ODS deve informar o ODS selecionado (linha {0}).").format(idx))
-
-	for idx, row in enumerate(doc.get("cronograma") or [], start=1):
-		if not row.get("data_inicio") or not row.get("data_termino") or not row.get("tarefa"):
-			frappe.throw(
-				_("Cada linha do cronograma deve ter data inicial, data final e tarefa (linha {0}).").format(
-					idx
-				)
+		tipo_pessoa = (row.get("tipo_pessoa") or "").strip()
+		if not tipo_pessoa:
+			pendencias.append(_pendencia("pessoas", _("linha {0} da equipe sem tipo de pessoa").format(idx)))
+		elif tipo_pessoa == "Associado" and not row.get("associado"):
+			pendencias.append(_pendencia("pessoas", _("linha {0} da equipe sem associado").format(idx)))
+		elif tipo_pessoa == "Responsavel" and not row.get("responsavel"):
+			pendencias.append(_pendencia("pessoas", _("linha {0} da equipe sem responsável").format(idx)))
+		elif tipo_pessoa == "Outro" and not (row.get("nome") and row.get("email") and row.get("telefone")):
+			pendencias.append(
+				_pendencia("pessoas", _("linha {0} da equipe sem nome, e-mail ou telefone").format(idx))
 			)
 
-	for idx, row in enumerate(doc.get("recursos") or [], start=1):
-		if not row.get("recurso"):
-			frappe.throw(_("Cada linha de recursos deve ter conteúdo (linha {0}).").format(idx))
+	if not doc.get("justificativa"):
+		pendencias.append(_pendencia("sobre", _("por que este projeto")))
+	if not doc.get("alinhamento_com_escotismo"):
+		pendencias.append(_pendencia("sobre", _("alinhamento com o escotismo")))
 
-	for idx, row in enumerate(doc.get("riscos") or [], start=1):
+	objetivos = doc.get("objetivos") or []
+	if not objetivos:
+		pendencias.append(_pendencia("objetivos", _("nenhum objetivo")))
+	for idx, row in enumerate(objetivos, start=1):
+		if not row.get("objetivo") or not row.get("metrica_de_sucesso"):
+			pendencias.append(_pendencia("objetivos", _("objetivo {0} sem objetivo ou métrica").format(idx)))
+
+	ods = doc.get("ods") or []
+	if not ods or not all(row.get("ods") for row in ods):
+		pendencias.append(_pendencia("impacto", _("nenhum ODS escolhido")))
+
+	cronograma = doc.get("cronograma") or []
+	if not cronograma:
+		pendencias.append(_pendencia("cronograma", _("nenhuma etapa")))
+	for idx, row in enumerate(cronograma, start=1):
+		if not row.get("data_inicio") or not row.get("data_termino") or not row.get("tarefa"):
+			pendencias.append(
+				_pendencia("cronograma", _("etapa {0} sem data inicial, data final ou tarefa").format(idx))
+			)
+
+	recursos = doc.get("recursos") or []
+	if not recursos:
+		pendencias.append(_pendencia("recursos", _("nenhum recurso")))
+	for idx, row in enumerate(recursos, start=1):
+		if not row.get("recurso"):
+			pendencias.append(_pendencia("recursos", _("recurso {0} vazio").format(idx)))
+
+	riscos = doc.get("riscos") or []
+	if not riscos:
+		pendencias.append(_pendencia("riscos", _("nenhum risco")))
+	for idx, row in enumerate(riscos, start=1):
 		if not row.get("risco") or not row.get("mitigacao"):
-			frappe.throw(_("Cada linha de riscos deve ter risco e mitigação (linha {0}).").format(idx))
+			pendencias.append(_pendencia("riscos", _("risco {0} sem risco ou mitigação").format(idx)))
+
+	return pendencias
+
+
+def _assert_termo_completo(doc: Document) -> None:
+	pendencias = _coletar_pendencias_envio(doc)
+	if not pendencias:
+		return
+	itens = "; ".join(f"{item['rotulo']}: {item['detalhe']}" for item in pendencias)
+	frappe.throw(_("Falta completar o termo de abertura para enviar. {0}.").format(itens))
 
 
 def _assert_aprovadores_rules(doc: Document) -> None:
@@ -2136,8 +2217,7 @@ def _assert_aprovadores_rules(doc: Document) -> None:
 
 
 def _assert_submit_rules(doc: Document) -> None:
-	_assert_required_simple_fields(doc)
-	_assert_required_tables(doc)
+	_assert_termo_completo(doc)
 	_assert_aprovadores_rules(doc)
 	_assert_no_pending_review_comments(doc)
 	_assert_approval_pipeline_ready(doc)
@@ -2227,6 +2307,20 @@ def _get_responsavel_options(doc: Document) -> list[dict[str, str]]:
 
 def _get_responsavel_user_ids(doc: Document) -> set[str]:
 	return {opt["user"] for opt in _get_responsavel_options(doc) if opt.get("user")}
+
+
+def _assert_termo_editavel(doc: Document) -> None:
+	"""O termo de abertura só muda em Rascunho.
+
+	Sem isso, abrir o formulário de um projeto em aprovação ou em execução e salvar
+	devolvia o projeto a Rascunho (e reenviar reiniciava a aprovação).
+	"""
+	if doc.get("status") in (None, "", STATUS_RASCUNHO):
+		return
+	frappe.throw(
+		_("O termo de abertura só pode ser editado enquanto o projeto está em rascunho."),
+		frappe.ValidationError,
+	)
 
 
 def _assert_project_in_execution(doc: Document) -> None:
@@ -2587,6 +2681,7 @@ def salvar_rascunho_projeto(payload: str | dict[str, Any], projeto_name: str | N
 		doc = frappe.get_doc("Projeto", projeto_name)
 		if not doc.has_permission("write"):
 			frappe.throw(_("Você não tem permissão para editar este projeto."), frappe.PermissionError)
+		_assert_termo_editavel(doc)
 	else:
 		if not frappe.has_permission("Projeto", "create"):
 			frappe.throw(_("Você não tem permissão para criar projetos."), frappe.PermissionError)
@@ -2601,7 +2696,7 @@ def salvar_rascunho_projeto(payload: str | dict[str, Any], projeto_name: str | N
 	if not doc.get("coordenador"):
 		frappe.throw(_("Informe o coordenador para salvar o rascunho."))
 
-	doc.status = "Rascunho"
+	doc.status = STATUS_RASCUNHO
 	doc.flags.portal_draft_save = True
 	doc.save()
 
@@ -2621,6 +2716,7 @@ def submeter_projeto(payload: str | dict[str, Any], projeto_name: str | None = N
 		doc = frappe.get_doc("Projeto", projeto_name)
 		if not doc.has_permission("write"):
 			frappe.throw(_("Você não tem permissão para editar este projeto."), frappe.PermissionError)
+		_assert_termo_editavel(doc)
 	else:
 		if not frappe.has_permission("Projeto", "create"):
 			frappe.throw(_("Você não tem permissão para criar projetos."), frappe.PermissionError)
@@ -2630,11 +2726,19 @@ def submeter_projeto(payload: str | dict[str, Any], projeto_name: str | None = N
 	_bootstrap_aprovadores_if_empty(doc)
 	_sync_sponsor_approver(doc)
 	_assert_submit_rules(doc)
+	ja_passou_por_ajustes = any(
+		(row.get("tipo_revisao") or "") == REVIEW_TYPE_AJUSTE
+		for row in doc.get("comentarios_revisao_aprovacao") or []
+	)
 	_clear_approval_rows(doc)
 
 	doc.status = STATUS_EM_APROVACAO
 	doc.flags.portal_draft_save = False
 	doc.save()
+	if ja_passou_por_ajustes:
+		_registrar_evento(doc, EVENTO_REENVIO, _("Reenviado para aprovação"))
+	else:
+		_registrar_evento(doc, EVENTO_ENVIO, _("Enviado para aprovação"))
 	_enqueue_project_whatsapp_job(
 		"gris.gestao_de_projetos.doctype.projeto.projeto.enviar_notificacao_whatsapp_entrada_aprovacao",
 		projeto_name=doc.name,
@@ -2706,7 +2810,19 @@ def aprovar_projeto_etapa(projeto_name: str) -> dict[str, Any]:
 
 	# A autorização é determinada pela elegibilidade da etapa atual, não por permissão de write do DocType.
 	doc.save(ignore_permissions=True)
+	_registrar_evento(
+		doc,
+		EVENTO_APROVACAO_ETAPA,
+		_("{0} aprovou a etapa {1}").format(
+			stage_approver.get("nome")
+			or stage_approver.get("associado")
+			or stage_approver.get("responsavel")
+			or "",
+			current_stage.get("label") or "",
+		),
+	)
 	if is_final_approval:
+		_registrar_evento(doc, EVENTO_APROVADO, _("Projeto aprovado em todas as etapas"))
 		_enqueue_project_whatsapp_job(
 			"gris.gestao_de_projetos.doctype.projeto.projeto.enviar_notificacao_whatsapp_projeto_aprovado",
 			projeto_name=doc.name,
@@ -2757,10 +2873,22 @@ def solicitar_alteracoes_projeto(projeto_name: str, comentarios: str) -> dict[st
 		comentarios=comentarios,
 		resolvido=0,
 	)
-	doc.status = "Rascunho"
+	doc.status = STATUS_RASCUNHO
 	doc.flags.portal_draft_save = True
 	# A autorização é determinada pela elegibilidade da etapa atual, não por permissão de write do DocType.
 	doc.save(ignore_permissions=True)
+	_registrar_evento(
+		doc,
+		EVENTO_AJUSTES,
+		_("{0} pediu ajustes na etapa {1}: {2}").format(
+			stage_approver.get("nome")
+			or stage_approver.get("associado")
+			or stage_approver.get("responsavel")
+			or "",
+			current_stage.get("label") or "",
+			comentarios,
+		),
+	)
 	_enqueue_project_whatsapp_job(
 		"gris.gestao_de_projetos.doctype.projeto.projeto.enviar_notificacao_whatsapp_alteracoes_solicitadas",
 		projeto_name=doc.name,
@@ -2775,20 +2903,22 @@ def solicitar_alteracoes_projeto(projeto_name: str, comentarios: str) -> dict[st
 
 @frappe.whitelist()
 def iniciar_execucao_projeto(projeto_name: str) -> dict[str, Any]:
-	_require_project_editor_access()
+	user = _require_project_editor_access()
 	if not projeto_name:
 		frappe.throw(_("Projeto não informado para iniciar execução."))
 
 	doc = frappe.get_doc("Projeto", projeto_name)
+	_require_project_execution_edit_access(doc, user=user)
 	if not doc.has_permission("write"):
 		frappe.throw(_("Você não tem permissão para iniciar este projeto."), frappe.PermissionError)
 
 	if doc.get("status") != STATUS_APROVADO:
 		frappe.throw(_("Somente projetos com status Aprovado podem ser iniciados."))
 
-	doc.status = "Em execucao"
+	doc.status = STATUS_EM_EXECUCAO
 	doc.flags.portal_draft_save = False
 	doc.save()
+	_registrar_evento(doc, EVENTO_INICIO, _("Execução iniciada"))
 
 	return {
 		"ok": True,
@@ -2797,7 +2927,9 @@ def iniciar_execucao_projeto(projeto_name: str) -> dict[str, Any]:
 
 
 @frappe.whitelist()
-def concluir_projeto_execucao(projeto_name: str) -> dict[str, Any]:
+def concluir_projeto_execucao(projeto_name: str, confirmar_sem_avaliacao: int = 0) -> dict[str, Any]:
+	"""Conclui o projeto. Com avaliação incompleta, devolve o que falta e só conclui
+	quando a pessoa confirma (`confirmar_sem_avaliacao=1`)."""
 	user = _require_project_editor_access()
 	if not projeto_name:
 		frappe.throw(_("Projeto não informado para concluir."))
@@ -2809,9 +2941,18 @@ def concluir_projeto_execucao(projeto_name: str) -> dict[str, Any]:
 
 	_assert_project_in_execution(doc)
 
-	doc.status = "Concluido"
+	encerramento = _situacao_encerramento(doc.name)
+	if not encerramento["completo"] and not cint(confirmar_sem_avaliacao):
+		return {
+			"ok": False,
+			"requer_confirmacao": True,
+			"encerramento": encerramento,
+		}
+
+	doc.status = STATUS_CONCLUIDO
 	doc.flags.portal_draft_save = False
 	doc.save()
+	_registrar_evento(doc, EVENTO_CONCLUSAO, _("Projeto concluído"))
 	if (doc.get("link_pasta_google_drive") or "").strip():
 		_enqueue_project_drive_folder_cleanup(doc.name)
 
@@ -2833,9 +2974,10 @@ def cancelar_projeto(projeto_name: str) -> dict[str, Any]:
 
 	_assert_project_can_be_cancelled(doc)
 
-	doc.status = "Cancelado"
+	doc.status = STATUS_CANCELADO
 	doc.flags.portal_draft_save = False
 	doc.save()
+	_registrar_evento(doc, EVENTO_CANCELAMENTO, _("Projeto cancelado"))
 
 	return {
 		"ok": True,
@@ -2856,9 +2998,10 @@ def cancelar_projeto_execucao(projeto_name: str) -> dict[str, Any]:
 
 	_assert_project_can_be_cancelled(doc)
 
-	doc.status = "Cancelado"
+	doc.status = STATUS_CANCELADO
 	doc.flags.portal_draft_save = False
 	doc.save()
+	_registrar_evento(doc, EVENTO_CANCELAMENTO, _("Projeto cancelado"))
 
 	return {
 		"ok": True,
@@ -3449,6 +3592,61 @@ def _serialize_objetivos_atingidos(avaliacao_doc) -> list[dict[str, Any]]:
 	return result
 
 
+AVALIACAO_GERAL_TEXT_FIELDS = [
+	"o_que_funcionou_bem_na_dinamica_da_equipe",
+	"o_que_nao_funcionou_na_dinamica_da_equipe",
+	"maior_aprendizado_gerado",
+	"impacto_gerado_para_comunidade",
+	"pontos_positivos_adicionais",
+	"pontos_de_melhoria_adicionais",
+]
+
+
+def _media_das_respostas(individuais: list[dict[str, Any]], campo: str) -> float | None:
+	"""Média de 0 a 10 das notas de quem respondeu.
+
+	Só linhas concluídas: as pendentes guardam o placeholder "0" do Select e
+	derrubariam a média.
+	"""
+	notas = [
+		cint(item.get(campo))
+		for item in individuais
+		if item.get("avaliacao_concluida") and item.get(campo) not in (None, "")
+	]
+	if not notas:
+		return None
+	return round(sum(notas) / len(notas), 1)
+
+
+def _avaliacao_geral_preenchida(avaliacao_doc) -> bool:
+	if any((avaliacao_doc.get(campo) or "").strip() for campo in AVALIACAO_GERAL_TEXT_FIELDS):
+		return True
+	return any((row.objetivo_atingido or "").strip() for row in avaliacao_doc.objetivos_atingidos or [])
+
+
+def _situacao_encerramento(projeto_name: str, avaliacao_doc=None) -> dict[str, Any]:
+	"""Os três passos do encerramento: convites respondidos, avaliação geral, concluir."""
+	avaliacao_doc = avaliacao_doc or _get_avaliacao_for_projeto(projeto_name)
+	if not avaliacao_doc:
+		return {
+			"avaliacao_iniciada": False,
+			"respostas": 0,
+			"total": 0,
+			"geral_preenchida": False,
+			"completo": False,
+		}
+	linhas = avaliacao_doc.avaliacoes_individuais or []
+	respostas = sum(1 for row in linhas if cint(row.avaliacao_concluida))
+	geral = _avaliacao_geral_preenchida(avaliacao_doc)
+	return {
+		"avaliacao_iniciada": True,
+		"respostas": respostas,
+		"total": len(linhas),
+		"geral_preenchida": geral,
+		"completo": geral and respostas == len(linhas),
+	}
+
+
 def _serialize_avaliacao(avaliacao_doc) -> dict[str, Any]:
 	"""Serializa a avaliação completa para o frontend."""
 	individuais = _serialize_avaliacao_individuais(avaliacao_doc)
@@ -3463,6 +3661,10 @@ def _serialize_avaliacao(avaliacao_doc) -> dict[str, Any]:
 		"individuais": individuais,
 		"total_individuais": total,
 		"concluidas_individuais": concluidas,
+		# Médias de 0 a 10 para a tela; o índice tipo NPS acima continua gravado no documento.
+		"resultado_medio": _media_das_respostas(individuais, "resultado_projeto"),
+		"satisfacao_media": _media_das_respostas(individuais, "satisfacao_colaboracao"),
+		"geral_preenchida": _avaliacao_geral_preenchida(avaliacao_doc),
 		"objetivos_atingidos": _serialize_objetivos_atingidos(avaliacao_doc),
 		"o_que_funcionou_bem_na_dinamica_da_equipe": avaliacao_doc.o_que_funcionou_bem_na_dinamica_da_equipe
 		or "",
@@ -3500,13 +3702,13 @@ def get_avaliacao_projeto_data(projeto_name: str) -> dict[str, Any]:
 		can_edit_context
 		and is_coordinator
 		and avaliacao_doc is None
-		and doc.get("status") in STATUS_EXECUCAO_PAGE_ALLOWED
+		and doc.get("status") == STATUS_EM_EXECUCAO
 	)
 
 	can_edit_general = (
 		can_edit_context
 		and avaliacao_doc is not None
-		and doc.get("status") not in STATUS_EXECUCAO_PAGE_READ_ONLY
+		and doc.get("status") in STATUS_AVALIACAO_GERAL_EDITAVEL
 	)
 
 	return {
@@ -3539,8 +3741,8 @@ def iniciar_avaliacao_projeto(projeto_name: str) -> dict[str, Any]:
 	if not _is_user_coordinator(user, doc):
 		frappe.throw(_("Somente o coordenador do projeto pode iniciar a avaliação."), frappe.PermissionError)
 
-	if doc.get("status") not in STATUS_EXECUCAO_PAGE_ALLOWED:
-		frappe.throw(_("O projeto precisa estar em execução, concluído ou cancelado para iniciar avaliação."))
+	if doc.get("status") != STATUS_EM_EXECUCAO:
+		frappe.throw(_("A avaliação começa no encerramento, com o projeto em execução."))
 
 	existing = frappe.db.get_value("Avaliacao de Projeto", {"projeto": projeto_name}, "name")
 	if existing:
@@ -3568,6 +3770,11 @@ def iniciar_avaliacao_projeto(projeto_name: str) -> dict[str, Any]:
 	avaliacao_doc.insert(ignore_permissions=True)
 
 	_enviar_emails_avaliacao(doc, avaliacao_doc, reviewers)
+	_registrar_evento(
+		doc,
+		EVENTO_ENCERRAMENTO,
+		_("Encerramento iniciado: convites de avaliação enviados para {0} pessoas").format(len(reviewers)),
+	)
 
 	return {
 		"ok": True,
@@ -3760,6 +3967,8 @@ def salvar_avaliacao_geral_projeto(projeto_name: str, data: str | dict[str, Any]
 	_require_project_execution_edit_access(doc, user=user)
 	if not doc.has_permission("write"):
 		frappe.throw(_("Você não tem permissão para editar este projeto."), frappe.PermissionError)
+	if doc.get("status") not in STATUS_AVALIACAO_GERAL_EDITAVEL:
+		frappe.throw(_("A avaliação geral só pode ser editada em projetos em execução ou concluídos."))
 
 	avaliacao_doc = _get_avaliacao_for_projeto(projeto_name)
 	if not avaliacao_doc:
@@ -3779,15 +3988,7 @@ def salvar_avaliacao_geral_projeto(projeto_name: str, data: str | dict[str, Any]
 					row.porque_nao_foi_atingido = item.get("porque_nao_foi_atingido") or ""
 					break
 
-	text_fields = [
-		"o_que_funcionou_bem_na_dinamica_da_equipe",
-		"o_que_nao_funcionou_na_dinamica_da_equipe",
-		"maior_aprendizado_gerado",
-		"impacto_gerado_para_comunidade",
-		"pontos_positivos_adicionais",
-		"pontos_de_melhoria_adicionais",
-	]
-	for field in text_fields:
+	for field in AVALIACAO_GERAL_TEXT_FIELDS:
 		if field in payload:
 			avaliacao_doc.set(field, (payload.get(field) or "").strip())
 
@@ -3888,6 +4089,10 @@ def consultar_resumo_avaliacao(projeto_name: str) -> dict[str, Any]:
 	_require_project_read_access()
 	if not projeto_name:
 		frappe.throw(_("Projeto não informado."))
+
+	doc = frappe.get_doc("Projeto", projeto_name)
+	if not doc.has_permission("read"):
+		frappe.throw(_("Você não tem permissão para visualizar este projeto."), frappe.PermissionError)
 
 	avaliacao_doc = _get_avaliacao_for_projeto(projeto_name)
 	if not avaliacao_doc:

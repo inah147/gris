@@ -638,10 +638,10 @@
 					p.funcao
 				)}">
 						<label class="tm-avalia" title="Recebe o convite de avaliação no fim do projeto">
+							<span>Avalia</span>
 							<input type="checkbox" role="switch" class="input" data-avalia="${i}" ${
 					p.participa_avaliacao ? "checked" : ""
 				}>
-							<span>Avalia</span>
 						</label>
 					</div>
 					<button type="button" class="btn-sm-icon-ghost tm-x" data-remover-membro="${i}" aria-label="Tirar ${esc(

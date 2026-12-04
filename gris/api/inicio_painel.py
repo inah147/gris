@@ -19,14 +19,27 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, get_datetime, getdate, nowdate
+from frappe.utils import add_days, cint, flt, get_datetime, get_time, getdate, now_datetime, nowdate
 
 from gris.api.portal_access import PORTAL_MODULE_ICON_MAP, build_sidebar, user_has_access
 
 CHAVE_ATALHOS = "gris_inicio_atalhos"
-MAX_ATALHOS = 6
+MAX_ATALHOS = 8
 JANELA_REGISTRO_DIAS = 30
 JANELA_AGENDA_DIAS = 45
+# Até onde procurar a próxima atividade: cobre um mês de sábados sem atividade seguidos.
+JANELA_PROXIMA_DIAS = 63
+# `Definicao da UEL.dia_de_atividade` → `date.weekday()`. Sem dia configurado, vale o sábado.
+DIA_DA_SEMANA = {
+	"Segunda": 0,
+	"Terça": 1,
+	"Quarta": 2,
+	"Quinta": 3,
+	"Sexta": 4,
+	"Sábado": 5,
+	"Domingo": 6,
+}
+DIA_DE_ATIVIDADE_PADRAO = 5
 
 RAMO_KEY = {
 	"Filhotes": "filhotes",
@@ -383,28 +396,115 @@ def _agenda(secoes: set[str], dirigente: bool, hoje) -> list[frappe._dict]:
 	return eventos[:6]
 
 
-def _proximo(agenda: list[frappe._dict], hoje) -> frappe._dict | None:
-	"""O compromisso em destaque: a próxima atividade; senão, o que vier primeiro."""
-	if not agenda:
-		return None
-	ev = next((e for e in agenda if e.tipo == "atividade"), agenda[0])
-	# O destaque diz quando de fato: "sáb., 5 de dez., 14h30" (ou "Hoje, 9h").
-	data_curta = f"{ev.data.day} de {MESES[ev.data.month - 1][:3]}."
-	if ev.data == hoje:
+def _hora_curta(valor) -> str:
+	"""9h, 14h30."""
+	return f"{valor.hour}h{valor.minute:02d}" if valor.minute else f"{valor.hour}h"
+
+
+def _quando(inicio, hoje, com_hora: bool = True) -> str:
+	""" "Hoje, 14h", "Amanhã, 9h30" ou "sáb., 12 de dez., 14h"."""
+	dia = inicio.date()
+	if dia == hoje:
 		quando = "Hoje"
-	elif ev.data == add_days(hoje, 1):
+	elif dia == add_days(hoje, 1):
 		quando = "Amanhã"
 	else:
-		quando = f"{DIAS_CURTOS[ev.data.weekday()]}., {data_curta}"
-	if ev.hora:
-		quando += ", " + ev.hora.strftime("%Hh%M").replace("h00", "h")
+		quando = f"{DIAS_CURTOS[dia.weekday()]}., {dia.day} de {MESES[dia.month - 1][:3]}."
+	# Atividade de dia inteiro é gravada à meia-noite: hora nenhuma é melhor que "0h".
+	if com_hora and (inicio.hour or inicio.minute):
+		quando += ", " + _hora_curta(inicio)
+	return quando
+
+
+def _atividade_regular() -> frappe._dict:
+	"""Dia, horário e lugar da atividade de sempre, da `Definicao da UEL`."""
+	uel = frappe.get_single("Definicao da UEL")
+	inicio = get_time(uel.get("horário_de_início")) if uel.get("horário_de_início") else None
+	termino = get_time(uel.get("horário_de_término")) if uel.get("horário_de_término") else None
+	endereco = ", ".join(p for p in (uel.rua, uel.numero) if p)
 	return frappe._dict(
-		rotulo="Próxima atividade" if ev.tipo == "atividade" else "Próximo compromisso",
-		quando=quando,
-		titulo=ev.titulo,
-		local=ev.local,
-		tag=ev.tag,
+		dia=DIA_DA_SEMANA.get(uel.dia_de_atividade, DIA_DE_ATIVIDADE_PADRAO),
+		inicio=inicio,
+		termino=termino,
+		local=f"Sede, {endereco}" if endereco else "Sede",
 	)
+
+
+def _evento_importa(ev, alvo: set[str]) -> bool:
+	"""Atividade do calendário que diz respeito a quem está vendo.
+
+	Sem seção nenhuma (quem não é associado nem responsável), vale o calendário inteiro.
+	"Sem atividade" sem seção é do grupo todo (feriado, recesso).
+	"""
+	if ev.sem_atividade:
+		return not ev.secao or ev.secao in alvo or not alvo
+	return bool(ev.abertura_geral or ev.secao in alvo or not alvo)
+
+
+def _proxima_atividade(alvo: set[str], hoje, agora) -> frappe._dict:
+	"""O que vai no destaque da página inicial.
+
+	A atividade de sempre (dia e horário da `Definicao da UEL`, na sede) é o padrão; o
+	`Calendario` só registra o que foge dele. Então, a cada dia de atividade: se uma
+	atividade do calendário cobre o dia, ela é a atividade; se só há "sem atividade", o
+	dia fica vazio; senão, é atividade em sede. Atividade do calendário em outro dia da
+	semana também conta, e vence se vier antes.
+	"""
+	regular = _atividade_regular()
+	fim = add_days(hoje, JANELA_PROXIMA_DIAS)
+	eventos = [
+		ev
+		for ev in frappe.get_all(
+			"Calendario",
+			filters={
+				"inicio": ["<=", f"{fim} 23:59:59"],
+				"termino": [">=", f"{hoje} 00:00:00"],
+			},
+			fields=["atividade", "inicio", "termino", "local", "secao", "sem_atividade", "abertura_geral"],
+			order_by="inicio asc",
+			limit_page_length=500,
+		)
+		if _evento_importa(ev, alvo)
+	]
+	for ev in eventos:
+		ev.inicio = get_datetime(ev.inicio)
+		ev.termino = get_datetime(ev.termino or ev.inicio)
+
+	def cobre(ev, dia) -> bool:
+		return ev.inicio.date() <= dia <= ev.termino.date()
+
+	# Cada ocorrência: (início, título, local, vazia?)
+	ocorrencias = [
+		(ev.inicio, ev.atividade or "Atividade", ev.local, False)
+		for ev in eventos
+		if not ev.sem_atividade and ev.termino >= agora
+	]
+	dia = add_days(hoje, (regular.dia - hoje.weekday()) % 7)
+	while dia <= fim:
+		inicio = get_datetime(f"{dia} {regular.inicio}") if regular.inicio else get_datetime(dia)
+		termino = (
+			get_datetime(f"{dia} {regular.termino}") if regular.termino else get_datetime(f"{dia} 23:59:59")
+		)
+		do_dia = [ev for ev in eventos if cobre(ev, dia)]
+		if termino >= agora and not any(not ev.sem_atividade for ev in do_dia):
+			vazia = any(ev.sem_atividade for ev in do_dia)
+			ocorrencias.append((inicio, "Atividade em sede", regular.local, vazia))
+		dia = add_days(dia, 7)
+
+	ocorrencias.sort(key=lambda o: o[0])
+	if not ocorrencias:
+		return None
+
+	inicio, titulo, local, vazia = ocorrencias[0]
+	if vazia:
+		volta = next((o for o in ocorrencias if not o[3]), None)
+		return frappe._dict(
+			vazia=True,
+			titulo="Sem atividade esta semana",
+			quando=f"Volta {_quando(volta[0], hoje).lower()}" if volta else "",
+			local=volta[2] if volta else None,
+		)
+	return frappe._dict(vazia=False, titulo=titulo, quando=_quando(inicio, hoje), local=local)
 
 
 # ---------------------------------------------------------------- do grupo
@@ -507,7 +607,7 @@ def _atalhos_salvos(user: str) -> list[str] | None:
 
 @frappe.whitelist(methods=["POST"])
 def salvar_atalhos(modulos: list[str] | str) -> dict[str, Any]:
-	"""Grava os módulos fixados na página inicial (até seis, na ordem dada)."""
+	"""Grava os módulos fixados na página inicial (até oito, na ordem dada)."""
 	user = frappe.session.user
 	if not user or user == "Guest":
 		frappe.throw(_("Entre no portal para salvar seus atalhos."), frappe.PermissionError)
@@ -551,6 +651,7 @@ def montar_painel(user: str | None = None) -> frappe._dict:
 	secoes = {p.secao for p in pessoas if p.secao}
 	dirigente = bool(perfil.proprio and perfil.proprio.categoria == "Dirigente")
 	agenda = _agenda(secoes, dirigente, hoje)
+	alvo = secoes | ({"Diretoria"} if dirigente else set())
 
 	# "Precisa da sua atenção": o que vence, atrasa ou espera resposta, vermelho primeiro.
 	atencao = []
@@ -641,15 +742,14 @@ def montar_painel(user: str | None = None) -> frappe._dict:
 	if not nome and perfil.proprio:
 		nome = _primeiro_nome(perfil.proprio.nome_completo)
 
-	agora = get_datetime()
+	agora = now_datetime()
 	saudacao = "Bom dia" if agora.hour < 12 else "Boa tarde" if agora.hour < 18 else "Boa noite"
 
 	return frappe._dict(
 		nome=nome or "",
 		saudacao=saudacao,
 		data_extenso=f"{DIAS_SEMANA[hoje.weekday()]}, {hoje.day} de {MESES[hoje.month - 1]}",
-		proximo=_proximo(agenda, hoje),
-		ramo_key=RAMO_KEY.get(perfil.proprio.ramo) if perfil.proprio else None,
+		proximo=_proxima_atividade(alvo, hoje, now_datetime()),
 		atencao=atencao,
 		agenda=agenda,
 		registro=registro,

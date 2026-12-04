@@ -100,3 +100,9 @@
 		justify-content: center;
 	}
 }
+
+/* Filtros de área quebram linha no celular. */
+.compras-lista > nav {
+  display: flex;
+  flex-wrap: wrap;
+}

@@ -305,3 +305,19 @@
 	word-break: normal;
 	overflow-wrap: anywhere;
 }
+
+/* Utilitários usados nos templates que não existiam (sem JIT, classe que não
+   está aqui simplesmente não aplica). Levantados na varredura do redesign. */
+.flex-wrap { flex-wrap: wrap; }
+.ml-auto { margin-left: auto; }
+.p-0 { padding: 0; }
+.p-4 { padding: calc(var(--spacing) * 4); }
+.pt-3 { padding-top: calc(var(--spacing) * 3); }
+.py-2 { padding-block: calc(var(--spacing) * 2); }
+.py-4 { padding-block: calc(var(--spacing) * 4); }
+.my-4 { margin-block: calc(var(--spacing) * 4); }
+.mt-sm { margin-top: calc(var(--spacing) * 2); }
+.mb-sm { margin-bottom: calc(var(--spacing) * 2); }
+.justify-content-between { justify-content: space-between; }
+.text-success { color: var(--success-ink, var(--success)); }
+.text-muted { color: var(--muted-foreground); }

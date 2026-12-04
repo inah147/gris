@@ -19,7 +19,7 @@
 {# Cabeça de cartão: pastilha com ícone + título; o caller vira a ação à direita. #}
 {% macro cabeca(titulo, icone, id=None) %}
 <div class="pj-ch">
-  <span class="pj-pst" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+  <span class="pj-pst agua" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
   <h2 {% if id %}id="{{ id }}"{% endif %}>{{ titulo }}</h2>
   {% if caller %}{{ caller() }}{% endif %}
 </div>
@@ -46,8 +46,8 @@
 
   {# ─── Identidade ─────────────────────────────────────────── #}
   <section class="card pj-id" aria-labelledby="pjTitulo">
-    <div class="pj-id-topo">
-      <span class="pj-emb" aria-hidden="true">{{ lucide_icon("folder-kanban") }}</span>
+    <div class="pj-id-topo agua-gatilho">
+      <span class="pj-emb agua" aria-hidden="true">{{ lucide_icon("folder-kanban") }}</span>
       <div class="pj-id-texto">
         <div class="pj-id-linha">
           <h1 id="pjTitulo">{{ titulo | e }}</h1>
@@ -82,8 +82,8 @@
 
     <dl class="pj-fatos">
       {% for f in fatos %}
-      <div class="pj-fato">
-        <span class="pj-pst pj-pst--p" aria-hidden="true">{{ lucide_icon(f.icone, size="sm") }}</span>
+      <div class="pj-fato agua-gatilho">
+        <span class="pj-pst pj-pst--p agua" aria-hidden="true">{{ lucide_icon(f.icone, size="sm") }}</span>
         <div>
           <dt>{{ f.rotulo }}</dt>
           <dd>
@@ -119,9 +119,9 @@
 
   {# ─── Próximo passo ──────────────────────────────────────── #}
   {% set t = passo.tipo %}
-  <section class="card pj-next" aria-labelledby="pjNx" id="pjProximo">
+  <section class="card pj-next agua-gatilho" aria-labelledby="pjNx" id="pjProximo">
   {% if t == "termo" %}
-    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("file-text") }}</span>
+    <span class="pj-pst pj-pst--g agua" aria-hidden="true">{{ lucide_icon("file-text") }}</span>
     <h2 id="pjNx">{% if passo.faltam %}Oi, {{ primeiro_nome | e }}! Falta pouco para enviar{% else %}Tudo pronto para enviar{% endif %}</h2>
     <p class="pj-next-tx">{% if passo.faltam %}Complete as partes que faltam no termo de abertura. Quando tudo estiver preenchido, o projeto segue para a aprovação.{% else %}O termo de abertura está completo. Ao enviar, quem aprova recebe o aviso pelo WhatsApp.{% endif %}</p>
     <ul class="pj-check">
@@ -140,7 +140,7 @@
     </div>
 
   {% elif t in ("ajustes", "ajustes_consulta") %}
-    <span class="pj-pst {{ 'pj-pst--quente' if passo.abertos and t == 'ajustes' else 'pj-pst--g' }}" aria-hidden="true">{{ lucide_icon("message-square-text") }}</span>
+    <span class="pj-pst {{ 'pj-pst--quente' if passo.abertos and t == 'ajustes' else 'pj-pst--g agua' }}" aria-hidden="true">{{ lucide_icon("message-square-text") }}</span>
     <h2 id="pjNx">
       {% if passo.abertos %}{{ "1 ajuste pedido" if passo.abertos == 1 else passo.abertos ~ " ajustes pedidos" }}{% else %}Ajustes resolvidos. Pode reenviar{% endif %}
     </h2>
@@ -213,7 +213,7 @@
     </ul>
 
   {% elif t == "iniciar" %}
-    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("badge-check") }}</span>
+    <span class="pj-pst pj-pst--g agua" aria-hidden="true">{{ lucide_icon("badge-check") }}</span>
     <h2 id="pjNx">Projeto aprovado! Quando a equipe estiver pronta, comece</h2>
     <p class="pj-next-tx">Ao iniciar a execução, o quadro de tarefas e a agenda de reuniões ficam disponíveis para a equipe.</p>
     <div class="pj-next-ac">
@@ -245,7 +245,7 @@
     {% endif %}
 
   {% elif t == "encerramento" %}
-    <span class="pj-pst pj-pst--g" aria-hidden="true">{{ lucide_icon("flag") }}</span>
+    <span class="pj-pst pj-pst--g agua" aria-hidden="true">{{ lucide_icon("flag") }}</span>
     <h2 id="pjNx">Encerramento: 3 passos</h2>
     <p class="pj-next-tx">Dá para concluir antes de todos responderem, mas o registro do projeto fica incompleto.</p>
     <ol class="pj-passos">
@@ -293,7 +293,7 @@
   {% set painel_resumo %}
   <div class="pj-res">
     <div class="pj-col">
-      <section class="card pj-card" aria-labelledby="pjSobre">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjSobre">
         {{ cabeca("Sobre o projeto", "file-text", "pjSobre") }}
         <dl class="pj-dl">
           <div><dt>Por que este projeto</dt><dd>{{ (pj.justificativa | e) if pj.justificativa else vazio_texto("Ainda não preenchido.") }}</dd></div>
@@ -302,7 +302,7 @@
         </dl>
       </section>
 
-      <section class="card pj-card" aria-labelledby="pjObj">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjObj">
         {{ cabeca("Objetivos", "target", "pjObj") }}
         {% if pj.objetivos %}
         <ol class="pj-obj">
@@ -313,7 +313,7 @@
         {% else %}{{ vazio_texto("Nenhum objetivo ainda.") }}{% endif %}
       </section>
 
-      <section class="card pj-card" aria-labelledby="pjImp">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjImp">
         {{ cabeca("Impacto", "sparkles", "pjImp") }}
         <dl class="pj-dl">
           <div><dt>Competências e blocos de aprendizagem</dt><dd>{{ (pj.competencias | e) if pj.competencias else vazio_texto("Não informado.") }}</dd></div>
@@ -324,7 +324,7 @@
         </dl>
       </section>
 
-      <section class="card pj-card" aria-labelledby="pjCrono">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjCrono">
         {{ cabeca("Cronograma", "calendar-days", "pjCrono") }}
         {% if gantt %}
         <div class="pj-gantt" style="--m: {{ gantt.n_meses }}" role="table" aria-label="Etapas do cronograma">
@@ -342,7 +342,7 @@
         {% else %}{{ vazio_texto("Nenhuma etapa no cronograma ainda.") }}{% endif %}
       </section>
 
-      <section class="card pj-card" aria-labelledby="pjRec">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjRec">
         {{ cabeca("Recursos e riscos", "shield-check", "pjRec") }}
         <dl class="pj-dl">
           <div><dt>Recursos</dt><dd>{% if pj.recursos %}<ul class="pj-ul">{% for r in pj.recursos %}<li>{{ r.recurso | e }}</li>{% endfor %}</ul>{% else %}{{ vazio_texto("Nenhum recurso listado.") }}{% endif %}</dd></div>
@@ -358,7 +358,7 @@
     </div>
 
     <div class="pj-col">
-      <section class="card pj-card" aria-labelledby="pjApv">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjApv">
         {{ cabeca("Aprovação", "badge-check", "pjApv") }}
         {% if pg.etapa == "rascunho" %}<p class="pj-mut pj-pq">Depois de enviado, o projeto passa por estas etapas:</p>{% endif %}
         {% if pg.aprovacao.stages %}
@@ -368,22 +368,24 @@
           <li class="{{ 'pj-ok' if ok }}{{ ' pj-agora' if s.is_current and pg.etapa == 'aprovacao' }}">
             <span class="pj-mk">{% if ok %}{{ lucide_icon("check", size="xs") }}{% else %}{{ loop.index }}{% endif %}</span>
             <span class="pj-t">{{ s.label | e }}</span>
-            <span class="pj-ppl">
+            <ul class="pj-apv-lista">
               {% for a in s.approvers %}
                 {% if a.aprovou and pg.etapa != "rascunho" %}
-                <span>{{ lucide_icon("circle-check", size="sm", class_name="pj-tom-ok") }}{{ a.label | e }}{% if a.aprovado_em %} · {{ data_curta(a.aprovado_em) }}{% endif %}</span>
+                <li class="pj-apv-pessoa pj-apv-pessoa--ok"><span class="pj-apv-sinal" aria-hidden="true">{{ lucide_icon("check", size="xs") }}</span><span>{{ a.label | e }}{% if a.aprovado_em %} <span class="pj-apv-data">· aprovou em {{ data_curta(a.aprovado_em) }}</span>{% endif %}</span></li>
+                {% elif s.is_current and pg.etapa == "aprovacao" %}
+                <li class="pj-apv-pessoa pj-apv-pessoa--espera"><span class="pj-apv-sinal" aria-hidden="true">{{ lucide_icon("clock", size="xs") }}</span><span>{{ a.label | e }} <span class="pj-apv-data">· aguardando</span></span></li>
                 {% else %}
-                <span class="pj-mut">{% if s.is_current and pg.etapa == "aprovacao" %}{{ lucide_icon("clock", size="sm", class_name="pj-tom-ambar") }}{% endif %}{{ a.label | e }}{% if s.is_current and pg.etapa == "aprovacao" %} · aguardando{% endif %}</span>
+                <li class="pj-apv-pessoa pj-apv-pessoa--futuro"><span class="pj-apv-sinal" aria-hidden="true"></span><span>{{ a.label | e }}</span></li>
                 {% endif %}
               {% endfor %}
-            </span>
+            </ul>
           </li>
           {% endfor %}
         </ol>
         {% else %}{{ vazio_texto("Os aprovadores aparecem quando a coordenação e o padrinho forem escolhidos.") }}{% endif %}
       </section>
 
-      <section class="card pj-card" aria-labelledby="pjPplRes">
+      <section class="card pj-card agua-gatilho" aria-labelledby="pjPplRes">
         {% call cabeca("Pessoas", "users", "pjPplRes") %}
           <button type="button" class="pj-link" data-pj-aba="pessoas">Ver todas {{ lucide_icon("chevron-right", size="sm") }}</button>
         {% endcall %}
@@ -405,7 +407,7 @@
   {% endset %}
 
   {% set painel_reunioes %}
-  <section class="card pj-card" aria-labelledby="pjReun">
+  <section class="card pj-card agua-gatilho" aria-labelledby="pjReun">
     {% call cabeca("Reuniões", "calendar-clock", "pjReun") %}
       {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-reuniao="">{{ lucide_icon("plus", size="sm") }}Marcar reunião</button>{% endif %}
     {% endcall %}
@@ -436,7 +438,7 @@
   {% endset %}
 
   {% set painel_pessoas %}
-  <section class="card pj-card" aria-labelledby="pjPpl">
+  <section class="card pj-card agua-gatilho" aria-labelledby="pjPpl">
     {% call cabeca("Pessoas do projeto", "users", "pjPpl") %}
       {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-pessoa="">{{ lucide_icon("user-plus", size="sm") }}Adicionar pessoa</button>{% endif %}
     {% endcall %}
@@ -471,7 +473,7 @@
   {% if avaliacao %}
   {% set av = avaliacao %}
   <div class="pj-col">
-    <section class="card pj-card" aria-labelledby="pjAvInd">
+    <section class="card pj-card agua-gatilho" aria-labelledby="pjAvInd">
       {% call cabeca("Avaliações individuais", "users", "pjAvInd") %}
         <span class="pj-mut pj-num pj-pq0">{{ av.concluidas_individuais }} de {{ av.total_individuais }} responderam</span>
       {% endcall %}
@@ -510,7 +512,7 @@
       {% endif %}
     </section>
 
-    <section class="card pj-card" aria-labelledby="pjAvGeralT" id="pjAvGeral">
+    <section class="card pj-card agua-gatilho" aria-labelledby="pjAvGeralT" id="pjAvGeral">
       {% call cabeca("Avaliação geral", "clipboard-check", "pjAvGeralT") %}
         <span class="pj-mut pj-pq0">Preenchida pela coordenação</span>
       {% endcall %}
@@ -573,7 +575,7 @@
   {% endset %}
 
   {% set painel_historico %}
-  <section class="card pj-card" aria-labelledby="pjHist">
+  <section class="card pj-card agua-gatilho" aria-labelledby="pjHist">
     {{ cabeca("Histórico", "history", "pjHist") }}
     <ol class="pj-tempo">
       {% for h in historico %}

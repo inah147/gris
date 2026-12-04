@@ -5,7 +5,7 @@
 {% from "public/design_system/components/composed/kanban-tarefas.html.jinja" import kanban_tarefas %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% block title %}{{ page_title or "Gestao de tarefas" }}{% endblock %}
-{% set active_link = '/gestao_tarefas' %}
+{% set active_link = active_link or '/gestao_tarefas' %}
 
 {% block head_include %}
 {{ super() }}
@@ -17,16 +17,24 @@
 <section class="project-page-header" aria-labelledby="gestao-tarefas-title">
     <div class="flex flex-col gap-2 max-w-3xl">
         <h1 id="gestao-tarefas-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">{{ page_title or "Minhas tarefas" }}</h1>
-        <p class="m-0 text-base leading-relaxed text-muted-foreground">{{ page_subtitle or "Acompanhe e gerencie tarefas atribuidas a voce em todos os quadros." }}</p>
+        <p class="m-0 text-base leading-relaxed text-muted-foreground">{{ page_subtitle or "Acompanhe e gerencie as tarefas atribuídas a você em todos os quadros." }}</p>
     </div>
-    {% if is_quadro_solto %}
-    <div class="project-page-header__actions">
-        <button type="button" id="btn-gerir-membros" class="btn-outline">
+    <div class="project-page-header__actions tarefas-acoes">
+        <label class="tarefas-acoes__alternar">
+            <input type="checkbox" role="switch" class="input" data-kanban-hide-done data-kanban-for="taskKanban" />
+            <span>Ocultar concluídas</span>
+        </label>
+        {% if is_quadro_solto %}
+        <button type="button" id="btn-gerir-membros" class="btn-sm-outline">
             {{ lucide_icon("users", size="sm") }}
             <span>Membros</span>
         </button>
+        {% endif %}
+        <button type="button" id="taskKanban-btn-nova" class="btn-sm-primary" data-kanban-new-task>
+            {{ lucide_icon("plus", size="sm") }}
+            <span>Nova tarefa</span>
+        </button>
     </div>
-    {% endif %}
 </section>
 {% endblock %}
 
@@ -42,7 +50,10 @@
     {{ kanban_tarefas(
         id="taskKanban",
         modo=(kanban_modo or "pessoal"),
-        titulo=(kanban_titulo or "Gestao de tarefas")
+        titulo=(kanban_titulo or "Gestão de tarefas"),
+        bare=true,
+        show_actions=false,
+        show_edit_hint=false
     ) }}
 </div>
 

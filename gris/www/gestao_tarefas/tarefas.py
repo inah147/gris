@@ -104,9 +104,11 @@ def get_context(context):
 		except Exception:
 			context.user_board_name = ""
 		context.kanban_modo = "pessoal"
-		context.kanban_titulo = "Gestao de tarefas"
+		context.kanban_titulo = "Gestão de tarefas"
+		# Sem quadro na URL é "Minhas tarefas": destaca a subpágina certa na barra lateral.
+		context.active_link = "/gestao_tarefas/tarefas"
 		context.page_title = "Minhas tarefas"
-		context.page_subtitle = "Acompanhe e gerencie tarefas atribuidas a voce em todos os quadros."
+		context.page_subtitle = "Acompanhe e gerencie as tarefas atribuídas a você em todos os quadros."
 		context.is_quadro_solto = False
 		context.board_nivel_atual = ""
 		context.pode_gerir_membros = False
@@ -116,5 +118,5 @@ def get_context(context):
 	context.current_user_full_name = (
 		frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
 	)
-	enrich_context(context, "/gestao_tarefas")
+	enrich_context(context, context.active_link)
 	return context

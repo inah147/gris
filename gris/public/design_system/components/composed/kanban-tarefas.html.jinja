@@ -19,6 +19,11 @@
     show_edit_hint  - exibe paragrafo de hint acima do kanban (default: true)
     hint_text       - texto do hint inicial (default depende do modo)
     new_task_button_attrs - atributos extras para o botao "Nova tarefa"
+    bare            - renderiza o quadro direto na pagina, sem o cartao em volta (default: false)
+    show_actions    - renderiza "Ocultar concluidos" + "Nova tarefa" junto do quadro (default: true).
+                      Com false, a pagina coloca os controles onde quiser (ex.: cabecalho):
+                      o botao precisa do id "{id}-btn-nova" e o checkbox de
+                      data-kanban-hide-done + data-kanban-for="{id}".
 #}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog as _dialog %}
 {% from "public/design_system/components/generated/select.html.jinja" import select as _select %}
@@ -33,7 +38,9 @@
     show_timeline=None,
     show_edit_hint=true,
     hint_text=None,
-    new_task_button_attrs={}
+    new_task_button_attrs={},
+    bare=false,
+    show_actions=true
 ) %}
 {% set is_projeto = (modo == "projeto") %}
 {% set effective_show_timeline = show_timeline if show_timeline is not none else is_projeto %}
@@ -41,13 +48,14 @@
 {% set save_btn_id = id ~ "-btn-salvar" %}
 {% set comment_btn_id = id ~ "-btn-comentar" %}
 {% set new_btn_id = id ~ "-btn-nova" %}
-{% set effective_hint = hint_text or ("Arraste cards entre colunas para alterar o status, ou clique para editar todos os campos." if not is_projeto else "Carregando permissoes de edicao...") %}
+{% set effective_hint = hint_text or ("Arraste os cartões entre colunas para mudar o status, ou clique para editar a tarefa." if not is_projeto else "Carregando permissoes de edicao...") %}
 
-{% call _card(title=titulo) %}
+{% set kanban_corpo %}
+    {% if show_actions %}
     <div class="kanban-tarefas-actions card-actions card-actions--end mb-sm" data-kanban-actions>
         <label class="kanban-tarefas-toggle" data-kanban-hide-done-wrapper>
             <input type="checkbox" data-kanban-hide-done />
-            <span>Ocultar concluidos</span>
+            <span>Ocultar concluídas</span>
         </label>
         {% for action in custom_actions %}
             {% set variant = action.variant or "outline" %}
@@ -57,6 +65,7 @@
             data-kanban-new-task
             {% for key, value in new_task_button_attrs.items() %}{{ key }}="{{ value }}" {% endfor %}>{{ new_task_label }}</button>
     </div>
+    {% endif %}
 
     {% if show_edit_hint %}
     <p class="card-hint" data-kanban-hint>{{ effective_hint }}</p>
@@ -71,7 +80,12 @@
         data-new-button-id="{{ new_btn_id }}"
         data-show-timeline="{{ '1' if effective_show_timeline else '0' }}"
         aria-live="polite"></div>
-{% endcall %}
+{% endset %}
+{% if bare %}
+<div class="kanban-tarefas-bare">{{ kanban_corpo }}</div>
+{% else %}
+{% call _card(title=titulo) %}{{ kanban_corpo }}{% endcall %}
+{% endif %}
 
 {% call _dialog(id=dialog_id, title="Detalhes da tarefa",
     dialog_attrs={"class": "task-dialog"},
@@ -88,12 +102,12 @@
                 <textarea class="textarea task-title-editor"
                     data-kanban-field="titulo"
                     rows="2"
-                    placeholder="Ex.: Organizar reuniao com equipe"></textarea>
+                    placeholder="Ex.: Organizar reunião com a equipe"></textarea>
                 <input type="hidden" data-kanban-field="descricao" />
             </div>
 
             <div class="task-meta-row">
-                {% call _field(label="Responsavel") %}
+                {% call _field(label="Responsável") %}
                     {% if is_projeto %}
                         <div data-kanban-responsavel-wrapper></div>
                     {% else %}
@@ -102,11 +116,11 @@
                 {% endcall %}
                 {% call _field(label="Status") %}
                     {{ _select(id=id ~ "-status", selected="Nao iniciado", main_attrs={"data-kanban-field": "status"}, items=[
-                        {"value": "Nao iniciado",  "label": "Nao iniciado"},
+                        {"value": "Nao iniciado",  "label": "Não iniciado"},
                         {"value": "Em andamento",  "label": "Em andamento"},
                         {"value": "Atrasado",      "label": "Atrasado"},
                         {"value": "Validar",       "label": "Validar"},
-                        {"value": "Concluido",     "label": "Concluido"},
+                        {"value": "Concluido",     "label": "Concluído"},
                         {"value": "Cancelado",     "label": "Cancelado"}
                     ]) }}
                 {% endcall %}
@@ -124,12 +138,12 @@
                 </div>
                 <div class="task-timeline__labels">
                     <div class="task-timeline__item task-timeline__item--start">
-                        <p class="task-timeline__title">Inicio</p>
+                        <p class="task-timeline__title">Início</p>
                         <p class="task-timeline__date" data-kanban-timeline-start>-</p>
                     </div>
                     <div class="task-timeline__item task-timeline__item--end">
-                        <p class="task-timeline__title">Conclusao</p>
-                        <p class="task-timeline__date" data-kanban-timeline-end>Em execucao</p>
+                        <p class="task-timeline__title">Conclusão</p>
+                        <p class="task-timeline__date" data-kanban-timeline-end>Em execução</p>
                         <p class="task-timeline__delta" data-kanban-timeline-delta></p>
                     </div>
                 </div>
@@ -139,7 +153,7 @@
             <input type="hidden" data-kanban-field="data_inicio" />
             <input type="hidden" data-kanban-field="data_entrega" />
 
-            {% call _field(label="Descricao e observacoes", attrs={"class": "task-observacoes-field"}) %}
+            {% call _field(label="Descrição e observações", attrs={"class": "task-observacoes-field"}) %}
                 <div class="meeting-editor-host d-none" data-kanban-observacoes-editor-host></div>
                 <div class="markdown-editor" data-kanban-observacoes-markdown>
                     <div class="markdown-editor__toolbar" data-kanban-markdown-toolbar>
@@ -158,14 +172,14 @@
         <aside class="task-modal-side">
             <div class="task-comments-card">
                 <div class="task-comments-card__header">
-                    <h5 class="task-comments-card__title">Comentarios</h5>
-                    <p class="task-comments-card__subtitle" data-kanban-comments-hint>Salve a tarefa para habilitar comentarios.</p>
+                    <h5 class="task-comments-card__title">Comentários</h5>
+                    <p class="task-comments-card__subtitle" data-kanban-comments-hint>Salve a tarefa para habilitar comentários.</p>
                 </div>
                 <div class="task-comments-list" data-kanban-comments-list aria-live="polite"></div>
                 <div class="task-comments-compose">
-                    {% call _field(label="Novo comentario") %}
+                    {% call _field(label="Novo comentário") %}
                         <textarea class="textarea" rows="3" data-kanban-comment-input
-                            placeholder="Digite seu comentario"></textarea>
+                            placeholder="Digite seu comentário"></textarea>
                     {% endcall %}
                     <button type="button" id="{{ comment_btn_id }}" class="btn-sm-outline mt-sm" data-kanban-comment-submit>Comentar</button>
                 </div>

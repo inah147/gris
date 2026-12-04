@@ -224,3 +224,20 @@
         justify-content: flex-end;
     }
 }
+
+/* Redesign 2026-12: ações do quadro no cabeçalho da página. */
+.tarefas-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.tarefas-acoes__alternar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}

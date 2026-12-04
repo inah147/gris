@@ -12,51 +12,49 @@
 {% block main %}
 <div class="inicio">
 	<section class="card inicio-hero" aria-labelledby="inicio-ola">
+		<svg class="inicio-topo" data-inicio-topo aria-hidden="true"></svg>
 		<div class="inicio-hero__texto">
-			<h1 id="inicio-ola">{% if p.nome %}Oi, {{ p.nome | e }}!{% else %}Olá!{% endif %}</h1>
 			<p class="inicio-hero__quando">{{ p.saudacao }} · {{ p.data_extenso }}</p>
+			<h1 id="inicio-ola">{% if p.nome %}Oi, {{ p.nome | e }}!{% else %}Olá!{% endif %}</h1>
+			<p class="inicio-hero__rotulo">Próxima atividade</p>
 			{% if p.proximo %}
-			<p class="inicio-hero__rotulo">{{ p.proximo.rotulo }}</p>
-			<p class="inicio-hero__destaque">{{ p.proximo.quando | e }}</p>
+			<p class="inicio-hero__destaque{% if p.proximo.vazia %} inicio-hero__destaque--vazio{% endif %}">{{ p.proximo.titulo | e }}</p>
 			<div class="inicio-chips">
-				<span class="inicio-chip">
-					{% if p.ramo_key and p.proximo.rotulo == "Próxima atividade" %}<span class="inicio-ponto" style="--c: var(--ramo-{{ p.ramo_key }})"></span>{% else %}{{ lucide_icon("calendar-days", size="sm") }}{% endif %}
-					<span class="inicio-chip__texto">{{ p.proximo.titulo | e }}</span>
-				</span>
+				{% if p.proximo.quando %}
+				<span class="inicio-chip">{{ lucide_icon("calendar-days", size="sm") }}<span class="inicio-chip__texto">{{ p.proximo.quando | e }}</span></span>
+				{% endif %}
 				{% if p.proximo.local %}
 				<span class="inicio-chip">{{ lucide_icon("map-pin", size="sm") }}<span class="inicio-chip__texto">{{ p.proximo.local | e }}</span></span>
 				{% endif %}
-				<a class="inicio-chip inicio-chip--link" href="/calendario">Ver agenda {{ lucide_icon("chevron-right", size="sm") }}</a>
 			</div>
 			{% else %}
-			<p class="inicio-hero__rotulo">Nada marcado para os próximos dias.</p>
-			<div class="inicio-chips">
-				<a class="inicio-chip inicio-chip--link" href="/calendario">Ver calendário {{ lucide_icon("chevron-right", size="sm") }}</a>
-			</div>
+			<p class="inicio-hero__destaque inicio-hero__destaque--vazio">Nada marcado</p>
 			{% endif %}
+			<a class="inicio-hero__agenda" href="/calendario">Ver agenda {{ lucide_icon("chevron-right", size="sm") }}</a>
 		</div>
-		<div class="inicio-hero__arte" aria-hidden="true">
-			<svg class="inicio-topo" data-inicio-topo preserveAspectRatio="xMidYMid slice" viewBox="0 0 400 300"></svg>
-			<img class="inicio-mascote" src="/assets/gris/images/gris-character/gris-{{ p.mascote }}.webp" alt="" width="260" height="260" />
-		</div>
+		<img class="inicio-mascote" src="/assets/gris/images/gris-character/gris-{{ p.mascote }}.webp" alt="" width="520" height="520" aria-hidden="true" />
 	</section>
 
-	<nav class="inicio-atalhos" aria-label="Atalhos" data-inicio-atalhos>
-		{% for a in p.atalhos %}
-		{% set n = p.contadores.get(a.chave) %}
-		<a href="{{ a.url }}" class="inicio-atalho{% if n %} is-quente{% endif %}">
-			<span class="inicio-atalho__icone">
-				{{ lucide_icon(a.icone, size="md") }}
-				{% if n %}<span class="inicio-atalho__contador" aria-label="{{ n }} pendentes">{{ n }}</span>{% endif %}
-			</span>
-			<span class="inicio-atalho__rotulo">{{ a.rotulo }}</span>
-		</a>
-		{% endfor %}
-		<button type="button" class="inicio-atalho inicio-atalho--todos" data-inicio-abrir-atalhos>
-			<span class="inicio-atalho__icone">{{ lucide_icon("layout-grid", size="md") }}</span>
-			<span class="inicio-atalho__rotulo">Todos</span>
-		</button>
-	</nav>
+	<section class="inicio-atalhos" aria-labelledby="inicio-atalhos-titulo">
+		<header class="inicio-atalhos__topo">
+			<h2 id="inicio-atalhos-titulo">Atalhos</h2>
+			<button type="button" class="inicio-link" data-inicio-abrir-atalhos>{{ lucide_icon("pencil", size="sm") }}Personalizar</button>
+		</header>
+		<nav class="inicio-atalhos__grade" aria-label="Atalhos" data-inicio-atalhos>
+			{% for a in p.atalhos %}
+			{% set n = p.contadores.get(a.chave) %}
+			<a href="{{ a.url }}" class="inicio-atalho{% if n %} is-quente{% endif %}">
+				<span class="inicio-atalho__icone">
+					{{ lucide_icon(a.icone, size="md") }}
+					{% if n %}<span class="inicio-atalho__contador" aria-label="{{ n }} pendentes">{{ n }}</span>{% endif %}
+				</span>
+				<span class="inicio-atalho__rotulo">{{ a.rotulo }}</span>
+			</a>
+			{% else %}
+			<p class="inicio-nada" data-inicio-sem-atalhos>Nenhum atalho fixado. Use “Personalizar” para escolher até {{ p.max_atalhos }}.</p>
+			{% endfor %}
+		</nav>
+	</section>
 
 	<section class="card inicio-cartao" aria-labelledby="inicio-atencao-titulo">
 		<header class="inicio-cartao__topo">

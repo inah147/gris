@@ -71,10 +71,14 @@
 	}
 
 	/** Recarrega no mesmo projeto e mostra o aviso depois da recarga. */
-	function recarregar(aviso, aba) {
+	function recarregar(aviso, aba, extras) {
 		if (aviso) sessionStorage.setItem(AVISO_APOS_RECARGA, aviso);
 		const url = new URL(window.location.href);
 		if (aba) url.searchParams.set("aba", aba);
+		url.searchParams.delete("pessoa");
+		Object.entries(extras || {}).forEach(([chave, valor]) =>
+			url.searchParams.set(chave, valor)
+		);
 		if (url.href === window.location.href) window.location.reload();
 		else window.location.replace(url.href);
 	}
@@ -297,14 +301,22 @@
 			return;
 		}
 
+		const ver = alvo.closest("[data-pj-ver]");
+		if (ver) {
+			verPessoa(Number(ver.dataset.pjVer));
+			return;
+		}
+
 		const pessoa = alvo.closest("[data-pj-pessoa]");
 		if (pessoa) {
+			fechar("dlgPessoaCartao");
 			abrirPessoa(pessoa.dataset.pjPessoa);
 			return;
 		}
 
 		const remover = alvo.closest("[data-pj-remover]");
 		if (remover) {
+			fechar("dlgPessoaCartao");
 			const dlg = document.getElementById("dlgRemoverPessoa");
 			const linha = dados.envolvidos[Number(remover.dataset.pjRemover)] || {};
 			dlg.dataset.idx = remover.dataset.pjRemover;
@@ -400,6 +412,8 @@
 			? "Adicionar pessoa"
 			: `Editar ${linha.nome || "pessoa"}`;
 		form.querySelector("[data-so-nova]").hidden = !nova;
+		// Na edição, "recebe a avaliação" fica no cartão da pessoa.
+		form.querySelector("[data-so-nova-aval]").hidden = !nova;
 		const nome = form.querySelector("[data-so-edicao]");
 		nome.hidden = nova;
 		nome.textContent = linha.nome || "";
@@ -472,10 +486,69 @@
 			fechar("dlgPessoa");
 			recarregar(
 				pessoaEmEdicao == null ? "Pessoa adicionada ao projeto." : "Pessoa atualizada.",
-				"pessoas"
+				"pessoas",
+				pessoaEmEdicao == null ? {} : { pessoa: pessoaEmEdicao }
 			);
 		});
 	}
+
+	// Cartão da pessoa: painel ao lado no computador, folha que sobe no celular.
+	const largo = matchMedia("(min-width: 1024px)");
+
+	function verPessoa(indice, abrirFolha = true) {
+		const molde = document.getElementById(`pjCartao-${indice}`);
+		if (!molde || (!largo.matches && !abrirFolha)) return;
+		const cartao = molde.content.cloneNode(true);
+		const nome = cartao.querySelector(".pj-pes-cartao").dataset.nome || "Pessoa";
+		pagina.querySelectorAll("[data-pj-ver]").forEach((linha) => {
+			linha.setAttribute("aria-pressed", String(Number(linha.dataset.pjVer) === indice));
+		});
+		if (largo.matches) {
+			document.getElementById("pjPessoaPainel").replaceChildren(cartao);
+		} else if (abrirFolha) {
+			const dlg = document.getElementById("dlgPessoaCartao");
+			dlg.querySelector("h2").textContent = nome;
+			document.getElementById("pjPessoaCartaoCorpo").replaceChildren(cartao);
+			abrir("dlgPessoaCartao");
+		}
+	}
+
+	const listaPessoas = document.getElementById("pjPessoas");
+	if (listaPessoas) {
+		const aberta = listaPessoas.dataset.aberta;
+		if (aberta !== "") verPessoa(Number(aberta));
+		else {
+			const primeira = listaPessoas.querySelector("[data-pj-ver]");
+			if (primeira) verPessoa(Number(primeira.dataset.pjVer), false);
+		}
+	}
+
+	document.addEventListener("change", async (evento) => {
+		const chave = evento.target.closest("[data-pj-avalia]");
+		if (!chave) return;
+		const indice = Number(chave.dataset.pjAvalia);
+		const linhas = dados.envolvidos.map((e, i) =>
+			i === indice ? { ...e, participa_avaliacao: chave.checked ? 1 : 0 } : { ...e }
+		);
+		chave.disabled = true;
+		try {
+			await chamar("salvar_envolvidos_projeto_execucao", {
+				projeto_name: dados.projeto,
+				envolvidos: linhas,
+			});
+			recarregar(
+				chave.checked
+					? "Vai receber o convite de avaliação."
+					: "Não vai receber o convite de avaliação.",
+				"pessoas",
+				{ pessoa: indice }
+			);
+		} catch (erro) {
+			chave.checked = !chave.checked;
+			chave.disabled = false;
+			toast("error", erro.message);
+		}
+	});
 
 	// ─── reuniões ───────────────────────────────────────────────
 

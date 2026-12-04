@@ -24,7 +24,13 @@ mkdir -p "$TARGET_DIR"
   --outfile="$TARGET_DIR/quill.snow.min.css"
 
 cp "$ROOT_DIR/node_modules/quill/LICENSE" "$TARGET_DIR/LICENSE-quill"
-cp "$ROOT_DIR/node_modules/marked/LICENSE" "$TARGET_DIR/LICENSE-marked"
+# marked 15 publica LICENSE.md; versões mais novas, LICENSE.
+for license in LICENSE LICENSE.md; do
+  if [ -f "$ROOT_DIR/node_modules/marked/$license" ]; then
+    cp "$ROOT_DIR/node_modules/marked/$license" "$TARGET_DIR/LICENSE-marked"
+    break
+  fi
+done
 cp "$ROOT_DIR/node_modules/turndown/LICENSE" "$TARGET_DIR/LICENSE-turndown"
 
 echo "Quill editor assets synchronized to gris/public/vendor/quill."

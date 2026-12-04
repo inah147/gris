@@ -1,148 +1,87 @@
 {% extends "templates/portal_clean.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import alert, card, field, form, radio_group, textarea %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 
+{#- Página pública, aberta pelo link do e-mail/WhatsApp (sem login). Tudo que vem do
+    banco passa por `| e`: o Jinja do Frappe não escapa sozinho. -#}
+
+{% macro escala(nome, pergunta) %}
+<fieldset class="card av-q" aria-describedby="{{ nome }}-dica">
+  <legend class="av-q__titulo">{{ pergunta }} <span class="req" aria-hidden="true">*</span></legend>
+  <div class="av-escala" role="radiogroup">
+    {% for n in range(11) %}
+    <label class="av-nota"><input type="radio" name="{{ nome }}" value="{{ n }}" required><span>{{ n }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="av-extremos" id="{{ nome }}-dica"><span>0 · nada bem</span><span>10 · muito bem</span></div>
+</fieldset>
+{% endmacro %}
+
 {% block page_content %}
-<main class="avaliacao-page" aria-labelledby="avaliacao-title">
-    <header class="avaliacao-header">
-        {% if logo %}
-        <img src="{{ logo }}" class="avaliacao-logo" alt="Logo da UEL" loading="lazy" decoding="async" />
+<main class="av-pg" aria-labelledby="avTitulo">
+  <header class="av-topo">
+    {% if logo %}<img src="{{ logo | e }}" alt="" width="32" height="32" loading="lazy" decoding="async">{% endif %}
+    <b>Gris</b>
+    {% if subtitle %}<span>· {{ subtitle | e }}</span>{% endif %}
+  </header>
+
+  {% if page_state == "invalid" %}
+  <section class="card av-estado" aria-live="polite">
+    <img src="/assets/gris/images/gris-character/gris-confused.png" alt="" width="140" height="140">
+    <h1 id="avTitulo">Este link não abriu</h1>
+    <p>Ele pode estar incompleto. Abra de novo pelo e-mail ou pela mensagem que você recebeu. Se continuar assim, peça um novo convite à coordenação do projeto.</p>
+  </section>
+
+  {% elif page_state == "already_submitted" %}
+  <section class="card av-estado" aria-live="polite">
+    <img src="/assets/gris/images/gris-character/gris-excited.webp" alt="" width="140" height="140">
+    <h1 id="avTitulo">Você já respondeu</h1>
+    <p>{{ avaliador_nome | e }}, sua avaliação deste projeto já foi registrada. Obrigado!</p>
+  </section>
+
+  {% else %}
+  <div id="avFormulario">
+    <section class="card av-intro">
+      <div>
+        <h1 id="avTitulo">Como foi o projeto “{{ projeto_titulo | e }}”?</h1>
+        <p>Oi, {{ primeiro_nome | e }}! Você esteve no projeto e sua opinião ajuda o grupo a fazer melhor da próxima vez. Leva uns 3 minutos.</p>
+      </div>
+      <img src="/assets/gris/images/gris-character/gris-idea.webp" alt="" width="96" height="96">
+    </section>
+
+    <form id="avaliacaoForm" class="av-form" novalidate>
+      <input type="hidden" id="avaliacaoToken" value="{{ token | e }}">
+      {{ escala("resultado_projeto", "Que nota você dá para o resultado do projeto?") }}
+      {{ escala("satisfacao_colaboracao", "E para a colaboração da equipe?") }}
+
+      <div class="card av-q">
+        <label class="av-q__titulo" for="objetivos_atingidos">Os objetivos foram atingidos? <span class="req" aria-hidden="true">*</span></label>
+        {% if objetivos %}
+        <p class="av-q__dica">Objetivos do projeto: {{ objetivos | join("; ") | e }}.</p>
         {% endif %}
-        <div class="avaliacao-header__content">
-            <p class="avaliacao-eyebrow">Avaliação individual</p>
-            <h1 id="avaliacao-title" class="avaliacao-title">Avaliação de Projeto</h1>
-            {% if subtitle %}
-            <p class="avaliacao-subtitle">{{ subtitle }}</p>
-            {% endif %}
-        </div>
-    </header>
+        <textarea class="textarea" id="objetivos_atingidos" name="objetivos_atingidos" rows="4" required placeholder="Conte com suas palavras"></textarea>
+      </div>
+      <div class="card av-q">
+        <label class="av-q__titulo" for="muito_bom">O que foi muito bom? <span class="req" aria-hidden="true">*</span></label>
+        <textarea class="textarea" id="muito_bom" name="muito_bom" rows="4" required></textarea>
+      </div>
+      <div class="card av-q">
+        <label class="av-q__titulo" for="pontos_melhoria">O que pode melhorar? <span class="req" aria-hidden="true">*</span></label>
+        <textarea class="textarea" id="pontos_melhoria" name="pontos_melhoria" rows="4" required></textarea>
+      </div>
 
-    <input type="hidden" id="avaliacaoToken" value="{{ token or '' }}" />
-    <input type="hidden" id="pageState" value="{{ page_state or 'invalid' }}" />
+      <p class="av-erro" id="avErro" role="alert" hidden></p>
+      <div class="av-rodape">
+        <span>Suas respostas vão só para a coordenação do projeto.</span>
+        <button type="submit" id="btnSubmitAvaliacao" class="btn-primary">{{ lucide_icon("send", size="sm") }}Enviar avaliação</button>
+      </div>
+    </form>
+  </div>
 
-    <section id="stateInvalid" class="avaliacao-state {% if page_state != 'invalid' %}d-none{% endif %}" aria-live="polite">
-        {% call card(attrs={"class": "avaliacao-state-card"}) %}
-            <div class="avaliacao-state-card__icon avaliacao-state-card__icon--warning">
-                {{ lucide_icon("triangle-alert", size="lg") }}
-            </div>
-            <h2>Link inválido</h2>
-            <p>Este link de avaliação não é válido ou já expirou. Verifique se você copiou o link corretamente do e-mail recebido.</p>
-        {% endcall %}
-    </section>
-
-    <section id="stateAlreadySubmitted" class="avaliacao-state {% if page_state != 'already_submitted' %}d-none{% endif %}" aria-live="polite">
-        {% call card(attrs={"class": "avaliacao-state-card"}) %}
-            <div class="avaliacao-state-card__icon avaliacao-state-card__icon--success">
-                {{ lucide_icon("circle-check", size="lg") }}
-            </div>
-            <h2>Avaliação já enviada</h2>
-            <p>{{ avaliador_nome }}, você já enviou sua avaliação para este projeto. Obrigado pela participação.</p>
-        {% endcall %}
-    </section>
-
-    <section id="stateForm" class="avaliacao-state {% if page_state != 'form' %}d-none{% endif %}">
-        <div class="avaliacao-form-container">
-            {% call card(attrs={"class": "avaliacao-intro-card"}) %}
-                <div class="avaliacao-intro-card__icon">
-                    {{ lucide_icon("clipboard-check", size="md") }}
-                </div>
-                <div class="avaliacao-intro-card__content">
-                    <h2>Olá, {{ avaliador_nome }}!</h2>
-                    <p>Sua avaliação sobre o projeto <strong>{{ projeto_titulo }}</strong> é muito importante para nós. Responda às perguntas abaixo com sinceridade.</p>
-                </div>
-            {% endcall %}
-
-            {% call alert(attrs={"id": "avaliacaoAlert", "hidden": "hidden", "aria-live": "polite"}) %}
-            {% endcall %}
-
-            {% call form(attrs={"id": "avaliacaoForm", "novalidate": "novalidate"}) %}
-                {% call card(attrs={"class": "avaliacao-question-card"}) %}
-                    {% call field(
-                        label="Como você avalia o resultado do projeto?",
-                        hint="Escolha uma nota de 0 (péssimo) a 10 (excelente).",
-                        attrs={"class": "avaliacao-rating-field"}
-                    ) %}
-                        {{ radio_group(
-                            name="resultado_projeto",
-                            options=rating_options,
-                            attrs={"class": "avaliacao-rating-scale", "aria-label": "Resultado do projeto", "aria-required": "true"}
-                        ) }}
-                    {% endcall %}
-                {% endcall %}
-
-                {% call card(attrs={"class": "avaliacao-question-card"}) %}
-                    {% call field(
-                        label="Quão satisfeito você ficou em colaborar com o projeto?",
-                        hint="Escolha uma nota de 0 (nada satisfeito) a 10 (muito satisfeito).",
-                        attrs={"class": "avaliacao-rating-field"}
-                    ) %}
-                        {{ radio_group(
-                            name="satisfacao_colaboracao",
-                            options=rating_options,
-                            attrs={"class": "avaliacao-rating-scale", "aria-label": "Satisfação com colaboração", "aria-required": "true"}
-                        ) }}
-                    {% endcall %}
-                {% endcall %}
-
-                {% call card(attrs={"class": "avaliacao-question-card"}) %}
-                    {% call field(label="O projeto atingiu os objetivos?", hint="Descreva em que medida os objetivos foram alcançados.") %}
-                        {{ textarea(
-                            name="objetivos_atingidos",
-                            attrs={
-                                "id": "objetivos_atingidos",
-                                "rows": "4",
-                                "placeholder": "Descreva sua percepção sobre o atingimento dos objetivos...",
-                                "required": "required"
-                            }
-                        ) }}
-                    {% endcall %}
-                {% endcall %}
-
-                {% call card(attrs={"class": "avaliacao-question-card"}) %}
-                    {% call field(label="O que você considera que foi muito bom?", hint="Destaque os pontos positivos do projeto.") %}
-                        {{ textarea(
-                            name="muito_bom",
-                            attrs={
-                                "id": "muito_bom",
-                                "rows": "4",
-                                "placeholder": "O que mais se destacou positivamente...",
-                                "required": "required"
-                            }
-                        ) }}
-                    {% endcall %}
-                {% endcall %}
-
-                {% call card(attrs={"class": "avaliacao-question-card"}) %}
-                    {% call field(label="Quais são os pontos de melhoria que você enxerga?", hint="Sugestões construtivas para projetos futuros.") %}
-                        {{ textarea(
-                            name="pontos_melhoria",
-                            attrs={
-                                "id": "pontos_melhoria",
-                                "rows": "4",
-                                "placeholder": "O que poderia ter sido melhor...",
-                                "required": "required"
-                            }
-                        ) }}
-                    {% endcall %}
-                {% endcall %}
-
-                <div class="avaliacao-submit-area">
-                    <button type="submit" id="btnSubmitAvaliacao" class="btn-sm-primary">
-                        Enviar avaliação
-                    </button>
-                </div>
-            {% endcall %}
-        </div>
-    </section>
-
-    <section id="stateSuccess" class="avaliacao-state d-none" aria-live="polite">
-        {% call card(attrs={"class": "avaliacao-state-card"}) %}
-            <div class="avaliacao-state-card__icon avaliacao-state-card__icon--success">
-                {{ lucide_icon("party-popper", size="lg") }}
-            </div>
-            <h2>Avaliação enviada com sucesso!</h2>
-            <p>Muito obrigado pela sua participação. Sua avaliação é fundamental para o aprimoramento dos nossos projetos.</p>
-        {% endcall %}
-    </section>
+  <section class="card av-estado" id="avSucesso" hidden aria-live="polite">
+    <img src="/assets/gris/images/gris-character/gris-excited.webp" alt="" width="160" height="160">
+    <h2>Valeu, {{ primeiro_nome | e }}!</h2>
+    <p>Sua avaliação foi registrada. A coordenação do projeto vê as respostas de todo mundo juntas.</p>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

@@ -1,136 +1,98 @@
+// Avaliação individual — página pública aberta pelo link com token.
+// `frappe.call` no portal não chama `error`: o envio usa fetch para mostrar a falha.
 (function () {
-	"use strict";
-
-	var SUBMIT_METHOD =
+	const METODO =
 		"gris.gestao_de_projetos.doctype.avaliacao_de_projeto.avaliacao_de_projeto.submeter_avaliacao_individual";
 
-	function getToken() {
-		return (document.getElementById("avaliacaoToken") || {}).value || "";
-	}
+	const form = document.getElementById("avaliacaoForm");
+	if (!form) return;
+	const erro = document.getElementById("avErro");
 
-	function showFormAlert(message, type) {
-		var el = document.getElementById("avaliacaoAlert");
-		if (!el) return;
-
-		el.className = "alert " + (type === "error" ? "alert-destructive" : "alert-success");
-		el.setAttribute("role", type === "error" ? "alert" : "status");
-		el.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
-
-		var section = document.createElement("section");
-		section.textContent = message;
-		el.replaceChildren(section);
-		el.removeAttribute("hidden");
-		el.scrollIntoView({ behavior: "smooth", block: "center" });
-	}
-
-	function hideFormAlert() {
-		var el = document.getElementById("avaliacaoAlert");
-		if (!el) return;
-		el.setAttribute("hidden", "");
-		el.replaceChildren();
-	}
-
-	function getSelectedRadio(name) {
-		var radios = document.querySelectorAll('input[name="' + name + '"]');
-		for (var i = 0; i < radios.length; i++) {
-			if (radios[i].checked) return radios[i].value;
+	function mostrarErro(mensagem, campo) {
+		erro.textContent = mensagem;
+		erro.hidden = false;
+		if (campo) {
+			campo.focus({ preventScroll: true });
+			campo.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
-		return null;
 	}
 
-	function showState(stateId) {
-		var states = document.querySelectorAll(".avaliacao-state");
-		for (var i = 0; i < states.length; i++) {
-			states[i].classList.add("d-none");
-		}
-		var target = document.getElementById(stateId);
-		if (target) target.classList.remove("d-none");
+	function textoSimples(html) {
+		const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+		return (doc.body.textContent || "").trim();
 	}
 
-	function setSubmitLoading(button, isLoading) {
-		if (!button) return;
-
-		if (!button.dataset.defaultLabel) {
-			button.dataset.defaultLabel = button.textContent.trim();
-		}
-
-		button.disabled = isLoading;
-		button.toggleAttribute("aria-busy", isLoading);
-		button.textContent = isLoading ? "Enviando..." : button.dataset.defaultLabel;
+	function nota(nome) {
+		const marcada = form.querySelector(`input[name="${nome}"]:checked`);
+		return marcada ? marcada.value : null;
 	}
 
-	function handleSubmit(event) {
-		event.preventDefault();
-		hideFormAlert();
+	form.addEventListener("submit", async (evento) => {
+		evento.preventDefault();
+		erro.hidden = true;
 
-		var token = getToken();
-		if (!token) {
-			showFormAlert("Token de avaliação não encontrado.", "error");
-			return;
-		}
+		const dados = {
+			token: document.getElementById("avaliacaoToken").value,
+			resultado_projeto: nota("resultado_projeto"),
+			satisfacao_colaboracao: nota("satisfacao_colaboracao"),
+			objetivos_atingidos: form.objetivos_atingidos.value.trim(),
+			muito_bom: form.muito_bom.value.trim(),
+			pontos_melhoria: form.pontos_melhoria.value.trim(),
+		};
 
-		var resultado = getSelectedRadio("resultado_projeto");
-		var satisfacao = getSelectedRadio("satisfacao_colaboracao");
-		var objetivos = (document.getElementById("objetivos_atingidos") || {}).value || "";
-		var muitoBom = (document.getElementById("muito_bom") || {}).value || "";
-		var pontosMelhoria = (document.getElementById("pontos_melhoria") || {}).value || "";
-
-		if (resultado === null) {
-			showFormAlert("Por favor, avalie o resultado do projeto (nota de 0 a 10).", "error");
-			return;
-		}
-		if (satisfacao === null) {
-			showFormAlert(
-				"Por favor, indique sua satisfação em colaborar (nota de 0 a 10).",
-				"error"
+		if (dados.resultado_projeto === null)
+			return mostrarErro(
+				"Dê uma nota para o resultado do projeto.",
+				form.querySelector('input[name="resultado_projeto"]')
 			);
-			return;
-		}
-		if (!objetivos.trim()) {
-			showFormAlert("Por favor, descreva se o projeto atingiu os objetivos.", "error");
-			return;
-		}
-		if (!muitoBom.trim()) {
-			showFormAlert("Por favor, descreva o que foi muito bom no projeto.", "error");
-			return;
-		}
-		if (!pontosMelhoria.trim()) {
-			showFormAlert("Por favor, descreva os pontos de melhoria.", "error");
-			return;
+		if (dados.satisfacao_colaboracao === null)
+			return mostrarErro(
+				"Dê uma nota para a colaboração da equipe.",
+				form.querySelector('input[name="satisfacao_colaboracao"]')
+			);
+		for (const [campo, texto] of [
+			["objetivos_atingidos", "Conte se os objetivos foram atingidos."],
+			["muito_bom", "Conte o que foi muito bom."],
+			["pontos_melhoria", "Conte o que pode melhorar."],
+		]) {
+			if (!dados[campo]) return mostrarErro(texto, form[campo]);
 		}
 
-		var btn = document.getElementById("btnSubmitAvaliacao");
-		setSubmitLoading(btn, true);
-
-		frappe.call({
-			method: SUBMIT_METHOD,
-			args: {
-				token: token,
-				resultado_projeto: resultado,
-				satisfacao_colaboracao: satisfacao,
-				objetivos_atingidos: objetivos.trim(),
-				muito_bom: muitoBom.trim(),
-				pontos_melhoria: pontosMelhoria.trim(),
-			},
-			callback: function (r) {
-				if (r && r.message && r.message.ok) {
-					showState("stateSuccess");
-				} else {
-					showFormAlert("Erro ao enviar avaliação. Tente novamente.", "error");
-					setSubmitLoading(btn, false);
+		const botao = document.getElementById("btnSubmitAvaliacao");
+		const rotulo = botao.innerHTML;
+		botao.disabled = true;
+		botao.textContent = "Enviando…";
+		try {
+			const resposta = await fetch(`/api/method/${METODO}`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Accept: "application/json",
+					"X-Frappe-CSRF-Token": (window.frappe && frappe.csrf_token) || "",
+				},
+				credentials: "same-origin",
+				body: JSON.stringify(dados),
+			});
+			const corpo = await resposta.json().catch(() => ({}));
+			if (!resposta.ok || !(corpo.message && corpo.message.ok)) {
+				let mensagem = "Não deu para enviar agora. Tente de novo em instantes.";
+				try {
+					const lista = JSON.parse(corpo._server_messages || "[]");
+					if (lista.length)
+						mensagem = textoSimples(JSON.parse(lista[lista.length - 1]).message);
+				} catch (e) {
+					/* mantém a mensagem padrão */
 				}
-			},
-			error: function () {
-				showFormAlert("Erro de comunicação com o servidor. Tente novamente.", "error");
-				setSubmitLoading(btn, false);
-			},
-		});
-	}
-
-	document.addEventListener("DOMContentLoaded", function () {
-		var form = document.getElementById("avaliacaoForm");
-		if (form) {
-			form.addEventListener("submit", handleSubmit);
+				throw new Error(mensagem);
+			}
+			document.getElementById("avFormulario").hidden = true;
+			const sucesso = document.getElementById("avSucesso");
+			sucesso.hidden = false;
+			sucesso.scrollIntoView({ block: "start" });
+		} catch (e) {
+			mostrarErro(e.message);
+			botao.disabled = false;
+			botao.innerHTML = rotulo;
 		}
 	});
 })();

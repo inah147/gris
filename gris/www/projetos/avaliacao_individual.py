@@ -16,6 +16,7 @@ def get_context(context):
 	context.page_state = "invalid"
 	context.avaliador_nome = ""
 	context.projeto_titulo = ""
+	context.objetivos = []
 	context.rating_options = [{"value": str(i), "label": str(i)} for i in range(11)]
 
 	uel_data = get_uel_cached()
@@ -51,8 +52,16 @@ def get_context(context):
 		context.projeto_titulo = (
 			frappe.db.get_value("Projeto", projeto_name, "nome_do_projeto") or projeto_name
 		)
+		# Lembrete dos objetivos na pergunta "foram atingidos?".
+		context.objetivos = frappe.get_all(
+			"Objetivo de Projeto",
+			filters={"parent": projeto_name, "parenttype": "Projeto"},
+			pluck="objetivo",
+			order_by="idx asc",
+		)
 
 	context.avaliador_nome = row.avaliador or ""
+	context.primeiro_nome = (row.avaliador or "").split(" ")[0]
 	context.page_state = "form"
 
 	return context

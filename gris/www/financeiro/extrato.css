@@ -1,156 +1,172 @@
-/* Indicadores de revisão no extrato com paleta colorblind-safe (Okabe-Ito). */
-:root {
-	--extrato-status-reviewed: #0072B2;
-	--extrato-status-reviewed-ring: rgba(0, 114, 178, 0.22);
-	--extrato-status-pending-review: #E69F00;
-	--extrato-status-pending-review-ring: rgba(230, 159, 0, 0.24);
+/* Extrato financeiro — segue o DESIGN.md do redesign: filtros como barra
+   direto na página, tabela no formato de referência dentro de um cartão e
+   lista própria no celular. Só tokens do tema (theme-gris.css). */
+
+/* ---------------------------------------------------------------------------
+   Cabeçalho da página: título à esquerda, ações (Exportar) à direita.
+   --------------------------------------------------------------------------- */
+.financeiro-page-header {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	align-items: flex-start;
+	justify-content: space-between;
+	margin-bottom: 1.25rem;
 }
 
-.review-dot {
-	display: inline-block;
-	width: 0.625rem;
-	height: 0.625rem;
-	border-radius: 9999px;
-	vertical-align: middle;
-}
-
-.review-dot--reviewed {
-	background-color: var(--extrato-status-reviewed);
-	box-shadow: 0 0 0 3px var(--extrato-status-reviewed-ring);
-}
-
-.review-dot--pending {
-	background-color: var(--extrato-status-pending-review);
-	box-shadow: 0 0 0 3px var(--extrato-status-pending-review-ring);
+.financeiro-page-header__actions {
+	display: flex;
+	gap: 0.5rem;
+	flex-wrap: wrap;
 }
 
 /* ---------------------------------------------------------------------------
-   Filtros recolhíveis: o painel completo ocupa boa parte da tela, então fica
-   fechado por padrão e só abre sozinho quando há filtro ativo na URL.
-   Usa <details> para continuar funcionando sem JS.
+   Filtros como barra (sem cartão). Campos de 12rem lado a lado, a busca
+   flexível; os filtros menos usados só aparecem com "Mais filtros".
    --------------------------------------------------------------------------- */
-.extrato-filtros__summary {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-	cursor: pointer;
-	list-style: none;
-	font-size: 0.875rem;
-	font-weight: 500;
-	color: var(--foreground);
-	user-select: none;
+.extrato-toolbar {
+	margin-bottom: 1.375rem;
 }
 
-.extrato-filtros__summary::-webkit-details-marker {
+.extrato-filtros-toggle {
 	display: none;
 }
 
-.extrato-filtros__summary:focus-visible {
-	outline: 2px solid var(--ring);
-	outline-offset: 2px;
-	border-radius: var(--radius-sm);
-}
-
-.extrato-filtros__summary-label {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-
-/* O chevron fica à direita e gira ao abrir. */
-.extrato-filtros__chevron {
-	margin-left: auto;
-	color: var(--muted-foreground);
-	transition: transform 150ms ease;
-}
-
-.extrato-filtros-details[open] .extrato-filtros__chevron {
-	transform: rotate(180deg);
-}
-
-.extrato-filtros-details[open] .extrato-filtros__summary {
-	margin-bottom: 1rem;
-}
-
-/* Fechado, o card encolhe para a altura da própria linha de resumo. */
-.extrato-filtros-card:has(.extrato-filtros-details:not([open])) {
-	padding-block: 0.875rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.extrato-filtros__chevron {
-		transition: none;
-	}
-}
-
 .extrato-filtros {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	--extrato-filtro-largura: 12rem;
+	display: flex;
+	flex-wrap: wrap;
 	gap: 1rem;
-	align-items: end;
-	width: 100%;
+	align-items: flex-end;
 }
 
-.extrato-filtros .field {
+.extrato-filtros > .field {
+	flex: 0 0 var(--extrato-filtro-largura);
+	width: var(--extrato-filtro-largura);
 	min-width: 0;
 }
 
-.extrato-filtros .field > .input,
-.extrato-filtros .field > .datepicker,
-.extrato-filtros .field > .select,
-.extrato-filtros .field [id$="-trigger"] {
+/* Data cabe em 10rem; assim busca, período, instituição e categoria cabem
+   numa linha só a partir de 1280px. */
+.extrato-filtros > .field.extrato-filtros__data {
+	flex-basis: 10rem;
+	width: 10rem;
+}
+
+.extrato-filtros > .field.extrato-filtros__busca {
+	flex: 1 1 18rem;
+	min-width: 14rem;
+}
+
+.extrato-filtros > .field .input,
+.extrato-filtros > .field .datepicker,
+.extrato-filtros > .field .select,
+.extrato-filtros > .field .select > button,
+.extrato-filtros > .field [id$="-trigger"] {
 	width: 100%;
+}
+
+.extrato-filtros > .field .select > button {
+	justify-content: space-between;
+}
+
+.extrato-filtros:not(.is-aberto) > .extrato-filtros__extra {
+	display: none;
 }
 
 .extrato-filtros__actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.5rem;
 	align-items: center;
-	grid-column: 1 / -1;
 	justify-content: flex-end;
+	margin-left: auto;
 }
 
-@media (min-width: 64rem) {
-	.extrato-filtros {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-	}
-}
-
-@media (min-width: 80rem) {
-	.extrato-filtros {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-	}
+/* Contagem de filtros ativos ao lado do rótulo do botão. */
+.extrato-contagem {
+	display: inline-grid;
+	place-items: center;
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.375rem;
+	border-radius: 9999px;
+	background: var(--tint);
+	color: var(--tint-foreground);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------------------
-   Grid do extrato: layout compacto com cabeçalho fixo e scroll infinito.
-   O card mantém `overflow: visible` (dropdowns/popovers dos filtros), e o
-   scroll acontece no contêiner interno.
+   Cartão da tabela. O cartão mantém `overflow: visible` (popovers da barra);
+   a rolagem fica no contêiner interno, que o extrato.js ajusta para ocupar a
+   altura que sobra da janela.
    --------------------------------------------------------------------------- */
 .extrato-tabela__card {
+	gap: 0;
 	min-width: 0;
 	max-width: 100%;
+	padding: 0 0 0.25rem;
 }
 
 .extrato-tabela__toolbar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	flex-wrap: wrap;
+	min-height: 3.5rem;
+	padding: 0.625rem 1.25rem;
+}
+
+.extrato-tabela__contador {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.extrato-tabela__mostrar-excluidas {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-left: auto;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+/* Seleção: mesma linha do contador, em névoa azul (estado "selecionado"). */
+.extrato-selecao {
+	display: flex;
+	align-items: center;
 	gap: 0.75rem;
 	flex-wrap: wrap;
+	padding: 0.125rem 0.25rem 0.125rem 0.75rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--tint-foreground);
+	background-color: var(--tint);
+	border-radius: var(--radius-md);
+	font-variant-numeric: tabular-nums;
+}
+
+.extrato-selecao__dica {
+	font-weight: 400;
+	color: var(--muted-foreground);
 }
 
 .extrato-tabela__section {
 	min-width: 0;
 	width: 100%;
+	padding: 0;
 }
 
 .extrato-tabela__scroll {
 	width: 100%;
 	max-width: 100%;
 	min-width: 0;
-	overflow-x: auto;
-	overflow-y: auto;
+	overflow: auto;
 	overscroll-behavior: contain;
 }
 
@@ -158,10 +174,6 @@
 	min-width: max-content;
 }
 
-/* Em telas grandes o grid rola dentro do card, mantendo filtros e cabeçalho
-   sempre visíveis, e ocupa toda a altura restante da janela (o extrato.js
-   calcula o valor exato; este é só o ponto de partida antes do script).
-   No mobile a rolagem continua sendo a da página. */
 @media (min-width: 48rem) {
 	.extrato-tabela__scroll {
 		height: calc(100vh - 16rem);
@@ -169,53 +181,135 @@
 	}
 }
 
-/* Densidade compacta: mais linhas por tela sem perder legibilidade. */
-.extrato-tabela--compacta {
-	font-size: 0.8125rem;
-	line-height: 1.25rem;
+/* ---------------------------------------------------------------------------
+   Tabela no formato de referência: sem bordas nem zebra, cabeçalho em
+   caption cinza, hover de ponta a ponta (theme-gris.css). Aqui só o que é do
+   extrato: cabeçalho fixo, recuo de 20px nas pontas e números tabulares.
+   --------------------------------------------------------------------------- */
+.extrato-tabela {
+	font-size: 0.875rem;
 }
 
-.extrato-tabela--compacta th {
+.extrato-tabela th {
 	position: sticky;
 	top: 0;
 	z-index: 2;
-	height: auto;
-	padding: 0.375rem 0.5rem;
-	font-size: 0.75rem;
-	background-color: var(--card, var(--background));
-	box-shadow: inset 0 -1px 0 var(--border);
+	white-space: nowrap;
+	background-color: var(--card);
+	/* Só a linha de cartão, quase invisível, separa o cabeçalho que fica
+	   parado das linhas que rolam por baixo. */
+	box-shadow: inset 0 -1px 0 var(--card-line);
 }
 
-.extrato-tabela--compacta td {
-	padding: 0.25rem 0.5rem;
+.extrato-tabela td {
+	padding-block: 0.5rem;
+	white-space: nowrap;
 }
 
-.extrato-tabela--compacta .badge,
-.extrato-tabela--compacta .badge-primary,
-.extrato-tabela--compacta .badge-secondary,
-.extrato-tabela--compacta .badge-destructive,
-.extrato-tabela--compacta .badge-outline {
-	padding-inline: 0.375rem;
-	padding-block: 0;
-	font-size: 0.6875rem;
-	line-height: 1.125rem;
+.extrato-tabela th:first-child,
+.extrato-tabela td:first-child {
+	padding-left: 1.25rem;
 }
 
-.extrato-tabela--compacta .review-dot {
-	width: 0.5rem;
-	height: 0.5rem;
-	box-shadow: none;
+.extrato-tabela th:last-child,
+.extrato-tabela td:last-child {
+	padding-right: 1.25rem;
 }
 
 .extrato-col-select {
-	width: 34px;
+	width: 1px;
+	padding-right: 0.25rem;
+}
+
+.extrato-col-select .input[type="checkbox"] {
+	display: block;
+}
+
+/* `.table th` do Basecoat força `text-align: left`. */
+.extrato-tabela th.text-right,
+.extrato-tabela td.text-right {
+	text-align: right;
+}
+
+.extrato-num {
+	font-variant-numeric: tabular-nums;
+}
+
+.extrato-valor--saida {
+	color: var(--destructive-ink);
+}
+
+.extrato-cell {
+	cursor: pointer;
+}
+
+/* Descrições truncadas (o texto completo fica no `title`): uma linha por
+   transação. */
+.extrato-truncate {
+	display: inline-block;
+	max-width: 18rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+.extrato-truncate--lg {
+	max-width: 26rem;
+	color: var(--muted-foreground);
+}
+
+.extrato-truncate--destaque {
+	font-weight: 500;
+	color: var(--foreground);
+}
+
+/* Pílula de estado (revisão, conciliação): par fundo + tinta e bolinha. */
+.extrato-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: 1.375rem;
+	padding: 0 0.5rem;
+	border-radius: 9999px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+.extrato-status__ponto {
+	width: 0.4375rem;
+	height: 0.4375rem;
+	border-radius: 50%;
+	background: currentColor;
+	flex: none;
+}
+
+.extrato-status--ok {
+	background: var(--success-bg);
+	color: var(--success-ink);
+}
+
+.extrato-status--aviso {
+	background: var(--warning-bg);
+	color: var(--warning-ink);
+}
+
+/* Transação excluída do total (só com "Mostrar excluídas"). */
+.extrato-row--excluida > td {
+	opacity: 0.6;
+	font-style: italic;
+}
+
+.extrato-row--salvando {
+	opacity: 0.55;
+	pointer-events: none;
 }
 
 /* ---------------------------------------------------------------------------
-   Ordem e largura das colunas (preferência salva por usuário).
-
-   O cabeçalho arrasta para trocar de lugar; a borda direita (alça) ajusta a
-   largura. Uma coluna com largura fixa corta o conteúdo com reticências.
+   Ordem e largura das colunas (preferência salva por usuário): o cabeçalho
+   arrasta para trocar de lugar e a borda direita ajusta a largura.
    --------------------------------------------------------------------------- */
 .extrato-th {
 	cursor: grab;
@@ -226,11 +320,11 @@
 }
 
 .extrato-th--alvo-antes {
-	box-shadow: inset 2px 0 0 var(--primary), inset 0 -1px 0 var(--border);
+	box-shadow: inset 2px 0 0 var(--primary), inset 0 -1px 0 var(--card-line);
 }
 
 .extrato-th--alvo-depois {
-	box-shadow: inset -2px 0 0 var(--primary), inset 0 -1px 0 var(--border);
+	box-shadow: inset -2px 0 0 var(--primary), inset 0 -1px 0 var(--card-line);
 }
 
 .extrato-tabela [data-col] {
@@ -262,6 +356,7 @@
 	height: 60%;
 	border-radius: 1px;
 	background-color: transparent;
+	transition: background-color 150ms var(--ease-out, ease);
 }
 
 .extrato-th:hover .extrato-th__resize::after {
@@ -273,14 +368,13 @@
 	background-color: var(--primary);
 }
 
-/* Durante o arraste da largura o cursor não pisca nem seleciona texto. */
 .extrato-redimensionando,
 .extrato-redimensionando * {
 	cursor: col-resize !important;
 	user-select: none;
 }
 
-/* Lista do seletor: marcar/desmarcar à esquerda, setas de posição à direita. */
+/* Lista do seletor de colunas: marcar à esquerda, setas de posição à direita. */
 .extrato-col-item {
 	display: flex;
 	align-items: center;
@@ -302,34 +396,80 @@
 	visibility: hidden;
 }
 
-/* `.table th` do Basecoat força `text-align: left`; a coluna de valor precisa
-   vencer essa especificidade. */
-.extrato-tabela th.text-right,
-.extrato-tabela td.text-right {
-	text-align: right;
-}
-
-.extrato-cell {
-	cursor: pointer;
-}
-
-/* Descrições truncadas por CSS (o texto completo fica no `title`), o que
-   mantém a linha em uma única altura. */
-.extrato-truncate {
+/* ---------------------------------------------------------------------------
+   Edição em lote na célula. Em repouso a célula editável não tem marca (o
+   lápis do cabeçalho diz onde dá para editar); no hover/foco ganha um anel.
+   Com linhas selecionadas, as células que a edição alcança ficam marcadas.
+   --------------------------------------------------------------------------- */
+.extrato-th__pencil {
 	display: inline-block;
-	max-width: 18rem;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	vertical-align: middle;
-}
-
-.extrato-truncate--lg {
-	max-width: 26rem;
+	vertical-align: -0.125em;
+	margin-inline-start: 0.25rem;
 	color: var(--muted-foreground);
+	opacity: 0.7;
 }
 
-/* Sentinela do scroll infinito. */
+.extrato-cell--editavel {
+	cursor: cell;
+	transition: background-color 150ms var(--ease-out, ease), box-shadow 150ms var(--ease-out, ease);
+}
+
+.extrato-tabela tbody tr > td.extrato-cell--editavel:hover,
+.extrato-tabela tbody tr > td.extrato-cell--editavel:focus-visible,
+.extrato-tabela tbody tr > td.extrato-cell--editando {
+	background-color: var(--soft-2);
+	outline: none;
+	box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.extrato-tabela tbody tr.extrato-row:has(.transaction-checkbox:checked) > td {
+	background-color: var(--tint);
+}
+
+.extrato-tabela tbody tr.extrato-row:has(.transaction-checkbox:checked) > td.extrato-cell--editavel {
+	box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.extrato-editor {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+.extrato-editor__campo {
+	width: 100%;
+	min-width: 8rem;
+	max-width: 18rem;
+	height: 1.75rem;
+	padding-inline: 0.5rem;
+	font: inherit;
+	color: var(--foreground);
+	background-color: var(--card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+}
+
+.extrato-editor__campo:focus {
+	outline: 2px solid var(--ring);
+	outline-offset: -1px;
+}
+
+/* Quantas linhas a edição vai atingir, para não haver surpresa em lote. */
+.extrato-editor__lote {
+	flex: none;
+	padding: 0 0.5rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	color: var(--tint-foreground);
+	background-color: var(--tint);
+	border-radius: 9999px;
+	white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Sentinela do scroll infinito.
+   --------------------------------------------------------------------------- */
 .extrato-sentinela {
 	display: flex;
 	align-items: center;
@@ -342,7 +482,7 @@
 }
 
 .extrato-sentinela__erro {
-	color: var(--destructive);
+	color: var(--destructive-ink);
 }
 
 .extrato-sentinela__loading {
@@ -372,136 +512,197 @@
 	.extrato-sentinela__spinner {
 		animation-duration: 2.4s;
 	}
+
+	.extrato-cell--editavel,
+	.extrato-th__resize::after {
+		transition: none;
+	}
 }
 
 /* ---------------------------------------------------------------------------
-   Edição em lote na própria célula.
-
-   As colunas editáveis ganham uma marca discreta (sublinhado pontilhado e um
-   lápis no cabeçalho) para o usuário saber onde clicar; quando há linhas
-   selecionadas, o valor escolhido vale para todas elas.
+   Celular (< 48rem): a barra recolhe num botão "Filtros" (só a busca fica à
+   vista) e a tabela vira lista própria — descrição e valor em cima; data,
+   instituição e categoria embaixo, com a revisão à direita. Sem rolagem
+   lateral. As regras usam `td[data-col]` para vencer as larguras e a
+   visibilidade que o usuário salvou para o desktop.
    --------------------------------------------------------------------------- */
-.extrato-th--editavel {
-	white-space: nowrap;
-}
+@media (max-width: 47.99rem) {
+	.financeiro-page-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
 
-.extrato-th__pencil {
-	display: inline-block;
-	vertical-align: middle;
-	margin-inline-start: 0.125rem;
-	color: var(--muted-foreground);
-	opacity: 0.6;
-}
+	.extrato-toolbar {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin-bottom: 1.125rem;
+	}
 
-.extrato-cell--editavel {
-	cursor: cell;
-	box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--primary) 30%, transparent);
-}
+	.extrato-filtros-toggle {
+		display: inline-flex;
+		align-self: flex-start;
+	}
 
-/* Linha selecionada e, dentro dela, as células que a edição em lote alcança:
-   antes de clicar já dá para ver onde a alteração vai valer. */
-.extrato-row:has(.transaction-checkbox:checked) {
-	background-color: var(--accent);
-}
+	.extrato-filtros {
+		flex-direction: column;
+		align-items: stretch;
+	}
 
-.extrato-row:has(.transaction-checkbox:checked) .extrato-cell--editavel {
-	box-shadow: inset 0 -1px 0 var(--primary);
-}
+	.extrato-filtros > .field,
+	.extrato-filtros > .field.extrato-filtros__data,
+	.extrato-filtros > .field.extrato-filtros__busca {
+		flex: 0 0 auto;
+		width: 100%;
+		min-width: 0;
+	}
 
-.extrato-cell--editavel:hover,
-.extrato-cell--editavel:focus-visible {
-	background-color: var(--accent);
-	outline: none;
-	box-shadow: inset 0 0 0 1px var(--ring);
-}
+	.extrato-filtros:not(.is-aberto) > .field:not(.extrato-filtros__busca),
+	.extrato-filtros:not(.is-aberto) > .extrato-filtros__actions {
+		display: none;
+	}
 
-.extrato-cell--editando {
-	background-color: var(--accent);
-	box-shadow: inset 0 0 0 1px var(--ring);
-}
+	/* No celular o próprio "Filtros" abre tudo; colunas não se aplicam à lista. */
+	.extrato-filtros__mais,
+	.extrato-filtros__actions [id^="extrato-colunas"] {
+		display: none;
+	}
 
-.extrato-editor {
-	display: flex;
-	align-items: center;
-	gap: 0.375rem;
-}
+	.extrato-filtros__actions {
+		margin-left: 0;
+		width: 100%;
+	}
 
-.extrato-editor__campo {
-	width: 100%;
-	min-width: 8rem;
-	max-width: 18rem;
-	height: 1.625rem;
-	padding-inline: 0.375rem;
-	font-size: 0.8125rem;
-	color: var(--foreground);
-	background-color: var(--background);
-	border: 1px solid var(--input, var(--border));
-	border-radius: var(--radius, 0.375rem);
-}
+	.extrato-filtros__actions > * {
+		flex: 1;
+	}
 
-.extrato-editor__campo:focus {
-	outline: 2px solid var(--ring);
-	outline-offset: -1px;
-}
+	.extrato-tabela__toolbar {
+		padding: 0.5rem 1rem;
+	}
 
-/* Quantas linhas a edição vai atingir, para não haver surpresa em lote. */
-.extrato-editor__lote {
-	flex: none;
-	padding-inline: 0.25rem;
-	font-size: 0.6875rem;
-	line-height: 1.125rem;
-	color: var(--primary);
-	background-color: var(--accent);
-	border-radius: 9999px;
-	white-space: nowrap;
-}
-
-.extrato-row--salvando {
-	opacity: 0.55;
-	pointer-events: none;
-}
-
-/* Transação excluída do total: visível apenas com "Mostrar excluídas"
-   ligado, então basta uma marca discreta para diferenciar da lista normal. */
-.extrato-row--excluida {
-	opacity: 0.6;
-}
-
-.extrato-row--excluida .extrato-truncate,
-.extrato-row--excluida td {
-	font-style: italic;
-}
-
-.extrato-tabela__mostrar-excluidas {
-	white-space: nowrap;
-}
-
-/* Colunas e Exportar ficam juntos no fim da barra. */
-.extrato-tabela__acoes {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-
-/* Barra de seleção: fica na mesma linha do contador, sem roubar altura útil. */
-.extrato-selecao {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	flex-wrap: wrap;
-	padding: 0.25rem 0.625rem;
-	font-size: 0.8125rem;
-	color: var(--foreground);
-	background-color: var(--accent);
-	border-radius: var(--radius, 0.375rem);
-}
-
-.extrato-selecao__dica {
-	color: var(--muted-foreground);
-}
-
-@media (max-width: 40rem) {
 	.extrato-selecao__dica {
 		display: none;
+	}
+
+	.extrato-tabela__scroll {
+		overflow: visible;
+	}
+
+	.extrato-tabela__scroll > .extrato-tabela {
+		min-width: 0;
+		width: 100%;
+	}
+
+	.extrato-tabela,
+	.extrato-tabela tbody {
+		display: block;
+	}
+
+	.extrato-tabela thead {
+		display: none;
+	}
+
+	.extrato-tabela tbody tr.extrato-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.5rem;
+		padding: 0.75rem 1rem;
+	}
+
+	/* Quebra entre a linha principal e a de metadados. */
+	.extrato-tabela tbody tr.extrato-row::after {
+		content: "";
+		flex-basis: 100%;
+		order: 2;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td {
+		display: none;
+		width: auto;
+		min-width: 0;
+		max-width: none;
+		padding: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	.extrato-tabela tbody tr.extrato-row:hover {
+		background-color: var(--soft);
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td[data-col="descricao_reduzida"] {
+		display: block;
+		flex: 1 1 0;
+		order: 1;
+		font-size: 0.9375rem;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td[data-col="descricao_reduzida"] .extrato-truncate {
+		max-width: 100%;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td[data-col="valor"] {
+		display: block;
+		order: 1;
+		font-size: 0.9375rem;
+		font-weight: 500;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td:is([data-col="timestamp_transacao"], [data-col="instituicao"], [data-col="categoria"]) {
+		display: block;
+		order: 3;
+		font-size: 0.8125rem;
+		color: var(--muted-foreground);
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td:is([data-col="instituicao"], [data-col="categoria"])::before {
+		content: "·";
+		margin-right: 0.5rem;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td:is([data-col="instituicao"], [data-col="categoria"]) .extrato-truncate {
+		max-width: 9rem;
+		color: inherit;
+	}
+
+	/* A categoria cede o espaço que sobrar (base 0), então data, instituição,
+	   categoria e revisão ficam sempre numa linha só. */
+	.extrato-tabela tbody tr.extrato-row > td[data-col="categoria"] {
+		flex: 1 1 0;
+		display: flex;
+		min-width: 0;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td[data-col="categoria"] .extrato-truncate {
+		max-width: none;
+		min-width: 0;
+	}
+
+	/* Sem valor, o metadado some em vez de mostrar "· —". */
+	.extrato-tabela tbody tr.extrato-row > td:is([data-col="instituicao"], [data-col="categoria"]):not(:has(.extrato-truncate)) {
+		display: none;
+	}
+
+	/* A hora sai: a data basta na lista. */
+	.extrato-tabela tbody tr.extrato-row > td[data-col="timestamp_transacao"] .extrato-num + .extrato-num {
+		display: none;
+	}
+
+	.extrato-tabela tbody tr.extrato-row > td[data-col="transacao_revisada"] {
+		display: block;
+		order: 4;
+		margin-left: auto;
+	}
+
+	/* Linha do estado vazio continua ocupando a lista inteira. */
+	.extrato-tabela tbody tr:not(.extrato-row) {
+		display: block;
+	}
+
+	.extrato-tabela tbody tr:not(.extrato-row) > td {
+		display: block;
+		padding: 1rem;
 	}
 }

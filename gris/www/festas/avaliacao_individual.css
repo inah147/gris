@@ -39,7 +39,7 @@
     color: var(--muted-foreground);
     font-size: 0.8125rem;
     font-weight: 600;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
 .avaliacao-title {

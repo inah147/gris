@@ -46,14 +46,10 @@
 }
 
 @media (min-width: 64rem) {
-	/* Desktop: linha única — todos os cards dividem o espaço disponível em flexbox */
+	/* Desktop: quantos cartões couberem com folga para os dois botões; o resto
+	   desce de linha (numa linha só os botões estouravam o cartão). */
 	.contas-grid {
-		display: flex;
-		flex-wrap: nowrap;
-	}
-	.contas-grid > .conta-card {
-		flex: 1 1 0;
-		min-width: 0;
+		grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
 	}
 }
 

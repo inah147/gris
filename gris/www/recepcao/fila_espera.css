@@ -47,8 +47,8 @@
 	font-size: 0.75rem;
 	font-weight: 600;
 	color: var(--color-muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	margin: 0;
 }
 
@@ -244,8 +244,8 @@ dialog.dialog.fila-dialog > div > section {
 .dialog-field__label {
 	font-size: 0.7rem;
 	color: var(--color-muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	text-transform: none;
+	letter-spacing: 0;
 	font-weight: 500;
 }
 
@@ -340,8 +340,8 @@ body.fila-arrastando * {
 .fila-historico__titulo {
 	font-size: 0.7rem;
 	color: var(--color-muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	text-transform: none;
+	letter-spacing: 0;
 	font-weight: 500;
 	margin: 0 0 calc(var(--spacing) * 2);
 }

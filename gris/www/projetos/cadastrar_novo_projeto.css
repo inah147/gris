@@ -299,8 +299,8 @@
     padding: 0.9rem 1rem;
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--muted-foreground);
     background: color-mix(in srgb, var(--muted) 58%, transparent);
     border-bottom: 1px solid var(--border);
@@ -428,8 +428,8 @@
 .cronograma-gantt__header-label {
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--muted-foreground);
 }
 

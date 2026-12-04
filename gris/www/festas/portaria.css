@@ -341,8 +341,8 @@
 	margin: 0;
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground, #6b7280);
 }
 
@@ -468,8 +468,8 @@
 	right: 0.5rem;
 	font-size: 0.6875rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	text-transform: none;
+	letter-spacing: 0;
 	padding: 0.125rem 0.5rem;
 	background: var(--primary, #1d4ed8);
 	color: var(--primary-foreground, #fff);

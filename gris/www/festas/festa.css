@@ -106,8 +106,8 @@
 .festa-info-grid dt {
 	font-size: 0.75rem;
 	font-weight: 500;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 	margin-bottom: 0.25rem;
 }
@@ -140,8 +140,8 @@
 .festa-kpi-label {
 	font-size: 0.75rem;
 	font-weight: 500;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 }
 
@@ -188,8 +188,8 @@
 	padding: 0.5rem 0.75rem;
 	font-size: 0.75rem;
 	font-weight: 500;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 	border-bottom: 1px solid var(--border);
 	overflow-wrap: anywhere; /* permite quebra em qualquer ponto para comprimir colunas */
@@ -384,8 +384,8 @@
 	margin: 0;
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground, #6b7280);
 }
 
@@ -605,8 +605,8 @@
 	padding: 0.375rem 0.75rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 	border-bottom: 1px solid var(--border);
 }
@@ -903,8 +903,8 @@
 	padding-top: 0.875rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	color: var(--muted-foreground);
 	border-bottom: 1px solid var(--border);
 }

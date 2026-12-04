@@ -4,7 +4,7 @@
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
 
-{% block title %}Gestao de Tarefas{% endblock %}
+{% block title %}Gestão de tarefas{% endblock %}
 {% set active_link = '/gestao_tarefas' %}
 
 {% block head_include %}
@@ -15,8 +15,8 @@
 {% block page_header %}
 <section class="quadros-page-header" aria-labelledby="quadros-page-title">
 	<div class="flex flex-col gap-2 max-w-3xl">
-		<h1 id="quadros-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Gestao de Tarefas</h1>
-		<p class="m-0 text-base leading-relaxed text-muted-foreground">Quadros em que voce participa. Crie um novo quadro para organizar tarefas com outras pessoas.</p>
+		<h1 id="quadros-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Gestão de tarefas</h1>
+		<p class="m-0 text-base leading-relaxed text-muted-foreground">Quadros de que você participa. Crie um novo quadro para organizar tarefas com outras pessoas.</p>
 	</div>
 	<div class="quadros-page-header__actions">
 		<button type="button" id="btn-novo-quadro" class="btn-primary" onclick="document.getElementById('dialog-novo-quadro').showModal()">

@@ -134,8 +134,8 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--color-muted-foreground);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    text-transform: none;
+    letter-spacing: 0;
 }
 
 .membros-quadro__list {

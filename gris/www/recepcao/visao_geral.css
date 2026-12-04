@@ -80,8 +80,8 @@
 	font-size: 0.75rem;
 	font-weight: 600;
 	color: var(--color-muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	text-transform: none;
+	letter-spacing: 0;
 	margin: 0;
 }
 
@@ -646,8 +646,8 @@ dialog.dialog > div > section {
 .dialog-field__label {
 	font-size: 0.7rem;
 	color: var(--color-muted-foreground);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	text-transform: none;
+	letter-spacing: 0;
 	font-weight: 500;
 }
 
@@ -965,15 +965,6 @@ dialog.dialog > div > section {
 	font-weight: 500;
 }
 
-:is(.badge-ramo-filhotes, .badge-ramo-lobinho, .badge-ramo-escoteiro, .badge-ramo-senior,
-	.badge-ramo-pioneiro)::before {
-	content: "";
-	width: 0.5rem;
-	height: 0.5rem;
-	border-radius: 50%;
-	background: var(--c);
-	flex: none;
-}
 
 .badge-ramo-filhotes {
 	--c: var(--ramo-filhotes);

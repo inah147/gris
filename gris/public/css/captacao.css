@@ -338,7 +338,7 @@
 	gap: 0.375rem;
 	padding: 0.625rem 0.75rem;
 	border-radius: var(--radius, 0.625rem);
-	border-left: 3px solid var(--destructive);
+	border: 1px solid color-mix(in oklab, var(--destructive) 30%, transparent);
 	background: color-mix(in oklab, var(--destructive) 6%, var(--card));
 	font-size: 0.875rem;
 }

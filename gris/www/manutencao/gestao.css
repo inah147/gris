@@ -111,8 +111,9 @@ a.manutencao-resumo__item:hover {
 	vertical-align: top;
 }
 
-.manutencao-linha.is-atrasada td:first-child {
-	box-shadow: inset 4px 0 0 var(--warning);
+/* Linha atrasada: fundo âmbar suave na linha inteira (sem faixa lateral). */
+.manutencao-linha.is-atrasada td {
+	background: color-mix(in srgb, var(--warning-bg, #fef3c7) 70%, var(--card));
 }
 
 .manutencao-linha__titulo,

@@ -282,7 +282,9 @@ h1[class] {
 
 /* ----------------------------------------------------- campos e rótulos */
 
-:is(.input, .textarea),
+/* Checkbox, rádio e interruptor com `.input` ficam de fora: o raio e o fundo
+   de campo apagavam o quadrado e o visto do checkbox marcado do Basecoat. */
+:is(.input:not([type=checkbox]):not([type=radio]):not([type=range]), .textarea),
 :is(.form, .field) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea) {
   border-radius: var(--radius-lg);
   border-color: var(--border);

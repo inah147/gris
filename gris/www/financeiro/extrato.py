@@ -17,6 +17,20 @@ from gris.api.portal_cache_utils import get_uel_cached
 
 no_cache = 1
 
+#: Filtros fora da barra principal (busca, período, instituição e categoria).
+FILTROS_EXTRAS = (
+	"descricao_completa",
+	"carteira",
+	"centro_de_custo",
+	"fixo_variavel",
+	"ordinaria_extraordinaria",
+	"conta_fixa",
+	"repasse_entre_contas",
+	"transacao_revisada",
+	"fonte",
+	"origem_venda",
+)
+
 
 def get_context(context):
 	# Buscar opções únicas para os filtros dropdown
@@ -102,6 +116,14 @@ def get_context(context):
 	if "excluir_do_total" in filters and request_args.get("excluir_do_total") in (None, "", "null"):
 		filtros_da_url_count -= 1
 	context.filtros_ativos_count = filtros_da_url_count
+	# Filtros que ficam atrás de "Mais filtros": se algum veio na URL, a barra
+	# já nasce aberta para o usuário ver o que está filtrando.
+	context.filtros_extras_ativos = sum(
+		1
+		for chave in FILTROS_EXTRAS
+		if str(request_args.get(chave) or "").strip() not in ("", "null")
+		and (chave != "descricao_completa" or context.can_view_full_description)
+	)
 	context.paginacao = {
 		"tamanho_pagina": EXTRATO_PAGE_SIZE,
 		"total": total_transacoes,

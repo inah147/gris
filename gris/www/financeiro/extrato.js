@@ -34,7 +34,9 @@
 	const EXPORTAR_URL = "/api/method/gris.api.financeiro.transactions.exportar_extrato";
 
 	const COLUNAS_STORAGE_KEY = "gris_extrato_colunas_v1";
-	const FILTROS_STORAGE_KEY = "gris_extrato_filtros_abertos_v1";
+
+	/** Abaixo de 48rem a tabela vira lista (extrato.css): sem edição na célula. */
+	const LISTA_CELULAR = window.matchMedia("(max-width: 47.99rem)");
 
 	const state = {
 		carregadas: 0,
@@ -205,39 +207,30 @@
 	}
 
 	/**
-	 * Lembra se o painel de filtros fica aberto ou fechado.
-	 *
-	 * O servidor já abre o painel quando a URL traz filtro ativo; a escolha
-	 * explícita do usuário, quando existe, tem precedência.
+	 * "Mais filtros" (desktop) e "Filtros" (celular) abrem e fecham a mesma
+	 * barra. O servidor já a abre quando a URL traz um filtro escondido.
 	 */
 	function iniciarPainelDeFiltros() {
-		const painel = document.getElementById("extratoFiltros");
-		if (!painel) return;
+		const form = document.getElementById("extratoFiltros");
+		if (!form) return;
+		const botoes = document.querySelectorAll("[data-extrato-filtros-toggle]");
+		const rotuloMais = form.querySelector(".extrato-filtros__mais-rotulo");
 
-		try {
-			const salvo = window.localStorage.getItem(FILTROS_STORAGE_KEY);
-			if (salvo === "1" || salvo === "0") painel.open = salvo === "1";
-		} catch (_erro) {
-			// Sem storage, vale o padrão do servidor.
-		}
-
-		painel.addEventListener("toggle", function () {
-			try {
-				window.localStorage.setItem(FILTROS_STORAGE_KEY, painel.open ? "1" : "0");
-			} catch (_erro) {
-				// Preferência é conveniência; ignorar falha de storage.
-			}
+		botoes.forEach(function (botao) {
+			botao.addEventListener("click", function () {
+				const aberto = form.classList.toggle("is-aberto");
+				botoes.forEach(function (b) {
+					b.setAttribute("aria-expanded", String(aberto));
+				});
+				if (rotuloMais)
+					rotuloMais.textContent = aberto ? __("Menos filtros") : __("Mais filtros");
+			});
 		});
 
-		// Abrir/fechar move o grid na página. O painel anima, então o `toggle`
-		// chega antes da altura final; observar o card pega cada mudança.
-		const card = painel.closest(".extrato-filtros-card") || painel;
+		// Abrir/fechar move o grid na página; observar a barra pega cada mudança.
+		const barra = form.closest(".extrato-toolbar") || form;
 		if (typeof ResizeObserver !== "undefined") {
-			new ResizeObserver(ajustarAlturaDoGrid).observe(card);
-		} else {
-			painel.addEventListener("toggle", function () {
-				window.setTimeout(ajustarAlturaDoGrid, 300);
-			});
+			new ResizeObserver(ajustarAlturaDoGrid).observe(barra);
 		}
 	}
 
@@ -966,7 +959,9 @@
 				ancoraSelecao = linhaClicada;
 				cursorSelecao = linhaClicada;
 			}
-			const celula = event.target.closest("td[data-editavel]");
+			const celula = LISTA_CELULAR.matches
+				? null
+				: event.target.closest("td[data-editavel]");
 			if (celula) {
 				// Célula editável abre o editor no lugar de navegar.
 				editarCelula(celula);

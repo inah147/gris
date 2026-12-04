@@ -11,80 +11,67 @@
 	Todas as colunas são renderizadas; a visibilidade é controlada por CSS a
 	partir de `data-col`, então ligar/desligar coluna não refaz requisição.
 
-	O ambiente Jinja do Frappe não tem autoescape e a macro `badge` imprime o
-	texto com `| safe`, então todo dado vindo do banco é escapado aqui com `| e`.
+	O ambiente Jinja do Frappe não tem autoescape, então todo dado vindo do
+	banco é escapado aqui com `| e`.
+
+	Só estado (revisão, conciliação) ganha pílula de cor; dado descritivo
+	(instituição, categoria, carteira…) é texto, como no DESIGN.md.
 #}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import badge %}
+{% macro status(texto, tom) -%}
+	<span class="extrato-status extrato-status--{{ tom }}"><span class="extrato-status__ponto" aria-hidden="true"></span>{{ texto }}</span>
+{%- endmacro %}
 
 {% macro celula(coluna, transacao) %}
 	{% set valor = transacao.get(coluna.key) %}
 	{% if coluna.tipo == 'revisao' %}
 		{% if valor %}
-			<span class="review-dot review-dot--reviewed" title="Transação revisada" aria-label="Transação revisada"></span>
+			{{ status('Revisada', 'ok') }}
 		{% else %}
-			<span class="review-dot review-dot--pending" title="Aguardando revisão" aria-label="Aguardando revisão"></span>
+			{{ status('A revisar', 'aviso') }}
+		{% endif %}
+	{% elif coluna.tipo == 'conciliacao' %}
+		{% if valor == 'Conciliada' %}
+			{{ status('Conciliada', 'ok') }}
+		{% elif valor %}
+			<span class="text-muted-foreground">{{ valor | e }}</span>
+		{% else %}
+			<span class="text-muted-foreground">—</span>
 		{% endif %}
 	{% elif coluna.tipo == 'datahora' %}
 		{% if valor %}
-			<span class="text-foreground">{{ valor.strftime('%d/%m/%Y') }}</span>
-			<span class="text-muted-foreground">{{ valor.strftime('%H:%M') }}</span>
+			<span class="extrato-num">{{ valor.strftime('%d/%m/%Y') }}</span>
+			<span class="extrato-num text-muted-foreground">{{ valor.strftime('%H:%M') }}</span>
 		{% else %}
 			<span class="text-muted-foreground">—</span>
 		{% endif %}
 	{% elif coluna.tipo == 'data' %}
 		{% if valor %}
-			<span class="text-foreground">{{ valor.strftime('%d/%m/%Y') }}</span>
+			<span class="extrato-num">{{ valor.strftime('%d/%m/%Y') }}</span>
 		{% else %}
 			<span class="text-muted-foreground">—</span>
 		{% endif %}
 	{% elif coluna.tipo == 'moeda' %}
 		{% if valor is not none %}
-			R$ {{ '{:,.2f}'.format(valor|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}
+			{% set numero = valor | float %}
+			{% set absoluto = '{:,.2f}'.format(numero | abs).replace(',', 'X').replace('.', ',').replace('X', '.') %}
+			{# Saída em carmim e com o sinal de menos tipográfico, antes do "R$". #}
+			<span class="extrato-num{{ ' extrato-valor--saida' if numero < 0 else '' }}">{{ '−' if numero < 0 else '' }}R$ {{ absoluto }}</span>
 		{% else %}
 			<span class="text-muted-foreground">—</span>
 		{% endif %}
 	{% elif coluna.tipo == 'sim_nao' %}
 		{% if valor %}
-			{{ badge('Sim', variant="info", outline=true) }}
+			Sim
 		{% else %}
 			<span class="text-muted-foreground">Não</span>
 		{% endif %}
-	{% elif coluna.tipo == 'instituicao' %}
-		{% if valor %}
-			{% set inst = valor.lower() %}
-			{% if 'btg empresas' in inst %}
-				{{ badge(valor | e, variant="default") }}
-			{% elif 'btg investimentos' in inst %}
-				{{ badge(valor | e, variant="default", outline=true) }}
-			{% elif 'portão 3' in inst or 'portao 3' in inst %}
-				{{ badge(valor | e, variant="info") }}
-			{% elif 'infinitepay' in inst or 'inifinitepay' in inst %}
-				{{ badge(valor | e, variant="success") }}
-			{% elif 'pagbank' in inst %}
-				{{ badge(valor | e, variant="warning") }}
-			{% else %}
-				{{ badge(valor | e, variant="secondary") }}
-			{% endif %}
-		{% else %}
-			<span class="text-muted-foreground">—</span>
-		{% endif %}
 	{% elif coluna.tipo == 'fonte' %}
-		{% if valor == 'Sistema' %}
-			{{ badge('Sistema', variant="info") }}
-		{% else %}
-			{{ badge('Planilha', variant="secondary", outline=true) }}
-		{% endif %}
-	{% elif coluna.tipo == 'badge' %}
-		{% if valor %}
-			{{ badge(valor | e, variant=coluna.variante or 'secondary', outline=coluna.outline or false) }}
-		{% else %}
-			<span class="text-muted-foreground">—</span>
-		{% endif %}
+		<span class="text-muted-foreground">{{ 'Sistema' if valor == 'Sistema' else 'Planilha' }}</span>
 	{% else %}
 		{% if valor %}
 			{% set classes = 'extrato-truncate' %}
 			{% if coluna.largura == 'lg' %}{% set classes = classes ~ ' extrato-truncate--lg' %}{% endif %}
-			{% if coluna.destaque %}{% set classes = classes ~ ' font-medium text-foreground' %}{% endif %}
+			{% if coluna.destaque %}{% set classes = classes ~ ' extrato-truncate--destaque' %}{% endif %}
 			<span class="{{ classes }}" title="{{ valor | e }}">{{ valor | e }}</span>
 		{% else %}
 			<span class="text-muted-foreground">—</span>
@@ -95,7 +82,7 @@
 {% for transacao in transacoes %}
 	<tr data-transaction-id="{{ transacao.name | e }}" class="extrato-row{{ ' extrato-row--excluida' if transacao.get('excluir_do_total') else '' }}">
 		<td class="extrato-col-select">
-			<input type="checkbox" class="transaction-checkbox" value="{{ transacao.name | e }}" aria-label="Selecionar transação" />
+			<input type="checkbox" class="input transaction-checkbox" value="{{ transacao.name | e }}" aria-label="Selecionar transação" />
 		</td>
 		{% for coluna in colunas %}
 			{% set editavel = coluna.editavel %}

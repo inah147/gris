@@ -121,6 +121,8 @@ EXTRATO_BUSCA_DESCRICAO_COMPLETA_CAMPO = "descricao"
 #: Todas as informações da transação estão disponíveis; `padrao` define quais
 #: já vêm visíveis e as demais são ligadas pelo seletor de colunas da tela.
 #: `restrita` marca colunas visíveis apenas para o Gestor Financeiro.
+#: Dado descritivo (instituição, categoria, carteira…) é `texto`, sem selo
+#: colorido; só estado (`revisao`, `conciliacao`) ganha pílula de cor.
 EXTRATO_COLUNAS = (
 	{
 		"key": "transacao_revisada",
@@ -147,48 +149,40 @@ EXTRATO_COLUNAS = (
 		"restrita": True,
 	},
 	{"key": "valor", "label": "Valor", "tipo": "moeda", "padrao": True},
-	{"key": "instituicao", "label": "Instituição", "tipo": "instituicao", "padrao": True},
+	{"key": "instituicao", "label": "Instituição", "tipo": "texto", "padrao": True},
 	{"key": "fonte", "label": "Fonte", "tipo": "fonte", "padrao": True},
 	{
 		"key": "status_conciliacao",
 		"label": "Conciliação",
-		"tipo": "badge",
-		"variante": "success",
-		"outline": True,
+		"tipo": "conciliacao",
 		"padrao": True,
 	},
-	{"key": "carteira", "label": "Carteira", "tipo": "badge", "variante": "secondary", "padrao": True},
+	{"key": "carteira", "label": "Carteira", "tipo": "texto", "padrao": True},
 	{
 		# Canal da venda na Infinitepay (Maquininha, Link Integrado, Gestão de
 		# Cobrança…): diz se o recebimento veio do site ou da maquininha.
 		"key": "origem_venda",
 		"label": "Origem da venda",
-		"tipo": "badge",
-		"variante": "secondary",
-		"outline": True,
+		"tipo": "texto",
 		"padrao": True,
 	},
 	{
 		"key": "categoria",
 		"label": "Categoria",
-		"tipo": "badge",
-		"variante": "default",
-		"outline": True,
+		"tipo": "texto",
 		"padrao": True,
 		"editavel": {"tipo": "opcoes", "doctype": "Categoria de Transacao"},
 	},
 	{
 		"key": "centro_de_custo",
 		"label": "Centro de custo",
-		"tipo": "badge",
-		"variante": "info",
-		"outline": True,
+		"tipo": "texto",
 		"padrao": True,
 		"editavel": {"tipo": "opcoes", "doctype": "Centro de Custo"},
 	},
 	{"key": "id", "label": "ID", "tipo": "texto"},
-	{"key": "debito_credito", "label": "Débito/Crédito", "tipo": "badge", "variante": "secondary"},
-	{"key": "metodo", "label": "Método", "tipo": "badge", "variante": "secondary", "outline": True},
+	{"key": "debito_credito", "label": "Débito/Crédito", "tipo": "texto"},
+	{"key": "metodo", "label": "Método", "tipo": "texto"},
 	{"key": "origem", "label": "Origem", "tipo": "texto"},
 	{"key": "destino", "label": "Destino", "tipo": "texto"},
 	{"key": "valor_absoluto", "label": "Valor absoluto", "tipo": "moeda"},
@@ -198,19 +192,15 @@ EXTRATO_COLUNAS = (
 	{
 		"key": "fixo_variavel",
 		"label": "Fixo/Variável",
-		"tipo": "badge",
-		"variante": "secondary",
-		"outline": True,
+		"tipo": "texto",
 	},
 	{
 		"key": "ordinaria_extraordinaria",
 		"label": "Ordinária/Extraordinária",
-		"tipo": "badge",
-		"variante": "secondary",
-		"outline": True,
+		"tipo": "texto",
 		"editavel": {"tipo": "opcoes", "opcoes": ["Ordinária", "Extraordinária"]},
 	},
-	{"key": "conta_fixa", "label": "Conta fixa", "tipo": "badge", "variante": "secondary", "outline": True},
+	{"key": "conta_fixa", "label": "Conta fixa", "tipo": "texto"},
 	{"key": "beneficiario", "label": "Beneficiário", "tipo": "texto"},
 	{"key": "repasse_entre_contas", "label": "Repasse entre contas", "tipo": "sim_nao"},
 	{

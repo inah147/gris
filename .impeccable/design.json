@@ -1,0 +1,1089 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:36:31+00:00",
+  "title": "Design System: Gris",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Azul Gris",
+        "canonical": "#1f6aa5",
+        "oklch": "oklch(50.9% 0.118 247.1)",
+        "cssVar": "--primary",
+        "tonalRamp": [
+          "#000c20",
+          "#002847",
+          "#144872",
+          "#2a6aa0",
+          "#4d8fc8",
+          "#7eb4e5",
+          "#add6fd",
+          "#e2f1ff"
+        ],
+        "dark": "#64b2e8"
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Azul Gris Fundo",
+        "canonical": "#195a8d",
+        "oklch": "oklch(45.4% 0.105 247.0)",
+        "cssVar": "--primary-hover",
+        "tonalRamp": [
+          "#000c1d",
+          "#062843",
+          "#1c486d",
+          "#336a9a",
+          "#558ec1",
+          "#84b3df",
+          "#aed6fb",
+          "#e2f0fe"
+        ],
+        "dark": "#7fc0ee"
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Branco sobre Azul",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "cssVar": "--primary-foreground",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#0a1a25"
+      },
+      "tint": {
+        "role": "primary",
+        "displayName": "Névoa Azul",
+        "canonical": "#e5f0f9",
+        "oklch": "oklch(95.0% 0.017 242.4)",
+        "cssVar": "--tint",
+        "tonalRamp": [
+          "#090c0e",
+          "#22272b",
+          "#3f464b",
+          "#5f676e",
+          "#818b92",
+          "#a7afb6",
+          "#cbd2d8",
+          "#eaeff4"
+        ],
+        "dark": "#183244"
+      },
+      "tint-foreground": {
+        "role": "primary",
+        "displayName": "Tinta Azul",
+        "canonical": "#1f6aa5",
+        "oklch": "oklch(50.9% 0.118 247.1)",
+        "cssVar": "--tint-foreground",
+        "tonalRamp": [
+          "#000c20",
+          "#002847",
+          "#144872",
+          "#2a6aa0",
+          "#4d8fc8",
+          "#7eb4e5",
+          "#add6fd",
+          "#e2f1ff"
+        ],
+        "dark": "#8cc6ef"
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Branco Sede",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "cssVar": "--background",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#0f1417"
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Branco Cartão",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "cssVar": "--card",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#151c20"
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Grafite Gris",
+        "canonical": "#151a1e",
+        "oklch": "oklch(21.4% 0.011 242.3)",
+        "cssVar": "--foreground",
+        "tonalRamp": [
+          "#090b0d",
+          "#242729",
+          "#414649",
+          "#61676b",
+          "#848a8f",
+          "#a9afb3",
+          "#cdd2d5",
+          "#ebeff2"
+        ],
+        "dark": "#eceff1"
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Cinza Ardósia",
+        "canonical": "#5d6873",
+        "oklch": "oklch(51.2% 0.022 248.3)",
+        "cssVar": "--muted-foreground",
+        "tonalRamp": [
+          "#080c0f",
+          "#21272d",
+          "#3e464e",
+          "#5d6771",
+          "#808b95",
+          "#a6afb9",
+          "#cad2da",
+          "#e9eff6"
+        ],
+        "dark": "#9ba8b1"
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Cinza Névoa",
+        "canonical": "#f3f5f7",
+        "oklch": "oklch(96.9% 0.003 247.9)",
+        "cssVar": "--soft",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#444546",
+          "#656668",
+          "#88898b",
+          "#adaeaf",
+          "#d0d1d2",
+          "#edeeef"
+        ],
+        "dark": "#1c252a"
+      },
+      "soft-2": {
+        "role": "neutral",
+        "displayName": "Cinza Névoa 2",
+        "canonical": "#eceff2",
+        "oklch": "oklch(95.1% 0.005 247.9)",
+        "cssVar": "--soft-2",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252728",
+          "#434547",
+          "#646669",
+          "#87898c",
+          "#acaeb0",
+          "#cfd1d3",
+          "#edeff0"
+        ],
+        "dark": "#222d33"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "canonical": "#e6e9ed",
+        "oklch": "oklch(93.3% 0.006 255.5)",
+        "cssVar": "--border",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252628",
+          "#434548",
+          "#646669",
+          "#87898d",
+          "#acaeb1",
+          "#cfd1d4",
+          "#edeef1"
+        ],
+        "dark": "#26323a"
+      },
+      "card-line": {
+        "role": "neutral",
+        "displayName": "Linha de Cartão",
+        "canonical": "#f1f3f5",
+        "oklch": "oklch(96.3% 0.003 247.9)",
+        "cssVar": "--card-line",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#444546",
+          "#656668",
+          "#88898b",
+          "#adaeaf",
+          "#d0d1d2",
+          "#edeeef"
+        ],
+        "dark": "#1c252b"
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Verde Ok",
+        "canonical": "#16a34a",
+        "oklch": "oklch(62.7% 0.170 149.2)",
+        "cssVar": "--success",
+        "tonalRamp": [
+          "#001101",
+          "#00300e",
+          "#025421",
+          "#037b34",
+          "#2ba250",
+          "#6cc57f",
+          "#9ee5aa",
+          "#c9ffd1"
+        ],
+        "dark": "#4ade80"
+      },
+      "success-bg": {
+        "role": "secondary",
+        "displayName": "Menta",
+        "canonical": "#dcfce7",
+        "oklch": "oklch(96.2% 0.043 156.7)",
+        "cssVar": "--success-bg",
+        "tonalRamp": [
+          "#050e08",
+          "#1c2a21",
+          "#374a3e",
+          "#546d5d",
+          "#76917f",
+          "#9db5a5",
+          "#c3d7ca",
+          "#e3f3e8"
+        ],
+        "dark": "#12301e"
+      },
+      "success-ink": {
+        "role": "secondary",
+        "displayName": "Verde Mata",
+        "canonical": "#15803d",
+        "oklch": "oklch(52.7% 0.137 150.1)",
+        "cssVar": "--success-ink",
+        "tonalRamp": [
+          "#001102",
+          "#003011",
+          "#075425",
+          "#1f793d",
+          "#469e5e",
+          "#7bc18a",
+          "#a8e2b3",
+          "#cdfdd6"
+        ],
+        "dark": "#86efac"
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Âmbar de Aviso",
+        "canonical": "#f59e0b",
+        "oklch": "oklch(76.9% 0.165 70.1)",
+        "cssVar": "--warning",
+        "tonalRamp": [
+          "#170600",
+          "#392000",
+          "#603c04",
+          "#8c5909",
+          "#ba7916",
+          "#e19e49",
+          "#fdc583",
+          "#feebd6"
+        ],
+        "dark": "#fbbf24"
+      },
+      "warning-bg": {
+        "role": "secondary",
+        "displayName": "Creme Âmbar",
+        "canonical": "#fef3c7",
+        "oklch": "oklch(96.2% 0.058 95.6)",
+        "cssVar": "--warning-bg",
+        "tonalRamp": [
+          "#0e0b01",
+          "#2c2612",
+          "#4c4529",
+          "#6f6643",
+          "#938964",
+          "#b6ae8e",
+          "#d8d1b6",
+          "#f4efd8"
+        ],
+        "dark": "#3a2c0c"
+      },
+      "warning-ink": {
+        "role": "secondary",
+        "displayName": "Âmbar Queimado",
+        "canonical": "#92400e",
+        "oklch": "oklch(47.3% 0.125 46.2)",
+        "cssVar": "--warning-ink",
+        "tonalRamp": [
+          "#1c0200",
+          "#421801",
+          "#6c3212",
+          "#9a4e27",
+          "#c27149",
+          "#e29b79",
+          "#fec1a5",
+          "#feeae0"
+        ],
+        "dark": "#fcd34d"
+      },
+      "warning-foreground": {
+        "role": "secondary",
+        "displayName": "Tinta sobre Âmbar",
+        "canonical": "#3a2400",
+        "oklch": "oklch(28.1% 0.059 74.7)",
+        "cssVar": "--warning-foreground",
+        "tonalRamp": [
+          "#120901",
+          "#312412",
+          "#534229",
+          "#796243",
+          "#9d8564",
+          "#c0aa8e",
+          "#e0ceb6",
+          "#fbecd8"
+        ],
+        "dark": "#2a1a00"
+      },
+      "destructive": {
+        "role": "secondary",
+        "displayName": "Vermelho Alerta",
+        "canonical": "#e11d48",
+        "oklch": "oklch(58.6% 0.222 17.6)",
+        "cssVar": "--destructive",
+        "tonalRamp": [
+          "#210002",
+          "#500010",
+          "#840324",
+          "#be0638",
+          "#ec3f58",
+          "#fd848b",
+          "#fdbebf",
+          "#fee9e9"
+        ],
+        "dark": "#fb7185"
+      },
+      "destructive-bg": {
+        "role": "secondary",
+        "displayName": "Rosa Claro",
+        "canonical": "#ffe4e6",
+        "oklch": "oklch(94.1% 0.030 12.6)",
+        "cssVar": "--destructive-bg",
+        "tonalRamp": [
+          "#10090a",
+          "#2f2324",
+          "#504042",
+          "#756062",
+          "#998384",
+          "#bca8aa",
+          "#ddcccd",
+          "#f9eaeb"
+        ],
+        "dark": "#3d1520"
+      },
+      "destructive-ink": {
+        "role": "secondary",
+        "displayName": "Carmim",
+        "canonical": "#be123c",
+        "oklch": "oklch(51.4% 0.198 16.9)",
+        "cssVar": "--destructive-ink",
+        "tonalRamp": [
+          "#220002",
+          "#4f0012",
+          "#820a27",
+          "#b6243f",
+          "#e34d60",
+          "#fa868d",
+          "#fcbfc1",
+          "#ffe8e8"
+        ],
+        "dark": "#fda4af"
+      },
+      "violet-bg": {
+        "role": "tertiary",
+        "displayName": "Lavanda de Prioridade",
+        "canonical": "#ede9fe",
+        "oklch": "oklch(94.3% 0.028 294.6)",
+        "cssVar": "--violet-bg",
+        "tonalRamp": [
+          "#0b0a10",
+          "#27252e",
+          "#454350",
+          "#676374",
+          "#8a8698",
+          "#aeabbb",
+          "#d1cfdc",
+          "#efedf8"
+        ],
+        "dark": "#2a2145"
+      },
+      "violet-ink": {
+        "role": "tertiary",
+        "displayName": "Violeta de Prioridade",
+        "canonical": "#6d28d9",
+        "oklch": "oklch(49.1% 0.241 292.6)",
+        "cssVar": "--violet-ink",
+        "tonalRamp": [
+          "#0f002d",
+          "#2d0464",
+          "#4d209b",
+          "#703bd5",
+          "#9167f9",
+          "#b19dfc",
+          "#d2c9fd",
+          "#eeecff"
+        ],
+        "dark": "#c4b5fd"
+      },
+      "magenta-bg": {
+        "role": "tertiary",
+        "displayName": "Rosa de Prioridade",
+        "canonical": "#fce7f3",
+        "oklch": "oklch(94.8% 0.028 342.3)",
+        "cssVar": "--magenta-bg",
+        "tonalRamp": [
+          "#0f090d",
+          "#2c2329",
+          "#4d4148",
+          "#71616a",
+          "#95838d",
+          "#b8a9b2",
+          "#dacdd4",
+          "#f6ebf1"
+        ],
+        "dark": "#3b1430"
+      },
+      "magenta-ink": {
+        "role": "tertiary",
+        "displayName": "Magenta de Prioridade",
+        "canonical": "#be185d",
+        "oklch": "oklch(52.5% 0.199 4.0)",
+        "cssVar": "--magenta-ink",
+        "tonalRamp": [
+          "#210008",
+          "#4d0020",
+          "#80093c",
+          "#b3235a",
+          "#df4c7c",
+          "#fd80a3",
+          "#febccb",
+          "#fee8ec"
+        ],
+        "dark": "#f9a8d4"
+      },
+      "teal-bg": {
+        "role": "tertiary",
+        "displayName": "Água de Prioridade",
+        "canonical": "#ccfbf1",
+        "oklch": "oklch(95.3% 0.050 180.8)",
+        "cssVar": "--teal-bg",
+        "tonalRamp": [
+          "#020e0c",
+          "#152b27",
+          "#2e4c46",
+          "#486f67",
+          "#6a938b",
+          "#94b6af",
+          "#bbd8d2",
+          "#ddf5ef"
+        ],
+        "dark": "#0f2f2b"
+      },
+      "teal-ink": {
+        "role": "tertiary",
+        "displayName": "Verde-azulado de Prioridade",
+        "canonical": "#0f766e",
+        "oklch": "oklch(51.1% 0.086 186.4)",
+        "cssVar": "--teal-ink",
+        "tonalRamp": [
+          "#000f0d",
+          "#002e2a",
+          "#09504a",
+          "#21746d",
+          "#489991",
+          "#7bbcb4",
+          "#a9ddd6",
+          "#cef9f3"
+        ],
+        "dark": "#5eead4"
+      },
+      "ramo-filhotes": {
+        "role": "tertiary",
+        "displayName": "Ramo Filhotes",
+        "canonical": "#E14B0E",
+        "oklch": "oklch(61.6% 0.196 38.1)",
+        "cssVar": "--ramo-filhotes",
+        "tonalRamp": [
+          "#220000",
+          "#490f00",
+          "#792402",
+          "#af3705",
+          "#e15626",
+          "#fe8863",
+          "#fec1ad",
+          "#fee9e3"
+        ],
+        "dark": "#E14B0E",
+        "note": "Intocável: cor oficial do ramo, sempre junto do nome (bolinha 8px + nome)."
+      },
+      "ramo-lobinho": {
+        "role": "tertiary",
+        "displayName": "Ramo Lobinho",
+        "canonical": "#FCB81F",
+        "oklch": "oklch(82.5% 0.165 80.6)",
+        "cssVar": "--ramo-lobinho",
+        "tonalRamp": [
+          "#140800",
+          "#352200",
+          "#5b3f00",
+          "#835f12",
+          "#b17f00",
+          "#d8a442",
+          "#f5ca7f",
+          "#feecce"
+        ],
+        "dark": "#FCB81F",
+        "note": "Intocável: cor oficial do ramo, sempre junto do nome (bolinha 8px + nome)."
+      },
+      "ramo-escoteiro": {
+        "role": "tertiary",
+        "displayName": "Ramo Escoteiro",
+        "canonical": "#94C11F",
+        "oklch": "oklch(75.2% 0.181 125.2)",
+        "cssVar": "--ramo-escoteiro",
+        "tonalRamp": [
+          "#060e00",
+          "#1e2c00",
+          "#394d01",
+          "#557201",
+          "#73980b",
+          "#99bd52",
+          "#bfdf89",
+          "#e0fab5"
+        ],
+        "dark": "#94C11F",
+        "note": "Intocável: cor oficial do ramo, sempre junto do nome (bolinha 8px + nome)."
+      },
+      "ramo-senior": {
+        "role": "tertiary",
+        "displayName": "Ramo Sênior",
+        "canonical": "#A9133D",
+        "oklch": "oklch(47.5% 0.180 13.7)",
+        "cssVar": "--ramo-senior",
+        "tonalRamp": [
+          "#220003",
+          "#4e0016",
+          "#7d172f",
+          "#af3049",
+          "#db556a",
+          "#f98693",
+          "#febdc2",
+          "#ffe8e9"
+        ],
+        "dark": "#A9133D",
+        "note": "Intocável: cor oficial do ramo, sempre junto do nome (bolinha 8px + nome)."
+      },
+      "ramo-pioneiro": {
+        "role": "tertiary",
+        "displayName": "Ramo Pioneiro",
+        "canonical": "#E30613",
+        "oklch": "oklch(57.7% 0.234 28.0)",
+        "cssVar": "--ramo-pioneiro",
+        "tonalRamp": [
+          "#220000",
+          "#4f0102",
+          "#830e0d",
+          "#bd1918",
+          "#f13b33",
+          "#fb887a",
+          "#fcc0b8",
+          "#ffe9e5"
+        ],
+        "dark": "#E30613",
+        "note": "Intocável: cor oficial do ramo, sempre junto do nome (bolinha 8px + nome)."
+      },
+      "chart-1": {
+        "role": "tertiary",
+        "displayName": "Gráfico 1 (Paul Tol Bright)",
+        "canonical": "#4477AA",
+        "oklch": "oklch(55.6% 0.097 250.0)",
+        "cssVar": "--chart-1",
+        "tonalRamp": [
+          "#000c1c",
+          "#0d2842",
+          "#24476b",
+          "#3c6997",
+          "#5d8dbe",
+          "#89b2dd",
+          "#b3d5f9",
+          "#e3f0fe"
+        ],
+        "dark": "#63A3D3"
+      },
+      "chart-2": {
+        "role": "tertiary",
+        "displayName": "Gráfico 2 (Paul Tol Bright)",
+        "canonical": "#EE6677",
+        "oklch": "oklch(68.3% 0.168 15.1)",
+        "cssVar": "--chart-2",
+        "tonalRamp": [
+          "#220003",
+          "#4c0516",
+          "#7a1d2e",
+          "#ac3649",
+          "#d75a6a",
+          "#f58993",
+          "#fcbfc2",
+          "#ffe8e9"
+        ],
+        "dark": "#F28E88"
+      },
+      "chart-3": {
+        "role": "tertiary",
+        "displayName": "Gráfico 3 (Paul Tol Bright)",
+        "canonical": "#228833",
+        "oklch": "oklch(55.1% 0.153 145.6)",
+        "cssVar": "--chart-3",
+        "tonalRamp": [
+          "#001100",
+          "#003008",
+          "#085418",
+          "#207a2e",
+          "#479f50",
+          "#7bc27f",
+          "#a8e3aa",
+          "#cdfecf"
+        ],
+        "dark": "#4DB266"
+      },
+      "chart-4": {
+        "role": "tertiary",
+        "displayName": "Gráfico 4 (Paul Tol Bright)",
+        "canonical": "#CCBB44",
+        "oklch": "oklch(78.5% 0.138 101.1)",
+        "cssVar": "--chart-4",
+        "tonalRamp": [
+          "#0f0b00",
+          "#2d2700",
+          "#4f4601",
+          "#736701",
+          "#9a8b0c",
+          "#bcb05b",
+          "#ddd38f",
+          "#f8f1b9"
+        ],
+        "dark": "#E6DD77"
+      },
+      "chart-5": {
+        "role": "tertiary",
+        "displayName": "Gráfico 5 (Paul Tol Bright)",
+        "canonical": "#66CCEE",
+        "oklch": "oklch(79.7% 0.106 222.5)",
+        "cssVar": "--chart-5",
+        "tonalRamp": [
+          "#000e16",
+          "#012b38",
+          "#004d61",
+          "#15718b",
+          "#3496b4",
+          "#70bad4",
+          "#a0dcf1",
+          "#d7f4ff"
+        ],
+        "dark": "#8AD0EC"
+      },
+      "chart-6": {
+        "role": "tertiary",
+        "displayName": "Gráfico 6 (Paul Tol Bright)",
+        "canonical": "#AA3377",
+        "oklch": "oklch(51.9% 0.169 349.4)",
+        "cssVar": "--chart-6",
+        "tonalRamp": [
+          "#1f0010",
+          "#47072e",
+          "#731f4f",
+          "#a23873",
+          "#cc5b97",
+          "#eb8aba",
+          "#fcbbd9",
+          "#ffe7f1"
+        ],
+        "dark": "#C97BAD"
+      },
+      "chart-7": {
+        "role": "tertiary",
+        "displayName": "Gráfico 7 (Paul Tol Bright)",
+        "canonical": "#BBBBBB",
+        "oklch": "oklch(79.2% 0.000 89.9)",
+        "cssVar": "--chart-7",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#DDDDDD"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Dado-herói da saudação (próximo compromisso). Um por tela. 2.25rem no celular."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "h1 da página e saudação \"Oi, Nome!\". 1.625rem no celular; telas de módulo usam clamp(1.75rem, 2.6vw, 2.125rem)."
+      },
+      "number": {
+        "displayName": "Número de destaque",
+        "purpose": "Valores de indicador e saldo; tabular. 1.875rem no celular."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de cartão (1.0625–1.125rem) e de diálogo (1.1875rem)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto de tabela, campo e lista (15px)."
+      },
+      "body-strong": {
+        "displayName": "Body forte",
+        "purpose": "Título de item de lista, de cartão de quadro e item da barra lateral."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Rótulo de campo, botão, chip, rótulo de indicador e de valor."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Cabeçalho de tabela, metadados, prazos e datas, em cinza."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-card",
+        "value": "0 1px 2px #0f172a0d, 0 6px 20px -8px #0f172a1f",
+        "dark": "0 1px 2px #00000040, 0 6px 20px -8px #00000066",
+        "purpose": "Todo cartão, sempre com a borda --card-line (#f1f3f5)."
+      },
+      {
+        "name": "shadow-pop",
+        "value": "0 4px 8px -2px #0f172a14, 0 18px 40px -12px #0f172a40",
+        "dark": "0 4px 8px -2px #00000066, 0 18px 40px -12px #000000aa",
+        "purpose": "Select, datepicker, menus, command e barra de ações fixa do formulário."
+      },
+      {
+        "name": "shadow-dialog",
+        "value": "0 24px 60px -12px #0f172a66",
+        "purpose": "Caixa do diálogo modal."
+      },
+      {
+        "name": "shadow-board-card",
+        "value": "0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px var(--card-line)",
+        "purpose": "Cartão de quadro (tarefas, recepção): o anel de 1px é a borda."
+      },
+      {
+        "name": "shadow-board-card-hover",
+        "value": "0 1px 2px rgb(15 23 42 / 0.08), 0 8px 18px -10px rgb(15 23 42 / 0.25), 0 0 0 1px var(--border)",
+        "purpose": "Hover do cartão de quadro."
+      },
+      {
+        "name": "ring-priority",
+        "value": "0 0 0 1.5px <tinta do estado>",
+        "purpose": "Moldura inteira de prioridade no cartão da recepção (violeta, magenta, verde-azulado, verde); nunca faixa lateral."
+      },
+      {
+        "name": "mascot-drop",
+        "value": "drop-shadow(0 10px 14px rgb(15 23 42 / 0.15))",
+        "purpose": "Só na ilustração do mascote na saudação (filter)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Curva padrão de transições de estado e entradas."
+      },
+      {
+        "name": "button",
+        "value": "160ms var(--ease-out) em background-color, color, box-shadow, transform, opacity",
+        "purpose": "Todo botão Basecoat."
+      },
+      {
+        "name": "press",
+        "value": "transform: scale(0.97)",
+        "purpose": "Botão habilitado em :active."
+      },
+      {
+        "name": "hover-row",
+        "value": "150ms ease em background-color, color",
+        "purpose": "Linhas de tabela/lista, itens de navegação e de índice."
+      },
+      {
+        "name": "shortcut",
+        "value": "200ms var(--ease-out); hover translateY(-2px) só em ponteiro fino; active scale(0.94)",
+        "purpose": "Círculos de atalho da página inicial."
+      },
+      {
+        "name": "board-card",
+        "value": "150ms em box-shadow e transform",
+        "purpose": "Cartão de quadro."
+      },
+      {
+        "name": "sort-icon",
+        "value": "opacity 150ms ease",
+        "purpose": "Seta de ordenação aparece no hover ou na coluna ordenada."
+      },
+      {
+        "name": "mascot-hop",
+        "value": "0.55s var(--ease-out): translateY(10px)→(-6px)→0, opacidade 0→1, uma vez",
+        "purpose": "Entrada do mascote na saudação."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce → transition/animation-duration: 0s",
+        "purpose": "Zera todo movimento, inclusive o pulinho do mascote."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sheet",
+        "value": "40rem (640px)",
+        "purpose": "Abaixo: diálogo vira folha que sobe de baixo."
+      },
+      {
+        "name": "md",
+        "value": "48rem (768px)",
+        "purpose": "Abaixo: shell de celular, tabela vira lista, filtros recolhem, colunas viram uma."
+      },
+      {
+        "name": "lg",
+        "value": "64rem (1024px)",
+        "purpose": "A partir daqui a barra inferior some."
+      },
+      {
+        "name": "xl",
+        "value": "80rem (1280px)",
+        "purpose": "A partir daqui aparece o índice \"Nesta página\" do formulário longo; tabela de associados cabe sem rolagem."
+      }
+    ],
+    "themes": {
+      "darkSelector": ".dark",
+      "source": "gris/public/design_system/css/theme-gris.css"
+    },
+    "fonts": [
+      {
+        "family": "Bricolage Grotesque",
+        "weights": "200 800",
+        "axes": [
+          "opsz",
+          "wght"
+        ],
+        "src": "gris/public/design_system/fonts/bricolage/",
+        "use": "h1–h3, dado-herói, números de destaque, marca"
+      },
+      {
+        "family": "Figtree Variable",
+        "weights": "100 900",
+        "axes": [
+          "wght"
+        ],
+        "src": "gris/public/design_system/fonts/figtree/",
+        "use": "toda a interface"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A única ação de cor cheia da tela: salvar, aplicar, confirmar.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Aplicar</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 16px; border:0; border-radius:10px; background:var(--primary, #1f6aa5); color:var(--primary-foreground, #ffffff); font:500 0.875rem/1 \"Figtree Variable\", system-ui, sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-primary:hover { background:var(--primary-hover, #195a8d); } .ds-btn-primary:active { transform:scale(0.97); } .ds-btn-primary:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:2px; }"
+    },
+    {
+      "name": "Botão contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Botão secundário padrão: Limpar, Filtros, Criar usuários pendentes.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">Limpar</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 16px; border:1px solid var(--border, #e6e9ed); border-radius:10px; background:var(--card, #ffffff); color:var(--foreground, #151a1e); font:500 0.875rem/1 \"Figtree Variable\", system-ui, sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-outline:hover { background:var(--soft, #f3f5f7); } .ds-btn-outline:active { transform:scale(0.97); } .ds-btn-outline:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:2px; }"
+    },
+    {
+      "name": "Botão destrutivo",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Excluir e ações irreversíveis: par rosa claro + carmim, nunca vermelho sólido.",
+      "html": "<button class=\"ds-btn-destructive\" type=\"button\">Excluir</button>",
+      "css": ".ds-btn-destructive { display:inline-flex; align-items:center; height:36px; padding:0 16px; border:0; border-radius:10px; background:var(--destructive-bg, #ffe4e6); color:var(--destructive-ink, #be123c); font:500 0.875rem/1 \"Figtree Variable\", system-ui, sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-destructive:hover { background:color-mix(in srgb, var(--destructive-bg, #ffe4e6) 80%, var(--destructive, #e11d48) 20%); } .ds-btn-destructive:active { transform:scale(0.97); } .ds-btn-destructive:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:2px; }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo com rótulo acima; 40px, mesma altura de select e datepicker.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Nome</span><input class=\"ds-input\" type=\"text\" placeholder=\"Buscar por nome…\" /></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:8px; width:280px; font-family:\"Figtree Variable\", system-ui, sans-serif; } .ds-field__label { font-size:0.875rem; font-weight:500; color:var(--foreground, #151a1e); } .ds-input { height:40px; padding:0 12px; border:1px solid var(--border, #e6e9ed); border-radius:10px; background:var(--card, #ffffff); color:var(--foreground, #151a1e); font:400 0.9375rem \"Figtree Variable\", system-ui, sans-serif; transition:border-color 150ms ease, box-shadow 150ms ease; } .ds-input::placeholder { color:var(--muted-foreground, #5d6873); } .ds-input:hover { border-color:color-mix(in srgb, var(--border, #e6e9ed) 60%, var(--muted-foreground, #5d6873)); } .ds-input:focus-visible { outline:none; border-color:var(--ring, #1f6aa5); box-shadow:0 0 0 3px color-mix(in srgb, var(--ring, #1f6aa5) 30%, transparent); }"
+    },
+    {
+      "name": "Navegação lateral",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Barra lateral clara, sem divisória: item ativo em cinza névoa 2 com ícone azul.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Navegação\"><a class=\"ds-nav__item\" href=\"#\" aria-current=\"page\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Início</span></a><a class=\"ds-nav__item\" href=\"#\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Associados</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></a><a class=\"ds-nav__item\" href=\"#\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/></svg><span>Calendário</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></a></nav>",
+      "css": ".ds-nav { display:flex; flex-direction:column; gap:2px; width:240px; padding:12px; background:var(--background, #ffffff); font-family:\"Figtree Variable\", system-ui, sans-serif; } .ds-nav__item { display:flex; align-items:center; gap:12px; min-height:40px; padding:8px 12px; border-radius:12px; color:var(--muted-foreground, #5d6873); font-size:0.9375rem; font-weight:500; text-decoration:none; transition:background-color 150ms ease, color 150ms ease; } .ds-nav__item span { flex:1; } .ds-nav__item:hover { background:var(--soft, #f3f5f7); color:var(--foreground, #151a1e); } .ds-nav__item[aria-current='page'] { background:var(--soft-2, #eceff2); color:var(--foreground, #151a1e); } .ds-nav__item[aria-current='page'] svg:first-child { color:var(--primary, #1f6aa5); } .ds-nav__item:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:-2px; }"
+    },
+    {
+      "name": "Status e ramo",
+      "kind": "chip",
+      "refersTo": "status-pill-ok",
+      "description": "Pílula de status com bolinha (só estado) e ramo como bolinha na cor oficial + nome.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-status ds-status--ok\"><i></i>Válido</span><span class=\"ds-status ds-status--warn\"><i></i>Pendente</span><span class=\"ds-status ds-status--danger\"><i></i>Vencido</span><span class=\"ds-ramo\" style=\"--c:#FCB81F\"><i></i>Lobinho</span><span class=\"ds-ramo\" style=\"--c:#94C11F\"><i></i>Escoteiro</span></div>",
+      "css": ".ds-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-family:\"Figtree Variable\", system-ui, sans-serif; } .ds-status { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:9999px; font-size:0.8125rem; font-weight:500; white-space:nowrap; } .ds-status i { width:7px; height:7px; border-radius:50%; background:currentColor; } .ds-status--ok { background:var(--success-bg, #dcfce7); color:var(--success-ink, #15803d); } .ds-status--warn { background:var(--warning-bg, #fef3c7); color:var(--warning-ink, #92400e); } .ds-status--danger { background:var(--destructive-bg, #ffe4e6); color:var(--destructive-ink, #be123c); } .ds-ramo { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:9999px; background:var(--soft, #f3f5f7); color:var(--foreground, #151a1e); font-size:0.8125rem; } .ds-ramo i { width:7px; height:7px; border-radius:50%; background:var(--c); }"
+    },
+    {
+      "name": "Cartão",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Branco sobre branco: borda quase invisível + sombra curta, raio 14, título em Bricolage.",
+      "html": "<article class=\"ds-card\"><header class=\"ds-card__head\"><h3>Precisa da sua atenção</h3><span>2 itens</span></header><a class=\"ds-card__row\" href=\"#\"><i class=\"ds-dot\" style=\"--c:#e11d48\"></i><span class=\"ds-card__txt\"><b>3 tarefas atrasadas</b><small>A mais antiga: revisar inventário</small></span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></a><a class=\"ds-card__row\" href=\"#\"><i class=\"ds-dot\" style=\"--c:#f59e0b\"></i><span class=\"ds-card__txt\"><b>2 registros vencem em 30 dias</b><small>Veja quem precisa renovar</small></span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></a></article>",
+      "css": ".ds-card { width:420px; padding:22px 26px; border:1px solid var(--card-line, #f1f3f5); border-radius:14px; background:var(--card, #ffffff); box-shadow:0 1px 2px #0f172a0d, 0 6px 20px -8px #0f172a1f; font-family:\"Figtree Variable\", system-ui, sans-serif; color:var(--foreground, #151a1e); } .ds-card__head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; } .ds-card__head h3 { margin:0; font:600 1.125rem/1.3 \"Bricolage Grotesque\", \"Figtree Variable\", system-ui, sans-serif; letter-spacing:-0.01em; } .ds-card__head span { font-size:0.875rem; color:var(--muted-foreground, #5d6873); } .ds-card__row { display:flex; align-items:center; gap:12px; margin:0 -8px; padding:12px 8px; border-radius:12px; color:inherit; text-decoration:none; transition:background-color 150ms ease; } .ds-card__row:hover { background:var(--soft, #f3f5f7); } .ds-card__row:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:-2px; } .ds-card__row svg { color:var(--muted-foreground, #5d6873); } .ds-dot { width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; } .ds-card__txt { display:flex; flex-direction:column; flex:1; min-width:0; } .ds-card__txt b { font-size:0.9375rem; font-weight:500; line-height:1.3; } .ds-card__txt small { font-size:0.875rem; color:var(--muted-foreground, #5d6873); }"
+    },
+    {
+      "name": "Atalhos circulares",
+      "kind": "custom",
+      "refersTo": "shortcut-circle",
+      "description": "Assinatura da página inicial: círculos em névoa azul com rótulo; âmbar quando há pendência; \"Todos\" tracejado.",
+      "html": "<div class=\"ds-atalhos\"><a class=\"ds-atalho\" href=\"#\"><span class=\"ds-atalho__ic\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg></span>Associados</a><a class=\"ds-atalho is-quente\" href=\"#\"><span class=\"ds-atalho__ic\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/></svg><b>3</b></span>Calendário</a><a class=\"ds-atalho ds-atalho--todos\" href=\"#\"><span class=\"ds-atalho__ic\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg></span>Todos</a></div>",
+      "css": ".ds-atalhos { display:flex; gap:8px; font-family:\"Figtree Variable\", system-ui, sans-serif; } .ds-atalho { display:flex; flex-direction:column; align-items:center; gap:8px; width:92px; padding:4px 0; border-radius:14px; color:var(--foreground, #151a1e); font-size:0.875rem; font-weight:500; line-height:1.25; text-align:center; text-decoration:none; } .ds-atalho__ic { position:relative; display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:var(--tint, #e5f0f9); color:var(--tint-foreground, #1f6aa5); transition:transform 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-atalho:hover .ds-atalho__ic { transform:translateY(-2px); } .ds-atalho:active .ds-atalho__ic { transform:scale(0.94); } .ds-atalho:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:2px; } .ds-atalho.is-quente .ds-atalho__ic { background:var(--warning, #f59e0b); color:var(--warning-foreground, #3a2400); } .ds-atalho__ic b { position:absolute; top:-3px; right:-5px; display:grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border:2px solid var(--background, #ffffff); border-radius:9999px; background:var(--foreground, #151a1e); color:var(--background, #ffffff); font-size:0.75rem; font-weight:600; } .ds-atalho--todos .ds-atalho__ic { background:none; border:1.5px dashed var(--border, #e6e9ed); color:var(--muted-foreground, #5d6873); }"
+    },
+    {
+      "name": "Tabela de referência",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Sem bordas, cabeçalho 13px cinza, iniciais em círculo, status em pílula à direita, hover de ponta a ponta.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Nome</th><th>Ramo</th><th>Validade</th><th>Status</th></tr></thead><tbody><tr tabindex=\"0\"><td><span class=\"ds-lead\"><i>MS</i><span><b>Marina Souza</b><small>Nº 000123 · Chefe de Seção</small></span></span></td><td><span class=\"ds-ramo-t\"><i style=\"--c:#94C11F\"></i>Escoteiro</span></td><td class=\"ds-num\">30/04/2027</td><td><span class=\"ds-pill ok\"><i></i>Válido</span></td></tr><tr tabindex=\"0\"><td><span class=\"ds-lead\"><i>JP</i><span><b>João Pereira</b><small>Nº 000456 · Beneficiário</small></span></span></td><td><span class=\"ds-ramo-t\"><i style=\"--c:#FCB81F\"></i>Lobinho</span></td><td class=\"ds-num\">07/03/2026</td><td><span class=\"ds-pill bad\"><i></i>Vencido</span></td></tr></tbody></table>",
+      "css": ".ds-table { width:560px; border-collapse:collapse; font:400 0.9375rem \"Figtree Variable\", system-ui, sans-serif; color:var(--foreground, #151a1e); background:var(--card, #ffffff); } .ds-table th { padding:12px 10px 6px; font-size:0.8125rem; font-weight:400; color:var(--muted-foreground, #5d6873); text-align:left; } .ds-table td { padding:10px; } .ds-table th:first-child, .ds-table td:first-child { padding-left:20px; } .ds-table th:last-child, .ds-table td:last-child { padding-right:20px; text-align:right; } .ds-table tbody tr:hover > td { background:var(--soft, #f3f5f7); } .ds-table tbody tr:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:-2px; } .ds-lead { display:flex; align-items:center; gap:12px; } .ds-lead > i { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--soft, #f3f5f7); color:var(--muted-foreground, #5d6873); font-size:0.6875rem; font-style:normal; font-weight:600; letter-spacing:0.02em; flex:none; } .ds-lead span { display:flex; flex-direction:column; } .ds-lead b { font-weight:400; } .ds-lead small { font-size:0.75rem; color:var(--muted-foreground, #5d6873); } .ds-num { font-variant-numeric:tabular-nums; } .ds-ramo-t { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:9999px; background:var(--soft, #f3f5f7); font-size:0.8125rem; } .ds-ramo-t i { width:7px; height:7px; border-radius:50%; background:var(--c); } .ds-pill { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:9999px; font-size:0.8125rem; font-weight:500; } .ds-pill i { width:7px; height:7px; border-radius:50%; background:currentColor; } .ds-pill.ok { background:var(--success-bg, #dcfce7); color:var(--success-ink, #15803d); } .ds-pill.bad { background:var(--destructive-bg, #ffe4e6); color:var(--destructive-ink, #be123c); }"
+    },
+    {
+      "name": "Coluna e cartão de quadro",
+      "kind": "card",
+      "refersTo": "kanban-card",
+      "description": "Coluna afundada em cinza névoa com bolinha de status e contagem; cartão branco com anel de 1px e prazo atrasado em carmim.",
+      "html": "<section class=\"ds-col\"><header><i style=\"--c:#e11d48\"></i><h4>Atrasado</h4><span>1</span></header><article class=\"ds-kcard\" tabindex=\"0\"><span class=\"ds-kbadge\">Sede</span><p>Trocar lâmpadas do salão</p><footer class=\"late\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/></svg>há 3 dias</footer></article></section>",
+      "css": ".ds-col { display:flex; flex-direction:column; gap:10px; width:288px; padding:10px; border-radius:14px; background:var(--soft, #f3f5f7); font-family:\"Figtree Variable\", system-ui, sans-serif; } .ds-col header { display:flex; align-items:center; gap:8px; padding:4px 6px 2px; } .ds-col header i { width:8px; height:8px; border-radius:50%; background:var(--c); } .ds-col h4 { margin:0; flex:1; font-size:0.875rem; font-weight:600; color:var(--foreground, #151a1e); } .ds-col header span { min-width:24px; padding:1px 8px; border-radius:9999px; background:var(--card, #ffffff); font-size:0.75rem; font-weight:600; text-align:center; color:var(--muted-foreground, #5d6873); } .ds-kcard { display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:10px; background:var(--card, #ffffff); box-shadow:0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px var(--card-line, #f1f3f5); transition:box-shadow 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-kcard:hover { box-shadow:0 1px 2px rgb(15 23 42 / 0.08), 0 8px 18px -10px rgb(15 23 42 / 0.25), 0 0 0 1px var(--border, #e6e9ed); } .ds-kcard:focus-visible { outline:2px solid var(--ring, #1f6aa5); outline-offset:2px; } .ds-kcard p { margin:0; font-size:0.9375rem; font-weight:500; line-height:1.35; color:var(--foreground, #151a1e); } .ds-kbadge { align-self:flex-start; height:22px; padding:0 8px; border-radius:6px; background:var(--soft, #f3f5f7); font-size:0.75rem; font-weight:500; line-height:22px; } .ds-kcard footer { display:flex; align-items:center; gap:5px; font-size:0.8125rem; color:var(--muted-foreground, #5d6873); } .ds-kcard footer.late { color:var(--destructive-ink, #be123c); font-weight:500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Sede de Sábado",
+    "overview": "O Gris é o painel de um grupo escoteiro, não de uma empresa: um painel de produto familiar (a família Linear / shadcn, bem acabada) que fala como gente do grupo. A base é branca, limpa e calma; a personalidade entra por três portas só, e todas medidas: o mascote Gris (lobinho ilustrado) reagindo ao estado da pessoa, os títulos e números grandes em Bricolage Grotesque, e o azul do Gris — derivado do petróleo do logo — como única cor de ação. Todo o resto é cinza frio, discreto, para que pendências reais (vencido, atrasado, em aberto) sejam o que salta aos olhos.\n\nA densidade é de ferramenta de gestão: tabelas sem bordas, linhas de 40–48px, cartões com borda quase invisível e sombra curta. A jovialidade não vem de cor espalhada nem de gradiente; vem do tom informal (\"Oi, Marina!\"), de círculos de atalho em tinta clara, de pílulas arredondadas para contexto e de um mascote que pula ao entrar. Celular e computador têm o mesmo peso: a tabela vira lista própria no celular, o diálogo vira folha que sobe de baixo, e a barra inferior flutuante substitui a lateral.\n\nRejeições confirmadas pelo dono do produto e pelo redesign: o mural de cartões-atalho com descrição; selo colorido em cada linha para dado descritivo; métrica-herói com barra de progresso decorativa; gradientes; pesos 700/800; cartão dentro de cartão; caixa-alta em cabeçalho de tabela e de coluna.",
+    "keyCharacteristics": [
+      "Fundo branco puro (#ffffff), cartões brancos separados por borda #f1f3f5 e sombra curta, nunca por cor de fundo.",
+      "Uma cor de ação (azul Gris); âmbar, vermelho e verde só para estado, sempre como par fundo + tinta.",
+      "Duas vozes tipográficas: Bricolage Grotesque (títulos, números de destaque) e Figtree (todo o resto), pesos 600 / 500 / 400.",
+      "Cores dos ramos intocáveis e sempre junto do nome do ramo, como bolinha de 8px.",
+      "Mascote Gris nos estados vazios e na saudação; ícones Lucide em traço fino em todo o resto.",
+      "Modo escuro completo via classe `.dark`, com os mesmos papéis e pares de estado."
+    ],
+    "rules": [
+      {
+        "name": "A Regra do Azul Único",
+        "body": "O azul Gris é a única cor de ação. Se um elemento não é clicável nem está em foco ou selecionado, ele não é azul (exceção: a tinta azul suave dos círculos de atalho e ícones de módulo, que são clicáveis).",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Par Fundo/Tinta",
+        "body": "Estado se escreve com o par pastel + tinta escura (`*-bg` + `*-ink`), nunca com texto branco sobre cor saturada. A cor sólida (`--success`, `--warning`, `--destructive`) só aparece em pontos de 7–9px, bolinhas de coluna e no círculo de atalho \"quente\".",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Ramo Intocável",
+        "body": "As cores `--ramo-*` nunca mudam e só aparecem coladas ao nome do ramo, como bolinha (8px) + nome. Nunca como fundo tingido, borda colorida ou cor de destaque de outra coisa.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra das Duas Vozes",
+        "body": "Bricolage só em `h1`–`h3`, no dado-herói, em números de destaque e na marca \"Gris\". Título de coluna de quadro, título de cartão de tarefa, rótulos e tabela ficam em Figtree, mesmo quando são \"títulos\".",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Peso Leve",
+        "body": "Títulos 600, rótulos e botões 500, texto 400. Nada de 700 ou 800 — o tema força 600 nos títulos mesmo com `.font-bold`.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Número Tabular",
+        "body": "Todo número que se compara (valores, datas, contagens, dias restantes) usa `font-variant-numeric: tabular-nums`, em Figtree ou Bricolage. Nunca fonte monoespaçada para números.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Borda Quase Invisível",
+        "body": "Cartão é branco sobre branco: quem separa é a borda #f1f3f5 mais a sombra curta. Não use fundo cinza para separar cartões, nem sombra mais pesada que a de cartão para coisas que não pairam.",
+        "section": "elevation"
+      },
+      {
+        "name": "A Regra da Coluna Afundada",
+        "body": "Agrupadores (colunas de quadro, faixas de seção, cartão do Gantt) são cinza névoa sem borda e sem sombra. Só o conteúdo dentro deles ganha elevação.",
+        "section": "elevation"
+      },
+      {
+        "name": "A Regra do Botão Não-Pílula",
+        "body": "Botão tem 10px de raio, sempre. Pílula é para o que informa (chip, status, contagem), não para o que age.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do use o azul Gris (#1f6aa5; #64b2e8 no escuro) como a única cor de ação, e a névoa azul (#e5f0f9) para o destaque suave de algo clicável.",
+      "Do escreva estado com o par fundo + tinta (`--success-bg`/`--success-ink`, `--warning-*`, `--destructive-*`) e reserve a cor sólida a pontos de 7–9px.",
+      "Do mostre o ramo como bolinha de 8px na cor oficial + nome; em tabela, dentro de uma etiqueta cinza arredondada.",
+      "Do use Bricolage Grotesque 600 só em títulos, no dado-herói e em números de destaque; Figtree em todo o resto, com pesos 600 / 500 / 400.",
+      "Do use `tabular-nums` em todo número comparável.",
+      "Do monte cartões com borda #f1f3f5 + sombra de cartão e raio 14px; botões e campos com 10px; selos com 6px.",
+      "Do monte tabelas no formato de referência: sem bordas, cabeçalho 13px 400 cinza sem caixa-alta, hover de ponta a ponta, status em pílula à direita.",
+      "Do troque a tabela por uma lista própria abaixo de 768px, e a matriz por seletor + lista vertical.",
+      "Do deixe filtros e quadros direto na página, com filtros recolhíveis num botão \"Filtros\" no celular.",
+      "Do use o mascote Gris nos estados vazios de alta visibilidade e na saudação, e ícones Lucide do sprite local no resto.",
+      "Do carregue gráficos por `window.GrisCharts`, com a paleta Paul Tol.",
+      "Do respeite `prefers-reduced-motion` e mantenha o foco sempre visível."
+    ],
+    "donts": [
+      "Don't mude nem reinterprete as cores dos ramos (#E14B0E, #FCB81F, #94C11F, #A9133D, #E30613), nem as use como fundo tingido ou destaque de outra coisa.",
+      "Don't use selo colorido para dado descritivo (categoria, seção, função): isso vai em texto cinza ou etiqueta neutra.",
+      "Don't use pesos 700 ou 800, nem fonte monoespaçada para números.",
+      "Don't use gradiente — nem em fundo, nem em botão, nem em gráfico.",
+      "Don't ponha cartão dentro de cartão, nem caixa em volta de filtros ou quadros.",
+      "Don't escreva cabeçalho de tabela ou título de coluna em caixa-alta, nem com fundo, nem com bordas entre linhas.",
+      "Don't faça botão em pílula; o arredondado total é de chips, status e contadores.",
+      "Don't monte métrica-herói com barra de progresso decorativa, avatar repetido sem informação ou texto de dica explicando o óbvio.",
+      "Don't use rolagem lateral como solução de tabela no celular (exceto a lista de abas e a faixa de atalhos).",
+      "Don't use azul para estado ou prioridade (colide com a ação, com \"Visita confirmada\" e com o Pioneiro).",
+      "Don't misture tinta azul em cartão com `color-mix(in oklch, …)`: sai lavanda; use `in srgb`.",
+      "Don't carregue fontes pelo Google Fonts nem leve Basecoat, macros ou `/assets/gris/design_system/*` para o Desk.",
+      "Don't use `<input type=\"date\">` no portal, nem componha `btn-<variante> btn-sm`."
+    ]
+  }
+}

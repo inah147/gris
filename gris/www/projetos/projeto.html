@@ -438,35 +438,81 @@
   {% endset %}
 
   {% set painel_pessoas %}
-  <section class="card pj-card agua-gatilho" aria-labelledby="pjPpl">
-    {% call cabeca("Pessoas do projeto", "users", "pjPpl") %}
-      {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-pessoa="">{{ lucide_icon("user-plus", size="sm") }}Adicionar pessoa</button>{% endif %}
-    {% endcall %}
-    <p class="pj-mut pj-pq">
-      {% if perm.pode_editar_execucao %}Quem aprova ou coordena não sai da equipe. Marque quem recebe o convite de avaliação no encerramento.
-      {% elif perm.pode_editar_termo %}Para mudar a equipe agora, edite o termo de abertura.
-      {% else %}Só a coordenação muda a equipe, durante a execução.{% endif %}
-    </p>
-    <ul class="pj-ppl">
-      {% for p in pessoas %}
-      <li>
-        <span class="pj-ini" aria-hidden="true">{{ p.iniciais }}</span>
-        <span class="pj-ppl-nome"><span class="pj-pnome">{{ p.nome | e }}</span>{% if p.funcao %}<span class="pj-f">{{ p.funcao | e }}</span>{% endif %}</span>
-        <span class="pj-papeis">{% for r in p.papeis %}<span class="pj-tag">{{ r }}</span>{% endfor %}</span>
-        <span class="pj-ppl-ac">
-          {% if p.email %}<button type="button" class="btn-sm-icon-ghost pj-acao" data-copiar="{{ p.email | e }}" aria-label="Copiar e-mail de {{ p.nome | e }}" data-tooltip="Copiar e-mail" data-side="top">{{ lucide_icon("copy", size="sm") }}</button>{% endif %}
-          {% if p.whatsapp %}<a class="btn-sm-icon-ghost pj-acao" href="https://wa.me/{{ p.whatsapp }}" target="_blank" rel="noopener" aria-label="Conversar com {{ p.nome | e }} no WhatsApp" data-tooltip="Conversar no WhatsApp" data-side="top">{{ lucide_icon("message-circle", size="sm") }}</a>{% endif %}
-          {% if perm.pode_editar_execucao %}
-            <button type="button" class="btn-sm-icon-ghost pj-acao pj-acao--neutra" data-pj-pessoa="{{ p.idx }}" aria-label="Editar {{ p.nome | e }}" data-tooltip="Editar" data-side="top">{{ lucide_icon("pencil", size="sm") }}</button>
-            {% if p.removivel %}<button type="button" class="btn-sm-icon-ghost pj-acao pj-acao--neutra" data-pj-remover="{{ p.idx }}" aria-label="Remover {{ p.nome | e }} do projeto" data-tooltip="Remover do projeto" data-side="top">{{ lucide_icon("trash-2", size="sm") }}</button>{% endif %}
-          {% endif %}
-        </span>
-      </li>
+  <div class="pj-pes" id="pjPessoas" data-aberta="{{ pessoa_aberta if pessoa_aberta is not none else '' }}">
+    <section class="card pj-card agua-gatilho" aria-labelledby="pjPpl">
+      {% call cabeca("Pessoas do projeto", "users", "pjPpl") %}
+        {% if perm.pode_editar_execucao %}<button type="button" class="btn-sm-outline" data-pj-pessoa="">{{ lucide_icon("user-plus", size="sm") }}Adicionar pessoa</button>{% endif %}
+      {% endcall %}
+      {% if not perm.pode_editar_execucao %}
+      <p class="pj-mut pj-pq">{% if perm.pode_editar_termo %}Para mudar a equipe agora, edite o termo de abertura.{% else %}Só a coordenação muda a equipe, durante a execução.{% endif %}</p>
+      {% endif %}
+      {% for g in grupos_pessoas %}
+      <h3 class="pj-pes-grupo">{{ g.rotulo }}{% if g.pessoas | length > 1 %} <span>· {{ g.pessoas | length }}</span>{% endif %}</h3>
+      <ul class="pj-pes-lista">
+        {% for p in g.pessoas %}
+        <li>
+          <button type="button" class="pj-pes-linha" data-pj-ver="{{ p.idx }}" aria-pressed="false" aria-controls="pjPessoaPainel">
+            <span class="pj-ini" aria-hidden="true">{{ p.iniciais }}</span>
+            <span class="pj-pes-txt"><span class="pj-pnome">{{ p.nome | e }}</span>{% if p.linha2 %}<span class="pj-f">{{ p.linha2 | e }}</span>{% endif %}</span>
+            {{ lucide_icon("chevron-right", size="sm", class_name="pj-pes-chev") }}
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
       {% else %}
-      <li class="pj-mut">Ninguém na equipe ainda.</li>
+      <p class="pj-mut">Ninguém na equipe ainda.</p>
       {% endfor %}
-    </ul>
-  </section>
+    </section>
+
+    <aside class="card pj-pes-painel" id="pjPessoaPainel" aria-live="polite" aria-label="Pessoa escolhida">
+      <p class="pj-mut pj-pes-dica">Escolha uma pessoa para ver o contato e o que dá para fazer.</p>
+    </aside>
+
+    {# Cartão de cada pessoa, pronto no servidor; o JS só copia para o painel ou a folha. #}
+    {% for p in pessoas %}
+    <template id="pjCartao-{{ p.idx }}">
+      <div class="pj-pes-cartao" data-nome="{{ p.nome | e }}">
+        <div class="pj-pes-cab">
+          <span class="pj-ini pj-ini--g" aria-hidden="true">{{ p.iniciais }}</span>
+          <div>
+            <p class="pj-pes-nome">{{ p.nome | e }}</p>
+            {% if p.funcao %}<p class="pj-mut pj-pq0">{{ p.funcao | e }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="pj-tags">{% for r in p.papeis %}<span class="pj-tag">{{ r }}</span>{% endfor %}</div>
+        <dl class="pj-pes-contato">
+          <div>
+            <dt>{{ lucide_icon("mail", size="sm") }}<span class="pj-sr">E-mail</span></dt>
+            <dd>{% if p.email %}<span class="pj-pes-valor">{{ p.email | e }}</span><button type="button" class="btn-sm-ghost pj-acao" data-copiar="{{ p.email | e }}">{{ lucide_icon("copy", size="sm") }}Copiar</button>{% else %}<span class="pj-mut">Sem e-mail no cadastro</span>{% endif %}</dd>
+          </div>
+          <div>
+            <dt>{{ lucide_icon("phone", size="sm") }}<span class="pj-sr">Telefone</span></dt>
+            <dd>{% if p.telefone %}<span class="pj-pes-valor pj-num">{{ p.telefone }}</span>{% if p.whatsapp %}<a class="btn-sm-ghost pj-acao" href="https://wa.me/{{ p.whatsapp }}" target="_blank" rel="noopener">{{ lucide_icon("message-circle", size="sm") }}WhatsApp</a>{% endif %}{% else %}<span class="pj-mut">Sem telefone no cadastro</span>{% endif %}</dd>
+          </div>
+        </dl>
+        <div class="pj-pes-aval">
+          {% if perm.pode_editar_execucao %}
+          <label class="pj-switch pj-switch--linha">
+            <span>Recebe o convite de avaliação</span>
+            <input type="checkbox" role="switch" class="input" data-pj-avalia="{{ p.idx }}" {{ 'checked' if p.avalia }}>
+          </label>
+          {% else %}
+          <span>Recebe o convite de avaliação</span><b>{{ "Sim" if p.avalia else "Não" }}</b>
+          {% endif %}
+        </div>
+        {% if perm.pode_editar_execucao %}
+        <div class="pj-pes-acoes">
+          <button type="button" class="btn-sm-outline" data-pj-pessoa="{{ p.idx }}">{{ lucide_icon("pencil", size="sm") }}Editar função</button>
+          {% if p.removivel %}
+          <button type="button" class="btn-sm-destructive" data-pj-remover="{{ p.idx }}">{{ lucide_icon("trash-2", size="sm") }}Remover</button>
+          {% endif %}
+        </div>
+        {% if not p.removivel %}<p class="pj-mut pj-pq0">Quem aprova ou coordena não sai da equipe.</p>{% endif %}
+        {% endif %}
+      </div>
+    </template>
+    {% endfor %}
+  </div>
   {% endset %}
 
   {% set painel_avaliacao %}
@@ -680,6 +726,16 @@
     close_button=false
   ) }}
 
+  {% call dialog(
+    id="dlgPessoaCartao",
+    title="Pessoa",
+    footer='<button type="button" class="btn-outline" data-dialog-close>Fechar</button>',
+    close_button=true,
+    dialog_attrs={"class": "pj-dlg pj-dlg-cartao"}
+  ) %}
+    <div id="pjPessoaCartaoCorpo"></div>
+  {% endcall %}
+
   {% if perm.pode_editar_execucao %}
   {% call dialog(
     id="dlgPessoa",
@@ -715,7 +771,7 @@
         <label class="label" for="pjPesFuncao">Função no projeto</label>
         <input class="input" type="text" id="pjPesFuncao" placeholder="Ex.: Logística…" autocomplete="off">
       </div>
-      <label class="pj-switch">
+      <label class="pj-switch" data-so-nova-aval>
         <input type="checkbox" role="switch" class="input" id="pjPesAvalia" checked>
         <span>Recebe o convite de avaliação no encerramento</span>
       </label>

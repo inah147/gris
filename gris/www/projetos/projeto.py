@@ -94,6 +94,12 @@ def get_context(context):
 	context.ciclo = _ciclo(pg["fase"], pg["aprovacao"], pg["etapa"])
 	context.fatos = _fatos(pg)
 	context.pessoas = _pessoas(pj.get("envolvidos") or [])
+	context.grupos_pessoas = _grupos_de_pessoas(context.pessoas)
+	# ?pessoa=<idx> reabre o cartão da pessoa depois de uma ação (ex.: mudar a avaliação).
+	pessoa = frappe.form_dict.get("pessoa")
+	context.pessoa_aberta = (
+		cint(pessoa) if pessoa not in (None, "") and cint(pessoa) < len(context.pessoas) else None
+	)
 	context.gantt = _gantt(pj.get("cronograma") or [], pg["fase"])
 	context.reunioes = _reunioes(pj.get("reunioes") or [])
 	context.historico = _historico(pg["historico"])
@@ -237,26 +243,73 @@ PAPEIS = [
 ]
 
 
+ORIGEM_DO_APROVADOR = {
+	P.APPROVER_ORIGIN_DIRETOR: "Diretoria",
+	P.APPROVER_ORIGIN_CHEFE_SECAO: "Chefe de seção",
+	P.APPROVER_ORIGIN_MANUAL: "Aprova",
+}
+
+GRUPOS_DE_PESSOAS = [("coordenacao", "Coordenação"), ("aprovacao", "Aprovação"), ("equipe", "Equipe")]
+
+
+def _telefone_legivel(digitos: str) -> str:
+	"""(11) 91234-5678 a partir dos dígitos; sem o 55 do país."""
+	if digitos.startswith("55") and len(digitos) in (12, 13):
+		digitos = digitos[2:]
+	if len(digitos) == 11:
+		return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
+	if len(digitos) == 10:
+		return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
+	return digitos
+
+
 def _pessoas(envolvidos: list[dict]) -> list[dict]:
 	pessoas = []
 	for idx, e in enumerate(envolvidos):
 		nome = e.get("nome") or e.get("email") or _("Sem nome")
 		telefone = "".join(ch for ch in (e.get("telefone") or "") if ch.isdigit())
-		fixo = cint(e.get("aprovador")) or cint(e.get("coordenador"))
+		coordena, aprova, padrinho = (
+			cint(e.get(c)) for c in ("coordenador", "aprovador", "padrinho_orientador")
+		)
+		avalia = bool(cint(e.get("participa_avaliacao")))
+		fixo = aprova or coordena
+		grupo = "coordenacao" if coordena else "aprovacao" if (aprova or padrinho) else "equipe"
+		papel = (
+			_("Padrinho ou orientador")
+			if padrinho
+			else ORIGEM_DO_APROVADOR.get(e.get("origem_regra_aprovador") or "", _("Aprova"))
+			if aprova
+			else ""
+		)
+		detalhe = [d for d in (e.get("funcao") or papel,) if d]
+		if avalia:
+			detalhe.append(_("recebe a avaliação"))
 		pessoas.append(
 			{
 				"idx": idx,
 				"nome": nome,
 				"iniciais": _iniciais(nome),
 				"funcao": e.get("funcao") or "",
-				"papeis": [rotulo for campo, rotulo in PAPEIS if cint(e.get(campo))],
+				"grupo": grupo,
+				"linha2": " · ".join(detalhe),
+				"papeis": [rotulo for campo, rotulo in PAPEIS if cint(e.get(campo))] or [_("Equipe")],
 				"email": e.get("email") or "",
+				"telefone": _telefone_legivel(telefone) if telefone else "",
 				"whatsapp": ("55" + telefone if len(telefone) in (10, 11) else telefone) if telefone else "",
 				"removivel": not fixo and cint(e.get("permite_remover") if "permite_remover" in e else 1),
-				"avalia": bool(cint(e.get("participa_avaliacao"))),
+				"avalia": avalia,
 			}
 		)
 	return pessoas
+
+
+def _grupos_de_pessoas(pessoas: list[dict]) -> list[dict]:
+	grupos = []
+	for chave, rotulo in GRUPOS_DE_PESSOAS:
+		membros = [p for p in pessoas if p["grupo"] == chave]
+		if membros:
+			grupos.append({"chave": chave, "rotulo": rotulo, "pessoas": membros})
+	return grupos
 
 
 def _gantt(cronograma: list[dict], fase: int) -> dict | None:

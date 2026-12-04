@@ -394,7 +394,10 @@ def rodar(pw, name):
 	coord.screenshot(path=str(SHOTS / "projetos-01-execucao.png"), full_page=True)
 
 	abrir(coord, name, "pessoas")
-	coord.locator(".pj-ppl li", has_text=f"{PREFIXO} Membro").locator("[data-pj-pessoa]").click()
+	membro_linha = coord.locator(".pj-pes-linha", has_text=f"{PREFIXO} Membro")
+	membro_linha.click()
+	checa("linha escolhida fica marcada", membro_linha.get_attribute("aria-pressed"), "true")
+	coord.locator("#pjPessoaPainel [data-pj-pessoa]").click()
 	coord.wait_for_selector('#dlgPessoa [data-pj-acao="pessoa"]', state="visible")
 	coord.fill("#pjPesFuncao", "Plantio e escala")
 	with coord.expect_navigation():
@@ -402,15 +405,44 @@ def rodar(pw, name):
 	coord.wait_for_selector("#pjProximo")
 	esperar_toast(coord, "Pessoa atualizada")
 	checa(
-		"função salva",
-		coord.locator(".pj-ppl li", has_text=f"{PREFIXO} Membro").inner_text().count("Plantio e escala"),
-		1,
+		"cartão reabre com a função nova",
+		"Plantio e escala" in coord.locator("#pjPessoaPainel").inner_text(),
+		True,
 	)
+	coord.locator(".pj-pes-linha", has_text=f"{PREFIXO} Diretor").click()
+	checa("quem aprova não tem 'Remover'", coord.locator("#pjPessoaPainel [data-pj-remover]").count(), 0)
 	checa(
-		"diretoria não tem lixeira",
-		coord.locator(".pj-ppl li", has_text=f"{PREFIXO} Diretor").locator("[data-pj-remover]").count(),
+		"diretoria já recebe a avaliação (padrão)",
+		coord.locator("#pjPessoaPainel [data-pj-avalia]").is_checked(),
+		True,
+	)
+	with coord.expect_navigation():
+		coord.locator("#pjPessoaPainel .pj-switch--linha").click()
+	coord.wait_for_selector("#pjProximo")
+	frappe.db.rollback()
+	checa(
+		"diretoria deixa de receber a avaliação",
+		frappe.db.get_value(
+			"Envolvido no Projeto", {"parent": name, "email": DIRETOR}, "participa_avaliacao"
+		),
 		0,
 	)
+	checa(
+		"cartão reabre na mesma pessoa",
+		f"{PREFIXO} Diretor" in coord.locator('.pj-pes-linha[aria-pressed="true"]').inner_text(),
+		True,
+	)
+	coord.set_viewport_size(CELULAR)
+	coord.locator(".pj-pes-linha", has_text=f"{PREFIXO} Membro").click()
+	coord.wait_for_selector("#dlgPessoaCartao .pj-pes-cartao", state="visible")
+	checa(
+		"no celular o cartão abre em folha",
+		coord.locator("#dlgPessoaCartao h2").inner_text(),
+		f"{PREFIXO} Membro",
+	)
+	coord.locator("#dlgPessoaCartao > div").screenshot(path=str(SHOTS / "projetos-00-pessoa-celular.png"))
+	coord.keyboard.press("Escape")
+	coord.set_viewport_size(VIEWPORT)
 
 	abrir(coord, name, "reunioes")
 	coord.locator('[data-pj-reuniao=""]').click()

@@ -834,9 +834,46 @@
     }
 }
 
+/* Cartões do formulário: menos ar entre título e campos. O .card do Basecoat
+   soma padding-block e gap aos do cabeçalho e do corpo; aqui só os dois contam. */
+.project-form-card {
+    padding-block: 0;
+    gap: 0;
+}
+
+.project-form-card__header {
+    padding: 1rem 1.25rem 0;
+}
+
+.project-form-card__body {
+    gap: 0.875rem;
+    padding: 1rem 1.25rem 1.25rem;
+}
+
 @media (max-width: 767px) {
+    /* Uma linha só: IA vira ícone, os outros dois dividem o resto. */
     .project-form-actions {
         bottom: 5.75rem;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    .project-form-actions > * {
+        width: auto;
+        min-width: 0;
+    }
+
+    .project-form-actions > :not(.project-form-actions__ia) {
+        flex: 1 1 0;
+    }
+
+    .project-form-actions__ia {
+        flex: none;
+        padding-inline: 0.75rem;
+    }
+
+    .project-form-actions__rotulo {
+        display: none;
     }
 
     .project-table {

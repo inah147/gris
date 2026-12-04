@@ -13,36 +13,40 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="page-header-row mb-6">
-	<div>
-		<h1 class="text-3xl font-bold tracking-tight">Novos associados</h1>
-		<p class="text-muted-foreground">Acompanhe cada família do primeiro contato até a acolhida na seção.</p>
-	</div>
-	<div class="page-header-actions">
-		<div class="field kanban-filtro">
-			<label class="label" for="filtroNome">Filtrar por nome</label>
-			{{ input(
-				type="search",
-				name="filtro_nome",
-				attrs={
-					"id": "filtroNome",
-					"class": "kanban-filtro__busca",
-					"placeholder": "Nome ou parte do nome…",
-					"autocomplete": "off"
-				}
-			) }}
-		</div>
-		<div class="field kanban-filtro">
-			<label class="label" for="filtroRamo-trigger">Filtrar por ramo</label>
-			{{ select(
-				id="filtroRamo",
-				name="filtro_ramo",
-				items=ramo_filtro_items,
-				main_attrs={"data-placeholder": "Todos os ramos"}
-			) }}
-		</div>
-	</div>
+<div class="funil-titulo mb-4">
+	<h1 class="text-3xl font-bold tracking-tight">Novos associados</h1>
+	<p class="text-muted-foreground">Acompanhe cada família do primeiro contato até a acolhida na seção.</p>
 </div>
+{% set total_funil = kanban_data.values()|map('length')|sum %}
+<section class="funil-barra" aria-label="Filtros do funil">
+	<div class="kanban-filtro funil-barra__busca">
+		<label class="funil-rotulo-oculto" for="filtroNome">Filtrar por nome</label>
+		{{ lucide_icon("search", size="sm") }}
+		{{ input(
+			type="search",
+			name="filtro_nome",
+			attrs={
+				"id": "filtroNome",
+				"class": "kanban-filtro__busca",
+				"placeholder": "Buscar pelo nome…",
+				"autocomplete": "off"
+			}
+		) }}
+	</div>
+	<div class="kanban-filtro">
+		<label class="funil-rotulo-oculto" for="filtroRamo-trigger">Filtrar por ramo</label>
+		{{ select(
+			id="filtroRamo",
+			name="filtro_ramo",
+			items=ramo_filtro_items,
+			main_attrs={"data-placeholder": "Todos os ramos"}
+		) }}
+	</div>
+	<p class="funil-barra__total" aria-live="polite">
+		<strong data-funil-total>{{ total_funil }}</strong>
+		<span data-funil-total-rotulo>{{ "família no funil" if total_funil == 1 else "famílias no funil" }}</span>
+	</p>
+</section>
 {% endblock %}
 
 {# ---- Macro local: cabeçalho com associado e responsável ---- #}
@@ -252,10 +256,13 @@
 					{% endif %}
 					<div class="kanban-card__separator"></div>
 					<div class="kanban-card__meta">
-						<span class="kanban-card__avatar" title="{{ card.recepcao_name }}">
-							{{ card.recepcao_name[:1] }}
-						</span>
+						{% if card.responsavel_recepcao %}
+						<span class="kanban-card__avatar" aria-hidden="true">{{ card.recepcao_name[:1] }}</span>
 						<span>{{ card.recepcao_name }}</span>
+						{% else %}
+						<span class="kanban-card__avatar kanban-card__avatar--vazio" aria-hidden="true"></span>
+						<span class="kanban-card__sem-responsavel">Sem responsável</span>
+						{% endif %}
 					</div>
 				</div>
 			</article>

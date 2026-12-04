@@ -243,6 +243,11 @@
 	padding: 1.375rem 1.625rem !important;
 }
 
+.inicio-cartao > .inicio-cartao__topo {
+	/* O .card > header do Basecoat recua o cabeçalho; aqui ele divide a margem do conteúdo. */
+	padding: 0;
+}
+
 .inicio-cartao__topo {
 	display: flex;
 	align-items: center;

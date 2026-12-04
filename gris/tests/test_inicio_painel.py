@@ -146,3 +146,13 @@ class TestSalvarAtalhos(FrappeTestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			inicio_painel.salvar_atalhos(["associados"])
+
+
+class TestTituloSemData(FrappeTestCase):
+	def test_tira_a_data_do_fim_do_titulo(self):
+		self.assertEqual(
+			inicio_painel._sem_data_no_fim("Assembleia Ordinária — 05/12/2026"), "Assembleia Ordinária"
+		)
+		self.assertEqual(inicio_painel._sem_data_no_fim("Assembleia - 05/12/2026"), "Assembleia")
+		self.assertEqual(inicio_painel._sem_data_no_fim("Plano 2026/2027"), "Plano 2026/2027")
+		self.assertEqual(inicio_painel._sem_data_no_fim(None), "")

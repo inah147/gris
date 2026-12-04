@@ -59,6 +59,12 @@
   min-height: 320px;
 }
 
+@media (max-width: 639px) {
+  .chart-area {
+    min-height: 260px;
+  }
+}
+
 .chart-message {
   padding: calc(var(--spacing) * 3) calc(var(--spacing) * 2) 0;
 }

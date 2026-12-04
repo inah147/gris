@@ -612,6 +612,7 @@
     title="Enviar para aprovação?",
     description="Depois de enviado, o termo de abertura só volta a ser editado se alguém pedir ajustes.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="enviar">Enviar para aprovação</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=false
   ) }}
   {{ dialog(
@@ -626,11 +627,12 @@
     title="Pedir ajustes",
     description="O projeto volta para a coordenação, que recebe seu comentário pelo WhatsApp.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="ajustes">Enviar pedido</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=true
   ) %}
     <div class="field">
       <label class="label" for="pjAjustesTexto">O que precisa mudar? <span class="req" aria-hidden="true">*</span></label>
-      <textarea class="textarea" id="pjAjustesTexto" rows="5" required placeholder="Ex.: combine com as outras seções o sábado do plantio"></textarea>
+      <textarea class="textarea" id="pjAjustesTexto" rows="5" required placeholder="Ex.: combine com as outras seções o sábado do plantio…"></textarea>
       <p class="pj-mut pj-pq0">Seja específico: cada pedido vira um item que a coordenação marca como resolvido.</p>
     </div>
   {% endcall %}
@@ -639,6 +641,7 @@
     title="Iniciar a execução?",
     description="O quadro de tarefas e a agenda de reuniões ficam disponíveis para a equipe. O termo de abertura não pode mais ser editado.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Agora não</button><button type="button" class="btn-primary" data-pj-acao="iniciar">Iniciar execução</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=false
   ) }}
   {% call dialog(
@@ -646,6 +649,7 @@
     title="Encerrar o projeto",
     description="Primeiro a equipe avalia; depois você conclui.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Voltar</button><button type="button" class="btn-primary" data-pj-acao="encerrar">Enviar convites</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=true
   ) %}
     {% if avaliadores_convidados %}
@@ -660,6 +664,7 @@
     id="dlgConcluir",
     title="Concluir sem terminar a avaliação?",
     footer='<button type="button" class="btn-outline" data-dialog-close data-pj-aba="avaliacao">Completar a avaliação</button><button type="button" class="btn-primary" data-pj-acao="concluir">Concluir mesmo assim</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=true
   ) %}
     <p id="pjConcluirTexto" class="pj-pq0"></p>
@@ -669,6 +674,7 @@
     title="Cancelar o projeto?",
     description="O projeto sai do quadro e fica guardado só para consulta. Tarefas e reuniões param, e não dá para desfazer pelo portal.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Manter projeto</button><button type="button" class="btn-destructive" data-pj-acao="cancelar">Cancelar projeto</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=false
   ) }}
 
@@ -698,14 +704,14 @@
         </div>
         <div class="pj-g2" data-tipo="Outro" hidden>
           <div class="field"><label class="label" for="pjPesNome">Nome <span class="req" aria-hidden="true">*</span></label><input class="input" type="text" id="pjPesNome" autocomplete="off"></div>
-          <div class="field"><label class="label" for="pjPesEmail">E-mail <span class="req" aria-hidden="true">*</span></label><input class="input" type="email" id="pjPesEmail" autocomplete="off"></div>
+          <div class="field"><label class="label" for="pjPesEmail">E-mail <span class="req" aria-hidden="true">*</span></label><input class="input" type="email" id="pjPesEmail" autocomplete="off" spellcheck="false"></div>
           <div class="field"><label class="label" for="pjPesTelefone">Telefone <span class="req" aria-hidden="true">*</span></label><input class="input" type="tel" id="pjPesTelefone" autocomplete="off"></div>
         </div>
       </div>
       <p class="pj-pes-nome" data-so-edicao hidden></p>
       <div class="field">
         <label class="label" for="pjPesFuncao">Função no projeto</label>
-        <input class="input" type="text" id="pjPesFuncao" placeholder="Ex.: Logística" autocomplete="off">
+        <input class="input" type="text" id="pjPesFuncao" placeholder="Ex.: Logística…" autocomplete="off">
       </div>
       <label class="pj-switch">
         <input type="checkbox" role="switch" class="input" id="pjPesAvalia" checked>
@@ -718,6 +724,7 @@
     title="Remover do projeto?",
     description="A pessoa sai da equipe e deixa de ver as tarefas deste projeto. Tarefas que já são dela continuam no quadro.",
     footer='<button type="button" class="btn-outline" data-dialog-close>Manter</button><button type="button" class="btn-destructive" data-pj-acao="remover">Remover</button>',
+    dialog_attrs={"class": "pj-dlg"},
     close_button=false
   ) }}
   {% endif %}
@@ -733,7 +740,7 @@
     <form class="pj-form" id="pjFormReuniao" novalidate>
       <div class="field">
         <label class="label" for="pjReuDescricao">Assunto <span class="req" aria-hidden="true">*</span></label>
-        <input class="input" type="text" id="pjReuDescricao" placeholder="Ex.: Planejamento do plantio" {{ 'disabled' if not perm.pode_editar_execucao }}>
+        <input class="input" type="text" id="pjReuDescricao" placeholder="Ex.: Planejamento do plantio…" {{ 'disabled' if not perm.pode_editar_execucao }}>
       </div>
       <div class="field">
         <label class="label" for="pjReuData-trigger">Data e hora <span class="req" aria-hidden="true">*</span></label>
@@ -753,7 +760,8 @@
   {% endif %}
 
   {% if avaliacao %}
-  {% call dialog(id="dlgResposta", title="Resposta", close_button=true, footer='<button type="button" class="btn-outline" data-dialog-close>Fechar</button>') %}
+  {% call dialog(id="dlgResposta", title="Resposta", dialog_attrs={"class": "pj-dlg"},
+    close_button=true, footer='<button type="button" class="btn-outline" data-dialog-close>Fechar</button>') %}
     <dl class="pj-dl" id="pjRespostaCorpo"></dl>
   {% endcall %}
   {% endif %}

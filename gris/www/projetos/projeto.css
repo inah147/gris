@@ -119,6 +119,8 @@
 
 /* ─── Abas ───────────────────────────────────────────────── */
 .pj-abas.tabs { gap: 1.375rem; }
+/* Destinos de rolagem ficam abaixo da barra superior translúcida. */
+.pj-abas, #pjAvGeral { scroll-margin-top: 5.5rem; }
 .pj-abas [role="tablist"] { width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .pj-abas [role="tab"] { white-space: nowrap; }
 .pj-cnt { font-size: 0.75rem; font-weight: 600; color: var(--muted-foreground); font-variant-numeric: tabular-nums; margin-left: 0.25rem; }

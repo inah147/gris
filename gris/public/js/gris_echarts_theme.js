@@ -104,5 +104,75 @@
 		});
 	}
 
-	window.GrisCharts = { carregar, cores, base, token, aoTrocarTema };
+	// Tema padrão para TODO gráfico do portal: várias páginas montam o ECharts
+	// por conta própria, e o padrão dele (texto #333, eixos cinza-escuros) some
+	// no modo escuro. Toda instância criada sem tema explícito passa a usar as
+	// cores do tema do Gris. O ECharts é carregado sob demanda pelas páginas;
+	// interceptamos a atribuição de window.echarts para aplicar o padrão.
+	function temaAtual() {
+		const ink = token("--foreground", "#151a1e");
+		const mut = token("--muted-foreground", "#5d6873");
+		const linha = token("--border", "#e6e9ed");
+		const fundo = token("--card", "#ffffff");
+		const eixo = {
+			axisLine: { lineStyle: { color: linha } },
+			axisTick: { lineStyle: { color: linha } },
+			axisLabel: { color: mut },
+			splitLine: { lineStyle: { color: linha } },
+			nameTextStyle: { color: mut },
+		};
+		return {
+			color: cores(),
+			backgroundColor: "transparent",
+			textStyle: { color: mut },
+			title: { textStyle: { color: ink }, subtextStyle: { color: mut } },
+			legend: { textStyle: { color: mut }, pageTextStyle: { color: mut } },
+			tooltip: { backgroundColor: fundo, borderColor: linha, textStyle: { color: ink } },
+			categoryAxis: eixo,
+			valueAxis: eixo,
+			timeAxis: eixo,
+			logAxis: eixo,
+		};
+	}
+
+	function aplicarPadrao(echarts) {
+		if (!echarts || echarts.__grisTema || typeof echarts.init !== "function") return;
+		const initOriginal = echarts.init.bind(echarts);
+		echarts.init = function (dom, tema, opcoes) {
+			if (tema == null) {
+				const nome = document.documentElement.classList.contains("dark")
+					? "gris-escuro"
+					: "gris-claro";
+				echarts.registerTheme(nome, temaAtual());
+				tema = nome;
+			}
+			return initOriginal(dom, tema, opcoes);
+		};
+		echarts.__grisTema = true;
+	}
+
+	if (window.echarts) {
+		aplicarPadrao(window.echarts);
+	} else {
+		let valor;
+		try {
+			Object.defineProperty(window, "echarts", {
+				configurable: true,
+				enumerable: true,
+				// O bundle UMD atribui `window.echarts = {}` e só depois preenche o
+				// objeto; por isso o padrão é aplicado na leitura, quando init já existe.
+				get() {
+					if (valor) aplicarPadrao(valor);
+					return valor;
+				},
+				set(novo) {
+					valor = novo;
+				},
+			});
+		} catch (erro) {
+			// Sem como interceptar: as páginas seguem com o padrão do ECharts.
+		}
+	}
+
+	window.GrisCharts = { carregar, cores, base, token, aoTrocarTema, temaAtual };
 })();

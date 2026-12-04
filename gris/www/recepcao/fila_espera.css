@@ -144,61 +144,6 @@
 	line-height: 1.3;
 }
 
-/* Badges de ramo (paleta oficial do escoteirismo) ----------------
-   Replicadas em fila_espera para evitar acoplamento entre rotas.
-   Estendem o componente .badge do Basecoat. */
-.badge.badge-ramo-filhotes {
-	background-color: #fff3e0;
-	color: #b34700;
-	border-color: #ffd9a8;
-}
-.badge.badge-ramo-lobinho {
-	background-color: #fffde7;
-	color: #8a5a00;
-	border-color: #f7e89c;
-}
-.badge.badge-ramo-escoteiro {
-	background-color: #e8f5e9;
-	color: #1f6b27;
-	border-color: #b3dab6;
-}
-.badge.badge-ramo-senior {
-	background-color: #ffebee;
-	color: #a32424;
-	border-color: #f5b3b3;
-}
-.badge.badge-ramo-pioneiro {
-	background-color: #e3f2fd;
-	color: #114c8a;
-	border-color: #a8cdee;
-}
-
-.dark .badge.badge-ramo-filhotes {
-	background-color: color-mix(in srgb, #ff8a3d 22%, transparent);
-	color: #ffc090;
-	border-color: color-mix(in srgb, #ff8a3d 32%, transparent);
-}
-.dark .badge.badge-ramo-lobinho {
-	background-color: color-mix(in srgb, #f5c542 22%, transparent);
-	color: #f4d97a;
-	border-color: color-mix(in srgb, #f5c542 32%, transparent);
-}
-.dark .badge.badge-ramo-escoteiro {
-	background-color: color-mix(in srgb, #4caf50 22%, transparent);
-	color: #b6e3b8;
-	border-color: color-mix(in srgb, #4caf50 32%, transparent);
-}
-.dark .badge.badge-ramo-senior {
-	background-color: color-mix(in srgb, #ef5350 22%, transparent);
-	color: #f6b8b6;
-	border-color: color-mix(in srgb, #ef5350 32%, transparent);
-}
-.dark .badge.badge-ramo-pioneiro {
-	background-color: color-mix(in srgb, #42a5f5 22%, transparent);
-	color: #b6d4f4;
-	border-color: color-mix(in srgb, #42a5f5 32%, transparent);
-}
-
 /* Dialogs com conteúdo rolável: cabeçalho/rodapé fixos, corpo rola. */
 dialog.dialog.fila-dialog {
 	max-height: 90vh;

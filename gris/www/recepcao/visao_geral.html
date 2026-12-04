@@ -2,6 +2,7 @@
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import badge, alert, input %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/composed/simple_icons.html.jinja" import simple_icon %}
+{% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
 
@@ -123,18 +124,17 @@
 {% endset %}
 
 {% block main %}
-<div class="kanban-container">
+{% call kanban_quadro(attrs={"aria-label": "Funil de novos associados"}) %}
 	{% for status in kanban_columns %}
-	<div class="kanban-column" data-status="{{ status }}">
-		<div class="kanban-column__header">
-			<h3 class="kanban-column__title">
-				{% if status == 'Aguardar Dados' %}Aguardando dados
-				{%- elif status in colunas_de_acompanhamento %}Acomp. {{ status.split(' ')[1] }}
-				{%- else %}{{ status }}{% endif %}
-			</h3>
-			{{ badge(kanban_data[status]|length|string, variant="secondary", attrs={"class": "js-column-count"}) }}
-		</div>
-		<div class="kanban-column__body">
+	{%- if status == 'Aguardar Dados' %}{% set titulo_coluna = 'Aguardando dados' %}
+	{%- elif status in colunas_de_acompanhamento %}{% set titulo_coluna = 'Acomp. ' ~ status.split(' ')[1] %}
+	{%- else %}{% set titulo_coluna = status %}{% endif %}
+	{% call kanban_coluna(
+		titulo=titulo_coluna,
+		contagem=kanban_data[status]|length,
+		attrs={"data-status": status},
+		contagem_attrs={"class": "js-column-count"}
+	) %}
 			<p class="kanban-column__vazio hidden">Nenhum associado neste ramo.</p>
 			{% for card in kanban_data[status] %}
 			{# Uma moldura só por card, pela prioridade: sem número trava a efetivação, então vem
@@ -146,7 +146,7 @@
 			{%- elif card.so_falta_acolhida %}{% set moldura = ' kanban-card--so-falta-acolhida' %}
 			{%- else %}{% set moldura = '' %}{% endif %}
 			<article
-				class="card kanban-card{{ moldura }}"
+				class="kanban-card{{ moldura }}"
 				data-id="{{ card.name }}"
 				data-status="{{ status }}"
 				data-responsavel="{{ card.responsavel_recepcao or '' }}"
@@ -254,7 +254,6 @@
 					{% if card.responsavel_associado %}
 						<p class="kanban-card__subtitle">{{ card.responsavel_associado }}</p>
 					{% endif %}
-					<div class="kanban-card__separator"></div>
 					<div class="kanban-card__meta">
 						{% if card.responsavel_recepcao %}
 						<span class="kanban-card__avatar" aria-hidden="true">{{ card.recepcao_name[:1] }}</span>
@@ -267,10 +266,9 @@
 				</div>
 			</article>
 			{% endfor %}
-		</div>
-	</div>
+	{% endcall %}
 	{% endfor %}
-</div>
+{% endcall %}
 
 {# ----------- Modal Escolher Responsável (WhatsApp) ----------- #}
 {% call dialog(

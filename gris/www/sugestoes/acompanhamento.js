@@ -31,7 +31,7 @@
 
 	// Nomes das colunas vindos do esqueleto que o servidor já renderizou, para
 	// conseguir desenhar o quadro vazio mesmo quando a carga falha.
-	const COLUNAS_INICIAIS = Array.from(container.querySelectorAll(".task-column__title")).map(
+	const COLUNAS_INICIAIS = Array.from(container.querySelectorAll(".kanban-column__title")).map(
 		(el) => el.textContent.trim()
 	);
 
@@ -179,11 +179,10 @@
 		const arrastavel = podeTriar ? "true" : "false";
 		const tipoCurto = item.tipo === "Problema" ? "Problema" : "Funcionalidade";
 		return `
-			<article class="task-card sugestoes-card" data-item="${escapeHtml(
+			<article class="kanban-card task-card sugestoes-card" data-item="${escapeHtml(
 				item.name
 			)}" draggable="${arrastavel}">
-				<h4 class="task-card__title" title="${escapeHtml(item.titulo)}">${escapeHtml(item.titulo)}</h4>
-				<div class="sugestoes-card__badges">
+				<div class="kanban-card__top sugestoes-card__badges">
 					<span class="sugestoes-badge" data-tipo="${escapeHtml(item.tipo)}">${escapeHtml(tipoCurto)}</span>
 					<span class="sugestoes-badge sugestoes-badge--modulo">${escapeHtml(item.modulo)}</span>
 					${
@@ -192,7 +191,8 @@
 							: ""
 					}
 				</div>
-				<div class="task-card__footer">
+				<h4 class="kanban-card__title" title="${escapeHtml(item.titulo)}">${escapeHtml(item.titulo)}</h4>
+				<div class="kanban-card__meta">
 					<span class="sugestoes-card__codigo">${escapeHtml(item.name)}</span>
 					${avatarHtml(item)}
 				</div>
@@ -207,17 +207,21 @@
 				const palavra = itens.length === 1 ? "solicitação" : "solicitações";
 				const corpo = itens.length
 					? itens.map(cardHtml).join("")
-					: '<p class="sugestoes-coluna-vazia">Nada por aqui.</p>';
+					: '<p class="kanban-column__vazio">Nada por aqui.</p>';
 				return `
-					<section class="task-column" data-coluna="${escapeHtml(coluna.status)}">
-						<header class="task-column__header">
-							<div class="task-column__heading">
-								<h4 class="task-column__title">${escapeHtml(coluna.status)}</h4>
-								<p class="task-column__subtitle">${itens.length} ${palavra}</p>
+					<section class="kanban-column task-column" data-coluna="${escapeHtml(
+						coluna.status
+					)}" data-tom="neutro">
+						<header class="kanban-column__header">
+							<div class="kanban-column__heading">
+								<span class="kanban-column__dot" aria-hidden="true"></span>
+								<h4 class="kanban-column__title">${escapeHtml(coluna.status)}</h4>
 							</div>
-							<span class="g-badge g-badge--secondary">${itens.length}</span>
+							<span class="kanban-column__count" aria-label="${itens.length} ${palavra}">${itens.length}</span>
 						</header>
-						<div class="task-column__body" data-status="${escapeHtml(coluna.status)}">${corpo}</div>
+						<div class="kanban-column__body task-column__body" data-status="${escapeHtml(
+							coluna.status
+						)}">${corpo}</div>
 					</section>`;
 			})
 			.join("");

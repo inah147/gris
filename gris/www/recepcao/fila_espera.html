@@ -2,6 +2,7 @@
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import alert, badge %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
+{% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
 
 {% block title %}Fila de Espera - Recepção{% endblock %}
 
@@ -19,28 +20,31 @@
 {% endblock %}
 
 {% block main %}
-<div class="kanban-container">
+{% call kanban_quadro(attrs={"aria-label": "Fila de espera por ramo"}) %}
 	{% for ramo in kanban_columns %}
-	<div class="kanban-column" data-ramo="{{ ramo }}">
-		<div class="kanban-column__header">
-			<div class="kanban-column__heading">
-				<h3 class="kanban-column__title">{{ ramo }}</h3>
-				<button
-					type="button"
-					class="kanban-column__vagas"
-					data-ramo="{{ ramo }}"
-					aria-label="Ver detalhes de vagas do ramo {{ ramo }}"
-				>
-					<span>{{ vagas_por_ramo[ramo].disponiveis }} vagas disponíveis</span>
-					{{ lucide_icon("info", size="sm") }}
-				</button>
-			</div>
-			{{ badge(kanban_data[ramo]|length|string, variant="secondary") }}
-		</div>
-		<div class="kanban-column__body" data-ramo="{{ ramo }}">
+	{% set vagas = vagas_por_ramo[ramo].disponiveis %}
+	{% set nota_vagas %}
+		<button
+			type="button"
+			class="kanban-column__vagas"
+			data-ramo="{{ ramo }}"
+			aria-label="Ver detalhes de vagas do ramo {{ ramo }}"
+		>
+			<span>{{ vagas }} {{ "vaga disponível" if vagas == 1 else "vagas disponíveis" }}</span>
+			{{ lucide_icon("info", size="sm") }}
+		</button>
+	{% endset %}
+	{% call kanban_coluna(
+		titulo=ramo,
+		contagem=kanban_data[ramo]|length,
+		tom=ramo|lower|replace("ê", "e"),
+		nota=nota_vagas,
+		attrs={"data-ramo": ramo},
+		corpo_attrs={"data-ramo": ramo}
+	) %}
 			{% for card in kanban_data[ramo] %}
 			<article
-				class="card kanban-card"
+				class="kanban-card"
 				tabindex="0"
 				aria-describedby="filaDicaOrdem"
 				data-id="{{ card.name }}"
@@ -54,7 +58,7 @@
 				data-status-retorno="{{ card.status_retorno | e }}"
 			>
 				<div class="kanban-card__top">
-					{{ badge("#" ~ card.posicao, variant=ramo_variant_map.get(ramo, "secondary"), attrs={"data-posicao-badge": ""}) }}
+					{{ badge("#" ~ card.posicao, outline=true, attrs={"data-posicao-badge": "", "title": "Posição na fila"}) }}
 					{% if card.idade %}
 						{{ badge(card.idade, outline=true, attrs={"title": "Idade do beneficiário"}) }}
 					{% endif %}
@@ -65,10 +69,9 @@
 				</div>
 			</article>
 			{% endfor %}
-		</div>
-	</div>
+	{% endcall %}
 	{% endfor %}
-</div>
+{% endcall %}
 
 {# Anúncio para leitor de tela quando a ordem muda. #}
 <div class="fila-sr-only" aria-live="polite" id="filaAnuncio"></div>

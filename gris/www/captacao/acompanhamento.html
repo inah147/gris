@@ -1,5 +1,4 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import card %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/toast.html.jinja" import toaster %}
 
@@ -34,8 +33,6 @@
 {% include "gris/templates/includes/captacao_comum.html" %}
 {{ toaster() }}
 <div class="captacao-kanban-raiz" data-kanban-inicial="{{ kanban | tojson | forceescape }}">
-	{% call card(attrs={"class": "captacao-kanban__card"}) %}
-		<div id="captacao-kanban" class="task-kanban captacao-kanban" aria-live="polite"></div>
-	{% endcall %}
+	<div id="captacao-kanban" class="kanban-container captacao-kanban" aria-live="polite" aria-label="Projetos de captação por etapa"></div>
 </div>
 {% endblock %}

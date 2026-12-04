@@ -1,6 +1,6 @@
 {% extends "frappe/templates/base.html" %}
 
-{% set design_system_asset_version = "20261204-redesign-6" %}
+{% set design_system_asset_version = "20261204-redesign-7" %}
 {% set current_page_path = pathname if pathname is defined and pathname else (path if path is defined else "") %}
 {# Frappe entrega `pathname` sem a barra inicial (ex.: "inicio", "projetos/abc"). Normalizamos para comparar com segurança independentemente do contexto. #}
 {% set normalized_page_path = current_page_path.lstrip("/") %}
@@ -93,6 +93,8 @@
 <link rel="stylesheet" href="/assets/gris/design_system/css/table.css?v={{ design_system_asset_version }}">
 <link rel="stylesheet" href="/assets/gris/design_system/css/column-toggle.css?v={{ design_system_asset_version }}">
 <link rel="stylesheet" href="/assets/gris/design_system/css/select.css?v={{ design_system_asset_version }}">
+<!-- Quadro kanban: componente único (coluna, card); kanban-tarefas.css só traz o específico de tarefas. -->
+<link rel="stylesheet" href="/assets/gris/design_system/css/kanban.css?v={{ design_system_asset_version }}">
 <link rel="stylesheet" href="/assets/gris/design_system/css/kanban-tarefas.css?v={{ design_system_asset_version }}">
 <link rel="stylesheet" href="/assets/gris/design_system/css/avatar.css?v={{ design_system_asset_version }}">
 <link rel="stylesheet" href="/assets/gris/design_system/css/badge-ramo.css?v={{ design_system_asset_version }}">

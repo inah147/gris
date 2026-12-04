@@ -45,3 +45,7 @@ gris/gris/doctype/unidade_organizacional/unidade_organizacional.json
 # desenvolve, lendo os diretórios de resultado que ele mesmo monta. As regras
 # deste conjunto — pensadas para request handlers do Frappe — não se aplicam.
 .github/skills/
+
+# Gabarito do redesign (.impeccable/): script local que monta o mockup a partir de
+# arquivos fixos do próprio diretório; não roda no servidor.
+.impeccable/

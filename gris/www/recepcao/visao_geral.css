@@ -862,3 +862,208 @@ dialog.dialog > div > section {
 		width: 100%;
 	}
 }
+
+/* =====================================================================
+ * Redesign 2026-12 (gabarito: .impeccable/gabarito/comps/novos-associados-*).
+ * Colunas em cinza suave sem borda; títulos sem caixa-alta; cartões leves.
+ * Ramo = bolinha da cor do ramo + nome (sem fundo pastel).
+ * Selos e molduras nos tokens do tema (mesmos matizes: âmbar, vermelho,
+ * violeta, magenta, verde-azulado, verde), sem faixa lateral: a moldura é
+ * um contorno inteiro. O modo escuro vem dos tokens.
+ * ===================================================================== */
+
+.kanban-container {
+	gap: 0.875rem;
+}
+
+.kanban-column {
+	flex: 0 0 18rem;
+	padding: 0.625rem;
+	border: 0;
+	border-radius: var(--radius-xl);
+	background: var(--soft);
+}
+
+.kanban-column__header {
+	padding: 0.25rem 0.375rem 0.5rem;
+	margin-bottom: 0.25rem;
+	border-bottom: 0;
+}
+
+.kanban-column__title {
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--foreground);
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.kanban-column__header .badge,
+.kanban-column__header .badge-secondary {
+	background: var(--card);
+	color: var(--muted-foreground);
+	border-radius: 999px;
+	font-weight: 600;
+}
+
+.kanban-column__body {
+	gap: 0.625rem;
+}
+
+.kanban-card {
+	gap: 0.5rem;
+	padding: 0.75rem 0.875rem;
+	border: 0;
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px var(--card-line);
+}
+
+.kanban-card:hover {
+	transform: none;
+	border-color: transparent;
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 18px -10px rgb(15 23 42 / 0.25),
+		0 0 0 1px var(--border);
+}
+
+.kanban-card__title {
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.kanban-card__subtitle {
+	font-size: 0.8125rem;
+}
+
+.kanban-card__separator {
+	margin: 0.125rem 0;
+}
+
+.kanban-card__meta {
+	font-size: 0.8125rem;
+}
+
+.kanban-card__avatar {
+	background: var(--soft);
+	color: var(--muted-foreground);
+	font-size: 0.625rem;
+	font-weight: 600;
+}
+
+/* Ramo: bolinha + nome. */
+:is(.badge, .dark .badge).badge-ramo-filhotes,
+:is(.badge, .dark .badge).badge-ramo-lobinho,
+:is(.badge, .dark .badge).badge-ramo-escoteiro,
+:is(.badge, .dark .badge).badge-ramo-senior,
+:is(.badge, .dark .badge).badge-ramo-pioneiro {
+	gap: 0.375rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--foreground);
+	font-weight: 500;
+}
+
+:is(.badge-ramo-filhotes, .badge-ramo-lobinho, .badge-ramo-escoteiro, .badge-ramo-senior,
+	.badge-ramo-pioneiro)::before {
+	content: "";
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--c);
+	flex: none;
+}
+
+.badge-ramo-filhotes {
+	--c: var(--ramo-filhotes);
+}
+.badge-ramo-lobinho {
+	--c: var(--ramo-lobinho);
+}
+.badge-ramo-escoteiro {
+	--c: var(--ramo-escoteiro);
+}
+.badge-ramo-senior {
+	--c: var(--ramo-senior);
+}
+.badge-ramo-pioneiro {
+	--c: var(--ramo-pioneiro);
+}
+
+/* Selos de estado nos tokens. */
+:is(.badge, .dark .badge).badge-reagendar {
+	border: 0;
+	background: var(--warning-bg);
+	color: var(--warning-ink);
+}
+
+:is(.badge, .dark .badge).badge-sem-vagas {
+	border: 0;
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+
+:is(.badge, .dark .badge).badge-registro-definitivo {
+	border: 0;
+	background: var(--violet-bg);
+	color: var(--violet-ink);
+	font-weight: 500;
+}
+
+:is(.badge, .dark .badge).badge-sem-numero {
+	border: 0;
+	background: var(--magenta-bg);
+	color: var(--magenta-ink);
+}
+
+:is(.badge, .dark .badge).badge-so-falta-acolhida {
+	border: 0;
+	background: var(--teal-bg);
+	color: var(--teal-ink);
+}
+
+:is(.badge, .dark .badge).badge-recepcao-finalizada {
+	border: 0;
+	background: var(--success-bg);
+	color: var(--success-ink);
+}
+
+/* Molduras de prioridade: contorno inteiro, sem faixa lateral. */
+:is(.kanban-card, .dark .kanban-card).kanban-card--registro-definitivo {
+	box-shadow: 0 0 0 1.5px var(--violet-ink);
+}
+
+:is(.kanban-card, .dark .kanban-card).kanban-card--sem-numero {
+	box-shadow: 0 0 0 1.5px var(--magenta-ink);
+}
+
+:is(.kanban-card, .dark .kanban-card).kanban-card--so-falta-acolhida {
+	box-shadow: 0 0 0 1.5px var(--teal-ink);
+}
+
+:is(.kanban-card, .dark .kanban-card).kanban-card--recepcao-finalizada {
+	box-shadow: 0 0 0 1.5px var(--success-ink);
+}
+
+/* Linha do tempo das etapas, como no gabarito. */
+.timeline-marker {
+	width: 0.875rem;
+	height: 0.875rem;
+	left: -8px;
+}
+
+.timeline-item.completed .timeline-label {
+	font-weight: 500;
+}
+
+.page-header-row h1 {
+	font-size: clamp(1.75rem, 2.6vw, 2.125rem);
+}
+
+.dialog-field__label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: 0;
+}

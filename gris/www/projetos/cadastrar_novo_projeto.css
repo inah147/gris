@@ -121,8 +121,10 @@ li.tm-aprov-vazio { display: block; padding: 0; font-size: 0.875rem; color: var(
 .tm-membro__tx small { font-size: 0.8125rem; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-membro > .tm-x { grid-area: x; }
 .tm-membro__campos { grid-area: campos; display: flex; align-items: center; gap: 0.75rem; margin-top: 0.25rem; }
-.tm-membro__campos .input { flex: 1; min-width: 0; height: 2rem; font-size: 0.875rem; }
-.tm-avalia { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--muted-foreground); cursor: pointer; white-space: nowrap; }
+.tm-membro__campos .input[type="text"] { flex: 1; min-width: 0; height: 2rem; font-size: 0.875rem; }
+/* Switch padrão do Basecoat, no formato da casa do projeto (.pj-switch): texto e chave. */
+.tm-avalia { display: flex; align-items: center; gap: 0.625rem; flex: none; font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+.tm-avalia .input { flex: none; }
 li.tm-equipe-vazia { padding: 0.875rem 0; font-size: 0.875rem; color: var(--muted-foreground); border-bottom: 1px solid var(--card-line); }
 .tm-sem-cadastro { display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem; border-radius: 12px; background: var(--soft); }
 .tm-sem-cadastro[hidden] { display: none; }

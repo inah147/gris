@@ -474,3 +474,19 @@ h1[class] {
     animation-duration: 0s !important;
   }
 }
+
+/* ------------------------------------------------- altura única de campo */
+/* Campo de texto, select e calendário lado a lado com a mesma altura e
+   o mesmo corpo de letra (antes: 36, 44 e 44px). */
+:is(.input, .form input, .field input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.select > button,
+.datepicker-trigger {
+  min-height: 2.5rem;
+  height: 2.5rem;
+  font-size: 0.9375rem;
+}
+
+.textarea,
+:is(.form, .field) textarea {
+  font-size: 0.9375rem;
+}

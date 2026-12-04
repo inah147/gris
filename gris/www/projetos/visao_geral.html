@@ -1,58 +1,183 @@
 {% extends "templates/web_sidebar_base.html" %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/composed/kanban.html.jinja" import kanban_quadro, kanban_coluna %}
-{% block title %}Todos os Projetos{% endblock %}
+{% block title %}Projetos{% endblock %}
 {% set active_link = '/projetos/visao_geral' %}
 
-{% block head_include %}
-{{ super() }}
-<link rel="stylesheet" href="/projetos/visao_geral.css" />
-{% endblock %}
+{% macro cartao(p) %}
+<a class="kanban-card pvg-cartao" href="{{ p.url | e }}" data-pvg-item data-meu="{{ 1 if p.meu else 0 }}" data-status="{{ p.status | e }}" data-busca="{{ (p.titulo ~ ' ' ~ p.coordenacao) | lower | e }}">
+  {% if p.papel or p.sua_vez %}
+  <span class="kanban-card__top">
+    {% if p.papel %}<span class="pvg-papel">{{ p.papel }}</span>{% endif %}
+    {% if p.sua_vez %}<span class="pvg-vez"><span class="pvg-ponto" aria-hidden="true"></span>Sua vez</span>{% endif %}
+  </span>
+  {% endif %}
+  <span class="kanban-card__title">{{ p.titulo | e }}</span>
+  {% if p.andamento %}<span class="pvg-andamento {{ 'pvg-andamento--' ~ p.tom_andamento if p.tom_andamento }}">{{ p.andamento | e }}</span>{% endif %}
+  <span class="kanban-card__meta pvg-rodape">
+    <span class="pvg-quem">{% if p.coordenacao %}<span class="pvg-ini" aria-hidden="true">{{ (p.coordenacao.split() | first)[:1] | e }}{{ (p.coordenacao.split() | last)[:1] | e if p.coordenacao.split() | length > 1 }}</span>{{ p.coordenacao | e }}{% endif %}</span>
+    {% if p.periodo %}<span class="pvg-periodo">{{ p.periodo }}</span>{% endif %}
+  </span>
+</a>
+{% endmacro %}
 
 {% block page_header %}
-<section class="projects-page-header" aria-labelledby="projects-page-title">
-	<div class="flex flex-col gap-2 max-w-2xl">
-		<h1 id="projects-page-title" class="m-0 text-3xl font-semibold leading-tight text-foreground">Todos os projetos</h1>
-		<p class="m-0 text-base leading-relaxed text-muted-foreground">Acompanhe os projetos agrupados por status e abra cada fluxo diretamente pelo quadro.</p>
-	</div>
+<section class="pvg-cabeca" aria-labelledby="pvgTitulo">
+  <div>
+    <h1 id="pvgTitulo">Projetos</h1>
+    <p>Acompanhe os projetos do grupo e o que está esperando por você.</p>
+  </div>
+  {% if pode_criar and projetos %}
+  <a class="btn-primary" href="/projetos/cadastrar_novo_projeto">{{ lucide_icon("plus", size="sm") }}Novo projeto</a>
+  {% endif %}
 </section>
 {% endblock %}
 
 {% block main %}
+<div class="pvg" id="pvg" data-escopo="{{ escopo }}" data-vista="{{ vista }}">
 
-{% set tom_por_status = {
-	"Em aprovacao": "ambar",
-	"Aprovado": "verde",
-	"Em execucao": "azul",
-	"Concluido": "verde",
-	"Cancelado": "vermelho"
-} %}
-{% call kanban_quadro(attrs={"aria-label": "Quadro de projetos por status"}) %}
-	{% for status in kanban_columns %}
-	{% call kanban_coluna(
-		titulo=status_labels[status],
-		contagem=kanban_data[status]|length,
-		tom=tom_por_status.get(status, "neutro"),
-		attrs={"data-status": status}
-	) %}
-		{% for projeto in kanban_data[status] %}
-			{% if status == "Rascunho" %}
-				{% set card_href = "/projetos/cadastrar_novo_projeto?projeto=" ~ (projeto.name | urlencode) %}
-			{% elif status == "Em aprovacao" %}
-				{% set card_href = "/projetos/aprovacao_projeto?projeto=" ~ (projeto.name | urlencode) %}
-			{% elif status == "Aprovado" %}
-				{% set card_href = "/projetos/projeto_aprovado?projeto=" ~ (projeto.name | urlencode) %}
-			{% else %}
-				{% set card_href = "/projetos/projeto?projeto=" ~ (projeto.name | urlencode) %}
-			{% endif %}
-			<a class="kanban-card" href="{{ card_href }}" data-project-name="{{ projeto.name | e }}" data-status="{{ status }}">
-				<h4 class="kanban-card__title">{{ projeto.titulo | e }}</h4>
-				<p class="kanban-card__subtitle">Coordenador: {{ projeto.coordenador | e }}</p>
-			</a>
-		{% else %}
-			<p class="kanban-column__vazio">Nenhum projeto.</p>
-		{% endfor %}
-	{% endcall %}
-	{% endfor %}
-{% endcall %}
+  {% if not projetos %}
+  <section class="card pvg-vazio-card">
+    <div class="pvg-vazio">
+      <img src="/assets/gris/images/gris-character/gris-idea.webp" alt="" width="160" height="160">
+      <b>Nenhum projeto por aqui ainda</b>
+      <span>Projetos são ideias do grupo com começo, meio e fim: um mutirão, um acampamento, uma campanha.{% if pode_criar %} Comece escrevendo o termo de abertura.{% else %} Quando alguém criar um, ele aparece aqui.{% endif %}</span>
+      {% if pode_criar %}<a class="btn-primary" href="/projetos/cadastrar_novo_projeto">{{ lucide_icon("plus", size="sm") }}Novo projeto</a>{% endif %}
+    </div>
+  </section>
+  {% else %}
+
+  {% if pendencias %}
+  <section class="card pvg-atencao" aria-labelledby="pvgAtencao">
+    <header class="pvg-atencao__cabeca">
+      <h2 id="pvgAtencao">Precisa da sua atenção</h2>
+      <span class="pvg-contagem">{{ pendencias | length }} {{ "item" if pendencias | length == 1 else "itens" }}</span>
+    </header>
+    <div class="pvg-atencao__lista">
+      {% for a in pendencias %}
+      <a class="pvg-atencao__item" href="{{ a.url | e }}">
+        <span class="pvg-atencao__ponto pvg-atencao__ponto--{{ a.tom }}" aria-hidden="true"></span>
+        <span class="pvg-atencao__texto">
+          <span class="pvg-atencao__titulo">{{ a.titulo | e }}</span>
+          <span class="pvg-atencao__detalhe">{{ a.detalhe | e }}</span>
+        </span>
+        {{ lucide_icon("chevron-right", size="sm") }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="pvg-barra" role="search">
+    <div class="pvg-seg" role="group" aria-label="Quais projetos">
+      <button type="button" data-pvg-escopo="meus" aria-pressed="{{ 'true' if escopo == 'meus' else 'false' }}">Meus <span class="pvg-cnt">{{ total_meus }}</span></button>
+      <button type="button" data-pvg-escopo="todos" aria-pressed="{{ 'true' if escopo == 'todos' else 'false' }}">Todos <span class="pvg-cnt">{{ total_todos }}</span></button>
+    </div>
+    <label class="pvg-busca">
+      <span class="pvg-sr">Buscar projeto</span>
+      {{ lucide_icon("search", size="sm") }}
+      <input class="input" type="search" id="pvgBusca" placeholder="Buscar por projeto ou coordenação" autocomplete="off">
+    </label>
+    <label class="pvg-check">
+      <input type="checkbox" class="input" id="pvgCancelados">
+      Incluir cancelados
+    </label>
+    <span class="pvg-espaco"></span>
+    <div class="pvg-seg pvg-vistas" role="group" aria-label="Forma de ver">
+      <button type="button" data-pvg-vista="quadro" aria-pressed="{{ 'true' if vista == 'quadro' else 'false' }}">{{ lucide_icon("columns-3", size="sm") }}Quadro</button>
+      <button type="button" data-pvg-vista="lista" aria-pressed="{{ 'true' if vista == 'lista' else 'false' }}">{{ lucide_icon("list", size="sm") }}Lista</button>
+    </div>
+  </div>
+
+  <div class="pvg-quadro" id="pvgQuadro">
+    {% call kanban_quadro(attrs={"aria-label": "Projetos por etapa"}) %}
+      {% for c in colunas %}
+        {% set itens = projetos | selectattr("status", "equalto", c.status) | list %}
+        {% call kanban_coluna(
+          titulo=c.rotulo,
+          contagem=itens | length,
+          tom=c.tom,
+          attrs={"data-pvg-coluna": c.status, "class": "pvg-coluna"},
+          contagem_attrs={"data-pvg-contagem": "1"}
+        ) %}
+          {% for p in itens %}{{ cartao(p) }}{% endfor %}
+          <p class="kanban-column__vazio" data-pvg-coluna-vazia hidden>Nenhum projeto.</p>
+        {% endcall %}
+      {% endfor %}
+    {% endcall %}
+  </div>
+
+  <section class="card pvg-lista" id="pvgLista" aria-label="Projetos em lista">
+    <div class="pvg-tabela-wrap">
+      <table class="table pvg-tabela">
+        <thead>
+          <tr><th scope="col">Projeto</th><th scope="col">Andamento</th><th scope="col">Período</th><th scope="col">Seu papel</th><th scope="col" class="pvg-dir">Etapa</th></tr>
+        </thead>
+        <tbody>
+          {% for p in projetos %}
+          <tr data-pvg-item data-meu="{{ 1 if p.meu else 0 }}" data-status="{{ p.status | e }}" data-busca="{{ (p.titulo ~ ' ' ~ p.coordenacao) | lower | e }}">
+            <td>
+              <a class="pvg-linha-link" href="{{ p.url | e }}">
+                <span class="pvg-ini pvg-ini--g" aria-hidden="true">{{ (p.coordenacao.split() | first)[:1] | e if p.coordenacao }}{{ (p.coordenacao.split() | last)[:1] | e if p.coordenacao and p.coordenacao.split() | length > 1 }}</span>
+                <span><span class="pvg-nome">{{ p.titulo | e }}</span>{% if p.coordenacao %}<span class="pvg-sec">{{ p.coordenacao | e }}</span>{% endif %}</span>
+              </a>
+            </td>
+            <td class="{{ 'pvg-andamento--' ~ p.tom_andamento if p.tom_andamento else 'pvg-mut' }}">{{ p.andamento | e }}</td>
+            <td class="pvg-mut pvg-num">{{ p.periodo }}</td>
+            <td>{% if p.papel %}<span class="pvg-papel">{{ p.papel }}</span>{% endif %}</td>
+            <td class="pvg-dir">
+              {% if p.sua_vez %}<span class="pvg-vez"><span class="pvg-ponto" aria-hidden="true"></span>Sua vez</span>{% endif %}
+              <span class="pvg-status pvg-status--{{ p.tom }}"><span class="pvg-status__ponto" aria-hidden="true"></span>{{ p.status_label }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pvg-lista-m">
+      {% for c in colunas %}
+        {% set itens = projetos | selectattr("status", "equalto", c.status) | list %}
+        {% if itens %}
+        <div class="pvg-grupo" data-pvg-grupo="{{ c.status | e }}">
+          <h3 class="pvg-grupo__titulo"><span class="pvg-grupo__ponto pvg-grupo__ponto--{{ c.tom }}" aria-hidden="true"></span>{{ c.rotulo }} <span class="pvg-cnt" data-pvg-grupo-contagem>{{ itens | length }}</span></h3>
+          <ul>
+            {% for p in itens %}
+            <li data-pvg-item data-meu="{{ 1 if p.meu else 0 }}" data-status="{{ p.status | e }}" data-busca="{{ (p.titulo ~ ' ' ~ p.coordenacao) | lower | e }}">
+              <a href="{{ p.url | e }}">
+                <span class="pvg-m-titulo">{{ p.titulo | e }}</span>
+                {% if p.sua_vez %}<span class="pvg-vez"><span class="pvg-ponto" aria-hidden="true"></span>Sua vez</span>{% endif %}
+                <span class="pvg-m-meta"><span class="{{ 'pvg-andamento--' ~ p.tom_andamento if p.tom_andamento }}">{{ p.andamento | e }}</span>{% if p.coordenacao %}<span>· {{ p.coordenacao | e }}</span>{% endif %}</span>
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card pvg-vazio-card" id="pvgVazioMeus" hidden>
+    <div class="pvg-vazio">
+      <img src="/assets/gris/images/gris-character/gris-sad.webp" alt="" width="120" height="120">
+      <b>Você ainda não participa de nenhum projeto</b>
+      <span>Quando você coordenar, aprovar ou entrar na equipe de um projeto, ele aparece aqui.</span>
+      <button type="button" class="btn-outline" data-pvg-escopo="todos">Ver todos os projetos</button>
+    </div>
+  </section>
+  <section class="card pvg-vazio-card" id="pvgVazioBusca" hidden>
+    <div class="pvg-vazio">
+      <img src="/assets/gris/images/gris-character/gris-search.png" alt="" width="120" height="120">
+      <b id="pvgVazioBuscaTitulo">Nenhum projeto encontrado</b>
+      <span>Confira a grafia ou procure em todos os projetos.</span>
+      <button type="button" class="btn-outline" data-pvg-limpar>Limpar busca</button>
+    </div>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}
+
+{# visao_geral.css e visao_geral.js co-localizados entram sozinhos. #}
+{% block extra_style %}{% endblock %}
+{% block extra_script %}{% endblock %}

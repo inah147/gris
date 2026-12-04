@@ -152,8 +152,9 @@
 		container.querySelectorAll("*").forEach((node) => {
 			Array.from(node.attributes).forEach((attr) => {
 				const name = String(attr.name || "").toLowerCase();
+				// O navegador ignora espaços e controles no meio do esquema ("java\tscript:").
 				const value = String(attr.value || "")
-					.trim()
+					.replace(/[\u0000-\u0020]/g, "")
 					.toLowerCase();
 				if (name.startsWith("on") || name === "srcdoc") {
 					node.removeAttribute(attr.name);
@@ -161,7 +162,7 @@
 				}
 				if (
 					(name === "href" || name === "src") &&
-					(value.startsWith("javascript:") || value.startsWith("data:text/html"))
+					/^(javascript|vbscript|data):/.test(value)
 				) {
 					node.removeAttribute(attr.name);
 				}

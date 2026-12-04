@@ -108,6 +108,21 @@
 .gris-editor .ql-editor li[data-list="checked"] > .ql-ui { color: var(--primary); }
 .gris-editor .ql-editor li[data-list="checked"] { color: var(--muted-foreground); text-decoration: line-through; }
 
+/* Imagens enviadas pelo editor (arquivo privado, nunca base64). */
+.gris-editor .ql-editor img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.gris-editor .ql-editor img::selection { background: transparent; }
+.gris-editor__status { margin: 0; padding: 0 0.875rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+.gris-editor__status:empty { display: none; }
+.gris-editor--enviando .gris-editor__status { padding-bottom: 0.5rem; }
+.gris-editor--enviando .ql-toolbar button.ql-image { opacity: 0.5; pointer-events: none; }
+
 /* Somente leitura (editor.enable(false)): sem barra, sem cara de campo. */
 .gris-editor--leitura .ql-toolbar { display: none; }
 .gris-editor--leitura { background: transparent; border-color: var(--border); }

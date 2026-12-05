@@ -8,23 +8,19 @@ gere o grupo — os números do grupo que pedem ação. Cada bloco só aparece q
 há dado. Os blocos de grupo dependem do acesso ao módulo correspondente
 (`user_has_access`), a mesma régua da barra lateral.
 
-Também guarda os atalhos fixados pela pessoa (`frappe.defaults` do usuário).
+Os atalhos fixados pela pessoa vêm de `gris.api.preferencias`.
 """
 
 from __future__ import annotations
 
-import json
 import re
-from typing import Any
 
 import frappe
-from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, get_time, getdate, now_datetime, nowdate
 
-from gris.api.portal_access import PORTAL_MODULE_ICON_MAP, build_sidebar, user_has_access
+from gris.api.portal_access import user_has_access
+from gris.api.preferencias import atalhos_escolhidos, modulos_acessiveis
 
-CHAVE_ATALHOS = "gris_inicio_atalhos"
-MAX_ATALHOS = 8
 JANELA_REGISTRO_DIAS = 30
 JANELA_AGENDA_DIAS = 45
 # Até onde procurar a próxima atividade: cobre um mês de sábados sem atividade seguidos.
@@ -572,63 +568,6 @@ def _grupo(hoje) -> list[frappe._dict]:
 	return itens
 
 
-# ----------------------------------------------------------------- atalhos
-
-
-def modulos_acessiveis(user: str | None = None) -> list[frappe._dict]:
-	"""Módulos de primeiro nível que a pessoa acessa, na ordem da barra lateral."""
-	modulos = []
-	for item in build_sidebar(user):
-		path = item.get("path")
-		if not path or path == "/inicio":
-			continue
-		filhos = item.get("children") or []
-		modulos.append(
-			frappe._dict(
-				chave=path.strip("/"),
-				rotulo=item.get("label"),
-				icone=PORTAL_MODULE_ICON_MAP.get(path, "layout-grid"),
-				url=(filhos[0].get("path") if filhos else path),
-			)
-		)
-	return modulos
-
-
-def _atalhos_salvos(user: str) -> list[str] | None:
-	valor = frappe.defaults.get_user_default(CHAVE_ATALHOS, user=user)
-	if not valor:
-		return None
-	try:
-		lista = json.loads(valor)
-	except (TypeError, ValueError):
-		return None
-	return [c for c in lista if isinstance(c, str)]
-
-
-@frappe.whitelist(methods=["POST"])
-def salvar_atalhos(modulos: list[str] | str) -> dict[str, Any]:
-	"""Grava os módulos fixados na página inicial (até oito, na ordem dada)."""
-	user = frappe.session.user
-	if not user or user == "Guest":
-		frappe.throw(_("Entre no portal para salvar seus atalhos."), frappe.PermissionError)
-	if isinstance(modulos, str):
-		try:
-			modulos = json.loads(modulos)
-		except ValueError:
-			frappe.throw(_("Lista de atalhos inválida."))
-	if not isinstance(modulos, list):
-		frappe.throw(_("Lista de atalhos inválida."))
-
-	permitidos = {m.chave for m in modulos_acessiveis(user)}
-	escolhidos = []
-	for chave in modulos:
-		if isinstance(chave, str) and chave in permitidos and chave not in escolhidos:
-			escolhidos.append(chave)
-	escolhidos = escolhidos[:MAX_ATALHOS]
-	frappe.defaults.set_user_default(CHAVE_ATALHOS, json.dumps(escolhidos), user=user)
-	return {"ok": True, "atalhos": escolhidos}
-
-
 # ------------------------------------------------------------------- painel
 
 
@@ -731,10 +670,7 @@ def montar_painel(user: str | None = None) -> frappe._dict:
 
 	modulos = modulos_acessiveis(user)
 	por_chave = {m.chave: m for m in modulos}
-	salvos = _atalhos_salvos(user)
-	fixados = [c for c in (salvos if salvos is not None else []) if c in por_chave]
-	if salvos is None:
-		fixados = [m.chave for m in modulos[:MAX_ATALHOS]]
+	fixados = atalhos_escolhidos("inicio", user, modulos)
 	urgentes = sum(1 for t in tarefas if t.atrasada or t.selo[1] in ("Hoje", "Amanhã"))
 	contadores = {"gestao_tarefas": urgentes}
 
@@ -757,10 +693,7 @@ def montar_painel(user: str | None = None) -> frappe._dict:
 		contribuicoes=contribuicoes,
 		tarefas=tarefas,
 		pedidos=pedidos,
-		modulos=modulos,
 		atalhos=[por_chave[c] for c in fixados],
-		atalhos_chaves=fixados,
 		contadores=contadores,
-		max_atalhos=MAX_ATALHOS,
 		mascote="sad" if any(r.estado == "vencido" for r in registro) else ("idea" if atencao else "excited"),
 	)

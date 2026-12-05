@@ -39,7 +39,7 @@ Gestão complementar de Grupos Escoteiros: cadastro e situação de associados, 
 - Calendário da UEL com seção em texto livre; não há vínculo forte entre atividade e associado.
 - O módulo de insígnias foi substituído por Compras; não há dado de progressão pessoal.
 - Não há registro de "convites que eu tenho para vender" por pessoa.
-- Indefinido: onde persistir módulos favoritos por usuário.
+- Atalhos por usuário (página inicial e barra inferior do celular) ficam em `frappe.defaults` do usuário, escolhidos em `/preferencias` (`gris/api/preferencias.py`).
 
 ## Brand Commitments
 

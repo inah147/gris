@@ -1,0 +1,63 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+{% block title %}Preferências{% endblock %}
+
+{# preferencias.js e preferencias.css são injetados pelo Frappe (assets co-localizados):
+   não referenciar manualmente, duplica o carregamento. #}
+
+{% block page_header %}
+<header class="pref-cabeca">
+	<h1>Preferências</h1>
+	<p>Escolha o que fica à mão no celular e na página inicial.</p>
+</header>
+{% endblock %}
+
+{% macro cartao(destino, id, titulo, icone, descricao) %}
+<section class="card pref-cartao agua-gatilho" id="{{ id }}" aria-labelledby="{{ id }}-titulo" data-pref-destino="{{ destino }}">
+	<header class="pref-cartao__topo">
+		<span class="pref-pst agua" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+		<div class="pref-cartao__texto">
+			<h2 id="{{ id }}-titulo">{{ titulo }}</h2>
+			<p>{{ descricao }}</p>
+		</div>
+	</header>
+	<div class="pref-previa pref-previa--{{ destino }}" data-pref-previa aria-hidden="true"></div>
+	<div class="pref-meta">
+		<span class="pref-contagem" data-pref-contagem></span>
+		<span class="pref-status" data-pref-status role="status" aria-live="polite"></span>
+	</div>
+	<div class="pref-lista" data-pref-lista></div>
+</section>
+{% endmacro %}
+
+{% block main %}
+<div class="pref">
+	{% if prefs.modulos %}
+	{{ cartao(
+		"barra",
+		"barra-do-celular",
+		"Barra do celular",
+		"smartphone",
+		"A barra que fica no pé da tela do celular. O Início está sempre lá; escolha até " ~ prefs.destinos.barra.max ~ " atalhos para ir junto."
+	) }}
+	{{ cartao(
+		"inicio",
+		"pagina-inicial",
+		"Página inicial",
+		"house",
+		"Os círculos de atalho logo abaixo da saudação. Fixe até " ~ prefs.destinos.inicio.max ~ " e ponha na ordem que preferir."
+	) }}
+	{% else %}
+	{{ empty(
+		"Nada para fixar por enquanto",
+		description="Quando você tiver acesso a outros módulos do Gris, eles aparecem aqui para virar atalho.",
+		image="/assets/gris/images/gris-character/gris-sad.png",
+		attrs={"class": "pref-vazio"}
+	) }}
+	{% endif %}
+</div>
+
+<script type="application/json" id="pref-dados">{{ prefs | tojson }}</script>
+{% endblock %}

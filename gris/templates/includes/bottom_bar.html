@@ -1,4 +1,4 @@
-{# Mobile Bottom Bar Include #}
+{# Barra inferior do celular: Início fixo + os atalhos escolhidos em /preferencias (`barra_inferior`, montado em enrich_context). #}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 <style>
   :root {
@@ -8,45 +8,50 @@
     --bb-active-fg: var(--primary-foreground);
     --bb-icon: var(--muted-foreground);
     --bb-shadow:
-      0 4px 12px color-mix(in oklch, var(--primary) 18%, transparent),
-      0 1px 2px color-mix(in oklch, var(--foreground) 6%, transparent);
-    --bb-active-glow: 0 6px 16px color-mix(in oklch, var(--primary) 45%, transparent);
+      0 4px 12px color-mix(in srgb, var(--primary) 18%, transparent),
+      0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent);
     --radius-pill: 34px;
   }
   body { padding-bottom: calc(var(--bottom-bar-height) + 32px); }
   .bottom-bar-wrapper { position: fixed; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; pointer-events: none; z-index: 30; }
   .bottom-bar { pointer-events: auto; background: var(--bb-bg); height: var(--bottom-bar-height); min-width: 280px; width: min(92%, 560px); display: flex; align-items: center; justify-content: space-around; border-radius: var(--radius-pill); box-shadow: var(--bb-shadow); padding: 0 8px; }
-  .bb-item { flex: 1 1 0; text-align: center; text-decoration: none; color: var(--bb-icon); font-size: 11px; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 8px; position: relative; -webkit-tap-highlight-color: transparent; border-radius: 16px; }
-  .bb-item:focus-visible { outline: 2px solid var(--bb-active); outline-offset: 4px; border-radius: 12px; }
-  .bb-item svg { width: 24px; height: 24px; stroke: currentColor; }
-  .bb-item.active { color: var(--bb-active); }
-  .bb-item.active svg { stroke: var(--bb-active); }
-  @media (max-width: 480px) { .bb-item span { font-size: 10px; } }
+  /* Item ativo: pílula cheia na cor de ação, um pouco mais larga, com ícone e rótulo na tinta dela. */
+  .bb-item { flex: 1 1 0; min-width: 0; height: calc(var(--bottom-bar-height) - 16px); margin: 0 1px; text-align: center; text-decoration: none; color: var(--bb-icon); font-size: 11px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; position: relative; -webkit-tap-highlight-color: transparent; border-radius: 26px; transition: flex-grow 220ms var(--ease-out, ease-out), background-color 200ms ease, color 200ms ease, transform 160ms var(--ease-out, ease-out); }
+  .bb-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bb-item:active { transform: scale(0.96); }
+  .bb-item:focus-visible { outline: 2px solid var(--bb-active); outline-offset: 3px; }
+  .bb-item svg { width: 24px; height: 24px; stroke: currentColor; flex: none; }
+  .bb-item.active { flex-grow: 1.45; background: var(--bb-active); color: var(--bb-active-fg); }
+  @media (prefers-reduced-motion: reduce) { .bb-item { transition: none; } .bb-item:active { transform: none; } }
   @media (min-width: 1024px) {
     .bottom-bar-wrapper { display: none; }
     body { padding-bottom: 0; }
   }
 </style>
 <div class="bottom-bar-wrapper" role="presentation">
-  <nav class="bottom-bar" aria-label="Navegação principal">
-    <a class="bb-item" id="nav-inicio" href="/inicio" aria-label="Início">
+  <nav class="bottom-bar" aria-label="Navegação principal" data-bottom-bar>
+    <a class="bb-item" href="/inicio" aria-label="Início" data-prefixo="/inicio">
       {{ lucide_icon("house", size="md") }}
       <span>Início</span>
     </a>
-    {% if has_calendario_access is not defined or has_calendario_access %}
-    <a class="bb-item" id="nav-calendario" href="/calendario" aria-label="Calendário">
+    {% if barra_inferior is defined %}
+    {% for item in barra_inferior %}
+    <a class="bb-item" href="{{ item.url | e }}" aria-label="{{ item.rotulo | e }}" data-prefixo="/{{ item.chave | e }}">
+      {{ lucide_icon(item.icone, size="md") }}
+      <span>{{ item.rotulo_curto | e }}</span>
+    </a>
+    {% endfor %}
+    {% else %}
+    {# Página que não chama enrich_context: mantém a barra de antes. #}
+    <a class="bb-item" href="/calendario" aria-label="Calendário" data-prefixo="/calendario">
       {{ lucide_icon("calendar-days", size="md") }}
       <span>Calendário</span>
     </a>
-    {% endif %}
-    {% if has_associados_access is not defined or has_associados_access %}
-    <a class="bb-item" id="nav-associados" href="/associados" aria-label="Associados">
+    <a class="bb-item" href="/associados" aria-label="Associados" data-prefixo="/associados">
       {{ lucide_icon("users", size="md") }}
       <span>Associados</span>
     </a>
-    {% endif %}
-    {% if has_financeiro_access is not defined or has_financeiro_access %}
-    <a class="bb-item" id="nav-financeiro" href="/financeiro" aria-label="Financeiro">
+    <a class="bb-item" href="/financeiro" aria-label="Financeiro" data-prefixo="/financeiro">
       {{ lucide_icon("banknote", size="md") }}
       <span>Financeiro</span>
     </a>
@@ -55,36 +60,24 @@
 </div>
 <script>
 (function () {
-  const map = [
-    { id: 'nav-inicio', path: '/inicio' },
-    { id: 'nav-calendario', path: '/calendario' },
-    { id: 'nav-associados', path: '/associados' },
-    { id: 'nav-financeiro', path: '/financeiro' }
-  ];
-  const current = location.pathname.replace(/\/$/, '');
-  let matched = false;
-  map.forEach(item => {
-    const el = document.getElementById(item.id);
-    if (!el) return;
-    const p = item.path.replace(/\/$/, '');
-    if (current === p) {
-      el.classList.add('active');
-      el.setAttribute('aria-current', 'page');
-      matched = true;
-    } else {
-      el.classList.remove('active');
-      el.removeAttribute('aria-current');
-    }
-  });
-  if (!matched) {
-    for (const item of map) {
-      const p = item.path.replace(/\/$/, '');
-      if (current.startsWith(p + '/')) {
-        const el = document.getElementById(item.id);
-        if (el) { el.classList.add('active'); el.setAttribute('aria-current', 'page'); }
-        break;
-      }
-    }
+  // Marca o item da rota atual: igualdade exata primeiro, depois o módulo pelo prefixo.
+  // Exposto para /preferencias, que redesenha a barra depois de salvar.
+  function marcarAtivo() {
+    const barra = document.querySelector('[data-bottom-bar]');
+    if (!barra) return;
+    const atual = location.pathname.replace(/\/$/, '') || '/inicio';
+    const itens = Array.from(barra.querySelectorAll('[data-prefixo]'));
+    const ativo =
+      itens.find((el) => atual === el.dataset.prefixo) ||
+      itens.find((el) => atual.startsWith(el.dataset.prefixo + '/'));
+    itens.forEach((el) => {
+      const sim = el === ativo;
+      el.classList.toggle('active', sim);
+      if (sim) el.setAttribute('aria-current', 'page');
+      else el.removeAttribute('aria-current');
+    });
   }
+  window.grisBarraInferior = { marcarAtivo };
+  marcarAtivo();
 })();
 </script>

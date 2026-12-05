@@ -383,6 +383,8 @@ PAGE_ROLES: dict[str, list[str]] = {
 	# Todo usuário logado vê os próprios acessos e pede novos, responsáveis inclusive.
 	"/acessos": ["All"],
 	"/acessos/gestao": ["Gestor de Acessos"],
+	# Atalhos da barra inferior e da página inicial: cada um escolhe os seus.
+	"/preferencias": ["All"],
 }
 
 # Páginas marcadas como "estritas": mesmo System Manager deve ter uma das roles listadas.
@@ -711,10 +713,11 @@ def enrich_context(context, current_path: str):
 	context.portal_breadcrumbs = _to_portal_breadcrumb_items(sidebar_items, breadcrumb_path)
 	context.access_denied = not user_has_access(current_path)
 
-	# Permissions for mobile bottom nav
-	context.has_financeiro_access = user_has_access("/financeiro")
-	context.has_associados_access = user_has_access("/associados")
-	context.has_calendario_access = user_has_access("/calendario")
+	# Atalhos da barra inferior do celular, escolhidos em /preferencias.
+	# Import local: preferencias importa deste módulo.
+	from gris.api.preferencias import barra_inferior
+
+	context.barra_inferior = barra_inferior(frappe.session.user, sidebar_items)
 
 	# Descobrir filhos do grupo atual (para navegação móvel simplificada)
 	current_children: list[dict[str, object]] = []

@@ -1,5 +1,4 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/generated/dialog.html.jinja" import dialog %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 
 {% block title %}Início{% endblock %}
@@ -38,9 +37,8 @@
 	<section class="inicio-atalhos" aria-labelledby="inicio-atalhos-titulo">
 		<header class="inicio-atalhos__topo">
 			<h2 id="inicio-atalhos-titulo">Atalhos</h2>
-			<button type="button" class="inicio-link" data-inicio-abrir-atalhos>{{ lucide_icon("pencil", size="sm") }}Personalizar</button>
 		</header>
-		<nav class="inicio-atalhos__grade" aria-label="Atalhos" data-inicio-atalhos>
+		<nav class="inicio-atalhos__grade" aria-label="Atalhos">
 			{% for a in p.atalhos %}
 			{% set n = p.contadores.get(a.chave) %}
 			<a href="{{ a.url }}" class="inicio-atalho{% if n %} is-quente{% endif %}">
@@ -51,7 +49,7 @@
 				<span class="inicio-atalho__rotulo">{{ a.rotulo }}</span>
 			</a>
 			{% else %}
-			<p class="inicio-nada" data-inicio-sem-atalhos>Nenhum atalho fixado. Use “Personalizar” para escolher até {{ p.max_atalhos }}.</p>
+			<p class="inicio-nada">Nenhum atalho fixado. Escolha os seus em <a class="inicio-nada__link" href="/preferencias#pagina-inicial">Preferências</a>.</p>
 			{% endfor %}
 		</nav>
 	</section>
@@ -209,19 +207,4 @@
 	{% endif %}
 </div>
 
-{% set atalhos_footer %}
-<span class="inicio-atalhos-contagem" data-inicio-contagem></span>
-<button type="button" class="btn" data-inicio-salvar-atalhos>Pronto</button>
-{% endset %}
-{% call dialog(
-	id="inicio-atalhos-dialog",
-	title="Seus atalhos",
-	description="Fixe até " ~ p.max_atalhos ~ " módulos na página inicial e ordene como preferir.",
-	footer=atalhos_footer,
-	dialog_attrs={"class": "dialog inicio-atalhos-dialog"}
-) %}
-<div class="inicio-modulos" data-inicio-modulos aria-live="polite"></div>
-{% endcall %}
-
-<script type="application/json" id="inicio-dados">{{ {"modulos": p.modulos, "fixados": p.atalhos_chaves, "max": p.max_atalhos, "contadores": p.contadores} | tojson }}</script>
 {% endblock %}

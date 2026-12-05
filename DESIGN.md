@@ -254,7 +254,7 @@ Rejeições confirmadas pelo dono do produto e pelo redesign: o mural de cartõe
 Uma paleta fria e quase monocromática, com um único azul vivo para ação e pares pastel/tinta reservados a estado.
 
 ### Primary
-- **Azul Gris** (#1f6aa5): botão primário, link de ação ("Ver calendário"), ícone do item ativo da barra lateral, item ativo da barra inferior, barra do Gantt, anel de foco, contorno de alvo de arraste. Escurece para **Azul Gris Fundo** (#195a8d) no hover do botão e do link.
+- **Azul Gris** (#1f6aa5): botão primário, link de ação ("Ver calendário"), ícone do item ativo da barra lateral, fundo do item ativo da barra inferior, barra do Gantt, anel de foco, contorno de alvo de arraste. Escurece para **Azul Gris Fundo** (#195a8d) no hover do botão e do link.
 - **Névoa Azul** (#e5f0f9) com tinta **Azul Gris** (#1f6aa5): fundo dos círculos de atalho, dos ícones de módulo, dos selos informativos, da linha de resultado final do demonstrativo e da seleção de texto. É a forma "suave" do azul; nunca carrega texto longo.
 
 ### Secondary
@@ -377,7 +377,7 @@ Híbrido contido: a página é plana e branca, e a profundidade vem de uma sombr
 
 ## Shapes
 
-Cantos suaves e consistentes, derivados de `--radius` = 10px: selos 6px, itens de menu e botões de mês 8px, botões e campos 10px, itens de lista e de navegação 12px, cartões, colunas de quadro e diálogos 14px. O arredondado total (9999px) é reservado a chips de contexto, pílulas de status, contadores e etiquetas de ramo; o círculo, a avatares/iniciais, círculos de atalho (58px; 54px no celular), ícones de módulo (36px), pontos de estado e bolinhas de ramo. No celular o diálogo vira folha com raio 14 só em cima. A barra inferior flutuante é uma pílula de 34px de raio. O círculo "Todos" dos atalhos é o único traço tracejado do sistema (1.5px). Linhas topográficas finas (curvas de nível em azul a 22% de opacidade; 16% no celular) ficam atrás do mascote na saudação e no cartão de identidade da ficha do associado (26%, desbotando para a esquerda) — o único elemento decorativo.
+Cantos suaves e consistentes, derivados de `--radius` = 10px: selos 6px, itens de menu e botões de mês 8px, botões e campos 10px, itens de lista e de navegação 12px, cartões, colunas de quadro e diálogos 14px. O arredondado total (9999px) é reservado a chips de contexto, pílulas de status, contadores e etiquetas de ramo; o círculo, a avatares/iniciais, círculos de atalho (58px; 54px no celular), ícones de módulo (36px), pontos de estado e bolinhas de ramo. No celular o diálogo vira folha com raio 14 só em cima. A barra inferior flutuante é uma pílula de 34px de raio. Linhas topográficas finas (curvas de nível em azul a 22% de opacidade; 16% no celular) ficam atrás do mascote na saudação e no cartão de identidade da ficha do associado (26%, desbotando para a esquerda) — o único elemento decorativo.
 
 **A Regra do Botão Não-Pílula.** Botão tem 10px de raio, sempre. Pílula é para o que informa (chip, status, contagem), não para o que age.
 
@@ -425,7 +425,7 @@ Sóbrios e firmes; o primário é o único bloco de cor cheia da tela.
 ### Navigation
 - **Barra lateral:** itens de 40px, padding 8×12px, raio 12px, Figtree 500 0.9375rem em cinza ardósia; hover cinza névoa com texto grafite; ativo cinza névoa 2 com texto grafite e ícone azul. Subitens de 34px, 0.875rem, sem ícone, com linha-guia à esquerda. Chevron indica grupo expansível.
 - **Breadcrumb:** Figtree 500 0.875rem cinza, página atual em grafite.
-- **Barra inferior (celular, <1024px):** pílula branca flutuante, 68px de altura, até 560px de largura, centralizada a 16px do fundo, sombra azulada suave; quatro itens fixos (Início, Calendário, Associados, Financeiro) com ícone de 24px e rótulo 11px 500; ativo em azul Gris; foco com contorno azul de 2px.
+- **Barra inferior (celular, <1024px):** pílula branca flutuante, 68px de altura, até 560px de largura, centralizada a 16px do fundo, sombra azulada suave; Início fixo + até quatro atalhos que cada pessoa escolhe em Preferências (sem escolha, Calendário, Associados e Financeiro, conforme o acesso); ícone de 24px e rótulo curto de 11px 500 ("Novos", "Adultos", "Tarefas"), com reticências como segurança e o nome inteiro no `aria-label`; ativo (pelo prefixo do módulo) vira pílula cheia em azul Gris, 52px de altura e raio 26, um pouco mais larga que os outros itens, com ícone e rótulo em branco (a tinta do primário); foco com contorno azul de 2px.
 - **Abas:** trilho cinza névoa, abas Figtree 500; rolam na horizontal quando não cabem.
 - **Índice "Nesta página":** links de 0.875rem 500 cinza, hover cinza névoa, atual cinza névoa 2.
 
@@ -437,7 +437,10 @@ Sóbrios e firmes; o primário é o único bloco de cor cheia da tela.
 Cartão largo (mín. 300px de altura) em duas colunas: texto à esquerda (headline "Oi, Nome!", data cinza, rótulo "Próximo compromisso", dado-herói em Display, chips de contexto, link "Ver agenda") e arte à direita (até 40%): curvas de nível azuis atrás do mascote Gris, que entra com um pulinho. No celular a arte encolhe para uma coluna de 7rem com o mascote de 128px no canto.
 
 ### Atalhos circulares (assinatura)
-Faixa de até 7 atalhos: círculo de 58px em névoa azul com ícone azul, rótulo Figtree 500 0.875rem centralizado embaixo (largura 92px). Hover sobe 2px; press encolhe para 0.94. Atalho "quente" (há pendência) vira círculo âmbar sólido; contador em pílula grafite no canto. O último é "Todos", com círculo tracejado cinza, que abre o diálogo de módulos (lista agrupada com ícones de 36px em névoa azul e botão "Fixar").
+Faixa de até 7 atalhos: círculo de 58px em névoa azul com ícone azul, rótulo Figtree 500 0.875rem centralizado embaixo (largura 92px). Hover sobe 2px; press encolhe para 0.94. Atalho "quente" (há pendência) vira círculo âmbar sólido; contador em pílula grafite no canto. A escolha e a ordem dos atalhos ficam em Preferências (`/preferencias`), não na página inicial; sem atalho fixado, a faixa mostra uma linha cinza com o link para lá.
+
+### Preferências
+`/preferencias`, aberta pelo menu do usuário ("Preferências", entre os acessos e o tema). Dois cartões irmãos (lado a lado a partir de 1024px): "Barra do celular" e "Página inicial", cada um com pastilha de seção, descrição curta, contagem "3 de 4" e status de salvamento à direita. No computador, uma prévia em cinza névoa mostra a pílula da barra (vagas livres como pontos) ou os círculos da página inicial; no celular a prévia da barra é a própria barra inferior, que muda na hora. Lista em dois grupos: fixados (com ↑/↓ e botão "Fixado" em azul cheio, `aria-pressed`) e "Outros módulos que você acessa" (ícone em cinza névoa, botão "Fixar" com contorno; desabilitado no limite, com a linha "Limite de 4 atalhos. Desafixe um para trocar."). Na barra, o Início abre a lista travado ("Sempre aparece", cadeado). **Salva sozinho**, sem botão: "Salvando…", "Salvo" com check em verde-tinta, erro em vermelho-tinta com "Tentar de novo". Linha que troca de lugar desliza 180ms (desligado em movimento reduzido). Abaixo de 480px o botão vira só ícone.
 
 ### Lista "Precisa da sua atenção" (assinatura)
 Cartão com título e contagem cinza ("3 itens"); itens em duas colunas (uma no celular), cada um com ponto de estado de 9px (vermelho/âmbar), título body-strong, detalhe em cinza e chevron à direita; a linha inteira é link com hover cinza. Vazio: mascote `gris-excited` de 88px + título 500 ("Tudo em dia por aqui.") + texto cinza.

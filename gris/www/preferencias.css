@@ -1,0 +1,446 @@
+/* Preferências: atalhos da barra do celular e da página inicial. */
+
+.pref-cabeca {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	margin-bottom: 1.25rem;
+}
+
+.pref-cabeca h1 {
+	margin: 0;
+	font-family: var(--font-heading);
+	font-size: 1.875rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+.pref-cabeca p {
+	margin: 0;
+	color: var(--muted-foreground);
+}
+
+.pref {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.375rem;
+	align-items: start;
+}
+
+@media (min-width: 1024px) {
+	.pref {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ----------------------------------------------------------------- cartão */
+
+.pref .card.pref-cartao {
+	gap: 0;
+	padding: 1.375rem 1.625rem;
+}
+
+/* O .card > header do Basecoat recua o cabeçalho; aqui ele divide a margem do conteúdo. */
+.pref .card.pref-cartao > .pref-cartao__topo {
+	padding: 0;
+}
+
+.pref-cartao__topo {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+}
+
+.pref-pst {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 10px;
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+
+.pref-cartao__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+	padding-top: 0.25rem;
+}
+
+.pref-cartao__texto h2 {
+	margin: 0;
+	font-family: var(--font-heading);
+	font-size: 1.0625rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.25;
+}
+
+.pref-cartao__texto p {
+	margin: 0;
+	max-width: 60ch;
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------------ prévia */
+
+/* Só no computador: no celular a barra de verdade está na tela e muda na hora. */
+.pref-previa {
+	display: none;
+}
+
+@media (min-width: 1024px) {
+	.pref-previa {
+		display: flex;
+		justify-content: center;
+		margin-top: 1.125rem;
+		padding: 1.25rem 1rem;
+		border-radius: 12px;
+		background: var(--soft);
+	}
+}
+
+.pref-previa__barra {
+	display: flex;
+	align-items: center;
+	justify-content: space-around;
+	width: min(100%, 22rem);
+	height: 3.5rem;
+	padding: 0 0.375rem;
+	border-radius: 28px;
+	background: var(--card);
+	box-shadow:
+		0 4px 12px color-mix(in srgb, var(--primary) 18%, transparent),
+		0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.pref-previa__item {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.1875rem;
+	min-width: 0;
+	color: var(--muted-foreground);
+	font-size: 0.6875rem;
+	font-weight: 500;
+}
+
+.pref-previa__item span {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* O Início faz o papel do item ativo: mesma pílula cheia da barra de verdade. */
+.pref-previa__item:first-child {
+	flex-grow: 1.45;
+	align-self: stretch;
+	justify-content: center;
+	margin: 0.375rem 0;
+	border-radius: 22px;
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+/* Vaga livre: um ponto, para mostrar quanto ainda cabe sem desenhar um item falso. */
+.pref-previa__vaga {
+	flex: 1 1 0;
+	display: grid;
+	place-items: center;
+}
+
+.pref-previa__vaga::before {
+	content: "";
+	width: 0.375rem;
+	height: 0.375rem;
+	border-radius: 50%;
+	background: var(--border);
+}
+
+.pref-previa__circulos {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 4.5rem));
+	justify-content: center;
+	gap: 0.75rem 0.5rem;
+	width: 100%;
+}
+
+.pref-previa__circulo {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.3125rem;
+	min-width: 0;
+	font-size: 0.6875rem;
+	font-weight: 500;
+	color: var(--foreground);
+}
+
+.pref-previa__circulo > span:first-child {
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 50%;
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+
+.pref-previa__circulo > span:last-child {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pref-previa__nada {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------ contagem/status */
+
+.pref-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-height: 1.75rem;
+	margin: 1rem 0 0.25rem;
+	padding: 0 0.5rem;
+}
+
+.pref-contagem {
+	font-size: 0.875rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.pref-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	transition: opacity 150ms ease;
+}
+
+.pref-status:empty {
+	opacity: 0;
+}
+
+.pref-status[data-estado="salvo"] {
+	color: var(--success-ink);
+}
+
+.pref-status[data-estado="erro"] {
+	color: var(--destructive-ink);
+}
+
+.pref-status__repetir {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--primary);
+	font: inherit;
+	font-weight: 500;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+	cursor: pointer;
+}
+
+/* ------------------------------------------------------------------- lista */
+
+.pref-lista {
+	display: flex;
+	flex-direction: column;
+}
+
+.pref-grupo {
+	margin: 0.875rem 0.5rem 0.25rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+}
+
+.pref-grupo:first-child {
+	margin-top: 0.25rem;
+}
+
+.pref-itens {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pref-modulo {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-height: 3rem;
+	padding: 0.375rem 0.5rem;
+	border-radius: 0.75rem;
+	background: var(--card);
+}
+
+.pref-modulo__icone {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 50%;
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+
+.pref-modulo--livre .pref-modulo__icone {
+	background: var(--soft);
+	color: var(--muted-foreground);
+}
+
+.pref-modulo__nome {
+	flex: 1;
+	min-width: 0;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.pref-modulo__acoes {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex: none;
+}
+
+.pref-trava {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0 0.5rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.pref-fixar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-width: 6.25rem;
+	height: 2.25rem;
+	padding: 0 0.75rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	color: var(--foreground);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		border-color 150ms ease,
+		color 150ms ease,
+		transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.pref-fixar:not(:disabled):hover {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+
+	.pref-fixar[aria-pressed="true"]:not(:disabled):hover {
+		background: var(--primary-hover);
+		border-color: var(--primary-hover);
+		color: var(--primary-foreground);
+	}
+}
+
+.pref-fixar[aria-pressed="true"] {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+.pref-fixar:not(:disabled):active,
+.pref-modulo__acoes .btn-sm-icon-ghost:not(:disabled):active {
+	transform: scale(0.97);
+}
+
+.pref-fixar:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.pref-limite {
+	margin: 0.25rem 0.5rem 0.375rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.pref-vazio {
+	grid-column: 1 / -1;
+}
+
+/* ---------------------------------------------------------------- celular */
+
+@media (max-width: 767px) {
+	.pref-cabeca h1 {
+		font-size: 1.625rem;
+	}
+
+	.pref {
+		gap: 1.125rem;
+	}
+
+	.pref .card.pref-cartao {
+		padding: 1.125rem;
+	}
+
+	.pref-modulo {
+		padding: 0.375rem 0.25rem;
+	}
+
+	.pref-meta {
+		padding: 0 0.25rem;
+	}
+
+	.pref-grupo,
+	.pref-limite {
+		margin-inline: 0.25rem;
+	}
+}
+
+/* Celular: o ↑/↓ e o botão ficam, o rótulo "Fixar/Fixado" vira só o ícone
+   (o nome do módulo vai no aria-label do botão). */
+@media (max-width: 480px) {
+	.pref-fixar {
+		min-width: 2.25rem;
+		padding: 0;
+		width: 2.25rem;
+	}
+
+	.pref-fixar__texto {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}

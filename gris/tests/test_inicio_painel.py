@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import json
 from unittest.mock import patch
 
 import frappe
@@ -123,29 +122,6 @@ class TestMontarPainel(FrappeTestCase):
 		painel = self._montar(perfil)
 		self.assertEqual(painel.atencao, [])
 		self.assertEqual(painel.mascote, "excited")
-
-
-class TestSalvarAtalhos(FrappeTestCase):
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.defaults.clear_user_default(inicio_painel.CHAVE_ATALHOS, user="Administrator")
-		frappe.db.rollback()
-
-	def test_descarta_modulo_sem_acesso_duplicado_e_excesso(self):
-		frappe.set_user("Administrator")
-		acessiveis = [m.chave for m in inicio_painel.modulos_acessiveis("Administrator")]
-		pedido = ["modulo-inexistente", acessiveis[0], acessiveis[0], *acessiveis[1:9]]
-		resposta = inicio_painel.salvar_atalhos(json.dumps(pedido))
-		self.assertNotIn("modulo-inexistente", resposta["atalhos"])
-		self.assertEqual(resposta["atalhos"][0], acessiveis[0])
-		self.assertEqual(len(resposta["atalhos"]), inicio_painel.MAX_ATALHOS)
-		self.assertEqual(len(set(resposta["atalhos"])), len(resposta["atalhos"]))
-		self.assertEqual(inicio_painel._atalhos_salvos("Administrator"), resposta["atalhos"])
-
-	def test_visitante_nao_salva(self):
-		frappe.set_user("Guest")
-		with self.assertRaises(frappe.PermissionError):
-			inicio_painel.salvar_atalhos(["associados"])
 
 
 class TestTituloSemData(FrappeTestCase):

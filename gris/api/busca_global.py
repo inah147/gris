@@ -49,11 +49,18 @@ PAGINAS_FORA_DO_MENU: list[dict[str, str]] = [
 		"grupo": "Calendário",
 		"icone": "calendar-cog",
 	},
+	{
+		"label": "Preferências",
+		"path": "/preferencias",
+		"grupo": "Sua conta",
+		"icone": "sliders-horizontal",
+	},
 ]
 
 # Sinônimos: o nome que a pessoa procura nem sempre é o rótulo do menu.
 PALAVRAS_CHAVE: dict[str, str] = {
 	"/inicio": "home painel começo",
+	"/preferencias": "atalhos configurações ajustes personalizar barra inferior favoritos fixar",
 	"/meu_painel": "meus dados perfil conta",
 	"/meu_painel/minha_ficha": "meus dados cadastro registro perfil",
 	"/meu_painel/contribuicao": "mensalidade pagar pagamento pix boleto",

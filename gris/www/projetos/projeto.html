@@ -319,7 +319,13 @@
           <div><dt>Competências e blocos de aprendizagem</dt><dd>{{ (pj.competencias | e) if pj.competencias else vazio_texto("Não informado.") }}</dd></div>
           <div><dt>Especialidades</dt><dd>{{ (pj.especialidade | e) if pj.especialidade else vazio_texto("Não informado.") }}</dd></div>
           <div><dt>Objetivos de Desenvolvimento Sustentável</dt>
-            <dd>{% if pj.ods %}<span class="pj-tags">{% for o in pj.ods %}<span class="pj-tag">{{ o.ods | e }}</span>{% endfor %}</span>{% else %}{{ vazio_texto("Nenhum ODS escolhido.") }}{% endif %}</dd>
+            <dd>{% if ods_do_projeto %}
+              <ul class="pj-ods">
+                {% for o in ods_do_projeto %}
+                <li>{% if o.imagem %}<img src="{{ o.imagem }}" alt="{{ o.name | e }}: {{ o.titulo | e }}" width="76" height="76" loading="lazy" decoding="async">{% else %}<span class="pj-tag">{{ o.name | e }}</span>{% endif %}</li>
+                {% endfor %}
+              </ul>
+              {% else %}{{ vazio_texto("Nenhum ODS escolhido.") }}{% endif %}</dd>
           </div>
         </dl>
       </section>

@@ -29,6 +29,10 @@
 
 .pj-tag { display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.625rem; border-radius: 9999px; background: var(--soft); font-size: 0.8125rem; white-space: nowrap; }
 .pj-tags, .pj-papeis { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+/* ODS escolhidos: ícones oficiais (o nome está no próprio ícone e no alt). */
+.pj-dl dd:has(> .pj-ods) { white-space: normal; }
+.pj-ods { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pj-ods img { display: block; width: 4.75rem; height: 4.75rem; border-radius: 6px; }
 
 .pj-link { display: inline-flex; align-items: center; gap: 0.125rem; font-size: 0.875rem; font-weight: 500; color: var(--primary); background: none; border: 0; padding: 0; cursor: pointer; }
 .pj-link:hover { color: var(--primary-hover); }

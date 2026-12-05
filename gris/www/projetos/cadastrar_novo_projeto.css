@@ -178,6 +178,11 @@ li.tm-equipe-vazia { padding: 0.875rem 0; font-size: 0.875rem; color: var(--mute
 .tm-ods__op input:checked + span { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--primary); }
 .tm-ods__op input:checked + span b { background: var(--primary); color: var(--primary-foreground); }
 .tm-ods__op input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Ícone oficial do ODS (servido por <img>, sem alteração): o texto ao lado leva o nome. */
+.tm-ods__op > span:has(.tm-ods__icone) { align-items: center; padding: 0.5rem 0.75rem 0.5rem 0.5rem; }
+.tm-ods__icone { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 6px; }
+.tm-ods__texto { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.tm-ods__texto small { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 
 /* Ajustes pedidos */
 .tm-ajustes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.625rem; }

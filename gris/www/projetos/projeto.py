@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, escape_html, get_datetime, get_fullname, getdate, now_datetime, nowdate
 
+from gris.api.gestao_de_projetos.ods import ods_com_imagem
 from gris.api.gestao_de_projetos.pagina import get_projeto_pagina_data
 from gris.api.gestao_de_projetos.rotas import url_projeto
 from gris.api.portal_access import enrich_context, user_has_access
@@ -93,6 +94,7 @@ def get_context(context):
 	context.primeiro_nome = (get_fullname(frappe.session.user) or "").split(" ")[0]
 	context.ciclo = _ciclo(pg["fase"], pg["aprovacao"], pg["etapa"])
 	context.fatos = _fatos(pg)
+	context.ods_do_projeto = ods_com_imagem([row.get("ods") for row in pj.get("ods") or []])
 	context.pessoas = _pessoas(pj.get("envolvidos") or [])
 	context.grupos_pessoas = _grupos_de_pessoas(context.pessoas)
 	# ?pessoa=<idx> reabre o cartão da pessoa depois de uma ação (ex.: mudar a avaliação).

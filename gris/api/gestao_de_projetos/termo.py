@@ -19,6 +19,7 @@ from frappe.utils import cint, now_datetime
 
 from gris.gestao_de_projetos.doctype.projeto import projeto as P
 
+from .ods import imagem_ods
 from .pagina import _ajustes_da_rodada, _checklist_do_termo, _eventos_do_projeto
 from .rotas import url_projeto
 
@@ -62,6 +63,8 @@ def contexto_do_termo(projeto_name: str | None) -> dict[str, Any]:
 	ods = frappe.get_all(
 		"ODS Projeto", fields=["name", "codigo", "titulo"], order_by="codigo asc", limit_page_length=0
 	)
+	for o in ods:
+		o.imagem = imagem_ods(o.name)
 	if not projeto_name:
 		return {"projeto": None, "ods": ods, "checklist": [], "aprovacao": [], "ajustes": [], "pessoas": {}}
 

@@ -242,7 +242,10 @@
             {% for o in ods %}
             <label class="tm-ods__op">
               <input type="checkbox" value="{{ o.name | e }}" data-ods {{ 'checked' if o.name in ods_marcados }}>
-              <span><b>{{ o.codigo | e }}</b>{{ o.titulo | e }}</span>
+              <span>
+                {% if o.imagem %}<img class="tm-ods__icone" src="{{ o.imagem }}" alt="" width="44" height="44" loading="lazy" decoding="async">{% else %}<b>{{ o.codigo | e }}</b>{% endif %}
+                <span class="tm-ods__texto"><small>{{ o.codigo | e }}</small>{{ o.titulo | e }}</span>
+              </span>
             </label>
             {% endfor %}
           </div>

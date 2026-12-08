@@ -22,8 +22,13 @@ _LABEL_CAMPOS = {
 	"nivel": "Nível",
 	"sem_atividade": "Sem Atividade",
 	"abertura_geral": "Abertura Geral",
+	"todo_o_grupo": "Todo o grupo",
 	"permite_visita_novos_associados": "Permite Visita de Novos Associados",
 }
+
+# Campos que são listas de seções: o aviso diz quem entrou e quem saiu, em vez de
+# despejar as duas listas inteiras.
+_LABEL_LISTAS = {"secoes": "Seções", "visitas": "Recebem visita"}
 
 
 def _buscar_telefones_por_roles(roles: tuple[str, ...]) -> list[dict]:
@@ -61,6 +66,12 @@ def _formatar_detalhes_alteracao(changed_fields: dict[str, tuple]) -> str:
 
 	linhas = []
 	for campo, (antes, depois) in changed_fields.items():
+		if campo in _LABEL_LISTAS:
+			entraram = [s for s in (depois or []) if s not in (antes or [])]
+			sairam = [s for s in (antes or []) if s not in (depois or [])]
+			partes = [f"+{s}" for s in entraram] + [f"-{s}" for s in sairam]
+			linhas.append(f"  • {_LABEL_LISTAS[campo]}: {', '.join(partes)}")
+			continue
 		label = _LABEL_CAMPOS.get(campo, campo)
 		antes_str = str(antes) if antes is not None else "—"
 		depois_str = str(depois) if depois is not None else "—"
@@ -77,6 +88,8 @@ def notificar_alteracao_calendario(
 	secao: str = "",
 	local: str = "",
 	changed_fields: dict | None = None,
+	secoes: list[str] | None = None,
+	todo_o_grupo: bool = False,
 ) -> None:
 	"""Envia notificacao WhatsApp para Gestor de Metodos e Equipe de Metodos.
 
@@ -85,7 +98,9 @@ def notificar_alteracao_calendario(
 		tipo_alteracao: "criado", "atualizado" ou "excluido".
 		atividade: Nome da atividade do evento.
 		inicio: Data/hora de início do evento (string formatada).
-		secao: Seção do evento.
+		secao: Seção do evento (formato antigo, um documento por seção).
+		secoes: Seções participantes da atividade.
+		todo_o_grupo: A atividade vale para o grupo todo.
 		local: Local do evento.
 		changed_fields: Dict {campo: (valor_antes, valor_depois)} para tipo "atualizado".
 	"""
@@ -112,7 +127,11 @@ def notificar_alteracao_calendario(
 			linhas.append(f"*Atividade:* {atividade}")
 		if inicio:
 			linhas.append(f"*Data/Hora:* {inicio}")
-		if secao:
+		if todo_o_grupo:
+			linhas.append("*Seções:* Todo o grupo")
+		elif secoes:
+			linhas.append(f"*{'Seção' if len(secoes) == 1 else 'Seções'}:* {', '.join(secoes)}")
+		elif secao:
 			linhas.append(f"*Seção:* {secao}")
 		if local:
 			linhas.append(f"*Local:* {local}")

@@ -663,7 +663,10 @@ def seed_calendarios(n: int):
 				"inicio": f"{inicio} 14:00:00",
 				"termino": f"{inicio} 18:00:00",
 				"local": random.choice(["Sede", "Parque Municipal", "Acampamento Norte"]),
-				"secao": random.choice(["Alcateia", "Tropa", "Clã"]),
+				"secoes": [
+					{"secao": secao}
+					for secao in random.sample(["Alcateia", "Tropa", "Clã"], random.randint(1, 3))
+				],
 				"nivel": random.choice(["Local", "Regional", "Nacional"]),
 				"sem_atividade": 0,
 				"abertura_geral": random.choice([0, 1]),
@@ -671,28 +674,6 @@ def seed_calendarios(n: int):
 		)
 		created += 1
 	print(f"  → {created} Calendario")
-
-
-def seed_calendarios_simulados(n: int):
-	created = 0
-	for i in range(n):
-		offset = random.randint(0, 365)
-		inicio = date.today() + timedelta(days=offset)
-		safe_get_or_create(
-			"Calendario Simulado",
-			filters={"atividade": f"Simulação {i}"},
-			defaults={
-				"inicio": f"{inicio} 09:00:00",
-				"termino": f"{inicio} 17:00:00",
-				"secao": random.choice(["Alcateia", "Tropa"]),
-				"local": "Sede",
-				"nivel": "Local",
-				"conciliado": 0,
-				"sem_atividade": 0,
-			},
-		)
-		created += 1
-	print(f"  → {created} Calendario Simulado")
 
 
 def seed_agenda_visitas(novo_associado_names: list[str], n: int):
@@ -1079,7 +1060,6 @@ def seed_gris_core(creds: dict, n: dict) -> dict:
 	seed_responsaveis_de_area(associado_names)
 	seed_responsavel_vinculo(responsavel_names, associado_names, novo_associado_names)
 	seed_calendarios(n["calendario"])
-	seed_calendarios_simulados(n["calendario_simulado"])
 	seed_agenda_visitas(novo_associado_names, n["agenda_visitas"])
 	seed_fila_de_espera(novo_associado_names)
 	seed_pesquisa_novos_associados(responsavel_names, n["pesquisa_novos_associados"])

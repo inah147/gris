@@ -54,8 +54,7 @@ UF_POR_PREFIXO_IBGE = {
 	"53": "DF",
 }
 
-# A tela do calendario escolhe o badge pelo tipo (gris/www/calendario/visualizar.py),
-# que usa esta grafia. A fonte entrega o tipo em caixa alta.
+# A tela do calendário (gris/www/calendario/index.js) mostra o tipo com esta grafia. A fonte entrega o tipo em caixa alta.
 TIPO_POR_ABRANGENCIA = {
 	"nacional": "Nacional",
 	"estadual": "Estadual",

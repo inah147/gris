@@ -1,0 +1,65 @@
+/* Time picker no estilo do Google Agenda: campo de texto + lista de horários numa coluna.
+   O campo usa o `.input` do Basecoat/tema; aqui só o popover e as opções. */
+.timepicker {
+  position: relative;
+  width: 100%;
+}
+
+.timepicker-campo {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.timepicker-popover {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 50;
+  padding: 0.375rem 0;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--foreground));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop, 0 8px 24px oklch(0 0 0 / 0.08));
+}
+
+.timepicker-popover[hidden] {
+  display: none;
+}
+
+/* Top layer: o JS promove a lista com showPopover() e posiciona com coordenadas de
+   viewport (escapa de <dialog> e de ancestrais com overflow). */
+.timepicker-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 60;
+}
+
+.timepicker-lista {
+  max-height: 15rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.timepicker-opcao {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out, ease);
+}
+
+.timepicker-opcao--realce {
+  background: var(--soft, var(--muted));
+}
+
+.timepicker-opcao[aria-selected="true"] {
+  background: var(--soft-2, var(--accent));
+  font-weight: 600;
+}

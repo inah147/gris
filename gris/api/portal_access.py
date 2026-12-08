@@ -62,9 +62,6 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 	{
 		"label": "Calendário",
 		"path": "/calendario",
-		"children": [
-			{"label": "Acessar Calendário", "path": "/calendario/visualizar"},
-		],
 	},
 	{
 		"label": "Gestão de Adultos",
@@ -201,7 +198,6 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/financeiro/previsao_orcamentaria": "target",
 	"/financeiro/relatorios": "clipboard-list",
 	"/financeiro/pareceres": "file-search",
-	"/calendario/visualizar": "calendar-days",
 	"/administracao/unidades_organizacionais": "network",
 	"/administracao/funcoes": "briefcase",
 	"/administracao/transparencia": "folder-open",
@@ -325,10 +321,8 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/financeiro/relatorios": ["Visualizador Financeiro", "Gestor Financeiro"],
 	"/financeiro/pareceres": ["Visualizador Financeiro", "Gestor Financeiro", "Editor de Parecer"],
 	"/portal_transparencia": ["Public"],  # totalmente público
-	"/calendario": ["Visualizador Calendario", "Gestor Calendario"],
-	"/calendario/visualizar": ["Visualizador Calendario", "Gestor Calendario"],
+	"/calendario": ["Visualizador Calendario", "Gestor Calendario", "Editor Calendario"],
 	"/calendario/importar": ["Gestor Calendario"],
-	"/calendario/simulacao_calendario": ["Gestor Calendario"],
 	# O organograma é a estrutura do grupo, aberta a qualquer pessoa logada. O índice
 	# do módulo acompanha porque o breadcrumb da página aponta para ele — e filtra os
 	# próprios cards por acesso (ver www/gestao_adultos/index.py).

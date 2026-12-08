@@ -4,12 +4,12 @@
 """Datas disponíveis para visita de novo associado.
 
 A visita é sempre num sábado dos próximos 60 dias. Um sábado fica bloqueado quando há
-atividade no Calendario cobrindo o dia cuja seção pertence ao ramo pretendido — a não ser
-que a atividade libere a visitação, por ``abertura_geral`` (o dia inteiro, todos os ramos)
-ou por ``permite_visita_novos_associados`` (só o ramo da seção daquela atividade).
+atividade no Calendario cobrindo o dia com uma seção participante do ramo pretendido (ou do
+grupo todo) — a não ser que a atividade libere a visitação, por ``abertura_geral`` (o dia
+inteiro, todos os ramos) ou por ``permite_visita_novos_associados`` (só aquela seção).
 
-A decisão é **por linha** de Calendario, não por dia: liberar a atividade da Alcateia não
-libera o sábado para quem é do ramo Escoteiro.
+A decisão é **por seção** da atividade, não por dia: liberar a Alcateia não libera o
+sábado para quem é do ramo Escoteiro.
 
 Os testes criam o calendário que precisam e limpam o dia antes, porque o site de
 desenvolvimento tem calendário semeado que bloquearia os sábados escolhidos.
@@ -83,12 +83,13 @@ class _BaseDeDisponibilidade(FrappeTestCase):
 		return dia
 
 	def _criar_atividade(self, secao, dia, termino=None, **flags):
+		visita = flags.pop("permite_visita_novos_associados", 0)
 		doc = frappe.get_doc(
 			{
 				"doctype": "Calendario",
 				"id": f"TST-DISP-{next(_seq):04d}",
 				"atividade": flags.pop("atividade", "Atividade de teste"),
-				"secao": secao,
+				"secoes": [{"secao": secao, "permite_visita_novos_associados": visita}],
 				"inicio": f"{dia} 08:00:00",
 				"termino": f"{termino or dia} 18:00:00",
 				**flags,
@@ -195,10 +196,41 @@ class TestDisponibilidadeDeDatasParaVisita(_BaseDeDisponibilidade):
 
 		self.assertFalse(disponibilidade.data_disponivel_para_ramo("Lobinho", sabado))
 
-		atividade.permite_visita_novos_associados = 1
+		atividade.secoes[0].permite_visita_novos_associados = 1
 		atividade.save(ignore_permissions=True)
 
 		self.assertTrue(disponibilidade.data_disponivel_para_ramo("Lobinho", sabado))
+
+	def test_atividade_do_grupo_todo_bloqueia_qualquer_ramo(self):
+		sabado = self._sabado_limpo()
+		frappe.get_doc(
+			{
+				"doctype": "Calendario",
+				"id": f"TST-DISP-{next(_seq):04d}",
+				"atividade": "Acampamento de grupo",
+				"todo_o_grupo": 1,
+				"inicio": f"{sabado} 08:00:00",
+				"termino": f"{sabado} 18:00:00",
+			}
+		).insert(ignore_permissions=True)
+
+		self.assertFalse(disponibilidade.data_disponivel_para_ramo(RAMO_ISOLADO, sabado))
+
+	def test_atividade_do_grupo_todo_com_visita_libera_qualquer_ramo(self):
+		sabado = self._sabado_limpo()
+		frappe.get_doc(
+			{
+				"doctype": "Calendario",
+				"id": f"TST-DISP-{next(_seq):04d}",
+				"atividade": "Acampamento de grupo",
+				"todo_o_grupo": 1,
+				"todo_grupo_recebe_visita": 1,
+				"inicio": f"{sabado} 08:00:00",
+				"termino": f"{sabado} 18:00:00",
+			}
+		).insert(ignore_permissions=True)
+
+		self.assertTrue(disponibilidade.data_disponivel_para_ramo(RAMO_ISOLADO, sabado))
 
 	def test_dia_que_nao_e_sabado_nunca_esta_disponivel(self):
 		sabado = self._sabado_limpo()

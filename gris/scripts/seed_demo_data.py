@@ -154,7 +154,7 @@ def _seed_calendario():
 		{
 			"id": "DEMO-CAL-001",
 			"atividade": "Acampamento Demo de Fim de Ano",
-			"secao": "Seção Escoteiro Demo",
+			"secoes": [{"secao": "Seção Escoteiro Demo"}],
 			"local": "Sede do Grupo Escoteiro Demo",
 			"nivel": "Local",
 			"inicio": add_days(nowdate(), 30),
@@ -163,7 +163,7 @@ def _seed_calendario():
 		{
 			"id": "DEMO-CAL-002",
 			"atividade": "Reunião Demo de Matilha",
-			"secao": "Seção Lobinho Demo",
+			"secoes": [{"secao": "Seção Lobinho Demo"}],
 			"local": "Sede do Grupo Escoteiro Demo",
 			"nivel": "Local",
 			"inicio": add_days(nowdate(), 7),

@@ -101,8 +101,10 @@
 		const withTime = mode === "single" && root.dataset.withTime === "true";
 		const locale = root.dataset.locale || "pt-BR";
 		const placeholder = root.dataset.placeholder || "Selecione uma data";
-		const minDate = parseISO(root.dataset.min || "");
-		const maxDate = parseISO(root.dataset.max || "");
+		// Lidos a cada uso: a página pode mudar `data-min`/`data-max` depois de iniciar
+		// (ex.: o término não pode vir antes do início escolhido no outro datepicker).
+		const limiteMin = () => parseISO(root.dataset.min || "");
+		const limiteMax = () => parseISO(root.dataset.max || "");
 
 		const valueInput = root.querySelector("[data-datepicker-value]");
 		const startInput = root.querySelector("[data-datepicker-value-start]");
@@ -140,6 +142,8 @@
 			.join("");
 
 		const isDisabled = (d) => {
+			const minDate = limiteMin();
+			const maxDate = limiteMax();
 			if (minDate && stripTime(d) < stripTime(minDate)) return true;
 			if (maxDate && stripTime(d) > stripTime(maxDate)) return true;
 			return false;
@@ -147,6 +151,8 @@
 
 		// Mês/ano só ficam indisponíveis quando o período inteiro está fora de min/max.
 		const spanDisabled = (first, last) => {
+			const minDate = limiteMin();
+			const maxDate = limiteMax();
 			if (minDate && stripTime(last) < stripTime(minDate)) return true;
 			if (maxDate && stripTime(first) > stripTime(maxDate)) return true;
 			return false;

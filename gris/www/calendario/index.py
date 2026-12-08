@@ -1,34 +1,37 @@
 import frappe
 from frappe import _
+from frappe.utils import getdate, today
 
+from gris.api.calendario.atividades import NIVEIS, dados_do_ano, pode_ver
 from gris.api.portal_access import enrich_context, user_has_access
-from gris.api.portal_cache_utils import get_uel_cached
+
+no_cache = 1
+
+ROTA = "/calendario"
 
 
 def get_context(context):
 	if frappe.session.user == "Guest":
-		frappe.local.flags.redirect_location = "/login?redirect-to=/calendario"
+		frappe.local.flags.redirect_location = f"/login?redirect-to={ROTA}"
 		raise frappe.Redirect
 
-	roles = frappe.get_roles(frappe.session.user)
-	if not any(role in roles for role in ["Visualizador Calendario", "Gestor Calendario", "System Manager"]):
+	if not pode_ver():
 		frappe.throw(_("Você não tem permissão para acessar esta página."), frappe.PermissionError)
 
-	uel_data = get_uel_cached()
-	if uel_data:
-		context.portal_logo = uel_data.get("logo")
-		if uel_data.get("nome_da_uel"):
-			context.sidebar_title = f"{uel_data.get('tipo_uel')} {uel_data.get('nome_da_uel')}"
-		else:
-			context.sidebar_title = "Portal"
-	else:
-		context.sidebar_title = "Portal"
-
-	context.active_link = "/calendario"
-	enrich_context(context, "/calendario")
-
-	if not user_has_access("/calendario"):
+	context.active_link = ROTA
+	enrich_context(context, ROTA)
+	if not user_has_access(ROTA):
 		frappe.local.flags.redirect_location = "/inicio"
 		raise frappe.Redirect
 
+	try:
+		ano = int(frappe.form_dict.get("ano"))
+	except (TypeError, ValueError):
+		ano = getdate(today()).year
+
+	dados = dados_do_ano(ano)
+	context.dados = dados
+	context.pode_editar = dados["pode_editar"]
+	context.secao_items = [{"value": s["secao"], "label": s["secao"]} for s in dados["secoes"]]
+	context.nivel_items = [{"value": "", "label": "Sem nível"}] + [{"value": n, "label": n} for n in NIVEIS]
 	return context

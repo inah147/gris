@@ -18,6 +18,12 @@ import re
 import frappe
 from frappe.utils import add_days, cint, flt, get_datetime, get_time, getdate, now_datetime, nowdate
 
+from gris.api.calendario.consulta import (
+	CAMPOS_DA_ATIVIDADE,
+	anexar_secoes,
+	atividades_no_periodo,
+	diz_respeito,
+)
 from gris.api.portal_access import user_has_access
 from gris.api.preferencias import atalhos_escolhidos, modulos_acessiveis
 
@@ -309,15 +315,17 @@ def _agenda(secoes: set[str], dirigente: bool, hoje) -> list[frappe._dict]:
 		alvo.add("Diretoria")
 
 	eventos = []
-	for ev in frappe.get_all(
+	atividades = frappe.get_all(
 		"Calendario",
 		filters={"inicio": ["between", [f"{hoje} 00:00:00", f"{fim} 23:59:59"]], "sem_atividade": 0},
-		fields=["name", "atividade", "inicio", "termino", "local", "secao", "abertura_geral"],
+		fields=list(CAMPOS_DA_ATIVIDADE),
 		order_by="inicio asc",
 		limit_page_length=200,
-	):
-		if not (ev.abertura_geral or (ev.secao and ev.secao in alvo)):
+	)
+	for ev in anexar_secoes(atividades):
+		if not diz_respeito(ev, alvo):
 			continue
+		minhas = [s for s in ev.nomes_secoes if s in alvo]
 		inicio = get_datetime(ev.inicio)
 		detalhe = [inicio.strftime("%Hh%M").replace("h00", "h")]
 		if ev.local:
@@ -328,7 +336,7 @@ def _agenda(secoes: set[str], dirigente: bool, hoje) -> list[frappe._dict]:
 				hora=inicio,
 				titulo=ev.atividade or "Atividade",
 				detalhe=" · ".join(detalhe),
-				tag=ev.secao if ev.secao and not ev.abertura_geral else "Grupo",
+				tag=minhas[0] if len(minhas) == 1 and not ev.todo_o_grupo else "Grupo",
 				url="/calendario",
 				tipo="atividade",
 				local=ev.local,
@@ -430,11 +438,9 @@ def _evento_importa(ev, alvo: set[str]) -> bool:
 	"""Atividade do calendário que diz respeito a quem está vendo.
 
 	Sem seção nenhuma (quem não é associado nem responsável), vale o calendário inteiro.
-	"Sem atividade" sem seção é do grupo todo (feriado, recesso).
+	Atividade ou "sem atividade" do grupo todo vale para todos.
 	"""
-	if ev.sem_atividade:
-		return not ev.secao or ev.secao in alvo or not alvo
-	return bool(ev.abertura_geral or ev.secao in alvo or not alvo)
+	return not alvo or diz_respeito(ev, alvo)
 
 
 def _proxima_atividade(alvo: set[str], hoje, agora) -> frappe._dict:
@@ -448,20 +454,7 @@ def _proxima_atividade(alvo: set[str], hoje, agora) -> frappe._dict:
 	"""
 	regular = _atividade_regular()
 	fim = add_days(hoje, JANELA_PROXIMA_DIAS)
-	eventos = [
-		ev
-		for ev in frappe.get_all(
-			"Calendario",
-			filters={
-				"inicio": ["<=", f"{fim} 23:59:59"],
-				"termino": [">=", f"{hoje} 00:00:00"],
-			},
-			fields=["atividade", "inicio", "termino", "local", "secao", "sem_atividade", "abertura_geral"],
-			order_by="inicio asc",
-			limit_page_length=500,
-		)
-		if _evento_importa(ev, alvo)
-	]
+	eventos = [ev for ev in atividades_no_periodo(hoje, fim, limite=500) if _evento_importa(ev, alvo)]
 	for ev in eventos:
 		ev.inicio = get_datetime(ev.inicio)
 		ev.termino = get_datetime(ev.termino or ev.inicio)

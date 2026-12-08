@@ -5,7 +5,7 @@
 
 A regra, num lugar só: a visita acontece em **sábado**, dentro dos próximos
 ``JANELA_EM_DIAS`` dias, e um sábado fica **bloqueado** quando existe atividade no
-``Calendario`` cobrindo o dia cuja ``secao`` pertence ao ramo pretendido — a não ser que
+``Calendario`` cobrindo o dia com uma seção participante do ramo pretendido (ou do grupo todo) — a não ser que
 a atividade libere a visitação (ver :func:`evento_libera_visita`).
 
 Existia em quatro cópias (duas em ``www/recepcao/agenda_visitas.py``, duas em
@@ -25,18 +25,10 @@ from datetime import date
 import frappe
 from frappe.utils import add_days, cint, getdate, today
 
+from gris.api.calendario.consulta import atividades_no_periodo, linhas_por_secao
+
 JANELA_EM_DIAS = 60
 DIA_DA_VISITA = 5  # sábado, em date.weekday()
-
-# Campos do Calendario que a regra precisa. Um flag novo de liberação entra aqui e em
-# `evento_libera_visita`, e vale para todos os consumidores de uma vez.
-CAMPOS_DO_EVENTO = (
-	"inicio",
-	"termino",
-	"secao",
-	"abertura_geral",
-	"permite_visita_novos_associados",
-)
 
 
 def evento_libera_visita(evento) -> bool:
@@ -96,15 +88,21 @@ def eventos_da_janela(inicio, fim) -> list:
 	Os limites viram início e fim do dia: ``inicio``/``termino`` do Calendario são Datetime,
 	e filtrar por data crua compara contra a meia-noite — a atividade que começa às 08:00 do
 	último dia do intervalo ficava de fora, e o dia passava por livre.
+	Volta uma linha por seção participante (``secao``, ``permite_visita_novos_associados``);
+	atividade do grupo todo vem numa linha só, com ``secao=None`` e ``todo_o_grupo=1``.
 	"""
-	return frappe.get_all(
-		"Calendario",
-		filters={
-			"inicio": ["<=", f"{getdate(fim)} 23:59:59"],
-			"termino": [">=", f"{getdate(inicio)} 00:00:00"],
-		},
-		fields=list(CAMPOS_DO_EVENTO),
-	)
+	return linhas_por_secao(atividades_no_periodo(inicio, fim))
+
+
+def evento_bloqueia_secoes(evento, secoes: set[str]) -> bool:
+	"""A linha ocupa o dia de alguma das seções e não libera a visita.
+
+	Atividade do grupo todo ocupa todas as seções. Até 12/2026 uma linha sem seção não
+	bloqueava ninguém; com ``todo_o_grupo`` explícito, ela bloqueia todo mundo.
+	"""
+	if evento_libera_visita(evento):
+		return False
+	return bool(cint(evento.get("todo_o_grupo")) or (evento.secao and evento.secao in secoes))
 
 
 def datas_disponiveis_para_ramos(ramos) -> list[date]:
@@ -127,10 +125,7 @@ def datas_disponiveis_para_ramos(ramos) -> list[date]:
 
 	bloqueados = set()
 	for evento in eventos_da_janela(inicio, fim):
-		if evento_libera_visita(evento):
-			continue
-
-		if not evento.secao or evento.secao not in secoes:
+		if not evento_bloqueia_secoes(evento, secoes):
 			continue
 
 		evento_inicio = getdate(evento.inicio)
@@ -163,9 +158,7 @@ def data_disponivel_para_ramos(ramos, data) -> bool:
 		return True
 
 	for evento in eventos_da_janela(alvo, alvo):
-		if evento_libera_visita(evento):
-			continue
-		if evento.secao and evento.secao in secoes:
+		if evento_bloqueia_secoes(evento, secoes):
 			return False
 
 	return True

@@ -9,7 +9,6 @@ PRESETS = {
 		"associado_por_combinacao": 1,  # cobre matriz status x categoria
 		"associado_extras": 5,
 		"calendario": 6,
-		"calendario_simulado": 4,
 		"feriados": 5,
 		"funcao_voluntario": 4,
 		"habilidade": 6,
@@ -38,7 +37,6 @@ PRESETS = {
 		"associado_por_combinacao": 2,
 		"associado_extras": 30,
 		"calendario": 20,
-		"calendario_simulado": 12,
 		"feriados": 12,
 		"funcao_voluntario": 8,
 		"habilidade": 12,
@@ -67,7 +65,6 @@ PRESETS = {
 		"associado_por_combinacao": 5,
 		"associado_extras": 120,
 		"calendario": 80,
-		"calendario_simulado": 50,
 		"feriados": 30,
 		"funcao_voluntario": 12,
 		"habilidade": 20,

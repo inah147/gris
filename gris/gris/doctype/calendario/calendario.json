@@ -9,13 +9,15 @@
   "atividade",
   "inicio",
   "termino",
-  "secao",
   "local",
   "nivel",
   "id",
   "sem_atividade",
   "abertura_geral",
-  "permite_visita_novos_associados"
+  "secoes_section",
+  "todo_o_grupo",
+  "todo_grupo_recebe_visita",
+  "secoes"
  ],
  "fields": [
   {
@@ -39,11 +41,6 @@
    "label": "Local"
   },
   {
-   "fieldname": "secao",
-   "fieldtype": "Data",
-   "label": "Se\u00e7\u00e3o"
-  },
-  {
    "fieldname": "nivel",
    "fieldtype": "Select",
    "label": "N\u00edvel",
@@ -53,7 +50,9 @@
    "fieldname": "id",
    "fieldtype": "Data",
    "label": "id",
-   "unique": 1
+   "unique": 1,
+   "read_only": 1,
+   "description": "Identificador da atividade; gerado ao criar pelo portal."
   },
   {
    "default": "0",
@@ -68,18 +67,37 @@
    "label": "Abertura Geral"
   },
   {
+   "fieldname": "secoes_section",
+   "fieldtype": "Section Break",
+   "label": "Quem participa"
+  },
+  {
    "default": "0",
-   "depends_on": "eval:!doc.abertura_geral",
-   "description": "Libera o agendamento de visitas de novos associados neste dia, mesmo havendo atividade da seção.",
-   "fieldname": "permite_visita_novos_associados",
+   "description": "A atividade vale para todas as se\u00e7\u00f5es do grupo. Abertura Geral marca isto sozinha.",
+   "fieldname": "todo_o_grupo",
    "fieldtype": "Check",
-   "label": "Permite Visita de Novos Associados"
+   "label": "Todo o grupo"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.todo_o_grupo && !doc.abertura_geral && !doc.sem_atividade",
+   "description": "Libera o agendamento de visitas de novos associados de todos os ramos no dia da atividade.",
+   "fieldname": "todo_grupo_recebe_visita",
+   "fieldtype": "Check",
+   "label": "Recebe visita de novos associados"
+  },
+  {
+   "depends_on": "eval:!doc.todo_o_grupo",
+   "fieldname": "secoes",
+   "fieldtype": "Table",
+   "label": "Se\u00e7\u00f5es participantes",
+   "options": "Calendario Secao"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-18 12:00:00.000000",
+ "modified": "2026-12-09 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Calendario",

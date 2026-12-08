@@ -22,11 +22,13 @@
 		try {
 			const corpo = await resposta.json();
 			if (corpo._server_messages) {
-				const texto = JSON.parse(corpo._server_messages)
+				const html = JSON.parse(corpo._server_messages)
 					.map((m) => JSON.parse(m).message)
-					.join(" ")
-					.replace(/<[^>]+>/g, "")
-					.trim();
+					.join(" ");
+				// Só o texto: o DOMParser não executa nada e não deixa sobrar marcação.
+				const texto = (
+					new DOMParser().parseFromString(html, "text/html").body.textContent || ""
+				).trim();
 				if (texto) return texto;
 			}
 		} catch (_) {

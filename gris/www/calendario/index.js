@@ -83,6 +83,9 @@
 		return `${SEMANA[d.getDay()]}., ${d.getDate()} ${MESES_CURTOS[d.getMonth()]}`;
 	};
 	const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+	// O tipo vem dos dados (JSON da página ou resposta do servidor) e vira nome de classe:
+	// só passa um dos três conhecidos.
+	const tipoSeguro = (t) => (Object.prototype.hasOwnProperty.call(TIPOS, t) ? t : "atv");
 	const corDaSecao = (nome) => {
 		const s = estado.dados.secoes.find((x) => x.secao === nome);
 		return (s && RAMO_COR[s.ramo_slug]) || "var(--muted-foreground)";
@@ -96,10 +99,11 @@
 		try {
 			if (corpo && corpo._server_messages) {
 				const msgs = JSON.parse(corpo._server_messages).map((m) => JSON.parse(m).message);
-				const texto = msgs
-					.join(" ")
-					.replace(/<[^>]+>/g, "")
-					.trim();
+				// Só o texto: o DOMParser não executa nada e não deixa sobrar marcação.
+				const texto = (
+					new DOMParser().parseFromString(msgs.join(" "), "text/html").body
+						.textContent || ""
+				).trim();
 				if (texto) return texto;
 			}
 			if (corpo && corpo.exception) {
@@ -441,7 +445,8 @@
 		const a = estado.dados.atividades.find((x) => x.name === nome);
 		if (!a) return;
 		estado.atual = a;
-		const t = TIPOS[a.tipo];
+		const tipo = tipoSeguro(a.tipo);
+		const t = TIPOS[tipo];
 		const visitas = a.todo_o_grupo ? !!a.todo_visita : a.secoes.some((s) => s.visita);
 		const fatos = [
 			`<li>${icone("calendar-days")}<span>${esc(a.quando)}</span></li>`,
@@ -454,7 +459,7 @@
 			${cabecalho(
 				esc(a.titulo),
 				"",
-				`<span class="badge cal-selo cal-selo--${a.tipo}">${icone(t.icone)}${
+				`<span class="badge cal-selo cal-selo--${tipo}">${icone(t.icone)}${
 					t.rotulo
 				}</span>`
 			)}
@@ -717,11 +722,11 @@
 
 	const etapas2 = `<div class="cal-etapas" aria-hidden="true"><i class="on"></i><i class="on"></i><span>Confirmar</span></div>`;
 	const resumo = (p) =>
-		`<div class="cal-resumo"><span class="cal-marca cal-tipo-${p.resumo.tipo}">${icone(
-			TIPOS[p.resumo.tipo].icone
-		)}</span><div><b>${esc(p.resumo.titulo)}</b><small>${esc(
-			p.resumo.quando
-		)}</small></div></div>`;
+		`<div class="cal-resumo"><span class="cal-marca cal-tipo-${tipoSeguro(
+			p.resumo.tipo
+		)}">${icone(TIPOS[tipoSeguro(p.resumo.tipo)].icone)}</span><div><b>${esc(
+			p.resumo.titulo
+		)}</b><small>${esc(p.resumo.quando)}</small></div></div>`;
 	const etiqueta = (nome, tipo) =>
 		`<span class="cal-etiqueta cal-etiqueta--${tipo}">${
 			nome === "Todo o grupo"

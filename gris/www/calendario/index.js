@@ -86,9 +86,13 @@
 	// O tipo vem dos dados (JSON da página ou resposta do servidor) e vira nome de classe:
 	// só passa um dos três conhecidos.
 	const tipoSeguro = (t) => (Object.prototype.hasOwnProperty.call(TIPOS, t) ? t : "atv");
+	const corDoRamo = (slug) =>
+		Object.prototype.hasOwnProperty.call(RAMO_COR, slug)
+			? RAMO_COR[slug]
+			: "var(--muted-foreground)";
 	const corDaSecao = (nome) => {
 		const s = estado.dados.secoes.find((x) => x.secao === nome);
-		return (s && RAMO_COR[s.ramo_slug]) || "var(--muted-foreground)";
+		return corDoRamo(s && s.ramo_slug);
 	};
 
 	function csrf() {
@@ -448,6 +452,7 @@
 		const tipo = tipoSeguro(a.tipo);
 		const t = TIPOS[tipo];
 		const visitas = a.todo_o_grupo ? !!a.todo_visita : a.secoes.some((s) => s.visita);
+		const quantas = Number(a.secoes.length) || 0;
 		const fatos = [
 			`<li>${icone("calendar-days")}<span>${esc(a.quando)}</span></li>`,
 			a.local ? `<li>${icone("map-pin")}<span>${esc(a.local)}</span></li>` : "",
@@ -466,11 +471,7 @@
 			<section>
 				<ul class="cal-fatos">${fatos}</ul>
 				<div class="cal-bloco">
-					<h3><span>${
-						a.todo_o_grupo
-							? "Quem participa"
-							: `Seções participantes · ${a.secoes.length}`
-					}</span>${
+					<h3><span>${a.todo_o_grupo ? "Quem participa" : `Seções participantes · ${quantas}`}</span>${
 			visitas
 				? `<span class="cal-bloco__nota">${icone("door-open")}recebe visitas</span>`
 				: ""
@@ -584,9 +585,9 @@
 								s.secao
 							)}" aria-pressed="${escolhidas.has(
 								s.secao
-							)}"><span class="cal-bolinha" style="--cor:${
-								RAMO_COR[s.ramo_slug] || "var(--muted-foreground)"
-							}"></span>${esc(s.secao)}${icone("check")}</button>`
+							)}"><span class="cal-bolinha" style="--cor:${corDoRamo(
+								s.ramo_slug
+							)}"></span>${esc(s.secao)}${icone("check")}</button>`
 					)
 					.join("")}
 			</div></div>`
@@ -755,7 +756,9 @@
 			plano.secoes_incluidas.length || plano.secoes_removidas.length
 				? `<div class="cal-bloco"><h3><span>${
 						criando
-							? `Seções participantes · ${plano.secoes_incluidas.length}`
+							? `Seções participantes · ${
+									Number(plano.secoes_incluidas.length) || 0
+							  }`
 							: "Seções"
 				  }</span></h3><div class="cal-etiquetas">${plano.secoes_incluidas
 						.map((n) => etiqueta(n, "mais"))
@@ -792,7 +795,13 @@
 				${mudancas}${onde}${secoes}${blocoVisitas}
 				${plano.avisos
 					.map((a) =>
-						caixaAviso("atencao", iconeAviso[a.tipo] || "triangle-alert", esc(a.texto))
+						caixaAviso(
+							"atencao",
+							Object.prototype.hasOwnProperty.call(iconeAviso, a.tipo)
+								? iconeAviso[a.tipo]
+								: "triangle-alert",
+							esc(a.texto)
+						)
 					)
 					.join("")}
 				${
@@ -872,7 +881,7 @@
 		});
 		if (!resp.ok) return mostrarFalha(resp);
 		const p = resp.dados.plano;
-		const n = p.secoes.length;
+		const n = Number(p.secoes.length) || 0;
 		passoDinamico.innerHTML = `
 			${cabecalho("Excluir atividade?", "")}
 			<section>

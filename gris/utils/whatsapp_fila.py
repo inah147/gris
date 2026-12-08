@@ -21,6 +21,11 @@ ritmo de contatos frios, e é ele que a fila controla:
 
 Roda a cada minuto (``scheduler_events``), segura o lock de envio e trabalha até 20 s. Os
 números ficam em Configuracoes WhatsApp; campo vazio ou 0 usa o padrão daqui.
+
+Festas e contribuições saem pela API oficial da Meta (``provedor = "Meta"`` no Log de
+Mensagem). Lá não há aparelho para ser desvinculado: ``drenar_fila_meta`` manda essas linhas
+sem intervalo nem teto, só dentro da janela de horário, e todo o ritmo acima vale apenas para
+as linhas da Evolution.
 """
 
 from __future__ import annotations
@@ -39,11 +44,13 @@ from gris.utils.whatsapp import (
 	ENVIO_BOTOES,
 	ENVIO_GRUPO,
 	ENVIO_MIDIA,
+	ENVIO_MODELO,
 	ENVIO_PARTICIPANTES,
 	ENVIO_TEXTO,
 	ESTADO_CONECTADO,
 	LOCK_ENVIO,
 	LOG_DOCTYPE,
+	PROVEDOR_META,
 	RETORNOS,
 	SETTINGS_DOCTYPE,
 	STATUS_CANCELADA,
@@ -77,6 +84,11 @@ DURACAO_DA_RODADA = 20
 # A fila inteira é olhada (sem o payload): com o teto de frios estourado, a mensagem para um
 # contato conhecido pode estar atrás de centenas de cobranças para contatos frios.
 CANDIDATAS_POR_CONSULTA = 5000
+
+# ─── API oficial da Meta ──────────────────────────────────────────────────────
+LOCK_ENVIO_META = "gris_whatsapp_envio_meta"
+DURACAO_DA_RODADA_META = 40
+MAXIMO_POR_RODADA_META = 60
 
 # ─── Ritmo padrão ─────────────────────────────────────────────────────────────
 PADROES = {
@@ -302,7 +314,7 @@ def proxima_linha(ritmo: Ritmo, agora: datetime) -> tuple[frappe._dict, bool]:
 	"""
 	candidatas = frappe.get_all(
 		LOG_DOCTYPE,
-		filters={"status": STATUS_NA_FILA, "nao_antes_de": ["<=", agora]},
+		filters={"status": STATUS_NA_FILA, "nao_antes_de": ["<=", agora], "provedor": ["!=", PROVEDOR_META]},
 		fields=["name", "tipo_envio", "destino"],
 		order_by="prioridade desc, nao_antes_de asc, creation asc",
 		limit=CANDIDATAS_POR_CONSULTA,
@@ -367,6 +379,7 @@ def contatos_conhecidos(destinos: list[str], agora: datetime) -> set[str]:
 		  FROM `tabLog de Mensagem`
 		 WHERE `destino` IN %(destinos)s
 		   AND `status` = %(enviada)s
+		   AND IFNULL(`provedor`, '') != %(meta)s
 		   AND (
 		       (`entrega` = 'Lida' AND `enviada_em` >= %(desde_leitura)s)
 		       OR `enviada_em` >= %(desde_conversa)s
@@ -375,6 +388,7 @@ def contatos_conhecidos(destinos: list[str], agora: datetime) -> set[str]:
 		{
 			"destinos": tuple(destinos),
 			"enviada": STATUS_ENVIADA,
+			"meta": PROVEDOR_META,
 			"desde_leitura": agora - JANELA_CONTATO_CONHECIDO,
 			"desde_conversa": agora - JANELA_CONVERSA_EM_CURSO,
 		},
@@ -398,8 +412,9 @@ def uso_do_ritmo(agora: datetime) -> dict:
 		 WHERE `status` IN %(status)s
 		   AND `tentativas` > 0
 		   AND `enviada_em` >= %(desde)s
+		   AND IFNULL(`provedor`, '') != %(meta)s
 		""",
-		{"status": (STATUS_ENVIADA, STATUS_FALHOU), "desde": desde},
+		{"status": (STATUS_ENVIADA, STATUS_FALHOU), "desde": desde, "meta": PROVEDOR_META},
 		as_dict=True,
 	)
 	uma_hora = agora - timedelta(hours=1)
@@ -475,6 +490,7 @@ def entrega_degradada(config: dict, agora: datetime) -> bool:
 			["status", "=", STATUS_ENVIADA],
 			["entrega", "in", ENTREGAS_RASTREAVEIS],
 			["tentativas", ">", 0],
+			["provedor", "!=", PROVEDOR_META],
 			["enviada_em", ">=", desde],
 			["enviada_em", "<=", agora - IDADE_MINIMA_PARA_JULGAR],
 		],
@@ -526,11 +542,11 @@ def enviar_linha(linha, frio: bool) -> bool:
 		except (WhatsAppDesconectadoError, WhatsAppNumberNotFoundError, WhatsAppTalvezEntregueError):
 			raise
 		except Exception as erro:
-			alternativo = argumentos.get("texto_alternativo") if linha.tipo_envio == ENVIO_MIDIA else ""
+			alternativo = _envio_alternativo(linha.tipo_envio, argumentos)
 			if not alternativo or _retentavel(erro):
 				raise
 			# A mídia foi recusada (arquivo grande, formato): vai o texto com o link no lugar.
-			_enviar_texto_sync(argumentos["numero"], alternativo, log_name=linha.name)
+			alternativo(linha.name)
 			observacao = f"Arquivo não enviado ({erro}); enviado só o texto."
 	except WhatsAppDesconectadoError as erro:
 		_devolver(linha.name, tentativas - 1, agora_mais=None, erro=str(erro))
@@ -550,6 +566,29 @@ def enviar_linha(linha, frio: bool) -> bool:
 		_marcar_agrupadas_como_enviadas(linha.name, agrupadas)
 	_concluir(linha, {"enviado": True, "erro": "", "observacao": observacao})
 	return True
+
+
+def _envio_alternativo(tipo_envio: str, argumentos: dict):
+	"""O envio que substitui a mídia recusada, ou ``None`` quando não há."""
+	if tipo_envio == ENVIO_MIDIA and argumentos.get("texto_alternativo"):
+		return lambda log_name: _enviar_texto_sync(
+			argumentos["numero"], argumentos["texto_alternativo"], log_name=log_name
+		)
+	if tipo_envio == ENVIO_MODELO and argumentos.get("modelo_alternativo"):
+		from gris.utils.whatsapp_meta import _enviar_modelo_sync
+
+		return lambda log_name: _enviar_modelo_sync(
+			argumentos["numero"],
+			argumentos["modelo_alternativo"],
+			argumentos.get("parametros_alternativos") or {},
+			conteudo=_conteudo_da_linha(log_name),
+			log_name=log_name,
+		)
+	return None
+
+
+def _conteudo_da_linha(name: str) -> str:
+	return frappe.db.get_value(LOG_DOCTYPE, name, "conteudo") or ""
 
 
 def _retentavel(erro: Exception) -> bool:
@@ -665,6 +704,21 @@ def _enviar_botoes(argumentos: dict, log_name: str) -> None:
 	)
 
 
+def _enviar_modelo(argumentos: dict, log_name: str) -> None:
+	from gris.utils.whatsapp_meta import _enviar_modelo_sync
+
+	_enviar_modelo_sync(
+		argumentos["numero"],
+		argumentos["modelo"],
+		argumentos.get("parametros") or {},
+		documento_base64=argumentos.get("documento_base64") or "",
+		nome_arquivo=argumentos.get("nome_arquivo") or "",
+		mimetype=argumentos.get("mimetype") or "application/pdf",
+		conteudo=_conteudo_da_linha(log_name),
+		log_name=log_name,
+	)
+
+
 def _adicionar_participantes(argumentos: dict, log_name: str) -> None:
 	_adicionar_participantes_no_grupo_sync(argumentos["grupo_jid"], argumentos["numeros"], log_name=log_name)
 
@@ -675,7 +729,79 @@ _ENVIOS = {
 	ENVIO_GRUPO: _enviar_grupo,
 	ENVIO_BOTOES: _enviar_botoes,
 	ENVIO_PARTICIPANTES: _adicionar_participantes,
+	ENVIO_MODELO: _enviar_modelo,
 }
+
+
+# ─── API oficial da Meta ──────────────────────────────────────────────────────
+
+
+def drenar_fila_meta() -> None:
+	"""Scheduler (a cada minuto): manda as mensagens da Meta, sem intervalo nem teto.
+
+	A janela de horário (``hora_inicio_envio``/``hora_fim_envio``) vale aqui também: ninguém
+	quer receber a cobrança de madrugada. O resto do ritmo existe para proteger o aparelho da
+	Evolution e não se aplica à API oficial, que tem limites próprios (por número e por dia) e
+	responde com erro de limite, que devolve a mensagem para a fila.
+	"""
+	if not cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "habilitar_meta")):
+		definir_resumo("API oficial da Meta desligada: a fila dela não anda.")
+		return
+
+	obtido = frappe.db.sql("SELECT GET_LOCK(%s, 0)", (LOCK_ENVIO_META,))
+	if not obtido or obtido[0][0] != 1:
+		definir_resumo("Outra rodada da fila da Meta ainda está enviando.")
+		return
+	try:
+		enviadas, motivo = _drenar_meta(time.monotonic() + DURACAO_DA_RODADA_META)
+	finally:
+		frappe.db.sql("SELECT RELEASE_LOCK(%s)", (LOCK_ENVIO_META,))
+	definir_resumo(f"{enviadas} mensagem(ns) enviada(s) pela Meta. {motivo}")
+
+
+def _drenar_meta(limite: float, agora: datetime | None = None) -> tuple[int, str]:
+	from gris.utils.whatsapp_meta import _get_config_meta
+
+	logger = obter_logger(NOME_LOGGER)
+	agora = agora or now_datetime()
+	cancelar_vencidas(agora)
+	try:
+		_get_config_meta()
+	except WhatsAppConfigurationError as erro:
+		return 0, str(erro)
+
+	ritmo = ritmo_configurado(_configuracao(), agora.date())
+	if not ritmo.hora_inicio <= agora.hour < ritmo.hora_fim:
+		return 0, f"Fora da janela de envio ({ritmo.hora_inicio}h-{ritmo.hora_fim}h)."
+
+	nomes = frappe.get_all(
+		LOG_DOCTYPE,
+		filters={"status": STATUS_NA_FILA, "provedor": PROVEDOR_META, "nao_antes_de": ["<=", agora]},
+		pluck="name",
+		order_by="prioridade desc, nao_antes_de asc, creation asc",
+		limit=MAXIMO_POR_RODADA_META,
+	)
+	if not nomes:
+		return 0, "Fila vazia."
+
+	enviadas = 0
+	for name in nomes:
+		if time.monotonic() > limite:
+			return enviadas, "Fim do tempo da rodada; a próxima continua."
+		# Outra rotina (o cancelamento por prazo) pode ter mexido na linha desde a consulta.
+		if frappe.db.get_value(LOG_DOCTYPE, name, "status") != STATUS_NA_FILA:
+			continue
+		try:
+			if enviar_linha(_linha_completa(name), frio=False):
+				enviadas += 1
+		except _Parar as parada:
+			_commit()
+			return enviadas, str(parada)
+		except Exception:
+			logger.exception(f"Falha inesperada ao enviar {name} pela Meta.")
+			frappe.log_error(frappe.get_traceback(), f"WhatsApp Meta: {name}")
+		_commit()
+	return enviadas, "Fila da Meta em dia."
 
 
 # ─── Vencidas ─────────────────────────────────────────────────────────────────

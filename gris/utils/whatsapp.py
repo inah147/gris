@@ -320,6 +320,11 @@ ENVIO_MIDIA = "Mídia"
 ENVIO_GRUPO = "Grupo"
 ENVIO_BOTOES = "Botões"
 ENVIO_PARTICIPANTES = "Participantes"
+# Modelo aprovado na Meta (API oficial): festas e contribuições. Ver `gris.utils.whatsapp_meta`.
+ENVIO_MODELO = "Modelo"
+
+PROVEDOR_EVOLUTION = "Evolution"
+PROVEDOR_META = "Meta"
 
 # O que o chamador quer saber quando a mensagem sai (ou desiste de sair): nome → função que
 # recebe ``(referencia_name, resultado)``. Por nome, e não por caminho livre, porque o drenador
@@ -369,6 +374,7 @@ def _registrar_log(
 	jid_destino: str | None = None,
 	entrega: str | None = None,
 	log_name: str | None = None,
+	provedor: str | None = None,
 ) -> None:
 	"""Grava o desfecho no ``Log de Mensagem``.
 
@@ -416,6 +422,7 @@ def _registrar_log(
 				"destinatario_numero": numero,
 				"destino": _destino(numero),
 				"conteudo": conteudo,
+				"provedor": provedor or PROVEDOR_EVOLUTION,
 			}
 		).insert(ignore_permissions=True)
 	except Exception:
@@ -719,6 +726,7 @@ def _enfileirar(
 	chave_agrupamento: str | None = None,
 	retorno: str | None = None,
 	referencia: tuple[str, str] | None = None,
+	provedor: str = PROVEDOR_EVOLUTION,
 ) -> str | None:
 	"""Grava a mensagem "Na fila" e devolve o nome da linha do log.
 
@@ -733,9 +741,21 @@ def _enfileirar(
 		raise ValueError(f"Retorno de WhatsApp desconhecido: {retorno}")
 
 	try:
-		_get_config()
+		if provedor == PROVEDOR_META:
+			from gris.utils.whatsapp_meta import _get_config_meta
+
+			_get_config_meta()
+		else:
+			_get_config()
 	except WhatsAppConfigurationError as erro:
-		_registrar_log(contexto, numero=numero, conteudo=conteudo, status=STATUS_FALHOU, erro=str(erro))
+		_registrar_log(
+			contexto,
+			numero=numero,
+			conteudo=conteudo,
+			status=STATUS_FALHOU,
+			erro=str(erro),
+			provedor=provedor,
+		)
 		if not enqueue:
 			raise
 		_logger().warning(f"Mensagem para {numero} não entrou na fila: {erro}")
@@ -753,6 +773,7 @@ def _enfileirar(
 			"destino": _destino(numero),
 			"conteudo": conteudo,
 			"tipo_envio": tipo_envio,
+			"provedor": provedor,
 			"payload": json.dumps(argumentos, ensure_ascii=False),
 			"prioridade": int(prioridade or 0),
 			"nao_antes_de": get_datetime(nao_antes_de) if nao_antes_de else agora,
@@ -1041,5 +1062,71 @@ def enviar_mensagem_formatada(
 		argumentos={"numero": numero, "titulo": titulo, "descricao": descricao, "botoes": botoes},
 		contexto=contexto,
 		enqueue=enqueue,
+		**fila,
+	)
+
+
+def enviar_modelo(
+	numero: str,
+	modelo: str,
+	parametros: dict,
+	*,
+	conteudo: str,
+	documento_base64: str = "",
+	nome_arquivo: str = "",
+	mimetype: str = "application/pdf",
+	modelo_alternativo: str | None = None,
+	parametros_alternativos: dict | None = None,
+	enqueue: bool = True,
+	contexto: dict | None = None,
+	**fila,
+) -> str | None:
+	"""Põe na fila um modelo aprovado para sair pela API oficial do WhatsApp (Meta).
+
+	É o caminho de festas e contribuições. A Meta só deixa a empresa começar uma conversa com
+	um modelo aprovado no WhatsApp Manager; os nomes e as variáveis estão em
+	``gris.utils.whatsapp_meta.MODELOS`` e o texto de cada um em ``WHATSAPP_META.md``.
+
+	Args:
+		numero: Número no formato internacional.
+		modelo: Nome do modelo (uma das constantes ``MODELO_*`` de ``whatsapp_meta``).
+		parametros: Variáveis do corpo do modelo, por nome. Quebras de linha viram " · ".
+		conteudo: O texto legível que fica no Log de Mensagem e na ficha (a Meta não devolve o
+			texto montado).
+		documento_base64: O PDF, para os modelos com cabeçalho de documento. Fica na fila só até
+			a mensagem sair.
+		nome_arquivo, mimetype: Como o documento aparece na conversa.
+		modelo_alternativo, parametros_alternativos: Se o documento for recusado, sai este
+			modelo no lugar (ex.: o convite só com o link).
+		enqueue: ``False`` faz a integração desligada subir como ``WhatsAppConfigurationError``.
+		contexto, **fila: Mesmo papel que em ``enviar_texto``.
+
+	Returns:
+		Nome da linha "Na fila" do Log de Mensagem, ou None se a integração estiver desligada.
+
+	Raises:
+		ValueError: Modelo desconhecido ou variáveis que não conferem com ``MODELOS``.
+	"""
+	from gris.utils.whatsapp_meta import modelo_tem_documento, preparar_parametros
+
+	valores = preparar_parametros(modelo, parametros)
+	if modelo_tem_documento(modelo) and not documento_base64:
+		raise ValueError(f"O modelo {modelo} pede um documento.")
+	argumentos: dict = {"numero": numero, "modelo": modelo, "parametros": valores}
+	if documento_base64:
+		argumentos.update(documento_base64=documento_base64, nome_arquivo=nome_arquivo, mimetype=mimetype)
+	if modelo_alternativo:
+		argumentos.update(
+			modelo_alternativo=modelo_alternativo,
+			parametros_alternativos=preparar_parametros(modelo_alternativo, parametros_alternativos or {}),
+		)
+	return _enfileirar(
+		ENVIO_MODELO,
+		numero=numero,
+		conteudo=conteudo,
+		argumentos=argumentos,
+		contexto=contexto,
+		enqueue=enqueue,
+		provedor=PROVEDOR_META,
 		**fila,
 	)

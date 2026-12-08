@@ -69,7 +69,7 @@ class TestConviteEnvio(FrappeTestCase):
 		self.mock_sendmail = sendmail_patcher.start()
 		self.addCleanup(sendmail_patcher.stop)
 
-		whatsapp_patcher = patch("gris.utils.whatsapp.enviar_texto")
+		whatsapp_patcher = patch("gris.utils.whatsapp.enviar_modelo")
 		self.mock_whatsapp = whatsapp_patcher.start()
 		self.addCleanup(whatsapp_patcher.stop)
 

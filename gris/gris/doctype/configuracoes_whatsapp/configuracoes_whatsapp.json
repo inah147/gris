@@ -12,6 +12,17 @@
   "url_api",
   "api_key",
   "nome_instancia",
+  "section_break_meta",
+  "habilitar_meta",
+  "meta_phone_number_id",
+  "meta_waba_id",
+  "meta_versao_api",
+  "meta_idioma_modelos",
+  "column_break_meta",
+  "meta_access_token",
+  "meta_app_secret",
+  "meta_verify_token",
+  "meta_ultimo_envio_em",
   "section_break_alerta",
   "emails_alerta_desconexao",
   "section_break_ritmo",
@@ -46,7 +57,8 @@
    "default": "0",
    "fieldname": "habilitar_integracao",
    "fieldtype": "Check",
-   "label": "Habilitar integração com WhatsApp"
+   "label": "Habilitar integração com WhatsApp (Evolution)",
+   "description": "Liga os envios pela Evolution API: recepção, grupos, assembleias, sugestões, acessos e demais avisos. Festas e contribuições saem pela API oficial da Meta, ligada mais abaixo."
   },
   {
    "fieldname": "section_break_contato",
@@ -63,28 +75,25 @@
   {
    "fieldname": "section_break_conexao",
    "fieldtype": "Section Break",
-   "label": "Conexão"
+   "label": "Conexão com a Evolution API (demais módulos)"
   },
   {
    "default": "http://evolution-api:8080",
    "description": "URL base da Evolution API (sem barra final).",
    "fieldname": "url_api",
    "fieldtype": "Data",
-   "label": "URL da API",
-   "reqd": 1
+   "label": "URL da API"
   },
   {
    "fieldname": "api_key",
    "fieldtype": "Password",
-   "label": "API Key",
-   "reqd": 1
+   "label": "API Key"
   },
   {
    "description": "Nome exato da instância conectada na Evolution API.",
    "fieldname": "nome_instancia",
    "fieldtype": "Data",
-   "label": "Nome da Instância",
-   "reqd": 1
+   "label": "Nome da Instância"
   },
   {
    "fieldname": "section_break_alerta",
@@ -118,7 +127,7 @@
    "fieldname": "section_break_ritmo",
    "fieldtype": "Section Break",
    "label": "Ritmo de envio",
-   "description": "O WhatsApp desvincula o número quando vê muitas mensagens seguidas para contatos que nunca falaram com o GRIS (aconteceu em 24/10 e 01/12/2026). Toda mensagem espera a vez numa fila que respeita estes limites. Campo com 0 usa o padrão indicado. Contato frio: número que não leu nenhuma mensagem do GRIS nos últimos 120 dias e não recebeu nenhuma nas últimas 6 horas."
+   "description": "O WhatsApp desvincula o número quando vê muitas mensagens seguidas para contatos que nunca falaram com o GRIS (aconteceu em 24/10 e 01/12/2026). Toda mensagem espera a vez numa fila que respeita estes limites. Campo com 0 usa o padrão indicado. Contato frio: número que não leu nenhuma mensagem do GRIS nos últimos 120 dias e não recebeu nenhuma nas últimas 6 horas. A janela de horário vale também para a API oficial da Meta; os demais limites, só para a Evolution."
   },
   {
    "fieldname": "hora_inicio_envio",
@@ -247,13 +256,78 @@
    "fieldtype": "Int",
    "label": "Envios desde a última pausa",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_break_meta",
+   "fieldtype": "Section Break",
+   "label": "API oficial da Meta (festas e contribuições)",
+   "description": "Mensagens de festas e de contribuições saem pela WhatsApp Cloud API, com modelos aprovados no WhatsApp Manager. Passo a passo e texto de cada modelo em WHATSAPP_META.md, no repositório. Webhook (campo messages): https://<seu domínio>/api/method/gris.api.whatsapp_meta_webhook.webhook"
+  },
+  {
+   "default": "0",
+   "fieldname": "habilitar_meta",
+   "fieldtype": "Check",
+   "label": "Habilitar API oficial da Meta"
+  },
+  {
+   "fieldname": "meta_phone_number_id",
+   "fieldtype": "Data",
+   "label": "Phone number ID",
+   "description": "Identificação do número de telefone, em WhatsApp Manager > API Setup."
+  },
+  {
+   "fieldname": "meta_waba_id",
+   "fieldtype": "Data",
+   "label": "WhatsApp Business Account ID"
+  },
+  {
+   "default": "v23.0",
+   "fieldname": "meta_versao_api",
+   "fieldtype": "Data",
+   "label": "Versão da Graph API",
+   "description": "Ex.: v23.0."
+  },
+  {
+   "default": "pt_BR",
+   "fieldname": "meta_idioma_modelos",
+   "fieldtype": "Data",
+   "label": "Idioma dos modelos",
+   "description": "Código do idioma com que os modelos foram aprovados. Padrão: pt_BR."
+  },
+  {
+   "fieldname": "column_break_meta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "meta_access_token",
+   "fieldtype": "Password",
+   "label": "Token de acesso",
+   "description": "Token permanente de um usuário do sistema (System User) com as permissões whatsapp_business_messaging e whatsapp_business_management."
+  },
+  {
+   "fieldname": "meta_app_secret",
+   "fieldtype": "Password",
+   "label": "App secret",
+   "description": "Chave secreta do app na Meta. Confere a assinatura (X-Hub-Signature-256) de cada aviso do webhook."
+  },
+  {
+   "fieldname": "meta_verify_token",
+   "fieldtype": "Password",
+   "label": "Token de verificação do webhook",
+   "description": "Qualquer texto difícil de adivinhar. Use o mesmo no campo Verify token ao configurar o webhook na Meta."
+  },
+  {
+   "fieldname": "meta_ultimo_envio_em",
+   "fieldtype": "Datetime",
+   "label": "Último envio pela Meta em",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Configuracoes WhatsApp",

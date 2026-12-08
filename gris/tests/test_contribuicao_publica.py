@@ -261,13 +261,15 @@ class TestComprovante(_BaseContribuicaoPublica):
 
 	def test_confirmacao_sai_uma_vez_so(self):
 		nome = self._cobranca_paga()
-		with mock.patch("gris.utils.whatsapp.enviar_texto") as enviar:
+		with mock.patch("gris.utils.whatsapp.enviar_modelo") as enviar:
 			primeira = cobranca.enviar_confirmacao(nome)
 			segunda = cobranca.enviar_confirmacao(nome)
 		self.assertTrue(primeira["enviado"])
 		self.assertFalse(segunda["enviado"])
 		enviar.assert_called_once()
-		texto = enviar.call_args.args[1]
+		self.assertEqual(enviar.call_args.args[1], "gris_contribuicao_confirmada")
+		self.assertIn(f"/contribuicao/{self.token}", enviar.call_args.args[2]["link"])
+		texto = enviar.call_args.kwargs["conteudo"]
 		self.assertIn(f"/contribuicao/{self.token}", texto)
 		self.assertNotIn("infinitepay", texto.lower())
 		self.assertTrue(frappe.db.get_value("Cobranca Infinitepay", nome, "comprovante_enviado_em"))
@@ -277,7 +279,7 @@ class TestComprovante(_BaseContribuicaoPublica):
 
 		nome = self._cobranca_paga()
 		with (
-			mock.patch("gris.utils.whatsapp.enviar_texto", side_effect=WhatsAppRequestError("fora")),
+			mock.patch("gris.utils.whatsapp.enviar_modelo", side_effect=WhatsAppRequestError("fora")),
 			mock.patch.object(cobranca.frappe, "log_error"),
 		):
 			resultado = cobranca.enviar_confirmacao(nome)

@@ -63,4 +63,5 @@ gris.patches.configuracoes_llm_provedor_padrao #2026-12-02 timeout das tarefas
 gris.patches.semear_acesso_assistente_ia
 gris.patches.modelo_ata_primeira_e_segunda_convocacao
 gris.patches.preencher_destino_do_log_de_mensagem
+gris.patches.preencher_provedor_do_log_de_mensagem
 gris.patches.chat_assistant_por_opcao

@@ -711,6 +711,80 @@ def montar_mensagem(
 	return "\n".join(linhas)
 
 
+def parametros_da_mensagem(
+	cobranca: dict,
+	nome_associado: str,
+	*,
+	tipo: str = MENSAGEM_MES,
+	contexto: dict | None = None,
+) -> tuple[str, dict]:
+	"""Modelo da API oficial do WhatsApp (Meta) e suas variáveis, para cada tipo de mensagem.
+
+	A Meta só deixa o GRIS começar a conversa com um modelo aprovado (ver WHATSAPP_META.md), e
+	variável não pode ter quebra de linha: o que em `montar_mensagem` são linhas soltas aqui
+	vira uma frase só (`detalhe_valor`). As contas são as mesmas de `montar_mensagem`, que
+	continua montando o texto do Log de Mensagem e do envio manual.
+	"""
+	from gris.utils import whatsapp_meta as meta
+
+	contexto = contexto or {}
+	link = cobranca["link_pagina"]
+	total = float(contexto.get("total", cobranca["valor_total"]) or 0)
+	valor = _moeda(total)
+	desconto = float(contexto.get("acrescimo") or 0) * int(contexto.get("meses_no_prazo") or 0)
+
+	if tipo == MENSAGEM_CONFIRMACAO:
+		return meta.MODELO_CONTRIBUICAO_CONFIRMADA, {
+			"nome": nome_associado,
+			"competencias": ", ".join(_rotulo(ym) for ym in cobranca["competencias"]),
+			"valor": _moeda(cobranca["valor_total"]),
+			"link": link,
+		}
+
+	if tipo == MENSAGEM_VENCIMENTO:
+		if desconto > 0:
+			detalhe = (
+				f"Pagando hoje, você ainda tem {_moeda(desconto)} de desconto. Valor com desconto: {valor}."
+			)
+		else:
+			detalhe = f"Valor: {valor}."
+		return meta.MODELO_CONTRIBUICAO_VENCE_HOJE, {
+			"nome": nome_associado,
+			"detalhe_valor": detalhe,
+			"link": link,
+		}
+
+	if tipo == MENSAGEM_ATRASO:
+		return meta.MODELO_CONTRIBUICAO_VENCIDA, {"nome": nome_associado, "valor": valor, "link": link}
+
+	if tipo == MENSAGEM_SEMANAL:
+		return meta.MODELO_CONTRIBUICAO_LEMBRETE, {"nome": nome_associado, "valor": valor, "link": link}
+
+	vencimento = contexto.get("vencimento")
+	if vencimento and desconto > 0:
+		detalhe = (
+			f"Pagando até {_data_br(vencimento)}: {valor} (desconto de {_moeda(desconto)}). "
+			f"Depois do vencimento: {_moeda(total + desconto)}."
+		)
+	elif vencimento and int(contexto.get("meses_no_prazo") or 0):
+		detalhe = f"Vencimento: {_data_br(vencimento)}. Valor: {valor}."
+	else:
+		detalhe = f"Valor em aberto: {valor}."
+
+	anteriores = contexto.get("meses_anteriores") or []
+	if anteriores:
+		descricao = "mês anterior em aberto" if len(anteriores) == 1 else "meses anteriores em aberto"
+		meses = _juntar([_rotulo(ym) for ym in anteriores])
+		soma = _moeda(contexto.get("total_anteriores") or 0)
+		detalhe += f" O valor inclui {len(anteriores)} {descricao} ({meses}), somando {soma}."
+
+	return meta.MODELO_CONTRIBUICAO_DISPONIVEL, {
+		"nome": nome_associado,
+		"detalhe_valor": detalhe,
+		"link": link,
+	}
+
+
 @frappe.whitelist()
 def get_cobranca_do_associado(associado: str, meses: str | int = MESES_COBRANCA):
 	"""Competências em aberto e cobranças já emitidas, para montar a tela."""
@@ -803,11 +877,14 @@ def enviar_cobranca(
 	tipo = tipo or (MENSAGEM_SEMANAL if lembrete else MENSAGEM_MES)
 	e_lembrete = tipo in (MENSAGEM_VENCIMENTO, MENSAGEM_ATRASO, MENSAGEM_SEMANAL)
 	dados = _dados_da_cobranca(cobranca)
-	nome = frappe.db.get_value("Associado", cobranca.associado, "nome_completo") or cobranca.associado
-	mensagem = montar_mensagem(
-		dados, nome, tipo=tipo, contexto=contexto_da_mensagem(cobranca.associado, hoje)
+	resultado = _enviar_whatsapp(
+		dados,
+		cobranca.associado,
+		tipo=tipo,
+		contexto=contexto_da_mensagem(cobranca.associado, hoje),
+		manual=manual,
+		retorno=True,
 	)
-	resultado = _enviar_whatsapp(dados, cobranca.associado, mensagem, manual=manual, retorno=True)
 
 	if resultado["enviado"]:
 		valores: dict = {
@@ -828,28 +905,31 @@ def enviar_cobranca(
 	return resultado
 
 
-# Com os tetos da fila (50 contatos novos por dia), as ~90 cobranças do dia 1 levam dois
-# dias para sair; no aquecimento depois de uma reconexão, uns cinco.
+# Pela API oficial da Meta a fila não tem tetos: as cobranças do dia 1 saem na mesma manhã. O
+# prazo cobre o que fica represado se a integração cair ou a Meta limitar o número.
 VALIDADE_DA_COBRANCA_NA_FILA_DIAS = 10
 
 
 def _enviar_whatsapp(
 	cobranca: dict,
 	associado: str,
-	mensagem: str | None = None,
 	*,
+	tipo: str = MENSAGEM_MES,
+	contexto: dict | None = None,
 	manual: bool = False,
 	retorno: bool = False,
 ) -> dict:
 	"""Põe o link na fila do WhatsApp e devolve o que aconteceu, sem derrubar a cobrança.
 
-	``enqueue=False`` faz a integração desligada aparecer na hora, como resultado: quem
-	clicou no botão vê o motivo, e o job registra na cobrança quem não recebeu. A mensagem em
-	si sai pela fila, no ritmo que protege o número; o que acontecer depois chega por
+	Sai pela API oficial da Meta, com o modelo de `parametros_da_mensagem`; o texto de
+	`montar_mensagem` fica no Log de Mensagem. ``enqueue=False`` faz a integração desligada
+	aparecer na hora, como resultado: quem clicou no botão vê o motivo, e o job registra na
+	cobrança quem não recebeu. A mensagem em si sai pela fila da Meta, dentro da janela de
+	horário; o que acontecer depois (inclusive número sem WhatsApp) chega por
 	`retorno_whatsapp_cobranca`. A falha volta como resultado, não como exceção: a cobrança e
 	o link continuam válidos e a tela oferece o envio manual.
 	"""
-	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_texto
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_modelo
 	from gris.utils.whatsapp_errors import (
 		WhatsAppConfigurationError,
 		WhatsAppNumberNotFoundError,
@@ -872,10 +952,13 @@ def _enviar_whatsapp(
 	}
 	if retorno and cobranca.get("name"):
 		fila.update(retorno="cobranca", referencia=("Cobranca Infinitepay", cobranca["name"]))
+	modelo, parametros = parametros_da_mensagem(cobranca, nome, tipo=tipo, contexto=contexto)
 	try:
-		enviar_texto(
+		enviar_modelo(
 			telefone,
-			mensagem or montar_mensagem(cobranca, nome),
+			modelo,
+			parametros,
+			conteudo=montar_mensagem(cobranca, nome, tipo=tipo, contexto=contexto),
 			enqueue=False,
 			contexto={
 				"assunto": "Cobrança de contribuição mensal",
@@ -979,10 +1062,8 @@ def enviar_confirmacao(cobranca: str) -> dict:
 	if doc.comprovante_enviado_em:
 		return {"enviado": False, "motivo": _("A confirmação já foi enviada.")}
 
-	nome = frappe.db.get_value("Associado", doc.associado, "nome_completo") or doc.associado
 	dados = _dados_da_cobranca(doc)
-	mensagem = montar_mensagem(dados, nome, tipo=MENSAGEM_CONFIRMACAO)
-	resultado = _enviar_whatsapp(dados, doc.associado, mensagem)
+	resultado = _enviar_whatsapp(dados, doc.associado, tipo=MENSAGEM_CONFIRMACAO)
 	if resultado["enviado"]:
 		frappe.db.set_value("Cobranca Infinitepay", doc.name, "comprovante_enviado_em", now_datetime())
 	return resultado

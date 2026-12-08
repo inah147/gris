@@ -29,6 +29,7 @@
   "conteudo",
   "erro",
   "secao_fila",
+  "provedor",
   "tipo_envio",
   "prioridade",
   "nao_antes_de",
@@ -67,7 +68,7 @@
    "options": "Enviada\nFalhou\nNa fila\nCancelada",
    "read_only": 1,
    "reqd": 1,
-   "description": "Na fila: esperando a vez no ritmo de envio. Enviada: a Evolution aceitou. Cancelada: venceu o prazo sem sair."
+   "description": "Na fila: esperando a vez no ritmo de envio. Enviada: o provedor (Evolution ou Meta) aceitou. Cancelada: venceu o prazo sem sair."
   },
   {
    "fieldname": "column_break_envio",
@@ -124,7 +125,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Id que a Evolution devolveu no envio (key.id).",
+   "description": "Id que o provedor devolveu no envio: key.id na Evolution, wamid na Meta.",
    "fieldname": "id_mensagem",
    "fieldtype": "Data",
    "label": "Id da mensagem",
@@ -195,10 +196,20 @@
    "collapsible": 1
   },
   {
+   "default": "Evolution",
+   "description": "Por onde a mensagem sai. Evolution: o número ligado pelo QR code, com a fila cadenciada. Meta: a API oficial do WhatsApp (festas e contribuições), com modelos aprovados.",
+   "fieldname": "provedor",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Provedor",
+   "options": "Evolution\nMeta",
+   "read_only": 1
+  },
+  {
    "fieldname": "tipo_envio",
    "fieldtype": "Select",
    "label": "Tipo de envio",
-   "options": "\nTexto\nMídia\nGrupo\nBotões\nParticipantes",
+   "options": "\nTexto\nMídia\nGrupo\nBotões\nParticipantes\nModelo",
    "read_only": 1
   },
   {
@@ -287,7 +298,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Log de Mensagem",

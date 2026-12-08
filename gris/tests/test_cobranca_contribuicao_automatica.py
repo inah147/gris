@@ -103,10 +103,10 @@ class TestCobrancaAutomatica(FrappeTestCase):
 		resposta = mock.Mock()
 		resposta.json.return_value = {"checkout_url": "https://pag.exemplo/automatica"}
 		resposta.raise_for_status.return_value = None
-		efeito = WhatsAppRequestError("Evolution API fora do ar") if whatsapp_falha else None
+		efeito = WhatsAppRequestError("API da Meta fora do ar") if whatsapp_falha else None
 		with (
 			mock.patch.object(cobranca_doctype.requests, "post", return_value=resposta),
-			mock.patch("gris.utils.whatsapp.enviar_texto", side_effect=efeito) as enviar,
+			mock.patch("gris.utils.whatsapp.enviar_modelo", side_effect=efeito) as enviar,
 			mock.patch.object(frappe, "log_error"),
 		):
 			resultado = automatica.executar_cobrancas_automaticas(hoje, associados=[self.associado])
@@ -151,9 +151,11 @@ class TestCobrancaAutomatica(FrappeTestCase):
 		self.assertEqual(resultado["emissao"]["emitidas"], 1)
 		self.assertEqual(resultado["emissao"]["enviadas"], 1)
 		enviar.assert_called_once()
-		# A mensagem leva o link do GRIS, nunca o da InfinitePay.
-		self.assertIn("/contribuicao/", enviar.call_args.args[1])
-		self.assertNotIn("pag.exemplo", enviar.call_args.args[1])
+		# Sai pelo modelo da Meta, com o link do GRIS, nunca o da InfinitePay.
+		self.assertEqual(enviar.call_args.args[1], "gris_contribuicao_disponivel")
+		self.assertIn("/contribuicao/", enviar.call_args.args[2]["link"])
+		self.assertIn("/contribuicao/", enviar.call_args.kwargs["conteudo"])
+		self.assertNotIn("pag.exemplo", enviar.call_args.kwargs["conteudo"])
 
 		[cobranca] = self._cobrancas()
 		self.assertEqual(cobranca.origem, ORIGEM_AUTOMATICA)
@@ -207,21 +209,24 @@ class TestCobrancaAutomatica(FrappeTestCase):
 		# Vencimento em 10/08 (segunda-feira); intervalo de 3 dias, no máximo 2 lembretes
 		# depois do vencimento, além do aviso do próprio dia.
 		calendario = (
-			("2026-08-09", 0, None),
-			("2026-08-10", 1, "vence hoje"),
-			("2026-08-10", 0, None),  # rodar de novo no mesmo dia não repete
-			("2026-08-11", 1, "venceu"),  # vencimento + 1: aviso de atraso
-			("2026-08-12", 0, None),
-			("2026-08-14", 1, "segue em aberto"),  # + 1 + 3
-			("2026-08-17", 0, None),  # máximo de 2 lembretes atingido
+			("2026-08-09", 0, None, None),
+			("2026-08-10", 1, "vence hoje", "gris_contribuicao_vence_hoje"),
+			("2026-08-10", 0, None, None),  # rodar de novo no mesmo dia não repete
+			("2026-08-11", 1, "venceu", "gris_contribuicao_vencida"),  # vencimento + 1: atraso
+			("2026-08-12", 0, None, None),
+			("2026-08-14", 1, "segue em aberto", "gris_contribuicao_lembrete"),  # + 1 + 3
+			("2026-08-17", 0, None, None),  # máximo de 2 lembretes atingido
 		)
-		for dia, esperado, trecho in calendario:
+		for dia, esperado, trecho, modelo in calendario:
 			resultado, enviar = self._rodar(dia)
 			self.assertEqual(resultado["lembretes"]["enviados"], esperado, dia)
 			if trecho:
-				self.assertIn(trecho, enviar.call_args.args[1], dia)
-				self.assertIn("/contribuicao/", enviar.call_args.args[1], dia)
-				self.assertNotIn("pag.exemplo", enviar.call_args.args[1], dia)
+				conteudo = enviar.call_args.kwargs["conteudo"]
+				self.assertEqual(enviar.call_args.args[1], modelo, dia)
+				self.assertIn("/contribuicao/", enviar.call_args.args[2]["link"], dia)
+				self.assertIn(trecho, conteudo, dia)
+				self.assertIn("/contribuicao/", conteudo, dia)
+				self.assertNotIn("pag.exemplo", conteudo, dia)
 
 		resultado, enviar = self._rodar("2026-08-25")
 		self.assertEqual(resultado["lembretes"]["enviados"], 0)

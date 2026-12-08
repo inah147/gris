@@ -333,7 +333,11 @@ scheduler_events = {
 			"gris.api.acessos.inatividade.processar_inativos",
 		],
 		# A fila de envio do WhatsApp: manda o que o ritmo permitir (tetos, intervalo, janela).
-		"* * * * *": ["gris.utils.whatsapp_fila.drenar_fila"],
+		# Festas e contribuições saem pela API oficial da Meta, numa fila própria, sem intervalo.
+		"* * * * *": [
+			"gris.utils.whatsapp_fila.drenar_fila",
+			"gris.utils.whatsapp_fila.drenar_fila_meta",
+		],
 		# O que o WhatsApp confirmou das mensagens que a Evolution aceitou (Log de Mensagem.entrega).
 		# A cada 15 minutos: o disjuntor da fila pausa os envios quando a entrega degrada.
 		"5,20,35,50 * * * *": ["gris.utils.whatsapp_entrega.conciliar_entregas"],

@@ -422,7 +422,8 @@ def enviar_qr_codes(
 	"""
 	from gris.festas.utils.convite_qr import gerar_pdf_convite
 	from gris.festas.utils.portaria import get_coordenador_portaria
-	from gris.utils.whatsapp import enviar_texto
+	from gris.utils.whatsapp import enviar_modelo
+	from gris.utils.whatsapp_meta import MODELO_FESTA_FALHA_CONVITES
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
 	if doc.status_pagamento != STATUS_PAGAMENTO_PAGO:
@@ -528,7 +529,22 @@ def enviar_qr_codes(
 		if numero:
 			mensagem = _mensagem_whatsapp_erro(doc.name, festa.nome_festa, falhas)
 			try:
-				enviar_texto(numero, mensagem)
+				enviar_modelo(
+					numero,
+					MODELO_FESTA_FALHA_CONVITES,
+					{
+						"pedido": doc.name,
+						"festa": festa.nome_festa,
+						"falhas": "; ".join(
+							f"{nome} ({email}): {erro[:120]}" for nome, email, erro in falhas
+						),
+					},
+					conteudo=mensagem,
+					contexto={
+						"assunto": f"Falha no envio dos convites ({festa.nome_festa})",
+						"destinatario_nome": coordenador.get("nome") or "",
+					},
+				)
 			except Exception:
 				frappe.log_error(
 					message=frappe.get_traceback(),
@@ -610,7 +626,8 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 		_build_redirect_url,
 		_mask_email,
 	)
-	from gris.utils.whatsapp import enviar_texto
+	from gris.utils import whatsapp_meta as meta
+	from gris.utils.whatsapp import enviar_modelo
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
 	if doc.status_pagamento != STATUS_PAGAMENTO_PAGO:
@@ -643,12 +660,25 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 				f"Aqui está a confirmação de sua compra: {link_assinado}"
 				"\n\nNos vemos na festa! 🎉"
 			)
+		parametros = {
+			"nome": primeiro_nome_pagador,
+			"quantidade": str(qtd_convites),
+			"festa": festa_nome,
+			"link": link_assinado,
+		}
+		if pagador_recebe_tudo:
+			modelo = meta.MODELO_FESTA_COMPRA_CONFIRMADA_PAGADOR
+			parametros["email"] = _mask_email(doc.email_pagador) or "informado na compra"
+		else:
+			modelo = meta.MODELO_FESTA_COMPRA_CONFIRMADA
 		try:
 			# Entra na fila antes dos PDFs (enfileirados pelo job logo abaixo), e a fila manda
 			# na ordem em que as mensagens chegaram: o pagador lê o texto primeiro.
-			enviar_texto(
+			enviar_modelo(
 				doc.telefone_pagador,
-				mensagem_pagador,
+				modelo,
+				parametros,
+				conteudo=mensagem_pagador,
 				enqueue=False,
 				contexto={
 					"assunto": f"Compra de convites confirmada ({festa_nome})",
@@ -710,7 +740,7 @@ def enviar_convites_whatsapp(
 	"""
 	from gris.api.festas.convite_publico import url_convite
 	from gris.festas.utils import convite_qr
-	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_midia, enviar_texto
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_modelo
 	from gris.utils.whatsapp_errors import WhatsAppConfigurationError, WhatsAppNumberNotFoundError
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
@@ -751,6 +781,9 @@ def enviar_convites_whatsapp(
 			"destinatario_nome": convidado.nome,
 		}
 		so_o_link = _mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link, com_pdf=False)
+		modelo_pdf, modelo_link, parametros = _modelos_convite_whatsapp(
+			doc, festa, convidado, tipo_convite, link
+		)
 		fila = {
 			"retorno": "convite_festa",
 			"referencia": ("Convidado Convite Festa", convidado.name),
@@ -758,14 +791,17 @@ def enviar_convites_whatsapp(
 		}
 		try:
 			pdf = convite_qr.gerar_pdf_convite(doc, convidado)
-			enviar_midia(
+			enviar_modelo(
 				telefone,
-				"document",
-				base64.b64encode(pdf).decode(),
-				caption=_mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link),
+				modelo_pdf,
+				parametros,
+				conteudo=_mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link)
+				+ f"\n[anexo: {_safe_filename(festa.nome_festa, convidado.nome)}]",
+				documento_base64=base64.b64encode(pdf).decode(),
 				nome_arquivo=_safe_filename(festa.nome_festa, convidado.nome),
 				mimetype="application/pdf",
-				texto_alternativo=so_o_link,
+				modelo_alternativo=modelo_link,
+				parametros_alternativos=parametros,
 				enqueue=False,
 				contexto=contexto,
 				**fila,
@@ -787,7 +823,15 @@ def enviar_convites_whatsapp(
 			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc))
 		except Exception as exc_pdf:
 			try:
-				enviar_texto(telefone, so_o_link, enqueue=False, contexto=contexto, **fila)
+				enviar_modelo(
+					telefone,
+					modelo_link,
+					parametros,
+					conteudo=so_o_link,
+					enqueue=False,
+					contexto=contexto,
+					**fila,
+				)
 				_marcar_whatsapp(
 					convidado.name,
 					STATUS_WHATSAPP_NA_FILA,
@@ -802,6 +846,31 @@ def enviar_convites_whatsapp(
 		# Commit por convidado: a mensagem já está na fila. Se o job morrer no meio, a
 		# próxima execução não enfileira de novo o que já entrou.
 		frappe.db.commit()  # nosemgrep
+
+
+def _modelos_convite_whatsapp(doc, festa, convidado, tipo_convite: str, link: str) -> tuple[str, str, dict]:
+	"""Modelos da API oficial (com PDF e só com o link) e as variáveis do convite.
+
+	Mesmo conteúdo de `_mensagem_convite_whatsapp`, que continua sendo o texto do Log de
+	Mensagem: no modo "pagador recebe todos" o modelo destaca de quem é o convite.
+	"""
+	from gris.api.festas.convite_publico import horario_da_festa
+	from gris.utils import whatsapp_meta as meta
+	from gris.www.festas.convite_confirmado import _formatar_data
+
+	festa_nome = festa.nome_festa or festa.name
+	quando = " · ".join(parte for parte in (_formatar_data(festa.data), horario_da_festa(festa)) if parte)
+	detalhes = " · ".join(
+		parte
+		for parte in (f"📅 {quando}" if quando else "", f"🎟️ {tipo_convite}" if tipo_convite else "")
+		if parte
+	)
+	parametros = {"festa": festa_nome, "detalhes": detalhes or "Data e horário no convite", "link": link}
+	if doc.pagador_recebe_qr_codes:
+		parametros["convidado"] = convidado.nome
+		return meta.MODELO_FESTA_CONVITE_PDF_PAGADOR, meta.MODELO_FESTA_CONVITE_LINK_PAGADOR, parametros
+	parametros["nome"] = _primeiro_nome(convidado.nome)
+	return meta.MODELO_FESTA_CONVITE_PDF, meta.MODELO_FESTA_CONVITE_LINK, parametros
 
 
 def _mensagem_convite_whatsapp(

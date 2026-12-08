@@ -896,6 +896,7 @@ def seed_singles_gris(creds: dict):
 		try:
 			payload = {
 				"habilitar_integracao": 0,  # safe default em seed
+				"habilitar_meta": 0,  # idem para a API oficial (festas e contribuições)
 				"url_api": cfg.get("url_api") or "https://exemplo.evolution.api",
 				"api_key": cfg["api_key"],
 				"nome_instancia": cfg.get("nome_instancia") or "gris-dev",

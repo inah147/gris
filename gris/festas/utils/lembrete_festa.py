@@ -12,6 +12,10 @@ Cada número recebe uma única mensagem:
 
 Ficam de fora os pedidos não pagos, as vendas na porta (presencial ou Opção de portaria) e
 quem já entrou na festa.
+
+O envio sai pela API oficial do WhatsApp (Meta), com os modelos ``gris_festa_lembrete*`` e
+``gris_festa_convite_adicional`` (texto em WHATSAPP_META.md). ``texto_do_lembrete`` continua
+montando o texto que fica no Log de Mensagem; ``parametros_do_lembrete`` dá as variáveis.
 """
 
 from __future__ import annotations
@@ -206,6 +210,37 @@ def texto_do_lembrete(festa, destinatario, hoje=None) -> str:
 	return "\n\n".join(paragrafos)
 
 
+def parametros_do_lembrete(festa, destinatario, hoje=None) -> dict[str, str]:
+	"""Variáveis dos modelos de lembrete: o mesmo conteúdo de `texto_do_lembrete`, em uma linha.
+
+	A Meta não aceita quebra de linha numa variável: a lista de para onde foram os convites dos
+	demais convidados vira uma frase, com os contatos separados por ponto e vírgula.
+	"""
+	from gris.festas.doctype.convite_festa.convite_festa import _primeiro_nome
+
+	varios = len(destinatario.anexos) > 1
+	frases: list[str] = []
+	if destinatario.tipo == TIPO_CONVIDADO:
+		frases.append(
+			"Para facilitar, " + ("aqui estão seus convites." if varios else "aqui está seu convite.")
+		)
+	else:
+		if destinatario.anexos:
+			frases.append(
+				"Para te ajudar, "
+				+ ("aqui estão os seus convites." if varios else "aqui está o seu convite.")
+			)
+		if destinatario.lista:
+			contatos = "; ".join(_linha_da_lista(c).removeprefix("- ") for c in destinatario.lista)
+			frases.append(f"Os convites dos seus convidados foram enviados para: {contatos}.")
+	return {
+		"nome": _primeiro_nome(destinatario.nome),
+		"festa": festa.nome_festa or festa.name,
+		"quando": quando_e_a_festa(festa, hoje),
+		"complemento": " ".join(frases) or "Não se esqueça do seu convite para a entrada.",
+	}
+
+
 # ---------- Envio ----------
 
 
@@ -264,7 +299,8 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 	from gris.api.festas.convite_publico import url_convite
 	from gris.festas.doctype.convite_festa.convite_festa import DESTINATARIO_CONVIDADO, _safe_filename
 	from gris.festas.utils import convite_qr
-	from gris.utils.whatsapp import enviar_midia, enviar_texto
+	from gris.utils import whatsapp_meta as meta
+	from gris.utils.whatsapp import enviar_modelo
 	from gris.utils.whatsapp_errors import (
 		WhatsAppConfigurationError,
 		WhatsAppDesconectadoError,
@@ -273,6 +309,7 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 
 	festa_nome = festa.nome_festa or festa.name
 	texto = texto_do_lembrete(festa, destinatario)
+	parametros = parametros_do_lembrete(festa, destinatario)
 	contexto = {
 		"assunto": f"Lembrete da festa {festa_nome}",
 		"destinatario_tipo": DESTINATARIO_CONVIDADO,
@@ -281,7 +318,15 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 	# Lembrete que não saiu até a festa começar não serve mais.
 	fila = {"expira_em": inicio_da_festa(festa)}
 	if not destinatario.anexos:
-		enviar_texto(destinatario.telefone, texto, enqueue=False, contexto=contexto, **fila)
+		enviar_modelo(
+			destinatario.telefone,
+			meta.MODELO_FESTA_LEMBRETE,
+			parametros,
+			conteudo=texto,
+			enqueue=False,
+			contexto=contexto,
+			**fila,
+		)
 		return
 
 	for indice, linha in enumerate(destinatario.anexos):
@@ -290,15 +335,33 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 			convites[linha.convite] = frappe.get_doc("Convite Festa", linha.convite)
 		convite = convites[linha.convite]
 		convidado = next(c for c in convite.convidados if c.name == linha.convidado_row)
+		link = url_convite(linha.convidado_row)
+		nome_arquivo = _safe_filename(festa_nome, linha.nome)
+		if indice == 0:
+			modelo, variaveis = meta.MODELO_FESTA_LEMBRETE_PDF, parametros
+		else:
+			modelo, variaveis = (
+				meta.MODELO_FESTA_CONVITE_ADICIONAL,
+				{"convidado": linha.nome, "festa": festa_nome},
+			)
+		so_o_link = {
+			"convidado": linha.nome,
+			"festa": festa_nome,
+			"quando": parametros["quando"],
+			"link": link,
+		}
 		try:
 			pdf = convite_qr.gerar_pdf_convite(convite, convidado)
-			enviar_midia(
+			enviar_modelo(
 				destinatario.telefone,
-				"document",
-				base64.b64encode(pdf).decode(),
-				caption=legenda,
-				nome_arquivo=_safe_filename(festa_nome, linha.nome),
+				modelo,
+				variaveis,
+				conteudo=f"{legenda}\n[anexo: {nome_arquivo}]",
+				documento_base64=base64.b64encode(pdf).decode(),
+				nome_arquivo=nome_arquivo,
 				mimetype="application/pdf",
+				modelo_alternativo=meta.MODELO_FESTA_LEMBRETE_LINK,
+				parametros_alternativos=so_o_link,
 				enqueue=False,
 				contexto=contexto,
 				**fila,
@@ -306,11 +369,12 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 		except (WhatsAppConfigurationError, WhatsAppDesconectadoError, WhatsAppNumberNotFoundError):
 			raise
 		except Exception:
-			# Sem o PDF, vai o texto com o link do convite (como no envio do convite).
-			enviar_texto(
+			# Sem o PDF, vai o modelo com o link do convite (como no envio do convite).
+			enviar_modelo(
 				destinatario.telefone,
-				f"{legenda}\n\nVeja o QR code do convite de {linha.nome} em:\n"
-				f"{url_convite(linha.convidado_row)}\n"
+				meta.MODELO_FESTA_LEMBRETE_LINK,
+				so_o_link,
+				conteudo=f"{legenda}\n\nVeja o QR code do convite de {linha.nome} em:\n{link}\n"
 				"(confirme com os 4 últimos dígitos deste WhatsApp)",
 				enqueue=False,
 				contexto=contexto,

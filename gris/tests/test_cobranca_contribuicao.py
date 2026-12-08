@@ -32,6 +32,7 @@ from gris.api.financeiro.cobranca_contribuicao import (
 	montar_cobranca,
 	montar_mensagem,
 	on_cobranca_atualizada,
+	parametros_da_mensagem,
 	retorno_whatsapp_cobranca,
 )
 from gris.api.financeiro.contribuicoes import (
@@ -255,6 +256,47 @@ class TestCompetenciasDaCobranca(FrappeTestCase):
 				texto = montar_mensagem(dados, "F", tipo=tipo, contexto=contexto)
 				self.assertNotIn("atraso", texto.lower(), tipo)
 				self.assertNotIn("acréscimo", texto.lower(), tipo)
+
+	def test_parametros_do_modelo_da_meta_por_tipo(self):
+		"""Cada tipo vira um modelo aprovado na Meta, com as variáveis numa linha só."""
+		dados = {
+			"name": "CM-teste",
+			"competencias": ["2026-06", "2026-07"],
+			"valor_total": 120.0,
+			"link_pagina": "https://gris.exemplo/contribuicao/abc",
+		}
+		contexto = {
+			"total": 130.0,
+			"meses_anteriores": ["2026-06"],
+			"total_anteriores": 70.0,
+			"meses_no_prazo": 1,
+			"vencimento": datetime.date(2026, 8, 10),
+			"acrescimo": 10.0,
+		}
+		esperados = {
+			MENSAGEM_MES: ("gris_contribuicao_disponivel", {"nome", "detalhe_valor", "link"}),
+			MENSAGEM_VENCIMENTO: ("gris_contribuicao_vence_hoje", {"nome", "detalhe_valor", "link"}),
+			MENSAGEM_ATRASO: ("gris_contribuicao_vencida", {"nome", "valor", "link"}),
+			MENSAGEM_SEMANAL: ("gris_contribuicao_lembrete", {"nome", "valor", "link"}),
+			MENSAGEM_CONFIRMACAO: ("gris_contribuicao_confirmada", {"nome", "competencias", "valor", "link"}),
+		}
+		for tipo, (modelo_esperado, variaveis) in esperados.items():
+			modelo, parametros = parametros_da_mensagem(dados, "Fulano", tipo=tipo, contexto=contexto)
+			self.assertEqual(modelo, modelo_esperado, tipo)
+			self.assertEqual(set(parametros), variaveis, tipo)
+			self.assertEqual(parametros["link"], "https://gris.exemplo/contribuicao/abc", tipo)
+			for valor in parametros.values():
+				self.assertNotIn("\n", valor, tipo)
+
+		_, mes = parametros_da_mensagem(dados, "Fulano", tipo=MENSAGEM_MES, contexto=contexto)
+		self.assertEqual(
+			mes["detalhe_valor"],
+			"Pagando até 10/08/2026: R$ 130,00 (desconto de R$ 10,00). Depois do vencimento: R$ 140,00."
+			" O valor inclui 1 mês anterior em aberto (06/2026), somando R$ 70,00.",
+		)
+		_, confirmacao = parametros_da_mensagem(dados, "Fulano", tipo=MENSAGEM_CONFIRMACAO)
+		self.assertEqual(confirmacao["competencias"], "06/2026, 07/2026")
+		self.assertEqual(confirmacao["valor"], "R$ 120,00")
 
 
 class TestBaixaDaCobranca(FrappeTestCase):
@@ -584,7 +626,7 @@ class TestBaixaDaCobranca(FrappeTestCase):
 	def test_envio_registra_o_resultado_na_cobranca(self):
 		cobranca = self._criar_cobranca("2026-06")
 
-		with mock.patch("gris.utils.whatsapp.enviar_texto") as enviar:
+		with mock.patch("gris.utils.whatsapp.enviar_modelo") as enviar:
 			resultado = enviar_cobranca(cobranca.name, lembrete=True)
 		enviar.assert_called_once()
 		self.assertTrue(resultado["enviado"])
@@ -647,10 +689,12 @@ class TestBaixaDaCobranca(FrappeTestCase):
 	def test_envio_entra_na_fila_com_prazo_e_retorno(self):
 		cobranca = self._criar_cobranca("2026-06")
 
-		with mock.patch("gris.utils.whatsapp.enviar_texto") as enviar:
+		with mock.patch("gris.utils.whatsapp.enviar_modelo") as enviar:
 			resultado = enviar_cobranca(cobranca.name, manual=True)
 
 		self.assertTrue(resultado["na_fila"])
+		self.assertEqual(enviar.call_args.args[1], "gris_contribuicao_disponivel")
+		self.assertIn("contribuição mensal", enviar.call_args.kwargs["conteudo"])
 		kwargs = enviar.call_args.kwargs
 		self.assertEqual(kwargs["retorno"], "cobranca")
 		self.assertEqual(kwargs["referencia"], ("Cobranca Infinitepay", cobranca.name))

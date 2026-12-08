@@ -7,8 +7,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from gris.utils.whatsapp import enviar_texto
-
 ALLOWED_ROLES = {"Gestor de festas", "System Manager"}
 
 STATUS_EM_ANDAMENTO = "Em andamento"
@@ -81,15 +79,10 @@ def _pode_enviar_convidados(festa_doc) -> bool:
 
 
 def _whatsapp_integracao_ativa() -> bool:
-	"""True se a integração de WhatsApp está habilitada e configurada (não lança)."""
-	from gris.utils.whatsapp import _get_config
-	from gris.utils.whatsapp_errors import WhatsAppConfigurationError
+	"""True se a API oficial do WhatsApp (Meta), por onde saem as festas, está ligada."""
+	from gris.utils.whatsapp_meta import integracao_meta_ativa
 
-	try:
-		_get_config()
-		return True
-	except WhatsAppConfigurationError:
-		return False
+	return integracao_meta_ativa()
 
 
 def _get_avaliacao_for_festa(festa_name: str):
@@ -180,13 +173,31 @@ def _telefones_equipe_festa(festa_doc) -> set[str]:
 	return telefones
 
 
-def _send_whatsapp(numero: str, mensagem: str, *, contexto: str) -> bool:
+def _send_whatsapp(
+	numero: str,
+	modelo: str,
+	parametros: dict[str, str],
+	mensagem: str,
+	*,
+	contexto: str,
+	assunto: str = "",
+	destinatario_nome: str = "",
+) -> bool:
+	"""Põe na fila da API oficial (Meta) o modelo, com ``mensagem`` como texto do log."""
+	from gris.utils.whatsapp import enviar_modelo
+
 	numero = (numero or "").strip()
 	if not numero or not mensagem:
 		return False
 	try:
-		enviar_texto(numero, mensagem, enqueue=True)
-		return True
+		retorno = enviar_modelo(
+			numero,
+			modelo,
+			parametros,
+			conteudo=mensagem,
+			contexto={"assunto": assunto, "destinatario_nome": destinatario_nome},
+		)
+		return bool(retorno)
 	except Exception:
 		frappe.log_error(message=frappe.get_traceback(), title=f"Falha ao enviar WhatsApp ({contexto})")
 		return False
@@ -252,8 +263,16 @@ def _enviar_convite_individual(
 				"em responder duas vezes, combinado?\n\n"
 				"Obrigado por contribuir para melhorar nossas festas!"
 			)
+		from gris.utils import whatsapp_meta as meta
+
 		whatsapp_sent = _send_whatsapp(
-			telefone, whatsapp_message, contexto=f"avaliacao_festa:{festa_titulo}:{email}"
+			telefone,
+			meta.MODELO_FESTA_AVALIACAO_EQUIPE_LEMBRETE if lembrete else meta.MODELO_FESTA_AVALIACAO_EQUIPE,
+			{"nome": primeiro_nome, "festa": festa_titulo, "link": link},
+			whatsapp_message,
+			contexto=f"avaliacao_festa:{festa_titulo}:{email}",
+			assunto=f"Avaliação da festa {festa_titulo}",
+			destinatario_nome=nome,
 		)
 
 	return {"email_sent": email_sent, "whatsapp_sent": whatsapp_sent}
@@ -382,7 +401,8 @@ def enviar_avaliacao_convidados_whatsapp(festa_name: str) -> dict[str, Any]:
 	partir do dia seguinte à festa.
 	"""
 	from gris.festas.doctype.lista_entrada_festa.lista_entrada_festa import STATUS_ENTROU
-	from gris.utils.whatsapp import _get_config, _normalize_phone
+	from gris.utils import whatsapp_meta as meta
+	from gris.utils.whatsapp import _normalize_phone
 	from gris.utils.whatsapp_errors import WhatsAppConfigurationError
 
 	_ensure_gestor()
@@ -394,7 +414,7 @@ def enviar_avaliacao_convidados_whatsapp(festa_name: str) -> dict[str, Any]:
 	# recebe o motivo real em vez de um "envio iniciado" que nunca é entregue (o envio
 	# real roda em background e só valida a config dentro do worker).
 	try:
-		_get_config()
+		meta._get_config_meta()
 	except WhatsAppConfigurationError as exc:
 		frappe.throw(str(exc))
 
@@ -431,7 +451,14 @@ def enviar_avaliacao_convidados_whatsapp(festa_name: str) -> dict[str, Any]:
 
 	enviados = 0
 	for numero in telefones:
-		if _send_whatsapp(numero, mensagem, contexto=f"avaliacao_convidados:{festa_name}"):
+		if _send_whatsapp(
+			numero,
+			meta.MODELO_FESTA_AVALIACAO_CONVIDADO,
+			{"festa": festa_titulo, "link": link},
+			mensagem,
+			contexto=f"avaliacao_convidados:{festa_name}",
+			assunto=f"Avaliação da festa {festa_titulo} (convidados)",
+		):
 			enviados += 1
 
 	return {"ok": True, "enviados": enviados, "total_telefones": len(telefones)}

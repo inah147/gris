@@ -2,7 +2,7 @@
 # See license.txt
 
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -18,6 +18,7 @@ from gris.festas.utils.lembrete_festa import (
 	mascarar_email,
 	mascarar_telefone,
 	montar_lembretes,
+	parametros_do_lembrete,
 	quando_e_a_festa,
 	texto_do_lembrete,
 )
@@ -43,14 +44,20 @@ def _opcao(festa_name: str, *, portaria: bool = False):
 
 
 class TestLembreteFesta(FrappeTestCase):
+	def _enviar_modelo(self, *args, **kwargs):
+		# Pela API oficial (Meta) tudo é modelo: com PDF (`mock_midia`) ou só texto (`mock_texto`).
+		destino = self.mock_midia if kwargs.get("documento_base64") else self.mock_texto
+		return destino(*args, **kwargs)
+
 	def setUp(self):
+		self.mock_texto = MagicMock()
+		self.mock_midia = MagicMock()
 		for alvo, kwargs in (
 			(
 				"gris.financeiro.doctype.cobranca_infinitepay.cobranca_infinitepay.CobrancaInfinitepay._criar_link_pagamento",
 				{"new": lambda self: None},
 			),
-			("gris.utils.whatsapp.enviar_texto", {}),
-			("gris.utils.whatsapp.enviar_midia", {}),
+			("gris.utils.whatsapp.enviar_modelo", {"side_effect": self._enviar_modelo}),
 			("gris.festas.utils.convite_qr.gerar_pdf_convite", {"return_value": PDF_FALSO}),
 			("frappe.utils.background_jobs.is_job_enqueued", {"return_value": False}),
 			("frappe.enqueue", {}),
@@ -58,11 +65,7 @@ class TestLembreteFesta(FrappeTestCase):
 			patcher = patch(alvo, **kwargs)
 			mock = patcher.start()
 			self.addCleanup(patcher.stop)
-			if alvo.endswith("enviar_texto"):
-				self.mock_texto = mock
-			elif alvo.endswith("enviar_midia"):
-				self.mock_midia = mock
-			elif alvo == "frappe.enqueue":
+			if alvo == "frappe.enqueue":
 				self.mock_enqueue = mock
 
 		# O job comita por número; no teste isso gravaria os dados de verdade no site.
@@ -263,6 +266,19 @@ class TestLembreteFesta(FrappeTestCase):
 		self.assertIn("Para te ajudar, aqui estão os seus convites.", texto)
 		self.assertNotIn("Além disso", texto)
 
+	def test_parametros_do_modelo_ficam_numa_linha_so(self):
+		self._pedido([{"nome": "Dora Lima", "email": "dora@example.com", "telefone": TEL_DORA}])
+		self._pedido([{"nome": "Enzo Reis", "email": "enzo@example.com", "telefone": TEL_ENZO}])
+		festa = frappe.db.get_value("Festa", self.festa.name, ["*"], as_dict=True)
+
+		parametros = parametros_do_lembrete(festa, self._por_tipo()[f"55{TEL_CAIO}"])
+
+		self.assertEqual(parametros["nome"], "Caio")
+		self.assertTrue(parametros["quando"].startswith("é "))
+		self.assertIn("Dora - dor***@example.com", parametros["complemento"])
+		self.assertIn("; Enzo", parametros["complemento"])
+		self.assertNotIn("\n", parametros["complemento"])
+
 	# ---------- Envio ----------
 
 	def test_job_manda_um_pdf_por_convite_com_o_texto_no_primeiro(self):
@@ -273,8 +289,13 @@ class TestLembreteFesta(FrappeTestCase):
 		self.assertEqual(self.mock_midia.call_count, 2)
 		primeira, segunda = self.mock_midia.call_args_list
 		self.assertEqual(primeira.args[0], f"55{TEL_CAIO}")
-		self.assertTrue(primeira.kwargs["caption"].startswith("Oi, Caio!"))
-		self.assertEqual(segunda.kwargs["caption"], "🎟️ Convite de Dora Lima")
+		self.assertEqual(primeira.args[1], "gris_festa_lembrete_pdf")
+		self.assertEqual(primeira.args[2]["nome"], "Caio")
+		self.assertEqual(segunda.args[1], "gris_festa_convite_adicional")
+		self.assertEqual(segunda.args[2]["convidado"], "Dora Lima")
+		self.assertEqual(primeira.kwargs["modelo_alternativo"], "gris_festa_lembrete_link")
+		self.assertTrue(primeira.kwargs["conteudo"].startswith("Oi, Caio!"))
+		self.assertTrue(segunda.kwargs["conteudo"].startswith("🎟️ Convite de Dora Lima"))
 		self.assertEqual(primeira.kwargs["contexto"]["destinatario_tipo"], "Convidado de festa")
 		self.mock_texto.assert_not_called()
 
@@ -286,7 +307,8 @@ class TestLembreteFesta(FrappeTestCase):
 
 		self.mock_texto.assert_called_once()
 		self.assertEqual(self.mock_texto.call_args.args[0], f"55{TEL_CAIO}")
-		self.assertIn("- Dora - dor***@example.com", self.mock_texto.call_args.args[1])
+		self.assertEqual(self.mock_texto.call_args.args[1], "gris_festa_lembrete")
+		self.assertIn("- Dora - dor***@example.com", self.mock_texto.call_args.kwargs["conteudo"])
 		self.assertEqual(self.mock_midia.call_count, 2)
 
 	def test_job_cai_no_link_quando_o_pdf_falha(self):
@@ -297,7 +319,9 @@ class TestLembreteFesta(FrappeTestCase):
 
 		self.mock_midia.assert_not_called()
 		self.mock_texto.assert_called_once()
-		self.assertIn("/convite/", self.mock_texto.call_args.args[1])
+		self.assertEqual(self.mock_texto.call_args.args[1], "gris_festa_lembrete_link")
+		self.assertIn("/convite/", self.mock_texto.call_args.args[2]["link"])
+		self.assertIn("/convite/", self.mock_texto.call_args.kwargs["conteudo"])
 
 	# ---------- Endpoints ----------
 

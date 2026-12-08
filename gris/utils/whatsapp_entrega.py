@@ -9,6 +9,9 @@ resposta no campo ``entrega``.
 A consulta lê o banco da Evolution e não passa pelo WhatsApp, por isso fica fora da fila
 cadenciada de envio. Grupos não entram: o WhatsApp não manda confirmação de entrega de
 mensagem de grupo, e o envio já grava "Não rastreável (grupo)".
+
+As mensagens da API oficial da Meta (``provedor = "Meta"``) também ficam de fora: a Meta avisa
+entregue, lida e falha pelo webhook (``gris.api.whatsapp_meta_webhook``).
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from gris.utils.job_logger import definir_resumo, metrica, obter_logger
 from gris.utils.whatsapp import (
 	ENTREGA_AGUARDANDO,
 	LOG_DOCTYPE,
+	PROVEDOR_META,
 	STATUS_ENVIADA,
 	_get_config,
 	_post,
@@ -81,6 +85,7 @@ def conciliar_entregas() -> None:
 		filters={
 			"status": STATUS_ENVIADA,
 			"entrega": ENTREGA_AGUARDANDO,
+			"provedor": ["!=", PROVEDOR_META],
 			"enviada_em": ["<", agora - JANELA_DE_CONFERENCIA],
 		},
 		pluck="name",
@@ -100,6 +105,7 @@ def conciliar_entregas() -> None:
 			"status": STATUS_ENVIADA,
 			"entrega": ["in", [ENTREGA_AGUARDANDO, ENTREGA_SEM_CONFIRMACAO]],
 			"id_mensagem": ["is", "set"],
+			"provedor": ["!=", PROVEDOR_META],
 			"enviada_em": [">=", agora - JANELA_DE_CONFERENCIA],
 		},
 		fields=["name", "id_mensagem", "enviada_em", "entrega"],

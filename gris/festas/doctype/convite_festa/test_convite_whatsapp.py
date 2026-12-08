@@ -2,7 +2,7 @@
 # See license.txt
 
 import base64
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -17,6 +17,8 @@ from gris.festas.doctype.convite_festa.convite_festa import (
 from gris.utils.whatsapp_errors import WhatsAppConfigurationError, WhatsAppNumberNotFoundError
 
 JOB_PDFS = "gris.festas.doctype.convite_festa.convite_festa.enviar_convites_whatsapp"
+# Tudo sai pela API oficial (Meta) com `enviar_modelo`. Os testes separam o que leva PDF
+# (`mock_midia`) do que é só texto (`mock_texto`) pelo `documento_base64`.
 TELEFONE_PAGADOR = "11988887777"
 PDF_FALSO = b"%PDF-FAKE"
 
@@ -69,24 +71,27 @@ def _whatsapp_do_convidado(row_name: str) -> frappe._dict:
 
 
 class _BaseWhatsApp(FrappeTestCase):
+	def _enviar_modelo(self, *args, **kwargs):
+		destino = self.mock_midia if kwargs.get("documento_base64") else self.mock_texto
+		return destino(*args, **kwargs)
+
 	def setUp(self):
+		self.mock_texto = MagicMock()
+		self.mock_midia = MagicMock()
 		for alvo, kwargs in (
 			(
 				"gris.financeiro.doctype.cobranca_infinitepay.cobranca_infinitepay.CobrancaInfinitepay._criar_link_pagamento",
 				{"new": lambda self: None},
 			),
-			("gris.utils.whatsapp.enviar_texto", {}),
-			("gris.utils.whatsapp.enviar_midia", {}),
+			("gris.utils.whatsapp.enviar_modelo", {"side_effect": self._enviar_modelo}),
 			("gris.festas.utils.convite_qr.gerar_pdf_convite", {"return_value": PDF_FALSO}),
 			("frappe.enqueue", {}),
 		):
 			patcher = patch(alvo, **kwargs)
 			mock = patcher.start()
 			self.addCleanup(patcher.stop)
-			if alvo.endswith("enviar_texto"):
-				self.mock_texto = mock
-			elif alvo.endswith("enviar_midia"):
-				self.mock_midia = mock
+			if alvo.endswith("enviar_modelo"):
+				self.mock_modelo = mock
 			elif alvo.endswith("gerar_pdf_convite"):
 				self.mock_pdf = mock
 			elif alvo == "frappe.enqueue":
@@ -140,8 +145,14 @@ class TestConfirmacaoWhatsApp(_BaseWhatsApp):
 		enviar_whatsapp_confirmacao_convite(convite.name)
 
 		self.assertEqual(self.mock_texto.call_count, 1)
-		numero, mensagem = self.mock_texto.call_args.args
+		numero, modelo, parametros = self.mock_texto.call_args.args
+		mensagem = self.mock_texto.call_args.kwargs["conteudo"]
 		self.assertEqual(numero, TELEFONE_PAGADOR)
+		self.assertEqual(modelo, "gris_festa_compra_confirmada_pagador")
+		self.assertEqual(parametros["nome"], "Caio")
+		self.assertEqual(parametros["quantidade"], "2")
+		self.assertEqual(parametros["email"], "c***@example.com")
+		self.assertIn("/festas/convite_confirmado?c=", parametros["link"])
 		self.assertIn("Caio", mensagem)
 		self.assertIn("WhatsApp", mensagem)
 		# Não deve vazar e-mail completo
@@ -185,6 +196,8 @@ class TestConfirmacaoWhatsApp(_BaseWhatsApp):
 
 		self.assertEqual(self.mock_texto.call_count, 1)
 		self.assertEqual(self.mock_texto.call_args.args[0], TELEFONE_PAGADOR)
+		self.assertEqual(self.mock_texto.call_args.args[1], "gris_festa_compra_confirmada")
+		self.assertNotIn("email", self.mock_texto.call_args.args[2])
 		self.assertEqual(len(self._enfileirados(JOB_PDFS)), 1)
 
 	def test_idempotencia_do_texto_do_pagador(self):
@@ -213,17 +226,20 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 
 		self.assertEqual(self.mock_midia.call_count, 2)
 		for chamada, convidado in zip(self.mock_midia.call_args_list, convite.convidados, strict=True):
-			numero, tipo, conteudo = chamada.args
+			numero, modelo, parametros = chamada.args
 			self.assertEqual(numero, TELEFONE_PAGADOR)
-			self.assertEqual(tipo, "document")
-			self.assertEqual(base64.b64decode(conteudo), PDF_FALSO)
+			self.assertEqual(modelo, "gris_festa_convite_pdf_pagador")
+			self.assertEqual(parametros["convidado"], convidado.nome)
+			self.assertEqual(parametros["festa"], self.festa.nome_festa)
+			self.assertIn(f"/convite/{convidado.token_link}", parametros["link"])
+			self.assertEqual(base64.b64decode(chamada.kwargs["documento_base64"]), PDF_FALSO)
 			self.assertEqual(chamada.kwargs["mimetype"], "application/pdf")
 			self.assertTrue(chamada.kwargs["nome_arquivo"].endswith(".pdf"))
 			self.assertFalse(chamada.kwargs["enqueue"])
 			self.assertEqual(chamada.kwargs["contexto"]["destinatario_tipo"], "Convidado de festa")
 			self.assertEqual(chamada.kwargs["contexto"]["destinatario_nome"], convidado.nome)
 
-			legenda = chamada.kwargs["caption"]
+			legenda = chamada.kwargs["conteudo"]
 			self.assertIn(convidado.nome, legenda)
 			self.assertIn(self.festa.nome_festa, legenda)
 			self.assertIn(f"/convite/{convidado.token_link}", legenda)
@@ -232,7 +248,10 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 			# O PDF entra na fila; quem marca "Enviado" é o retorno, quando ele sai.
 			self.assertEqual(chamada.kwargs["retorno"], "convite_festa")
 			self.assertEqual(chamada.kwargs["referencia"], ("Convidado Convite Festa", convidado.name))
-			self.assertIn(f"/convite/{convidado.token_link}", chamada.kwargs["texto_alternativo"])
+			self.assertEqual(chamada.kwargs["modelo_alternativo"], "gris_festa_convite_link_pagador")
+			self.assertIn(
+				f"/convite/{convidado.token_link}", chamada.kwargs["parametros_alternativos"]["link"]
+			)
 			estado = _whatsapp_do_convidado(convidado.name)
 			self.assertEqual(estado.status_envio_whatsapp, "Na fila")
 			self.assertFalse(estado.whatsapp_notificado_em)
@@ -252,7 +271,11 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 
 		numeros = [c.args[0] for c in self.mock_midia.call_args_list]
 		self.assertEqual(numeros, ["11911111111", "11922222222"])
-		legenda_alice = self.mock_midia.call_args_list[0].kwargs["caption"]
+		primeira = self.mock_midia.call_args_list[0]
+		self.assertEqual(primeira.args[1], "gris_festa_convite_pdf")
+		self.assertEqual(primeira.args[2]["nome"], "Alice")
+		self.assertEqual(primeira.kwargs["modelo_alternativo"], "gris_festa_convite_link")
+		legenda_alice = primeira.kwargs["conteudo"]
 		self.assertTrue(legenda_alice.startswith("Olá, Alice!"))
 		self.assertIn("comprado em seu nome", legenda_alice)
 		# Nada do pagador na mensagem do convidado.
@@ -273,9 +296,12 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 		enviar_convites_whatsapp(convite.name)
 
 		self.assertEqual(self.mock_texto.call_count, 1)
-		numero, mensagem = self.mock_texto.call_args.args
+		numero, modelo, parametros = self.mock_texto.call_args.args
+		mensagem = self.mock_texto.call_args.kwargs["conteudo"]
 		self.assertEqual(numero, "11911111111")
+		self.assertEqual(modelo, "gris_festa_convite_link")
 		alice = convite.convidados[0]
+		self.assertIn(f"/convite/{alice.token_link}", parametros["link"])
 		self.assertIn(f"/convite/{alice.token_link}", mensagem)
 		self.assertNotIn("deste PDF", mensagem)
 		self.assertFalse(self.mock_texto.call_args.kwargs["enqueue"])
@@ -389,7 +415,7 @@ class TestEnvioConvitesWhatsApp(_BaseWhatsApp):
 
 		token = _whatsapp_do_convidado(alice.name).token_link
 		self.assertTrue(token)
-		self.assertIn(f"/convite/{token}", self.mock_midia.call_args.kwargs["caption"])
+		self.assertIn(f"/convite/{token}", self.mock_midia.call_args.kwargs["conteudo"])
 
 	def test_nao_pago_e_presencial_nao_enviam(self):
 		convite = self._convite_pago(

@@ -178,43 +178,39 @@ def parse_calendario_report(path_pdf: str) -> dict:
 	}
 
 	for _, evento in eventos_df.iterrows():
-		# Chave: {atividade}{inicio}{termino}{secao}
-		chave = f"{evento['atividade']}{evento['inicio']}{evento['termino']}{evento['secao']}"
-
 		try:
-			# Verificar se o evento já existe pela chave
-			# Assumindo que existe um campo 'chave' no DocType para armazenar esse identificador único
-			# Se não existir, teremos que filtrar pelos campos individuais
+			# Uma atividade é um documento só: a mesma atividade (nome + datas) em outra seção
+			# entra como mais uma linha de `secoes`, não como documento novo.
+			existentes = frappe.get_all(
+				"Calendario",
+				filters={
+					"atividade": evento["atividade"],
+					"inicio": evento["inicio"],
+					"termino": evento["termino"],
+				},
+				limit=1,
+			)
+			secao = (evento["secao"] or "").strip()
 
-			# Tentativa 1: Filtrar por campo 'chave' se existir
-			# existing_docs = frappe.get_all("Calendario", filters={"chave": chave}, limit=1)
-
-			# Tentativa 2: Filtrar pelos campos compostos (mais seguro se 'chave' não existir)
-			filters = {
-				"atividade": evento["atividade"],
-				"inicio": evento["inicio"],
-				"termino": evento["termino"],
-				"secao": evento["secao"],
-			}
-			existing_docs = frappe.get_all("Calendario", filters=filters, limit=1)
-
-			doc_data = {
-				"doctype": "Calendario",
-				"atividade": evento["atividade"],
-				"inicio": evento["inicio"],
-				"termino": evento["termino"],
-				"secao": evento["secao"],
-				"local": evento["local"],
-				"chave": chave,  # Tentamos salvar a chave também
-			}
-
-			if existing_docs:
-				doc = frappe.get_doc("Calendario", existing_docs[0].name)
-				doc.update(doc_data)
+			if existentes:
+				doc = frappe.get_doc("Calendario", existentes[0].name)
+				doc.local = evento["local"]
+				if secao and secao not in [linha.secao for linha in doc.secoes]:
+					doc.append("secoes", {"secao": secao})
 				doc.save()
 				results["updated"] += 1
 			else:
-				doc = frappe.get_doc(doc_data)
+				doc = frappe.get_doc(
+					{
+						"doctype": "Calendario",
+						"atividade": evento["atividade"],
+						"inicio": evento["inicio"],
+						"termino": evento["termino"],
+						"local": evento["local"],
+						"todo_o_grupo": 0 if secao else 1,
+						"secoes": [{"secao": secao}] if secao else [],
+					}
+				)
 				doc.insert()
 				results["created"] += 1
 

@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, format_date, getdate, today
 
+from gris.api.calendario.consulta import atividades_no_periodo, linhas_por_secao
 from gris.api.portal_access import enrich_context, user_has_access
 from gris.api.recepcao import limpar_sinal_de_reagendamento
 from gris.api.recepcao_disponibilidade import (
@@ -80,19 +81,8 @@ def get_context(context):
 		],
 	)
 
-	calendar_events = frappe.get_all(
-		"Calendario",
-		filters={"inicio": ["<=", end_date], "termino": [">=", start_date]},
-		fields=[
-			"name",
-			"atividade",
-			"inicio",
-			"termino",
-			"secao",
-			"abertura_geral",
-			"permite_visita_novos_associados",
-		],
-	)
+	# Uma linha por seção participante; atividade do grupo todo vem numa linha só.
+	calendar_events = linhas_por_secao(atividades_no_periodo(start_date, end_date))
 
 	# As seções que de fato bloqueiam algum ramo. `SECTION_COLORS` é indexado por nome de
 	# ramo, mas `Calendario.secao` guarda o nome real da seção ("Alcateia", "Tropa"): comparar
@@ -127,13 +117,16 @@ def get_context(context):
 		)
 
 	for event in calendar_events:
-		section = event.secao
-		if not section or section not in blocking_sections:
+		if event.todo_o_grupo:
+			section = "Todo o grupo"
+		elif event.secao in blocking_sections:
+			section = event.secao
+		else:
 			continue
 		released = evento_libera_visita(event)
 		events.append(
 			{
-				"id": event.name,
+				"id": f"{event.name}:{section}",
 				"title": event.atividade or UNAVAILABLE_CATEGORY,
 				"start": getdate(event.inicio).isoformat(),
 				"end": getdate(event.termino).isoformat(),

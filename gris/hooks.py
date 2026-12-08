@@ -88,6 +88,9 @@ website_redirects = [
 	{"source": "/compras/programa_educativo", "target": "/compras/solicitar?area=programa_educativo"},
 	{"source": "/compras/manutencao", "target": "/compras/solicitar?area=manutencao"},
 	{"source": "/compras/administrativo", "target": "/compras/solicitar?area=administrativo"},
+	# Calendário único (12/2026): a simulação acabou e /calendario já é o calendário.
+	{"source": "/calendario/visualizar", "target": "/calendario"},
+	{"source": "/calendario/simulacao_calendario", "target": "/calendario"},
 	# Com a query string no padrão: sem ela o Frappe descartaria o `?name=` do pedido.
 	{
 		"source": r"/insignias/solicitacao\?name=([^&]+)",

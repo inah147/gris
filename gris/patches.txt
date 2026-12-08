@@ -64,3 +64,5 @@ gris.patches.semear_acesso_assistente_ia
 gris.patches.modelo_ata_primeira_e_segunda_convocacao
 gris.patches.preencher_destino_do_log_de_mensagem
 gris.patches.chat_assistant_por_opcao
+gris.patches.calendario_uma_atividade_por_documento
+gris.patches.remover_calendario_simulado

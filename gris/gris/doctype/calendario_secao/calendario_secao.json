@@ -1,0 +1,42 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "secao",
+  "permite_visita_novos_associados"
+ ],
+ "fields": [
+  {
+   "fieldname": "secao",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Seção",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "Libera o agendamento de visitas de novos associados desta seção no dia da atividade.",
+   "fieldname": "permite_visita_novos_associados",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Recebe visita de novos associados"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Calendario Secao",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,74 @@
+{#
+  Renders a time picker no estilo do Google Agenda: campo de texto (aceita digitar "2130",
+  "21:30", "21h30", "9h") e uma lista de horários num popover.
+
+  Substitui `<input type="time">` no portal: o controle nativo muda de cara por navegador e
+  sistema (AM/PM em inglês, roda de rolagem no celular) e não segue o tema.
+
+  Com `min` (horário de início), a lista começa nele, horários anteriores não aparecem e
+  cada opção mostra a duração: "21:30 (1 h)". Útil para o horário de término.
+
+  @param id {string} [optional] - Identificador único.
+  @param name {string} [optional] - Nome do input escondido que guarda o valor "HH:MM".
+  @param value {string} [optional] - Valor inicial "HH:MM".
+  @param min {string} [optional] - Primeiro horário permitido "HH:MM". Pode mudar depois via
+        `el.dataset.min` (o JS relê a cada abertura).
+  @param max {string} [optional] - Último horário permitido "HH:MM".
+  @param step {integer} [default=15] - Intervalo entre horários da lista, em minutos.
+  @param placeholder {string} [default="--:--"] - Texto sem valor.
+  @param main_attrs {object} [optional] - Atributos extras do wrapper.
+  @param input_attrs {object} [optional] - Atributos extras do campo (ex.: aria-labelledby).
+
+  API (no elemento root, depois de iniciado):
+    - el.value (getter/setter "HH:MM")
+    - el.open() / el.close()
+  Eventos: `change` no input escondido (bubbles) e "timepicker:change" no root, com
+  detail = { value }.
+#}
+{% macro timepicker(
+    id=None,
+    name=None,
+    value=None,
+    min=None,
+    max=None,
+    step=15,
+    placeholder="--:--",
+    main_attrs={},
+    input_attrs={}
+) %}
+{% set id = id or ("timepicker-" ~ (range(100000, 999999) | random | string)) %}
+<div
+  id="{{ id }}"
+  class="timepicker {{ main_attrs.class }}"
+  data-timepicker
+  data-step="{{ step }}"
+  {% if min %}data-min="{{ min }}"{% endif %}
+  {% if max %}data-max="{{ max }}"{% endif %}
+  {% for key, val in main_attrs.items() %}
+    {% if key != "class" %}{{ key }}="{{ val }}"{% endif %}
+  {% endfor %}
+>
+  <input
+    type="text"
+    class="input timepicker-campo {{ input_attrs.class }}"
+    inputmode="numeric"
+    autocomplete="off"
+    spellcheck="false"
+    maxlength="5"
+    role="combobox"
+    aria-expanded="false"
+    aria-autocomplete="list"
+    aria-controls="{{ id }}-lista"
+    placeholder="{{ placeholder }}"
+    value="{{ value or '' }}"
+    data-timepicker-campo
+    {% for key, val in input_attrs.items() %}
+      {% if key != "class" %}{{ key }}="{{ val }}"{% endif %}
+    {% endfor %}
+  >
+  <input type="hidden" data-timepicker-value {% if name %}name="{{ name }}"{% endif %} value="{{ value or '' }}">
+  <div id="{{ id }}-popover" class="timepicker-popover" data-timepicker-popover hidden>
+    <div id="{{ id }}-lista" class="timepicker-lista" role="listbox" aria-label="Horários" data-timepicker-lista></div>
+  </div>
+</div>
+{% endmacro %}

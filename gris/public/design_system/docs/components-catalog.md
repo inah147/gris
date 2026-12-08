@@ -31,6 +31,7 @@ Use `mode="single"` para data simples e `mode="range"` quando o filtro precisar 
 - calendar
 - command
 - datepicker
+- timepicker
 - dropdown-menu
 - phone-input
 - popover
@@ -149,24 +150,34 @@ API:
 ) }}
 ```
 
-Exemplos:
+`data-min`/`data-max` são relidos a cada render: a página pode mudar o mínimo depois de iniciar
+(ex.: o término de um período não pode vir antes do início).
+
+### timepicker
+
+Macro: `public/design_system/components/generated/timepicker.html.jinja`.
+Comportamento: `public/design_system/js/components/timepicker.js`. CSS: `public/design_system/css/timepicker.css`.
+
+No estilo do Google Agenda: campo de texto (aceita digitar "2130", "21:30", "21h30", "9h") e
+uma lista de horários numa coluna. Use no lugar de `<input type="time">`, que muda de cara
+por navegador e mostra AM/PM em inglês. Com `min`, a lista começa nele, horários anteriores
+não aparecem e cada opção mostra a duração ("21:30 (1 h)"): é o caso do horário de término.
 
 ```jinja
-{# Data simples #}
-{{ datepicker(name="data_nascimento", mode="single", max=today_iso) }}
-
-{# Intervalo #}
-{{ datepicker(name="periodo", mode="range", min="2026-01-01") }}
+{{ timepicker(
+    id=None,
+    name=None,                  # hidden input com "HH:MM"
+    value=None,                 # "HH:MM"
+    min=None, max=None,         # "HH:MM"; `data-min` é relido a cada abertura
+    step=15,                    # minutos entre horários da lista
+    placeholder="--:--",
+    main_attrs={}, input_attrs={}
+) }}
 ```
 
-Eventos: `datepicker:change` no elemento raiz com `detail.value` (string ISO no `single`, `{start, end}` no `range`).
-API pública via DOM: `el.value` (getter/setter), `el.open()`, `el.close()`.
-
-Cabeçalho do popover: duas linhas, cada uma com suas setas `‹ ›`. Em cima o **ano** (as setas andam de ano em ano; clicar no número abre a lista de anos); embaixo o **mês** (setas de mês em mês). Na lista de anos, as setas do ano passam a paginar de 12 em 12 e escolher um ano apenas troca o ano do calendário — o popover continua aberto, no mesmo mês, e volta para a grade de dias. `min`/`max` desabilitam anos cujo período inteiro está fora do intervalo. Datas distantes (nascimento, por exemplo) não exigem navegar mês a mês.
-
-Quem monta o markup do datepicker fora da macro (kanban de tarefas, cadastro de projeto) precisa reproduzir as duas linhas do cabeçalho: `data-datepicker-year-toggle`, `data-datepicker-year-label`, `data-datepicker-year-prev/next` e `data-datepicker-month-row`.
-
-Visual: o gatilho do datepicker tem borda padrão `1px solid var(--color-input)` e radius `--radius-md`, alinhada com `<input>` e `<select>` adjacentes em formulários. Foco e estado expandido usam `--color-ring` (borda + outline).
+Eventos: `change` no input escondido e `timepicker:change` no root (`detail = { value }`).
+API: `el.value` (getter/setter "HH:MM"), `el.open()`, `el.close()`. Teclado: setas e
+PageUp/PageDown na lista, Enter escolhe, Esc fecha sem mudar, Tab confirma o que foi digitado.
 
 ### table
 

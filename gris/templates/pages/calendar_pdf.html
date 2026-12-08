@@ -127,7 +127,7 @@
             color: #92400E;
         }
 
-        .ramo-diretoria, .ramo-default {
+        .ramo-diretoria, .ramo-default, .ramo-outro {
             background-color: #DBEAFE;
             color: #1E40AF;
         }
@@ -166,10 +166,10 @@
             </td>
             {% endif %}
             <td class="header-content">
-                <h1 class="doc-title">Calendário de Atividades {{ year }}</h1>
-                <h2 class="uel-name">{{ uel_type }} {{ uel_name }}</h2>
+                <h1 class="doc-title">Calendário de Atividades · {{ (periodo or year) | e }}</h1>
+                <h2 class="uel-name">{{ uel_type | e }} {{ uel_name | e }}</h2>
                 <div class="filters-info">
-                    {{ filters_text }}
+                    {{ filters_text | e }}
                 </div>
                 <div class="generated-tag">
                     Gerado em {{ generated_at }}
@@ -183,7 +183,7 @@
             <tr>
                 <th style="width: 12%;">Início</th>
                 <th style="width: 12%;">Término</th>
-                <th style="width: 15%;">Seção</th>
+                <th style="width: 15%;">Seções</th>
                 <th style="width: 35%;">Atividade</th>
                 <th style="width: 16%;">Local</th>
                 <th style="width: 10%;">Nível</th>
@@ -202,17 +202,17 @@
                 </td>
                 <td>
                     {% for section in event.sections %}
-                        <span class="badge ramo-{{ section_classes[section] }}" style="display: inline-block; margin-bottom: 2px;">{{ section }}</span>
+                        <span class="badge ramo-{{ section_classes.get(section, 'default') | e }}" style="display: inline-block; margin-bottom: 2px;">{{ section | e }}</span>
                     {% endfor %}
                 </td>
                 <td>
-                    <div class="activity-name">{{ event.atividade }}</div>
+                    <div class="activity-name">{{ event.atividade | e }}</div>
                     {% if event.sem_atividade %}
                     <span class="no-activity-tag">Sem atividade</span>
                     {% endif %}
                 </td>
-                <td>{{ event.local or '-' }}</td>
-                <td>{{ event.nivel or '-' }}</td>
+                <td>{{ (event.local or '-') | e }}</td>
+                <td>{{ (event.nivel or '-') | e }}</td>
             </tr>
             {% else %}
             <tr>

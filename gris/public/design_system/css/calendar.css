@@ -886,6 +886,9 @@
 }
 
 .calendar__list-event-title {
+	/* Nome longo numa coluna estreita (lista por categoria) quebra dentro do cartão. */
+	overflow-wrap: anywhere;
+	hyphens: auto;
 	font-weight: var(--font-weight-semibold);
 	color: var(--_color);
 	font-size: var(--text-sm);
@@ -906,6 +909,12 @@
 .calendar__list-category-header-row {
 	border-bottom: 1px solid var(--border);
 	background: var(--card);
+}
+
+.calendar__list-category-header,
+.calendar__list-category-cell {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .calendar__list-category-head-spacer,

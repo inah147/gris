@@ -159,7 +159,8 @@ class TestProximaAtividade(FrappeTestCase):
 				"atividade": atividade,
 				"inicio": f"{dia} 09:00:00",
 				"termino": f"{dia} 12:00:00",
-				"secao": secao,
+				"todo_o_grupo": 0 if secao else 1,
+				"secoes": [{"secao": secao}] if secao else [],
 				**extra,
 			}
 		).insert(ignore_permissions=True)

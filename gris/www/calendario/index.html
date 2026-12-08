@@ -1,18 +1,211 @@
-{% extends "templates/web_module_index_base.html" %}
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import switch %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/calendar.html.jinja" import calendar %}
+{% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/timepicker.html.jinja" import timepicker %}
 
-{% set active_link = "/calendario" %}
-{% set module_title = "Calendário" %}
-{% set module_subtitle = "Gerencie e visualize os eventos." %}
-{% set module_items = [
-	{
-		"href": "/calendario/importar",
-		"title": "Importar Calendário",
-		"description": "Importe eventos de um arquivo externo.",
-		"visible": False,
-	},
-	{
-		"href": "/calendario/visualizar",
-		"title": "Acessar Calendário",
-		"description": "Visualize os eventos agendados.",
-	},
-] %}
+{% block title %}Calendário{% endblock %}
+
+{# index.js e index.css são injetados pelo Frappe (assets co-localizados):
+   não referenciar manualmente, duplica o carregamento. #}
+
+{% block page_header %}
+<header class="cal-cabeca">
+	<div>
+		<h1>Calendário</h1>
+		<p>Atividades e datas do grupo.</p>
+	</div>
+	<div class="cal-cabeca__acoes">
+		<button type="button" class="btn-outline" data-acao="enviar">
+			{{ lucide_icon("file-down", size="sm") }} Exportar
+		</button>
+		{% if pode_editar %}
+		<button type="button" class="btn-primary" data-acao="nova">
+			{{ lucide_icon("plus", size="sm") }} Nova atividade
+		</button>
+		{% endif %}
+	</div>
+</header>
+{% endblock %}
+
+{% block main %}
+<script type="application/json" id="cal-dados">{{ dados | tojson }}</script>
+
+<div class="cal-pagina{% if pode_editar %} cal-pagina--editor{% endif %}">
+	<div class="cal-barra">
+		<div class="cal-mes">
+			<button type="button" class="btn-icon-ghost" data-acao="anterior" aria-label="Período anterior">{{ lucide_icon("chevron-left") }}</button>
+			<h2 id="cal-periodo" aria-live="polite"></h2>
+			<button type="button" class="btn-icon-ghost" data-acao="proximo" aria-label="Próximo período">{{ lucide_icon("chevron-right") }}</button>
+			<button type="button" class="btn-sm-outline" data-acao="hoje">Hoje</button>
+		</div>
+		<div class="cal-controles">
+		<div class="cal-linha-modos">
+		{{ switch(name="cal-colunas", label="Colunas por seção", attrs={"id": "cal-colunas", "class": "cal-colunas", "hidden": "hidden"}) }}
+		<div class="cal-modos" role="group" aria-label="Modo de exibição">
+			<button type="button" data-modo="month" aria-pressed="false">{{ lucide_icon("calendar-days", size="sm") }}Mês</button>
+			<button type="button" data-modo="week" aria-pressed="false">{{ lucide_icon("calendar-range", size="sm") }}Semana</button>
+			<button type="button" data-modo="list" aria-pressed="false">{{ lucide_icon("list", size="sm") }}Lista</button>
+		</div>
+		</div>
+		<div class="cal-filtros">
+			<div class="cal-filtros__secoes">
+				{{ select(
+					id="cal-filtro-secoes",
+					items=secao_items,
+					multiple=true,
+					placeholder="Todas as seções",
+					search_placeholder="Buscar seção…",
+					is_combobox=true,
+					trigger_attrs={"aria-label": "Filtrar por seção"}
+				) }}
+			</div>
+			<div class="cal-busca-area">
+				<label class="cal-busca">
+					{{ lucide_icon("search", size="sm") }}
+					<input type="search" id="cal-busca" class="input" placeholder="Buscar atividade" aria-label="Buscar atividade pelo nome" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cal-busca-resultados" aria-autocomplete="list">
+				</label>
+				<div id="cal-busca-resultados" class="cal-resultados" role="listbox" aria-label="Atividades encontradas" hidden></div>
+			</div>
+		</div>
+		</div>
+	</div>
+
+	<div class="cal-corpo">
+		<section class="card cal-cartao" aria-label="Atividades">
+			<div id="cal-vazio" hidden></div>
+			{{ calendar(
+				id="cal-componente",
+				events=[],
+				categories=[],
+				initial_mode="month",
+				initial_date=dados.hoje,
+				week_show_hours=false,
+				filters_enabled=false,
+				show_toggle=false,
+				list_show_all_days=false,
+				empty_message="Nenhuma atividade neste período.",
+				attrs={"class": "cal-componente"}
+			) }}
+			<div class="cal-legenda" aria-label="Legenda">
+				<span><i class="cal-tipo-atv"></i>Atividade</span>
+				<span><i class="cal-tipo-sem"></i>Sem atividade</span>
+				<span><i class="cal-tipo-abr"></i>Abertura geral</span>
+				<span><i class="cal-tipo-fer"></i>Feriado</span>
+			</div>
+		</section>
+		<aside class="cal-lateral">
+			<section class="card cal-lado agua-gatilho">
+				<div class="cal-lado__topo">
+					<span class="cal-pst agua" aria-hidden="true">{{ lucide_icon("calendar-clock", size="sm") }}</span>
+					<h3>Próximas atividades</h3>
+				</div>
+				<div id="cal-proximas" class="cal-linhas"></div>
+			</section>
+			<section class="card cal-lado agua-gatilho">
+				<div class="cal-lado__topo">
+					<span class="cal-pst agua" aria-hidden="true">{{ lucide_icon("flag", size="sm") }}</span>
+					<h3 id="cal-feriados-titulo">Feriados</h3>
+				</div>
+				<div id="cal-feriados" class="cal-linhas"></div>
+			</section>
+		</aside>
+	</div>
+</div>
+
+<dialog id="cal-dlg" class="dialog cal-dlg" aria-labelledby="cal-dlg-titulo" onclick="if (event.target === this) this.close()">
+	<div class="cal-dlg__caixa">
+		<button type="button" class="btn-icon-ghost cal-dlg__fechar" data-acao="fechar" aria-label="Fechar">{{ lucide_icon("x") }}</button>
+
+		{# Detalhe, confirmação, exclusão e envio são montados pelo JS a partir dos dados. #}
+		<div class="cal-passo" data-passo="dinamico" hidden></div>
+
+		{# O formulário fica no HTML para os componentes (datepicker, select) nascerem inicializados. #}
+		<div class="cal-passo" data-passo="form" hidden>
+			<header>
+				<div class="cal-etapas" aria-hidden="true"><i class="on"></i><i></i><span>Preencher</span></div>
+				<h2 id="cal-form-titulo">Nova atividade</h2>
+				<p id="cal-form-sub">Vai para o calendário de todos depois que você confirmar.</p>
+			</header>
+			<section class="cal-form" id="cal-form">
+				<div class="cal-campos">
+					<div class="grid gap-2">
+						<span class="label">Tipo do dia</span>
+						<div class="cal-tipos" role="group" aria-label="Tipo do dia">
+							<button type="button" data-tipo="atv" aria-pressed="true"><span class="cal-marca cal-tipo-atv">{{ lucide_icon("calendar-days", size="sm") }}</span><span>Atividade<small>Encontro, acampamento, cerimônia</small></span></button>
+							<button type="button" data-tipo="sem" aria-pressed="false"><span class="cal-marca cal-tipo-sem">{{ lucide_icon("circle-off", size="sm") }}</span><span>Sem atividade<small>Recesso ou dia sem encontro</small></span></button>
+							<button type="button" data-tipo="abr" aria-pressed="false"><span class="cal-marca cal-tipo-abr">{{ lucide_icon("door-open", size="sm") }}</span><span>Abertura geral<small>Dia aberto a visitantes, todo o grupo</small></span></button>
+						</div>
+					</div>
+					<div class="grid gap-2" id="cal-campo-nome">
+						<label class="label" for="cal-f-nome">Nome <span class="req" aria-hidden="true">*</span></label>
+						<input type="text" id="cal-f-nome" class="input" maxlength="140" required placeholder="Ex.: Acampamento de grupo">
+					</div>
+				</div>
+
+				<div class="cal-campos">
+					<div class="cal-duas">
+						<div class="grid gap-2">
+							<span class="label" id="cal-f-ini-rotulo">Começa</span>
+							{{ datepicker(id="cal-f-ini", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "cal-f-ini-rotulo"}) }}
+						</div>
+						<div class="grid gap-2">
+							<span class="label" id="cal-f-fim-rotulo">Termina</span>
+							{{ datepicker(id="cal-f-fim", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "cal-f-fim-rotulo"}) }}
+						</div>
+					</div>
+					{{ switch(name="cal-f-dia-inteiro", label="Dia inteiro", attrs={"id": "cal-f-dia-inteiro"}) }}
+					<div class="cal-duas" id="cal-f-horas">
+						<div class="grid gap-2">
+							<label class="label" for="cal-f-hi-campo">Das</label>
+							{{ timepicker(id="cal-f-hi", value="09:00", input_attrs={"id": "cal-f-hi-campo"}) }}
+						</div>
+						<div class="grid gap-2">
+							<label class="label" for="cal-f-hf-campo">Até</label>
+							{{ timepicker(id="cal-f-hf", value="12:00", input_attrs={"id": "cal-f-hf-campo"}) }}
+						</div>
+					</div>
+				</div>
+
+				<div class="cal-campos">
+					<div class="grid gap-2">
+						<span class="label">Seções participantes <span class="req" aria-hidden="true">*</span></span>
+						<p class="cal-ajuda" id="cal-f-abr-nota" hidden>{{ lucide_icon("users-round", size="sm") }}Abertura geral vale para todo o grupo.</p>
+						<div id="cal-f-secoes-bloco">
+							{{ switch(name="cal-f-todo", label="Todo o grupo", attrs={"id": "cal-f-todo"}) }}
+							<div class="cal-chips" id="cal-f-chips" role="group" aria-label="Seções"></div>
+						</div>
+						<p class="cal-erro" id="cal-f-erro-secoes" hidden>Escolha pelo menos uma seção ou marque "Todo o grupo".</p>
+					</div>
+					<div class="grid gap-2" id="cal-f-visitas-bloco" hidden>
+						<span class="label">Visita de novos associados</span>
+						<p class="cal-ajuda">Marque as seções que recebem visitantes neste dia.</p>
+						<div class="cal-visitas" id="cal-f-visitas"></div>
+					</div>
+				</div>
+
+				<div class="cal-campos" id="cal-f-onde">
+					<div class="cal-duas">
+						<div class="grid gap-2">
+							<label class="label" for="cal-f-local">Local</label>
+							<input type="text" id="cal-f-local" class="input" maxlength="140" placeholder="Ex.: Sede">
+						</div>
+						<div class="grid gap-2">
+							<span class="label" id="cal-f-nivel-rotulo">Nível</span>
+							{{ select(id="cal-f-nivel", items=nivel_items, selected="", trigger_attrs={"aria-labelledby": "cal-f-nivel-rotulo"}) }}
+						</div>
+					</div>
+				</div>
+			</section>
+			<footer>
+				<button type="button" class="btn-outline" data-acao="cancelar-form">Cancelar</button>
+				<button type="button" class="btn-primary" data-acao="revisar">Revisar e salvar {{ lucide_icon("arrow-right", size="sm") }}</button>
+			</footer>
+		</div>
+	</div>
+</dialog>
+{# Fica no corpo: declarar o bloco `script` faz o Frappe parar de injetar o index.js. #}
+<script src="/assets/gris/js/arquivo_compartilhavel.js"></script>
+{% endblock %}

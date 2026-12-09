@@ -85,7 +85,8 @@
 	const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 	// O tipo vem dos dados (JSON da página ou resposta do servidor) e vira nome de classe:
 	// só passa um dos três conhecidos.
-	const tipoSeguro = (t) => (Object.prototype.hasOwnProperty.call(TIPOS, t) ? t : "atv");
+	// Devolve sempre um literal deste arquivo, nunca o valor recebido.
+	const tipoSeguro = (t) => (t === "sem" ? "sem" : t === "abr" ? "abr" : "atv");
 	const corDoRamo = (slug) =>
 		Object.prototype.hasOwnProperty.call(RAMO_COR, slug)
 			? RAMO_COR[slug]

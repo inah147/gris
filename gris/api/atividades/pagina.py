@@ -23,6 +23,7 @@ from gris.api.calendario.atividades import (
 )
 from gris.api.calendario.consulta import CAMPOS_DA_ATIVIDADE, anexar_secoes, atividades_no_periodo
 from gris.utils import google_maps
+from gris.utils.contato import format_phone
 
 ABAS = {
 	"dados": "Dados gerais",
@@ -248,15 +249,29 @@ def _coordenadores(nomes: list[str], com_telefone: bool) -> list[dict]:
 		if not a:
 			continue
 		detalhe = " · ".join(p for p in (cstr(a.funcao).strip(), cstr(a.secao).strip()) if p)
+		telefone = cstr(a.telefone).strip() if com_telefone else ""
 		saida.append(
 			{
 				"associado": a.name,
 				"nome": a.nome_completo or "",
 				"detalhe": detalhe,
-				"telefone": cstr(a.telefone).strip() if com_telefone else "",
+				"telefone": telefone,
+				"whatsapp": numero_do_whatsapp(telefone),
 			}
 		)
 	return saida
+
+
+def numero_do_whatsapp(telefone: str) -> str:
+	"""Só os dígitos com o DDI, para o link wa.me. Sem normalizar (número estranho), vazio.
+
+	`format_phone` devolve a entrada crua quando não consegue normalizar; o `+` é o sinal de
+	que deu certo.
+	"""
+	normalizado = cstr(format_phone(telefone) or "") if telefone else ""
+	if not normalizado.startswith("+"):
+		return ""
+	return "".join(c for c in normalizado if c.isdigit())
 
 
 def adultos_para_coordenar() -> list[dict]:

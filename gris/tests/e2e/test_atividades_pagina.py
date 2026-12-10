@@ -312,6 +312,9 @@ def cenario_pagina(t, ctx):
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
 	checa("abas do gestor", abas(t.page), ["Dados gerais", "Participantes", "Segurança"])
 	verdade("cartão Preparação", t.page.locator(".atv-prep").count())
+	whatsapp = t.page.locator("#atv-coordenacao .atv-whatsapp, .atv-pessoas .atv-whatsapp").first
+	checa("WhatsApp da coordenação", whatsapp.get_attribute("href"), "https://wa.me/5511900000000")
+	checa("WhatsApp abre em outra aba", whatsapp.get_attribute("target"), "_blank")
 	verdade("rota da sede no Local", "38 km · 52 min" in t.page.locator("#atv-local").inner_text())
 	# A troca Local/Rota só aparece com a sede localizada (Definicao da UEL) e a chave do mapa.
 	rota = t.page.locator('[data-mapa="rota"]')
@@ -421,18 +424,31 @@ def cenario_filtro_pagamento(t, ctx):
 	try:
 		t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
 		page.wait_for_selector("#atv-part-status")
-		opcoes = page.locator("#atv-part-status option").all_inner_texts()
+		checa("select do design system, não o nativo", page.locator("#atv-participantes select").count(), 0)
+		opcoes = page.locator('#atv-part-status [role="option"]').all_inner_texts()
 		checa(
 			"select com todos os status",
-			[o.split(" (")[0] for o in opcoes],
+			[o.split(" (")[0].strip() for o in opcoes],
 			["Todos os pagamentos", "Não liberado", "Aguardando", "Pago", "Isento"],
 		)
-		page.select_option("#atv-part-status", "Isento")
+
+		def escolher(valor):
+			page.locator("#atv-part-status-trigger").click()
+			page.locator(f'#atv-part-status [role="option"][data-value="{valor}"]').click()
+
+		escolher("Isento")
 		linhas = page.locator("#atv-participantes .atv-tabela tbody tr")
 		checa("só a isenta", linhas.count(), 1)
 		verdade("é a Ana", "Ana Exemplo" in linhas.first.inner_text())
+		verdade(
+			"rótulo mostra o filtro",
+			page.locator("#atv-part-status-trigger").inner_text().startswith("Isento"),
+		)
+		page.locator("#atv-part-status-trigger").click()
+		page.wait_for_selector('#atv-part-status [role="listbox"]', state="visible")
 		t.foto("06b-filtro-pagamento")
-		page.select_option("#atv-part-status", "")
+		page.keyboard.press("Escape")
+		escolher("")
 		checa("todos de volta", linhas.count(), 7)
 	finally:
 		frappe.db.set_value("Calendario", ctx["acampamento"], "tem_cobranca", 0, update_modified=False)
@@ -562,6 +578,7 @@ def cenario_visualizador(t, ctx):
 	checa("abas do visualizador", abas(t.page), ["Dados gerais", "Segurança"])
 	checa("sem Editar", t.page.locator('[data-acao="editar"], [data-acao="editar-endereco"]').count(), 0)
 	checa("sem Preparação", t.page.locator(".atv-prep").count(), 0)
+	checa("sem WhatsApp nem telefone", t.page.locator('.atv-whatsapp, a[href^="tel:"]').count(), 0)
 	t.foto("10-visualizador")
 
 

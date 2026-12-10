@@ -405,6 +405,18 @@
 	align-items: center;
 	gap: 0.75rem;
 }
+.atv-pessoas__acoes {
+	display: flex;
+	flex: none;
+	gap: 0.25rem;
+}
+/* Verde da marca, como nos outros botões de WhatsApp do portal: o ícone imita o app. */
+.atv-whatsapp {
+	color: color-mix(in srgb, #25d366 60%, #000);
+}
+.dark .atv-whatsapp {
+	color: color-mix(in srgb, #25d366 70%, #fff);
+}
 .atv-pessoas__texto,
 .atv-pessoa__texto {
 	flex: 1;
@@ -678,8 +690,11 @@
 	color: var(--success-ink);
 }
 .atv-filtro-status {
-	width: auto;
 	min-width: 13rem;
+}
+.atv-filtro-status > button {
+	width: 100%;
+	justify-content: space-between;
 }
 .atv-legenda {
 	display: flex;

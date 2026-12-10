@@ -20,9 +20,10 @@ pronta, Segurança e Pagamentos como estado "em breve" ou vazio), além do DocTy
      "Locais salvos" fica preparada para a fase 3), Saída e retorno, Coordenação (associados adultos ativos),
      Descrição e os switches "Lista de participantes" e "Cobrança pelo Gris" (RF-04a), com "Revisar → Confirmar" pelo
      mesmo `salvar_atividade`. O autocomplete já foi feito e testado na fase 1 e depois retirado do `/calendario`:
-     recupere de `git show 7a5d94b -- gris/www/calendario/` (lista na top layer com Popover API, posição medida pela
-     caixa do diálogo, sessão do Google renovada no detalhe, `consultar` em GET), junto com
-     `adultos_para_coordenar` e o aviso "busca desligada" de `gris/api/calendario/atividades.py`;
+     recupere de `docs/specs/atividades/referencia/` (`endereco-autocomplete.{js,html,css}`: lista na top layer com
+     Popover API, posição medida pela caixa do diálogo, sessão do Google renovada no detalhe, `consultar` em GET; e
+     `adultos_para_coordenar.py`, com o aviso "busca desligada"). O hash do commit original não sobrevive ao merge
+     por rebase, por isso a cópia;
    - o formulário do `/calendario` continua simples (tipo, nome, datas, seções, local e nível).
 4. **`Participante da Atividade`** (§3.3):
    - `participantes.py` com a função pura `participantes_esperados(...)` e `aplicar(...)`;

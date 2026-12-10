@@ -217,6 +217,32 @@
 	const caixaAviso = (classe, nomeIcone, html) =>
 		`<div class="atv-aviso atv-aviso--${classe}">${icone(nomeIcone)}<div>${html}</div></div>`;
 
+	// Select do design system (Basecoat) montado no JS: o mesmo HTML da macro `select`; o
+	// basecoat.js o inicializa sozinho quando entra na página. O item vazio vem primeiro.
+	function selectBasecoat(id, itens, selecionado, { classe = "", rotulo = "" } = {}) {
+		const atual = itens.find((i) => i.value === (selecionado || "")) || itens[0];
+		const opcoes = itens
+			.map(
+				(i, n) =>
+					`<div id="${id}-items-${n + 1}" role="option" data-value="${esc(i.value)}"${
+						i === atual ? ' aria-selected="true"' : ""
+					}>${esc(i.label)}</div>`
+			)
+			.join("");
+		return `<div id="${id}" class="select ${classe}">
+			<button type="button" class="btn-outline" id="${id}-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-listbox"${
+			rotulo ? ` aria-label="${esc(rotulo)}"` : ""
+		}>
+				<span class="truncate">${esc(atual.label)}</span>
+				${icone("chevron-down")}
+			</button>
+			<div id="${id}-popover" data-popover aria-hidden="true">
+				<div role="listbox" id="${id}-listbox" aria-orientation="vertical" aria-labelledby="${id}-trigger">${opcoes}</div>
+			</div>
+			<input type="hidden" name="${id}-value" value="${esc(atual.value)}">
+		</div>`;
+	}
+
 	/* ---- formulário "Editar dados gerais" ---- */
 
 	// `lugar`: o último lugar do Google escolhido (ou o gravado), enquanto o diálogo está aberto.
@@ -946,15 +972,17 @@
 				)
 				.join("");
 			const status = comCobranca
-				? `<select class="select atv-filtro-status" id="atv-part-status" aria-label="Filtrar por status de pagamento">
-					<option value="">Todos os pagamentos</option>
-					${STATUS_DO_FILTRO.map(
-						(s) =>
-							`<option value="${esc(s)}" ${
-								st.filtroStatus === s ? "selected" : ""
-							}>${esc(s)} (${r.por_status[s] || 0})</option>`
-					).join("")}
-				</select>`
+				? selectBasecoat(
+						"atv-part-status",
+						[{ value: "", label: "Todos os pagamentos" }].concat(
+							STATUS_DO_FILTRO.map((s) => ({
+								value: s,
+								label: `${s} (${r.por_status[s] || 0})`,
+							}))
+						),
+						st.filtroStatus,
+						{ classe: "atv-filtro-status", rotulo: "Filtrar por status de pagamento" }
+				  )
 				: "";
 			const naoAutorizados = r.nao_autorizados || 0;
 			const avisoRegistro = naoAutorizados
@@ -1376,9 +1404,10 @@
 			});
 			painel.addEventListener("change", (ev) => {
 				if (ev.target.id === "atv-part-status") {
-					st.filtroStatus = ev.target.value;
+					// O select do Basecoat avisa no próprio div, com o valor em `detail`.
+					st.filtroStatus = (ev.detail && ev.detail.value) || "";
 					desenhar();
-					return $("#atv-part-status").focus();
+					return $("#atv-part-status-trigger").focus();
 				}
 				if (ev.target.dataset.acompanha) marcarAcompanha(ev.target);
 			});

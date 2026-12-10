@@ -259,6 +259,11 @@ class TestRegrasDaPagina(TestCase):
 		self.assertEqual(itens[0]["estado"], "pendente")
 		self.assertEqual((itens[1]["estado"], itens[1]["texto"]), ("ok", "34 na lista"))
 
+	def test_whatsapp_da_coordenacao_so_com_numero_valido(self):
+		self.assertEqual(pagina.numero_do_whatsapp("(11) 98765-4321"), "5511987654321")
+		self.assertEqual(pagina.numero_do_whatsapp(""), "")
+		self.assertEqual(pagina.numero_do_whatsapp("ramal 12"), "")
+
 	def test_preparacao_avisa_quem_nao_esta_autorizado(self):
 		itens = pagina.preparacao({"endereco": {}}, ["dados", "participantes"], 34, 2)
 
@@ -658,6 +663,7 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertFalse(dados["pode_gerir"])
 		self.assertEqual(dados["preparacao"], [])
 		self.assertEqual(dados["atividade"]["coordenadores"][0]["telefone"], "")
+		self.assertEqual(dados["atividade"]["coordenadores"][0]["whatsapp"], "")
 
 	def test_contexto_diz_se_a_sede_esta_localizada(self):
 		frappe.set_user(COORDENADORA)

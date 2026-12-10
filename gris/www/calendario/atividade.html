@@ -1,6 +1,7 @@
 {% extends "templates/web_sidebar_base.html" %}
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import switch %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/composed/simple_icons.html.jinja" import simple_icon %}
 {% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
 
@@ -228,7 +229,12 @@
 								<span class="atv-avatar" aria-hidden="true">{{ (c.nome or "?")[:1] | upper | e }}</span>
 								<span class="atv-pessoas__texto"><b>{{ c.nome | e }}</b>{% if c.detalhe %}<small>{{ c.detalhe | e }}</small>{% endif %}</span>
 								{% if c.telefone %}
-								<a class="btn-icon-ghost" href="tel:{{ c.telefone | replace(' ', '') | e }}" aria-label="Ligar para {{ c.nome | e }}">{{ lucide_icon("phone", size="sm") }}</a>
+								<span class="atv-pessoas__acoes">
+									{% if c.whatsapp %}
+									<a class="btn-icon-ghost atv-whatsapp" href="https://wa.me/{{ c.whatsapp | e }}" target="_blank" rel="noopener noreferrer" aria-label="Mandar mensagem no WhatsApp para {{ c.nome | e }}" data-tooltip="WhatsApp">{{ simple_icon("whatsapp", size="sm") }}</a>
+									{% endif %}
+									<a class="btn-icon-ghost" href="tel:{{ c.telefone | replace(' ', '') | e }}" aria-label="Ligar para {{ c.nome | e }}" data-tooltip="Ligar">{{ lucide_icon("phone", size="sm") }}</a>
+								</span>
 								{% endif %}
 							</li>
 							{% endfor %}

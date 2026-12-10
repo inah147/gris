@@ -10,7 +10,8 @@ Aba Segurança completa e PDF do plano, com os anexos do manual e os serviços d
 
 1. **DocType** `Plano de Seguranca` e filhas. O plano é criado na primeira abertura da aba, com os riscos e o checklist
    semeados de `riscos-padrao.md` (as constantes ficam em `gris/api/atividades/seguranca_padrao.py`).
-2. **Serviços próximos**: `buscar_servicos(atividade)`. Para cada tipo, `google_maps.proximos` mais
+2. **Serviços próximos**: `buscar_servicos(atividade)`. Para cada tipo, `google_maps.proximos` (com o raio de
+   `configuracoes_de_atividades.raio_de_busca_km()`) mais
    `rotas_para_varios` a partir da atividade, até 3 por tipo, ordenados por tempo. Substitui só as linhas não
    conferidas e não manuais. Grava `buscado_em`.
 3. **Aba Segurança**, em blocos que podem ser recolhidos:

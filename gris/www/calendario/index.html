@@ -197,62 +197,6 @@
 							{{ select(id="cal-f-nivel", items=nivel_items, selected="", trigger_attrs={"aria-labelledby": "cal-f-nivel-rotulo"}) }}
 						</div>
 					</div>
-					<div class="grid gap-2 cal-endereco">
-						<label class="label" for="cal-f-endereco">Endereço</label>
-						{% if dados.mapas.busca %}
-						<div class="cal-endereco__campo">
-							{{ lucide_icon("search", size="sm") }}
-							<input type="text" id="cal-f-endereco" class="input" maxlength="500" placeholder="Busque um endereço ou lugar" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cal-f-endereco-lista" aria-autocomplete="list" aria-describedby="cal-f-endereco-ajuda">
-						</div>
-						{# Fica na top layer (Popover API): dentro do diálogo rolável a lista seria cortada. #}
-						<div id="cal-f-endereco-lista" class="cal-sugestoes" popover="manual" role="listbox" aria-label="Sugestões de endereço"></div>
-						<p class="cal-ajuda" id="cal-f-endereco-ajuda">Escolha uma sugestão para o mapa e a distância da sede. Sem escolher, fica só o texto.</p>
-						{% else %}
-						<input type="text" id="cal-f-endereco" class="input" maxlength="500" placeholder="Rua, número, bairro e cidade" aria-describedby="cal-f-endereco-ajuda">
-						<p class="cal-ajuda" id="cal-f-endereco-ajuda">A busca do Google Maps está desligada: o endereço fica como texto e os links abrem a busca pelo texto.</p>
-						{% endif %}
-						<p class="cal-endereco__escolhido" id="cal-f-endereco-escolhido" hidden></p>
-					</div>
-					<div class="grid gap-2">
-						<label class="label" for="cal-f-ponto">Saída e retorno</label>
-						<input type="text" id="cal-f-ponto" class="input" maxlength="140" placeholder="Ex.: Sede, sáb 7h30 · retorno dom 16h">
-					</div>
-					<div class="grid gap-2">
-						<span class="label" id="cal-f-coord-rotulo">Coordenação</span>
-						{{ select(
-							id="cal-f-coord",
-							items=coordenador_items,
-							multiple=true,
-							placeholder="Ninguém na coordenação",
-							search_placeholder="Buscar adulto…",
-							is_combobox=true,
-							trigger_attrs={"aria-labelledby": "cal-f-coord-rotulo", "aria-describedby": "cal-f-coord-ajuda"}
-						) }}
-						<p class="cal-ajuda" id="cal-f-coord-ajuda">Quem coordena pode gerir participantes, segurança, ofícios e pagamentos desta atividade.</p>
-					</div>
-				</div>
-
-				<div class="cal-campos">
-					<div class="grid gap-2">
-						<label class="label" for="cal-f-descricao">Descrição</label>
-						<textarea id="cal-f-descricao" class="textarea" rows="3" maxlength="2000" placeholder="O que vai acontecer, o que levar, avisos para as famílias"></textarea>
-					</div>
-				</div>
-
-				<div class="cal-campos" id="cal-f-usa">
-					<div class="grid gap-2">
-						<span class="label">O que esta atividade usa</span>
-						<div class="cal-usa">
-							<div class="cal-usa__item">
-								{{ switch(name="cal-f-participantes", label="Lista de participantes", attrs={"id": "cal-f-participantes", "aria-describedby": "cal-f-participantes-ajuda"}) }}
-								<p class="cal-ajuda" id="cal-f-participantes-ajuda">Quem vai, por seção ou à mão. Desligue em atividades abertas a todos.</p>
-							</div>
-							<div class="cal-usa__item">
-								{{ switch(name="cal-f-cobranca", label="Cobrança pelo Gris", attrs={"id": "cal-f-cobranca", "aria-describedby": "cal-f-cobranca-ajuda"}) }}
-								<p class="cal-ajuda" id="cal-f-cobranca-ajuda">Pagamento pela InfinitePay com aviso no WhatsApp. Precisa da lista de participantes.</p>
-							</div>
-						</div>
-					</div>
 				</div>
 			</section>
 			<footer>

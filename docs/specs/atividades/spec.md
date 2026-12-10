@@ -57,7 +57,7 @@ escoteiro (pp. 395–404).
 | Extrato | Pagamento confirmado → crédito no Extrato Geral (carteira de recebimento). Repasse → vínculo de duas transações que já estão no extrato (saída da InfinitePay e chegada no destino), com sugestão automática. Conciliação diária |
 | Locais | `/calendario/locais`: lista, cadastro e detalhe (nome, endereço, tipo, contatos, informações, aba Visita técnica e data da última visita) |
 | Visitas técnicas | Checklist do pedido (acesso e transporte, estrutura, sinal por operadora) + "segurança e ambiente" (Anexo 2) + fotos. Atualizar cria uma visita nova pré-preenchida e mantém o histórico |
-| Configuração | Single `Configuracoes de Localizacao`: chaves do Google Maps, raio de busca e cota (qualquer recurso de mapa do Gris usa daqui). Single `Configuracoes de Atividades`: grupo do financeiro, interruptores e textos das mensagens, carteira e categorias do extrato |
+| Configuração | Single `Configuracoes de Localizacao`: chaves do Google Maps e cota (qualquer recurso de mapa do Gris usa daqui). Single `Configuracoes de Atividades`: raio de busca dos serviços próximos, grupo do financeiro, interruptores e textos das mensagens, carteira e categorias do extrato |
 
 ### Fora (desta versão)
 
@@ -78,7 +78,7 @@ escoteiro (pp. 395–404).
 | Regra | Definição |
 |---|---|
 | Atividade aberta | `termino >= hoje` e `sem_atividade = 0`. "Abertura geral" aparece, mas sem participantes e sem cobrança |
-| O que a atividade usa | Definido no formulário da atividade (tipo "Atividade"): switch **Lista de participantes** (padrão ligado) e switch **Cobrança pelo Gris** (padrão desligado; exige a lista de participantes). "Abertura geral" e "Sem atividade" nunca têm participantes nem cobrança, e os switches nem aparecem. Desligar a cobrança é recusado se alguém já pagou; desligar a lista é recusado com cobrança ligada |
+| O que a atividade usa | Definido no formulário da página da atividade (tipo "Atividade"): switch **Lista de participantes** (padrão ligado) e switch **Cobrança pelo Gris** (padrão desligado; exige a lista de participantes). "Abertura geral" e "Sem atividade" nunca têm participantes nem cobrança, e os switches nem aparecem. Desligar a cobrança é recusado se alguém já pagou; desligar a lista é recusado com cobrança ligada |
 | Abas visíveis | Dados gerais sempre. Segurança em "Atividade" e "Abertura geral". Participantes só com a lista ligada. Pagamentos só com a cobrança ligada. Sem lista, o ofício e a segurança contam pelas seções e os escotistas que acompanham são informados à mão |
 | Uma linha por atividade | O doc `Calendario` já é único por atividade. A lista mostra as seções como texto ("Tropa Escoteira, Clã Pioneiro"), nunca duplica a linha |
 | Quem gere | Gestor Calendario, Editor Calendario, System Manager ou um **coordenador** da atividade (Associado ligado ao usuário) |
@@ -134,22 +134,29 @@ começar. O cartão Preparação lista só os itens que se aplicam. Atividade se
 Descrição, datas e horários, ponto de encontro (saída e retorno), endereço, mapa, distância e tempo a partir da sede,
 "Abrir no Google Maps" e "Abrir no Waze", nível, seções, coordenadores e o local de atividade vinculado (link).
 
+### RF-04b — Dois formulários
+O formulário do `/calendario` continua simples: tipo, nome, datas, seções, visitas, local e nível. Endereço, saída e
+retorno, descrição, coordenação e os switches são editados só no formulário da página da atividade ("Editar dados
+gerais"). Os dois usam o mesmo `salvar_atividade` com prévia, e o do `/calendario` não apaga os campos da página.
+Decisão do usuário em 10/12/2026: o modal do calendário estava pesado.
+
 ### RF-04a — Lista de participantes e cobrança
-O formulário da atividade, no tipo "Atividade", tem os switches "Lista de participantes" (padrão ligado) e "Cobrança
+O formulário da página da atividade, no tipo "Atividade", tem os switches "Lista de participantes" (padrão ligado) e "Cobrança
 pelo Gris" (padrão desligado, só habilitado com a lista ligada). A prévia de "Revisar → Confirmar" mostra a mudança
 ("cobrança: desligada → ligada"). As regras de recusa estão em "O que a atividade usa".
 
 ### RF-04 — Coordenadores
-O formulário da atividade (em `/calendario` e na página) aceita um ou mais coordenadores (busca de Associado adulto
+O formulário da página da atividade aceita um ou mais coordenadores (busca de Associado adulto
 ativo).
 
 ### RF-05 — Link no calendário
-O modal de detalhe do `/calendario` ganha "Abrir página da atividade".
+O modal de detalhe do `/calendario` ganha "Abrir página da atividade". Ele mostra só, para consulta rápida, o
+endereço, a distância da sede e os botões Google Maps e Waze; o resto fica na página.
 
 ### Endereço e mapa
 
 ### RF-06 — Endereço por autocomplete
-No formulário da atividade, o campo Endereço sugere endereços e lugares do Google, com session token e debounce de
+No formulário da página da atividade, o campo Endereço sugere endereços e lugares do Google, com session token e debounce de
 300 ms. Ao escolher, grava endereço formatado, cidade, UF, `place_id`, latitude e longitude, e preenche `local` se
 estiver vazio.
 

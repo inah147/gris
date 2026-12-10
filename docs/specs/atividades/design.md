@@ -92,3 +92,7 @@ divergirem, vale a macro.
   fase 8 reescritos.
 - **10/12/2026 — direção aprovada.** Decisões 1–4 fechadas. Chaves do Maps vão para `Configuracoes de Localizacao`
   (não para `Configuracoes de Atividades`). Próximo: Fase 1.
+- **10/12/2026 — revisão da fase 1 (PR #211).** O formulário do `/calendario` volta a ser simples; endereço, saída e
+  retorno, coordenação, descrição e switches são editados só na página da atividade (o canvas a-form já mostrava o
+  formulário sobre a página). O modal do calendário mostra endereço, distância e Maps/Waze. Raio de busca vai para
+  `Configuracoes de Atividades`.

@@ -18,7 +18,7 @@ cliente do Google Maps e permissão central.
 1. **DocTypes**
    - `Calendario`: campos de §3.1 do plano, mais a filha `Calendario Coordenador`.
    - `Definicao da UEL`: `cidade`, `uf`, `latitude` e `longitude`.
-   - Single `Configuracoes de Localizacao` (§3.2a), com as chaves do Maps, raio e limite diário.
+   - Single `Configuracoes de Localizacao` (§3.2a), com as chaves do Maps e o limite diário.
    - Single `Configuracoes de Atividades` (§3.2), incluído em `DOCTYPES_COM_SELECT_DE_GRUPO`.
    - `Calendario.tem_participantes` e `tem_cobranca` com as regras de "O que a atividade usa" no `validate`.
 2. **`gris/utils/google_maps.py`**: `autocompletar`, `detalhar`, `geocodificar`, `rota`, `rotas_para_varios` e
@@ -30,11 +30,10 @@ cliente do Google Maps e permissão central.
    e `links_externos(lat, lng, place_id)` (pura).
 5. **Rota a partir da sede**: `on_update` do Calendario enfileira `calcular_rota_da_sede(name)` quando lat/lng mudam.
 6. **`/calendario`**:
-   - o form ganha Endereço (combobox com sugestões do Google; a seção "Locais salvos" fica preparada para a fase 3),
-     Ponto de encontro, Descrição, Coordenadores (combobox de Associado adulto ativo) e os switches "Lista de
-     participantes" e "Cobrança pelo Gris" (só no tipo Atividade, RF-04a);
+   - ~~o form ganha Endereço, Ponto de encontro, Descrição, Coordenadores e os switches~~ (movido para a página da
+     atividade, fase 2; ver o registro da execução);
    - `serializar`/`_aplicar`/`_plano` tratam os campos novos e a prévia mostra "endereço: antes → depois";
-   - o modal mostra o endereço e os botões Maps e Waze.
+   - o modal mostra o endereço, a distância e os botões Maps e Waze.
 7. **Patch** `geocodificar_sede`: idempotente; sem chave, registra o aviso e sai.
 
 ## Arquivos principais
@@ -60,7 +59,7 @@ cliente do Google Maps e permissão central.
 
 - [x] Criar uma atividade com endereço do autocomplete grava `place_id`, lat/lng e cidade, e calcula a distância da sede (validado com o Google simulado; falta o teste com a chave real).
 - [x] Sem chave, o campo aceita texto livre e nada quebra.
-- [x] O modal do `/calendario` mostra o endereço e os botões Maps e Waze.
+- [x] O modal do `/calendario` mostra o endereço, a distância e os botões Maps e Waze.
 - [x] Nenhuma chave de servidor aparece no HTML ou no JS.
 
 ## Registro da execução (10/12/2026)
@@ -79,6 +78,15 @@ cliente do Google Maps e permissão central.
 - Chave ausente no `salvar_atividade` mantém o valor gravado, para clientes antigos não zerarem campos.
 - Configurações de Localização ganhou o botão "Localizar a sede" (Desk).
 - RF-05 ("Abrir página da atividade") fica para a fase 2, junto com a página.
+- **Revisão do usuário no PR #211:** o formulário do `/calendario` ficou pesado. Ele voltou ao original e os campos
+  novos (endereço com autocomplete, saída e retorno, coordenação, descrição e switches) passam a ser editados só na
+  página da atividade (RF-04b, fase 2). A API já aceita esses campos (chave ausente mantém o valor). O autocomplete
+  pronto e testado (JS, CSS e HTML) está no commit `7a5d94b` do PR #211, em `gris/www/calendario/index.*`: a fase 2
+  reaproveita de lá. Abertura geral ou Sem atividade que vira Atividade ganha a lista ligada.
+- **Raio de busca** saiu de Configurações de Localização para Configurações de Atividades (pedido do usuário: é regra
+  do plano de segurança, não do Maps). `google_maps.proximos` recebe o raio de quem chama; a fase 4 usa
+  `configuracoes_de_atividades.raio_de_busca_km()`. O patch `preencher_configuracoes_de_atividades` grava os padrões
+  (Single nunca salvo mostrava 0).
 
 ## Prompt de abertura
 

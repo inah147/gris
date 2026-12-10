@@ -17,6 +17,8 @@
   "column_break_financeiro",
   "categoria_credito_atividade",
   "categoria_repasse_atividade",
+  "seguranca_section",
+  "raio_busca_km",
   "oficios_section",
   "pasta_oficios_drive"
  ],
@@ -105,6 +107,19 @@
    "fieldname": "pasta_oficios_drive",
    "fieldtype": "Data",
    "label": "Pasta dos ofícios no Google Drive"
+  },
+  {
+   "fieldname": "seguranca_section",
+   "fieldtype": "Section Break",
+   "label": "Plano de segurança"
+  },
+  {
+   "default": "15",
+   "description": "Distância máxima para buscar hospitais, UPAs, bombeiros e delegacias perto da atividade. De 1 a 50 km.",
+   "fieldname": "raio_busca_km",
+   "fieldtype": "Int",
+   "label": "Raio de busca (km)",
+   "non_negative": 1
   }
  ],
  "grid_page_length": 50,

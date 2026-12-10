@@ -101,6 +101,35 @@ class TestConciliarEntregas(FrappeTestCase):
 
 		self.assertEqual(self._entrega(atrasada), "Entregue")
 
+	def test_entregue_continua_conferida_ate_virar_lida(self):
+		"""Quem lê horas depois da entrega também aparece como "Lida"."""
+		entregue = self._log(horas=5, id_mensagem="E2E-LEU-DEPOIS", entrega="Entregue")
+
+		self._conciliar({"E2E-LEU-DEPOIS": ["SERVER_ACK", "DELIVERY_ACK", "READ"]})
+
+		self.assertEqual(self._entrega(entregue), "Lida")
+
+	def test_entregue_nao_volta_para_sem_confirmacao(self):
+		"""A Evolution sem resposta sobre uma mensagem já entregue não desfaz a entrega."""
+		entregue = self._log(horas=30, id_mensagem="E2E-SEM-RESPOSTA", entrega="Entregue")
+		lida = self._log(horas=30, id_mensagem="E2E-JA-LIDA", entrega="Lida")
+
+		consultados = self._conciliar({"E2E-JA-LIDA": ["DELIVERY_ACK"]})
+
+		self.assertEqual(self._entrega(entregue), "Entregue")
+		self.assertEqual(self._entrega(lida), "Lida")
+		self.assertNotIn("E2E-JA-LIDA", consultados)
+
+	def test_sem_confirmacao_tem_prioridade_no_limite_da_rodada(self):
+		self._log(horas=10, id_mensagem="E2E-JA-ENTREGUE", entrega="Entregue")
+		aguardando = self._log(horas=2, id_mensagem="E2E-AGUARDANDO")
+
+		with patch.object(whatsapp_entrega, "LIMITE_POR_RODADA", 1):
+			consultados = self._conciliar({"E2E-AGUARDANDO": ["DELIVERY_ACK"]})
+
+		self.assertEqual([c for c in consultados if c.startswith("E2E-")], ["E2E-AGUARDANDO"])
+		self.assertEqual(self._entrega(aguardando), "Entregue")
+
 	def test_fora_da_janela_fecha_sem_consultar(self):
 		velha = self._log(horas=100, id_mensagem="E2E-VELHA")
 

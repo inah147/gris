@@ -58,9 +58,10 @@ Tudo some com `prefers-reduced-motion: reduce` (fica só a opacidade).
 
 | # | Tema | Proposta | Alternativa | Decisão |
 |---|---|---|---|---|
-| 1 | Abas | 4 abas: Participantes separada; ofício como ação "Gerar ofício" | 3 abas pedidas, participantes dentro de Pagamentos | _pendente_ |
-| 2 | Finalizar com saldo não repassado | Permite com justificativa + "conferi pagamentos e repasses" | Bloquear até o saldo zerar | _pendente_ |
-| 3 | Mensagem de abertura | Uma por família, irmãos juntos, um link | Uma por jovem | _pendente_ |
+| 1 | Abas | 4 abas: Participantes separada; ofício como ação "Gerar ofício" | 3 abas pedidas, participantes dentro de Pagamentos | **4 abas**, mas Participantes e Pagamentos só aparecem se a atividade usa (switches no formulário; Abertura geral nunca tem) |
+| 2 | Finalizar com saldo não repassado | Permite com justificativa + "conferi pagamentos e repasses" | Bloquear até o saldo zerar | **Permite com justificativa** |
+| 3 | Mensagem de abertura | Uma por família, irmãos juntos, um link | Uma por jovem | **Uma por família** |
+| 4 | Saída da InfinitePay cobrindo várias atividades | Não suportado | Dividir a saída entre atividades | **Não suportado** |
 
 Itens que as telas trouxeram e já entraram na spec: RF-48 (reenviar link), RF-49 (filtro "Que eu coordeno"), RF-50
 (Emergência SAMU 192 no celular), RF-51 (cartão Preparação), RF-52 (copiar endereço).
@@ -89,3 +90,5 @@ divergirem, vale a macro.
 - **10/12/2026 — ajuste do repasse.** Pedido do usuário: o repasse deve selecionar a transação de saída e a de
   chegada, com sugestão automática. Nada é lançado no extrato. Nova prancheta f-repasse-pendente; RF-40/40a/42 e
   fase 8 reescritos.
+- **10/12/2026 — direção aprovada.** Decisões 1–4 fechadas. Chaves do Maps vão para `Configuracoes de Localizacao`
+  (não para `Configuracoes de Atividades`). Próximo: Fase 1.

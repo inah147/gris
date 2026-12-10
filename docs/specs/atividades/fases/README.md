@@ -15,6 +15,17 @@ Regras para todas as fases:
   concluída na tabela abaixo, no mesmo PR.
 - Não use `frappe.cache`. Não dispare WhatsApp, cobrança ou Google real a partir de teste ou de E2E.
 
+## Limpeza no fim
+
+`docs/specs/atividades/` é andaime da implementação, não documentação permanente. Na fase 9, depois do último merge:
+
+- remover `docs/specs/atividades/` inteiro (spec, plano, fases, design, mensagens, ofícios, riscos), levando antes para
+  o código o que precisar sobreviver: textos das mensagens e dos ofícios já estarão nos seeds/patches; o catálogo de
+  riscos, no patch do Anexo 3; regras importantes, em docstrings;
+- remover `docs/evidencias/atividades-*` se as evidências já estiverem nos PRs;
+- fora do repo: `propostas/atividades-calendario/` (gerador do canvas) pode ser apagado no bench;
+- confirmar com o usuário antes de apagar.
+
 | Fase | Arquivo | Depende de | Status |
 |---|---|---|---|
 | 1 | [Fundação e mapas](fase-01-fundacao-e-mapas.md) | 0 | pendente |

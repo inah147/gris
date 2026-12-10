@@ -452,7 +452,36 @@ class TestCalendarioAtividadesEndereco(FrappeTestCase):
 		minha = next(a for a in dados["atividades"] if a["name"] == criada["name"])
 		self.assertEqual(minha["coordenadores"][0]["associado"], marina)
 		self.assertEqual(minha["endereco"]["cidade"], "Campo Largo")
-		self.assertEqual(set(dados["mapas"]), {"busca"})
+		self.assertNotIn("mapas", dados)
+
+	def test_formulario_do_calendario_nao_apaga_os_campos_da_pagina(self):
+		marina = _associado("Marina Exemplo Teste")
+		criada = atividades.salvar_atividade(
+			_dados(endereco=ENDERECO, coordenadores=[marina], descricao="Levar lanterna", tem_cobranca=1),
+			previa=0,
+		)["atividade"]
+
+		# O formulário do /calendario não manda os campos da página.
+		plano = atividades.salvar_atividade(
+			_dados(name=criada["name"], local="Outro lugar"), previa=0, versao=criada["versao"]
+		)["plano"]
+
+		doc = frappe.get_doc("Calendario", criada["name"])
+		self.assertEqual([m["campo"] for m in plano["mudancas"]], ["local"])
+		self.assertEqual((doc.place_id, doc.descricao, doc.tem_cobranca), (PLACE_ID, "Levar lanterna", 1))
+		self.assertEqual([c.associado for c in doc.coordenadores], [marina])
+
+	def test_abertura_que_vira_atividade_ganha_lista(self):
+		criada = atividades.salvar_atividade(
+			_dados(tipo="abr", titulo="", todo_o_grupo=1, secoes=[]), previa=0
+		)["atividade"]
+		self.assertEqual(criada["tem_participantes"], 0)
+
+		virou = atividades.salvar_atividade(
+			_dados(name=criada["name"], titulo="ZZ Acampamento"), previa=0, versao=criada["versao"]
+		)["atividade"]
+
+		self.assertEqual((virou["tem_participantes"], virou["tem_cobranca"]), (1, 0))
 
 	def test_so_descricao_nao_avisa_metodos_mas_endereco_avisa(self):
 		criada = atividades.salvar_atividade(_dados(), previa=0)["atividade"]

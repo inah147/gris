@@ -10,7 +10,6 @@
   "column_break_chaves",
   "maps_chave_navegador",
   "uso_section",
-  "raio_busca_km",
   "limite_diario_chamadas",
   "column_break_uso",
   "chamadas_hoje",
@@ -53,14 +52,6 @@
    "fieldname": "uso_section",
    "fieldtype": "Section Break",
    "label": "Uso"
-  },
-  {
-   "default": "15",
-   "description": "Distância máxima para buscar hospitais, UPAs, bombeiros e delegacias perto da atividade.",
-   "fieldname": "raio_busca_km",
-   "fieldtype": "Int",
-   "label": "Raio de busca (km)",
-   "non_negative": 1
   },
   {
    "default": "0",

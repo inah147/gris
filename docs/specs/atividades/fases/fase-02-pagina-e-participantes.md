@@ -16,7 +16,14 @@ pronta, Segurança e Pagamentos como estado "em breve" ou vazio), além do DocTy
    `anexar_secoes` + contagens agregadas), filtros, vazio com mascote e versão mobile como lista.
 3. **`/calendario/atividades/<id>`** (`www/calendario/atividade.*`):
    - cabeçalho, abas e Dados gerais com Maps Embed, distância e tempo, e botões Maps e Waze;
-   - "Editar" abre o mesmo diálogo do `/calendario`. Extraia o form para um include compartilhado em vez de duplicar.
+   - "Editar dados gerais" abre o formulário completo da página (RF-04b): Endereço com sugestões do Google (a seção
+     "Locais salvos" fica preparada para a fase 3), Saída e retorno, Coordenação (associados adultos ativos),
+     Descrição e os switches "Lista de participantes" e "Cobrança pelo Gris" (RF-04a), com "Revisar → Confirmar" pelo
+     mesmo `salvar_atividade`. O autocomplete já foi feito e testado na fase 1 e depois retirado do `/calendario`:
+     recupere de `git show 7a5d94b -- gris/www/calendario/` (lista na top layer com Popover API, posição medida pela
+     caixa do diálogo, sessão do Google renovada no detalhe, `consultar` em GET), junto com
+     `adultos_para_coordenar` e o aviso "busca desligada" de `gris/api/calendario/atividades.py`;
+   - o formulário do `/calendario` continua simples (tipo, nome, datas, seções, local e nível).
 4. **`Participante da Atividade`** (§3.3):
    - `participantes.py` com a função pura `participantes_esperados(...)` e `aplicar(...)`;
    - endpoints `gerar_participantes`, `adicionar_participante`, `remover_participante`, `listar_participantes` e

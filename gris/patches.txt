@@ -68,3 +68,4 @@ gris.patches.calendario_uma_atividade_por_documento
 gris.patches.remover_calendario_simulado
 gris.patches.calendario_o_que_a_atividade_usa
 gris.patches.geocodificar_sede
+gris.patches.preencher_configuracoes_de_atividades

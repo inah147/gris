@@ -8,7 +8,7 @@
 |---|---|---|
 | `Calendario` | `id`, `atividade`, `inicio`/`termino`, `local` (Data 140), `nivel`, `sem_atividade`, `abertura_geral`, `todo_o_grupo`, `secoes` | Ganha descrição, coordenadores, endereço estruturado, local de atividade, ponto de encontro e o cache da rota a partir da sede |
 | `api/calendario/atividades.py` | `serializar`, `_aplicar`, `salvar_atividade(previa)`, `pode_ver/pode_editar` | `serializar`/`_aplicar` com os campos novos; `pode_editar` aceita o coordenador nos endpoints da página |
-| `/calendario` | Detalhe em modal | O modal ganha "Abrir página da atividade". O form ganha Endereço (autocomplete) e Coordenadores |
+| `/calendario` | Detalhe em modal | O modal ganha "Abrir página da atividade", endereço, distância e os botões Maps e Waze. O form do calendário não muda: os campos novos são editados na página (RF-04b) |
 | `Definicao da UEL` | rua, número, bairro, cep | Ganha cidade, UF, latitude e longitude (geocodificados uma vez) |
 | Maps | Não existe | `gris/utils/google_maps.py` + proxies whitelisted |
 | `Cobranca Infinitepay.finalidade` | Avulsa, Contribuição Mensal | + Atividade, com o Link `participante_atividade` |
@@ -72,7 +72,7 @@
 
 Configuração do Google Maps para o Gris inteiro, fora das atividades: `habilitar_google_maps` (Check),
 `maps_chave_servidor` (Password, lida com `get_password`), `maps_chave_navegador` (Data: vai no HTML do embed, restrita
-por referrer), `raio_busca_km` (Int, 15), `limite_diario_chamadas` (Int, 0 = sem limite; contador por dia no próprio
+por referrer), `limite_diario_chamadas` (Int, 0 = sem limite; contador por dia no próprio
 doc, sem `frappe.cache`), `ultimo_erro` e `ultimo_erro_em` (observabilidade, como em `Configuracoes Google Workspace`).
 Permissão: System Manager. `gris/utils/google_maps.py` lê só daqui. Não reaproveita o `Google Settings` do Frappe
 (campo `api_key` é Data e serve a outros recursos do core) nem o `Configuracoes Google Workspace` (service account do
@@ -80,7 +80,7 @@ Workspace, outra credencial).
 
 ### 3.2 `Configuracoes de Atividades` (Single, módulo Gris)
 
-`grupo_financeiro_whatsapp` (Select),
+`raio_busca_km` (Int, 15, de 1 a 50: serviços próximos do plano de segurança), `grupo_financeiro_whatsapp` (Select),
 `msg_abertura_pagamento`, `msg_participante_incluido`, `msg_encerramento_financeiro` (Check, 1), `modelo_msg_abertura`,
 `modelo_msg_incluido`, `modelo_msg_encerramento` (Long Text), `carteira_recebimento` (Link Carteira),
 `categoria_credito_atividade` e `categoria_repasse_atividade` (Link Categoria de Transacao), `pasta_oficios_drive` (Data).
@@ -189,8 +189,8 @@ evidências.
 - **Pré-requisitos no GCP** (antes da fase 1 em produção): ativar Places API (New), Routes API e Maps Embed API no
   projeto do Gris; criar uma chave de servidor (restrita às APIs) e uma de navegador (restrita por referrer ao domínio
   do Gris e à Maps Embed API); definir uma cota diária.
-- **Configuração**: preencher `Configuracoes de Localizacao` (chaves do Maps, raio, limite diário) e
-  `Configuracoes de Atividades` (grupo do financeiro, carteira de recebimento e
+- **Configuração**: preencher `Configuracoes de Localizacao` (chaves do Maps, limite diário) e
+  `Configuracoes de Atividades` (raio de busca, grupo do financeiro, carteira de recebimento e
   categorias) e verificar a carteira "Infinitepay".
 - **Patches**: geocodificar a sede (usa a chave; sem ela, pula e avisa), semear os modelos de ofício, criar as
   categorias de transação "Atividades — recebimento" e "Atividades — repasse" se não existirem.

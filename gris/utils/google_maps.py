@@ -75,7 +75,6 @@ def configuracao() -> frappe._dict:
 	return frappe._dict(
 		habilitado=bool(cint(valores.get("habilitar_google_maps"))),
 		chave_navegador=(valores.get("maps_chave_navegador") or "").strip(),
-		raio_km=cint(valores.get("raio_busca_km")) or 15,
 		limite_diario=cint(valores.get("limite_diario_chamadas")),
 		chamadas_hoje=cint(valores.get("chamadas_hoje")),
 		chamadas_dia=valores.get("chamadas_dia"),
@@ -348,7 +347,7 @@ def rotas_para_varios(origem: tuple, destinos: list[tuple]) -> dict:
 	return {"ok": True, "rotas": rotas}
 
 
-def proximos(lat, lng, servico: str, raio_km: int | None = None, limite: int = 5) -> dict:
+def proximos(lat, lng, servico: str, raio_km: int, limite: int = 5) -> dict:
 	"""Serviços de emergência perto de um ponto, do mais perto para o mais longe.
 
 	``servico`` é uma chave de ``TIPOS_DE_SERVICO``. Hospital, Bombeiros e Delegacia usam a busca
@@ -358,7 +357,8 @@ def proximos(lat, lng, servico: str, raio_km: int | None = None, limite: int = 5
 	regra = TIPOS_DE_SERVICO.get(servico)
 	if not regra:
 		return _falha("parametro", "Tipo de serviço desconhecido.")
-	raio_m = min(max(cint(raio_km or configuracao().raio_km), 1) * 1000, RAIO_MAXIMO_M)
+	# O raio é regra do plano de segurança (Configuracoes de Atividades): quem chama informa.
+	raio_m = min(max(cint(raio_km), 1) * 1000, RAIO_MAXIMO_M)
 	circulo = {"circle": {"center": _ponto(lat, lng), "radius": float(raio_m)}}
 	limite = min(max(cint(limite), 1), 20)
 

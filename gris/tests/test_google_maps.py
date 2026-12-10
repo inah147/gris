@@ -44,7 +44,6 @@ class TestGoogleMaps(FrappeTestCase):
 			google_maps.DOCTYPE,
 			{
 				"habilitar_google_maps": 1,
-				"raio_busca_km": 15,
 				"limite_diario_chamadas": 0,
 				"chamadas_hoje": 0,
 				"chamadas_dia": today(),
@@ -191,7 +190,7 @@ class TestGoogleMaps(FrappeTestCase):
 		self.assertEqual([lugar["place_id"] for lugar in r["lugares"]], [PLACE_ID])
 
 	def test_proximos_recusa_tipo_desconhecido(self):
-		self.assertEqual(google_maps.proximos(0.1, 0.1, "Pizzaria")["codigo"], "parametro")
+		self.assertEqual(google_maps.proximos(0.1, 0.1, "Pizzaria", 15)["codigo"], "parametro")
 
 	# ---------------------------------------------------------------- falhas como dado
 
@@ -386,3 +385,22 @@ class TestLinksEMapas(FrappeTestCase):
 		uel = frappe.db.get_singles_dict("Definicao da UEL")
 		self.assertEqual((uel.cidade, uel.uf), ("Campo Largo", "PR"))
 		self.assertAlmostEqual(float(uel.latitude), -25.4)
+
+
+class TestRaioDeBusca(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_raio_vem_de_configuracoes_de_atividades_com_padrao(self):
+		from gris.gris.doctype.configuracoes_de_atividades.configuracoes_de_atividades import raio_de_busca_km
+
+		frappe.db.delete("Singles", {"doctype": "Configuracoes de Atividades", "field": "raio_busca_km"})
+		self.assertEqual(raio_de_busca_km(), 15)
+		frappe.db.set_single_value("Configuracoes de Atividades", "raio_busca_km", 30)
+		self.assertEqual(raio_de_busca_km(), 30)
+
+	def test_raio_fora_da_faixa_e_recusado(self):
+		doc = frappe.get_single("Configuracoes de Atividades")
+		doc.raio_busca_km = 80
+		with self.assertRaises(frappe.ValidationError):
+			doc.validate()

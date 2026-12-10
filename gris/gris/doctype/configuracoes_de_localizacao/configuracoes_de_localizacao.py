@@ -12,15 +12,10 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint
 
-RAIO_MAXIMO_KM = 50  # limite da Places API (New)
-
 
 class ConfiguracoesdeLocalizacao(Document):
 	def validate(self):
 		self.maps_chave_navegador = (self.maps_chave_navegador or "").strip()
-		raio = cint(self.raio_busca_km)
-		if raio < 1 or raio > RAIO_MAXIMO_KM:
-			frappe.throw(_("O raio de busca precisa ficar entre 1 e {0} km.").format(RAIO_MAXIMO_KM))
 		if cint(self.limite_diario_chamadas) < 0:
 			frappe.throw(_("O limite diário não pode ser negativo."))
 

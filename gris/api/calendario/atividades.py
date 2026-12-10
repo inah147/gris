@@ -239,20 +239,6 @@ def anexar_detalhes(atividades: list) -> list:
 	return atividades
 
 
-def adultos_para_coordenar() -> list[dict]:
-	"""Associados adultos ativos, para o campo Coordenação do formulário."""
-	return [
-		{"value": a.name, "label": a.nome_completo, "secao": a.secao or ""}
-		for a in frappe.get_all(
-			"Associado",
-			filters={"status_no_grupo": "Ativo", "categoria": ["!=", "Beneficiário"]},
-			fields=["name", "nome_completo", "secao"],
-			order_by="nome_completo asc",
-		)
-		if a.nome_completo
-	]
-
-
 def dados_do_ano(ano: int) -> dict:
 	atividades = anexar_detalhes(atividades_no_periodo(f"{ano}-01-01", f"{ano}-12-31"))
 	usadas = sorted({s for a in atividades for s in a.nomes_secoes})
@@ -269,15 +255,7 @@ def dados_do_ano(ano: int) -> dict:
 		"feriados": [{"data": str(f.data), "nome": f.nome, "tipo": f.tipo or "Geral"} for f in feriados],
 		"secoes": catalogo_de_secoes(usadas),
 		"pode_editar": pode_editar(),
-		"mapas": mapas_no_navegador(),
 	}
-
-
-def mapas_no_navegador() -> dict:
-	"""O que a tela precisa saber do Maps. A chave de servidor nunca sai daqui."""
-	from gris.utils import google_maps
-
-	return {"busca": google_maps.disponivel()}
 
 
 @frappe.whitelist()
@@ -338,6 +316,7 @@ def _horario(valor, rotulo: str) -> str:
 
 
 def _aplicar(doc, dados: dict):
+	tipo_antes = None if doc.is_new() else _tipo(doc)
 	tipo = dados.get("tipo") if dados.get("tipo") in TIPOS else "atv"
 	doc.sem_atividade = 1 if tipo == "sem" else 0
 	doc.abertura_geral = 1 if tipo == "abr" else 0
@@ -356,7 +335,7 @@ def _aplicar(doc, dados: dict):
 	nivel = cstr(dados.get("nivel")).strip()
 	doc.nivel = nivel if tipo != "sem" and nivel in NIVEIS else ""
 
-	_aplicar_detalhes(doc, dados, tipo)
+	_aplicar_detalhes(doc, dados, tipo, tipo_antes)
 
 	doc.todo_o_grupo = 1 if (tipo == "abr" or cint(dados.get("todo_o_grupo"))) else 0
 	doc.todo_grupo_recebe_visita = (
@@ -425,8 +404,12 @@ def _aplicar_coordenadores(doc, nomes) -> None:
 		doc.append("coordenadores", {"associado": nome, "nome": nomes_atuais.get(nome)})
 
 
-def _aplicar_detalhes(doc, dados: dict, tipo: str) -> None:
-	"""Campos da página da atividade. Chave ausente em `dados` mantém o valor gravado."""
+def _aplicar_detalhes(doc, dados: dict, tipo: str, tipo_antes: str | None = None) -> None:
+	"""Campos da página da atividade. Chave ausente em `dados` mantém o valor gravado.
+
+	O formulário do /calendario não manda nenhum deles: endereço, coordenação, descrição e os
+	switches são editados só na página da atividade.
+	"""
 	if "descricao" in dados:
 		doc.descricao = _texto(dados.get("descricao"), 2000)
 	if tipo == "sem":
@@ -445,7 +428,8 @@ def _aplicar_detalhes(doc, dados: dict, tipo: str) -> None:
 	if tipo != "atv":
 		doc.tem_participantes = doc.tem_cobranca = 0
 		return
-	if doc.is_new() and "tem_participantes" not in dados:
+	if tipo_antes != "atv" and "tem_participantes" not in dados:
+		# Atividade nova, ou que era Abertura geral / Sem atividade: nasce com lista.
 		doc.tem_participantes = 1
 	if "tem_participantes" in dados:
 		doc.tem_participantes = 1 if cint(dados.get("tem_participantes")) else 0

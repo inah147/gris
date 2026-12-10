@@ -81,8 +81,8 @@ cliente do Google Maps e permissão central.
 - **Revisão do usuário no PR #211:** o formulário do `/calendario` ficou pesado. Ele voltou ao original e os campos
   novos (endereço com autocomplete, saída e retorno, coordenação, descrição e switches) passam a ser editados só na
   página da atividade (RF-04b, fase 2). A API já aceita esses campos (chave ausente mantém o valor). O autocomplete
-  pronto e testado (JS, CSS e HTML) está no commit `7a5d94b` do PR #211, em `gris/www/calendario/index.*`: a fase 2
-  reaproveita de lá. Abertura geral ou Sem atividade que vira Atividade ganha a lista ligada.
+  pronto e testado (JS, CSS e HTML) foi copiado para `docs/specs/atividades/referencia/`: a fase 2 reaproveita de
+  lá. Abertura geral ou Sem atividade que vira Atividade ganha a lista ligada.
 - **Raio de busca** saiu de Configurações de Localização para Configurações de Atividades (pedido do usuário: é regra
   do plano de segurança, não do Maps). `google_maps.proximos` recebe o raio de quem chama; a fase 4 usa
   `configuracoes_de_atividades.raio_de_busca_km()`. O patch `preencher_configuracoes_de_atividades` grava os padrões

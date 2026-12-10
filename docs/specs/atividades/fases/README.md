@@ -19,7 +19,7 @@ Regras para todas as fases:
 
 `docs/specs/atividades/` é andaime da implementação, não documentação permanente. Na fase 9, depois do último merge:
 
-- remover `docs/specs/atividades/` inteiro (spec, plano, fases, design, mensagens, ofícios, riscos), levando antes para
+- remover `docs/specs/atividades/` inteiro (spec, plano, fases, design, mensagens, ofícios, riscos, `referencia/`), levando antes para
   o código o que precisar sobreviver: textos das mensagens e dos ofícios já estarão nos seeds/patches; o catálogo de
   riscos, no patch do Anexo 3; regras importantes, em docstrings;
 - remover `docs/evidencias/atividades-*` se as evidências já estiverem nos PRs;

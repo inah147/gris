@@ -57,7 +57,7 @@ escoteiro (pp. 395–404).
 | Extrato | Pagamento confirmado → crédito no Extrato Geral (carteira de recebimento). Repasse → vínculo de duas transações que já estão no extrato (saída da InfinitePay e chegada no destino), com sugestão automática. Conciliação diária |
 | Locais | `/calendario/locais`: lista, cadastro e detalhe (nome, endereço, tipo, contatos, informações, aba Visita técnica e data da última visita) |
 | Visitas técnicas | Checklist do pedido (acesso e transporte, estrutura, sinal por operadora) + "segurança e ambiente" (Anexo 2) + fotos. Atualizar cria uma visita nova pré-preenchida e mantém o histórico |
-| Configuração | Single `Configuracoes de Atividades`: chave do Maps, raio de busca, grupo do financeiro, interruptores e textos das mensagens, carteira e categoria do extrato |
+| Configuração | Single `Configuracoes de Localizacao`: chaves do Google Maps, raio de busca e cota (qualquer recurso de mapa do Gris usa daqui). Single `Configuracoes de Atividades`: grupo do financeiro, interruptores e textos das mensagens, carteira e categorias do extrato |
 
 ### Fora (desta versão)
 
@@ -70,12 +70,16 @@ escoteiro (pp. 395–404).
 - **Taxas da InfinitePay** no repasse. O valor arrecadado é o bruto pago, e a taxa entra pelo extrato importado.
 - **Cobertura de celular consultada em fonte externa.** O sinal por operadora é declarado na visita técnica.
 - **Específico de ramo.** Nenhum campo, texto ou regra depende do ramo.
+- **Uma saída da InfinitePay dividida entre várias atividades.** Cada transação entra em um repasse só; o financeiro
+  faz uma transferência por atividade.
 
 ## 4. Regras de domínio
 
 | Regra | Definição |
 |---|---|
-| Atividade aberta | `termino >= hoje` e `sem_atividade = 0`. "Abertura geral" aparece, mas sem cobrança |
+| Atividade aberta | `termino >= hoje` e `sem_atividade = 0`. "Abertura geral" aparece, mas sem participantes e sem cobrança |
+| O que a atividade usa | Definido no formulário da atividade (tipo "Atividade"): switch **Lista de participantes** (padrão ligado) e switch **Cobrança pelo Gris** (padrão desligado; exige a lista de participantes). "Abertura geral" e "Sem atividade" nunca têm participantes nem cobrança, e os switches nem aparecem. Desligar a cobrança é recusado se alguém já pagou; desligar a lista é recusado com cobrança ligada |
+| Abas visíveis | Dados gerais sempre. Segurança em "Atividade" e "Abertura geral". Participantes só com a lista ligada. Pagamentos só com a cobrança ligada. Sem lista, o ofício e a segurança contam pelas seções e os escotistas que acompanham são informados à mão |
 | Uma linha por atividade | O doc `Calendario` já é único por atividade. A lista mostra as seções como texto ("Tropa Escoteira, Clã Pioneiro"), nunca duplica a linha |
 | Quem gere | Gestor Calendario, Editor Calendario, System Manager ou um **coordenador** da atividade (Associado ligado ao usuário) |
 | Quem vê | Visualizador Calendario e os demais papéis do calendário veem Dados gerais e Segurança. Participantes e Pagamentos ficam com quem gere, mais o financeiro |
@@ -94,7 +98,7 @@ escoteiro (pp. 395–404).
 | Destinatário | Participante menor de 18 → responsável (`resolver_destinatario`). Adulto → o próprio. Um responsável com dois filhos recebe **uma** mensagem |
 | Encerramento | Passada a data-limite, cobranças pendentes viram `Cancelada`, e o grupo do financeiro recebe o total arrecadado, quantos pagaram e quantos estão isentos |
 | Repasse | Não cria lançamento: liga a **transação de saída** (Débito na carteira de recebimento) à **transação de chegada** (Crédito na Carteira ou Instituição Financeira de destino), ambas já no Extrato Geral. Valor do repasse = valor da saída. Cada transação entra em no máximo um repasse. Soma dos repasses ≤ arrecadado. A chegada pode ficar pendente ("Aguardando chegada") até o extrato do destino ser importado |
-| Finalizar | Só Gestor Financeiro, com status Encerrado. Com saldo não repassado, exige justificativa (a decisão final sai da iteração de design) |
+| Finalizar | Só Gestor Financeiro, com status Encerrado. Com saldo não repassado, exige justificativa e a confirmação "conferi os pagamentos e os repasses" (decidido na rodada 1). Repasse "Aguardando chegada" bloqueia |
 | Ofício: contagem | Adultos e crianças saem dos participantes não removidos (idade na data de início, menor de 18 = criança). Sem participantes, saem das seções. Editável no ofício, sem alterar os participantes |
 | Ofício: número | Sequencial por ano, `NNN/AAAA`, atribuído ao exportar pela primeira vez |
 | Contato do local | Pessoa e função opcionais; precisa de telefone ou e-mail |
@@ -121,12 +125,19 @@ cobrança e contagem de participantes para quem gere. Filtros por seção, mês 
 
 ### RF-02 — Página da atividade
 Rota `/calendario/atividades/<id>`, com cabeçalho (nome, quando, local, nível, seções e coordenadores) e as abas Dados
-gerais, Participantes, Segurança e Pagamentos. A aba fica na URL (`?aba=`). Abas sem permissão não aparecem; abas sem
-conteúdo mostram o estado "não preenchido" e a ação para começar.
+gerais, Participantes, Segurança e Pagamentos. A aba fica na URL (`?aba=`). Aparecem só as abas que a atividade usa
+(regra "Abas visíveis") e que a pessoa pode ver; abas sem conteúdo mostram o estado "não preenchido" e a ação para
+começar. O cartão Preparação lista só os itens que se aplicam. Atividade sem cobrança mostra, para quem gere,
+"Ativar cobrança" no menu ⋯, que abre o formulário com o switch.
 
 ### RF-03 — Dados gerais
 Descrição, datas e horários, ponto de encontro (saída e retorno), endereço, mapa, distância e tempo a partir da sede,
 "Abrir no Google Maps" e "Abrir no Waze", nível, seções, coordenadores e o local de atividade vinculado (link).
+
+### RF-04a — Lista de participantes e cobrança
+O formulário da atividade, no tipo "Atividade", tem os switches "Lista de participantes" (padrão ligado) e "Cobrança
+pelo Gris" (padrão desligado, só habilitado com a lista ligada). A prévia de "Revisar → Confirmar" mostra a mudança
+("cobrança: desligada → ligada"). As regras de recusa estão em "O que a atividade usa".
 
 ### RF-04 — Coordenadores
 O formulário da atividade (em `/calendario` e na página) aceita um ou mais coordenadores (busca de Associado adulto
@@ -230,7 +241,7 @@ Exportar grava o `Oficio`, com número e valores usados.
 ### Cobrança
 
 ### RF-27 — Configurar cobrança
-Na aba Pagamentos: switch "Cobrar pelo Gris", categorias com valor (Escotista e Beneficiário já criadas, e é possível
+Na aba Pagamentos (que só existe com o switch "Cobrança pelo Gris" ligado no formulário da atividade): categorias com valor (Escotista e Beneficiário já criadas, e é possível
 adicionar outras), início do pagamento (data e hora), data-limite, seções elegíveis com Diretoria e switch "Responsáveis
 também participam". O switch "Enviar mensagens" vem ligado. A gravação mostra o que vai acontecer ("No dia 05/01 às
 08:00, 34 pessoas recebem a mensagem").

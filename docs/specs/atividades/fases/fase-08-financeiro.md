@@ -12,8 +12,8 @@
      observação. Sem campo de valor: vale o da saída;
    - "Registrar só a saída" quando a chegada ainda não foi importada (status "Aguardando chegada");
    - lista de repasses com as duas pontas e o status; "Desfazer repasse";
-   - "Finalizar", com conferência e justificativa quando houver saldo (ou bloqueio, conforme a decisão de
-     [../design.md](../design.md));
+   - "Finalizar", com conferência e justificativa quando houver saldo (decidido: permite com justificativa); recusa
+     se houver repasse "Aguardando chegada";
    - depois de finalizada, a cobrança fica só leitura.
 3. **Extrato**: nada é criado. Registrar marca as duas transações (`repasse_entre_contas`, `nome_atividade`,
    `transacao_revisada`) guardando o estado anterior; desfazer restaura. O job diário de conciliação fecha os

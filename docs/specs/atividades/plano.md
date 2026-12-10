@@ -65,10 +65,22 @@
 | `latitude`, `longitude` | Float (precisão 7) | |
 | `distancia_sede_km`, `duracao_sede_min` | Float, Int | Cache |
 | `rota_calculada_em` | Datetime | |
+| `tem_participantes` | Check, 1 | Forçado a 0 em "Abertura geral" e "Sem atividade" |
+| `tem_cobranca` | Check, 0 | Exige `tem_participantes`; forçado a 0 nos outros tipos. Cria o `Financeiro da Atividade` ao ligar |
+
+### 3.2a `Configuracoes de Localizacao` (Single, módulo Gris)
+
+Configuração do Google Maps para o Gris inteiro, fora das atividades: `habilitar_google_maps` (Check),
+`maps_chave_servidor` (Password, lida com `get_password`), `maps_chave_navegador` (Data: vai no HTML do embed, restrita
+por referrer), `raio_busca_km` (Int, 15), `limite_diario_chamadas` (Int, 0 = sem limite; contador por dia no próprio
+doc, sem `frappe.cache`), `ultimo_erro` e `ultimo_erro_em` (observabilidade, como em `Configuracoes Google Workspace`).
+Permissão: System Manager. `gris/utils/google_maps.py` lê só daqui. Não reaproveita o `Google Settings` do Frappe
+(campo `api_key` é Data e serve a outros recursos do core) nem o `Configuracoes Google Workspace` (service account do
+Workspace, outra credencial).
 
 ### 3.2 `Configuracoes de Atividades` (Single, módulo Gris)
 
-`maps_chave_servidor` (Password), `maps_chave_navegador` (Data), `raio_busca_km` (Int, 15), `grupo_financeiro_whatsapp` (Select),
+`grupo_financeiro_whatsapp` (Select),
 `msg_abertura_pagamento`, `msg_participante_incluido`, `msg_encerramento_financeiro` (Check, 1), `modelo_msg_abertura`,
 `modelo_msg_incluido`, `modelo_msg_encerramento` (Long Text), `carteira_recebimento` (Link Carteira),
 `categoria_credito_atividade` e `categoria_repasse_atividade` (Link Categoria de Transacao), `pasta_oficios_drive` (Data).
@@ -177,7 +189,8 @@ evidências.
 - **Pré-requisitos no GCP** (antes da fase 1 em produção): ativar Places API (New), Routes API e Maps Embed API no
   projeto do Gris; criar uma chave de servidor (restrita às APIs) e uma de navegador (restrita por referrer ao domínio
   do Gris e à Maps Embed API); definir uma cota diária.
-- **Configuração**: preencher `Configuracoes de Atividades` (chaves, grupo do financeiro, carteira de recebimento e
+- **Configuração**: preencher `Configuracoes de Localizacao` (chaves do Maps, raio, limite diário) e
+  `Configuracoes de Atividades` (grupo do financeiro, carteira de recebimento e
   categorias) e verificar a carteira "Infinitepay".
 - **Patches**: geocodificar a sede (usa a chave; sem ela, pula e avisa), semear os modelos de ofício, criar as
   categorias de transação "Atividades — recebimento" e "Atividades — repasse" se não existirem.
@@ -206,7 +219,10 @@ evidências.
 | Duas candidatas de valor igual | Nenhuma pré-selecionada; o job não vincula |
 | Desfazer repasse | As duas transações voltam aos valores anteriores |
 | Finalizar com repasse "Aguardando chegada" | Recusado |
-| Finalizar com saldo | Exige justificativa (ou bloqueia, conforme a decisão de design) |
+| Finalizar com saldo | Exige justificativa + conferência |
+| Abertura geral | Sem abas Participantes e Pagamentos; switches ocultos e gravados como 0 |
+| Desligar cobrança com alguém pago | Recusado |
+| Desligar lista com cobrança ligada | Recusado |
 | Ofício com campo alterado | Prévia e PDF usam o valor alterado; a contagem dos participantes não muda |
 | Contato do local sem telefone e sem e-mail | Recusado |
 | Atualizar visita | Visita nova pré-preenchida; a anterior intacta |

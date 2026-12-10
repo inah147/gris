@@ -1,6 +1,6 @@
 # Fase 6 — Cobrança (configuração, InfinitePay e extrato)
 
-> RFs: 14 (valores), 27–30, 42 (crédito) · Plano §2 (Cobrança, Confirmação, Extrato) e §3.7–3.8
+> RFs: 14 (valores), 27–30 (aba só com `tem_cobranca`), 42 (crédito) · Plano §2 (Cobrança, Confirmação, Extrato) e §3.7–3.8
 > Fase de dinheiro: cobertura de teste proporcional ao risco (CLAUDE.md).
 
 ## Entregas

@@ -1,6 +1,6 @@
 # Fase 2 — Lista, página da atividade e participantes
 
-> RFs: 01, 02, 03, 05, 09, 11–15, 49, 51, 52 (sem a parte de valores, que entra na fase 6) · Plano §2 (Rotas, Página, Participantes) e §3.3
+> RFs: 01, 02 (abas visíveis por atividade), 03, 05, 09, 11–15, 49, 51, 52 (sem a parte de valores, que entra na fase 6) · Plano §2 (Rotas, Página, Participantes) e §3.3
 
 ## Objetivo
 
@@ -35,6 +35,8 @@ pronta, Segurança e Pagamentos como estado "em breve" ou vazio), além do DocTy
 
 - [ ] A lista e a página funcionam em 1280 e 390 px.
 - [ ] As abas Participantes e Pagamentos não aparecem para o Visualizador.
+- [ ] Abertura geral mostra só Dados gerais e Segurança; atividade sem lista não mostra Participantes; sem cobrança,
+  não mostra Pagamentos.
 - [ ] Gerar, adicionar e remover funcionam, e o recarregamento preserva o estado.
 - [ ] Nenhuma consulta em laço (conferir com `frappe.db.sql` log ou contagem).
 

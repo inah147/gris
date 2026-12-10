@@ -9,8 +9,10 @@
    repasse → finalizar. Desktop 1280 e mobile 390.
 2. **Revisões**: `web-design-guidelines` nas páginas novas; `impeccable detect --changed`; `frappe-security-performance`
    (endpoints guest, `ignore_permissions` justificados, SQL, N+1); semgrep; pip-audit.
-3. **Evidências** anonimizadas em `docs/evidencias/atividades/` e o README da spec com o status "implementada".
-4. **Tutorial no Outline** (coleção Gris › Gris - Tutoriais): "Preparar uma atividade", "Pagar uma atividade
+3. **Evidências** anonimizadas nos PRs.
+4. **Limpeza dos arquivos temporários** (ver "Limpeza no fim" em [README.md](README.md)): num PR separado, depois do
+   merge desta fase e com o OK do usuário, apagar `docs/specs/atividades/` e as evidências que já estão nos PRs.
+5. **Tutorial no Outline** (coleção Gris › Gris - Tutoriais): "Preparar uma atividade", "Pagar uma atividade
    (responsáveis)" e "Repasse e fechamento (financeiro)". Use "administrativo da UEL".
 
 ## Prompt de abertura

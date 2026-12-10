@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cstr, flt, now_datetime
+from frappe.utils import cstr, flt, now_datetime, today
 
 from gris.api.atividades.permissoes import exigir_mapas
 from gris.utils import google_maps
@@ -84,6 +84,8 @@ def geocodificar_sede(forcar: bool = False) -> dict:
 	if not cstr(uel.get("uf")).strip() and lugar["uf"]:
 		valores["uf"] = lugar["uf"]
 	frappe.db.set_single_value(DOCTYPE_UEL, valores)
+	# Sem sede o job da rota não calcula nada: quem já tinha endereço fica sem distância.
+	enfileirar_rotas_das_atividades()
 	return {"ok": True, "lugar": lugar}
 
 
@@ -113,6 +115,29 @@ def calcular_rota_da_sede(atividade: str) -> dict:
 		update_modified=False,
 	)
 	return r
+
+
+def recalcular_rotas_das_atividades() -> int:
+	"""Rota da sede para as atividades por vir que têm ponto no mapa (job, depois de localizar a sede)."""
+	nomes = frappe.get_all(
+		"Calendario",
+		filters={"termino": [">=", f"{today()} 00:00:00"], "latitude": ["!=", 0]},
+		pluck="name",
+	)
+	feitas = 0
+	for nome in nomes:
+		feitas += 1 if calcular_rota_da_sede(nome).get("ok") else 0
+	return feitas
+
+
+def enfileirar_rotas_das_atividades() -> None:
+	frappe.enqueue(
+		"gris.api.atividades.mapas.recalcular_rotas_das_atividades",
+		queue="long",
+		enqueue_after_commit=True,
+		deduplicate=True,
+		job_id="rotas-da-sede",
+	)
 
 
 def enfileirar_rota_da_sede(atividade: str) -> None:

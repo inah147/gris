@@ -187,6 +187,8 @@
 							</div>
 							{% if dados.rota_texto %}
 							<p class="atv-rota">{{ lucide_icon("route", size="sm") }}<span><b>{{ dados.rota_texto }}</b> de carro a partir da sede</span></p>
+							{% elif a.endereco.lat is not none and dados.pode_gerir and not dados.sede_localizada %}
+							<p class="atv-rota atv-rota--pendente">{{ lucide_icon("route", size="sm") }}<span>Sem distância da sede: a sede do grupo ainda não está localizada no mapa. Quem administra o Gris localiza em <b>Configurações de Localização</b>, no botão “Localizar a sede”; as distâncias das próximas atividades saem em seguida.</span></p>
 							{% elif a.endereco.lat is not none and dados.pode_gerir %}
 							<p class="atv-rota atv-rota--pendente">{{ lucide_icon("route", size="sm") }}<span>A distância da sede é calculada logo depois de salvar o endereço.</span></p>
 							{% endif %}

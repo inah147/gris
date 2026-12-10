@@ -9,7 +9,12 @@ frappe.ui.form.on("Configuracoes de Localizacao", {
 				freeze: true,
 			});
 			if (message && message.ok) {
-				frappe.show_alert({ message: __("Sede localizada no mapa."), indicator: "green" });
+				frappe.show_alert({
+					message: __(
+						"Sede localizada no mapa. As distâncias das próximas atividades são recalculadas em seguida."
+					),
+					indicator: "green",
+				});
 			} else {
 				frappe.msgprint(
 					frappe.utils.escape_html(

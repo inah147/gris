@@ -301,6 +301,7 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		[c["associado"] for c in atividade["coordenadores"]], com_telefone=ve_participantes
 	)
 	encerrada = getdate(atividade["fim"]) < getdate(today())
+	sede = origem_da_sede()
 	sem_autorizacao = (
 		nao_autorizados(nome, atividade["fim"])
 		if pode_gerir and "participantes" in abas and contagem["total"]
@@ -316,7 +317,8 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"ve_participantes": "participantes" in abas,
 		"participantes": contagem if "participantes" in abas else None,
 		"preparacao": preparacao(atividade, abas, contagem["total"], sem_autorizacao) if pode_gerir else [],
-		"mapa": mapa_embutido(atividade["endereco"], chave, origem_da_sede()),
+		"mapa": mapa_embutido(atividade["endereco"], chave, sede),
+		"sede_localizada": sede is not None,
 		"mapa_sem_chave": not chave,
 		"busca_de_endereco": google_maps.disponivel() if pode_gerir else False,
 		"secoes": catalogo_de_secoes([s["secao"] for s in atividade["secoes"]]),

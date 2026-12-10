@@ -62,6 +62,11 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 	{
 		"label": "Calendário",
 		"path": "/calendario",
+		# Ofícios (/calendario/oficios) e Locais (/calendario/locais) entram nas fases 5 e 3.
+		"children": [
+			{"label": "Calendário", "path": "/calendario"},
+			{"label": "Atividades", "path": "/calendario/atividades"},
+		],
 	},
 	{
 		"label": "Gestão de Adultos",
@@ -189,6 +194,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/recepcao/agenda_visitas": "calendar-days",
 	"/recepcao/fila_espera": "clock-3",
 	"/recepcao/pesquisa_novos_respostas": "clipboard-list",
+	"/calendario/atividades": "tent",
 	"/financeiro/dashboard": "layout-dashboard",
 	"/financeiro/contribuicoes": "wallet-cards",
 	"/financeiro/contas": "landmark",
@@ -323,6 +329,15 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/portal_transparencia": ["Public"],  # totalmente público
 	"/calendario": ["Visualizador Calendario", "Gestor Calendario", "Editor Calendario"],
 	"/calendario/importar": ["Gestor Calendario"],
+	# O coordenador sem papel do calendário também abre a lista e a página das atividades que
+	# coordena: a página confere isso sozinha (gris.api.atividades.permissoes).
+	"/calendario/atividades": [
+		"Visualizador Calendario",
+		"Gestor Calendario",
+		"Editor Calendario",
+		"Visualizador Financeiro",
+		"Gestor Financeiro",
+	],
 	# O organograma é a estrutura do grupo, aberta a qualquer pessoa logada. O índice
 	# do módulo acompanha porque o breadcrumb da página aponta para ele — e filtra os
 	# próprios cards por acesso (ver www/gestao_adultos/index.py).

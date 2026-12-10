@@ -134,6 +134,13 @@ main {
 	font-weight: 600;
 }
 
+/* Quem encolhe é a página atual: os níveis acima ficam inteiros (até metade da
+   barra), senão todos viram reticências por igual ("Ativi… / Acampam…"). */
+.portal-topbar__breadcrumb-list li:not(:last-child) {
+	flex-shrink: 0;
+	max-width: 50%;
+}
+
 .portal-topbar__breadcrumb-list li:last-child::after {
 	content: none;
 }

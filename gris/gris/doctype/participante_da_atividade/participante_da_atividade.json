@@ -1,0 +1,308 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-10 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "atividade",
+  "tipo_pessoa",
+  "pessoa",
+  "chave",
+  "column_break_pessoa",
+  "nome",
+  "secao",
+  "telefone",
+  "adulto",
+  "section_participacao",
+  "origem",
+  "categoria",
+  "acompanha",
+  "column_break_valores",
+  "valor_categoria",
+  "valor_final",
+  "ajuste",
+  "justificativa_ajuste",
+  "ajustado_por",
+  "ajustado_em",
+  "section_pagamento",
+  "status_pagamento",
+  "cobranca",
+  "pago_em",
+  "section_remocao",
+  "removido",
+  "motivo_remocao",
+  "removido_por",
+  "removido_em"
+ ],
+ "fields": [
+  {
+   "fieldname": "atividade",
+   "fieldtype": "Link",
+   "label": "Atividade",
+   "options": "Calendario",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "tipo_pessoa",
+   "fieldtype": "Select",
+   "label": "Tipo de pessoa",
+   "options": "\nAssociado\nResponsavel",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pessoa",
+   "fieldtype": "Dynamic Link",
+   "label": "Pessoa",
+   "options": "tipo_pessoa",
+   "reqd": 1
+  },
+  {
+   "fieldname": "chave",
+   "fieldtype": "Data",
+   "label": "Chave",
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "description": "atividade|tipo:pessoa — impede a mesma pessoa duas vezes na atividade."
+  },
+  {
+   "fieldname": "column_break_pessoa",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao",
+   "fieldtype": "Data",
+   "label": "Seção",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adulto",
+   "fieldtype": "Check",
+   "label": "Adulto",
+   "read_only": 1,
+   "description": "18 anos ou mais na data de início da atividade."
+  },
+  {
+   "fieldname": "section_participacao",
+   "fieldtype": "Section Break",
+   "label": "Participação"
+  },
+  {
+   "fieldname": "origem",
+   "fieldtype": "Select",
+   "label": "Origem",
+   "options": "\nSeção\nManual\nResponsável do jovem",
+   "read_only": 1
+  },
+  {
+   "fieldname": "categoria",
+   "fieldtype": "Data",
+   "label": "Categoria",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "acompanha",
+   "fieldtype": "Check",
+   "label": "Acompanha a atividade",
+   "default": "1",
+   "description": "Adultos: entra na lista de escotistas do plano de segurança."
+  },
+  {
+   "fieldname": "column_break_valores",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "valor_categoria",
+   "fieldtype": "Currency",
+   "label": "Valor da categoria",
+   "read_only": 1
+  },
+  {
+   "fieldname": "valor_final",
+   "fieldtype": "Currency",
+   "label": "Valor final",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ajuste",
+   "fieldtype": "Select",
+   "label": "Ajuste",
+   "options": "\nIntegral\nIsento\nReduzido"
+  },
+  {
+   "fieldname": "justificativa_ajuste",
+   "fieldtype": "Small Text",
+   "label": "Justificativa do ajuste",
+   "depends_on": "eval:doc.ajuste=='Isento' || doc.ajuste=='Reduzido'"
+  },
+  {
+   "fieldname": "ajustado_por",
+   "fieldtype": "Link",
+   "label": "Ajustado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ajustado_em",
+   "fieldtype": "Datetime",
+   "label": "Ajustado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_pagamento",
+   "fieldtype": "Section Break",
+   "label": "Pagamento"
+  },
+  {
+   "fieldname": "status_pagamento",
+   "fieldtype": "Select",
+   "label": "Status do pagamento",
+   "options": "\nNão liberado\nAguardando\nPago\nIsento\nCancelado",
+   "default": "Não liberado",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cobranca",
+   "fieldtype": "Link",
+   "label": "Cobrança",
+   "options": "Cobranca Infinitepay",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pago_em",
+   "fieldtype": "Datetime",
+   "label": "Pago em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_remocao",
+   "fieldtype": "Section Break",
+   "label": "Remoção",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "removido",
+   "fieldtype": "Check",
+   "label": "Removido",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "motivo_remocao",
+   "fieldtype": "Small Text",
+   "label": "Motivo da remoção",
+   "read_only": 1
+  },
+  {
+   "fieldname": "removido_por",
+   "fieldtype": "Link",
+   "label": "Removido por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "removido_em",
+   "fieldtype": "Datetime",
+   "label": "Removido em",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-10 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Participante da Atividade",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Gestor Financeiro",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Visualizador Financeiro",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "nome",
+ "track_changes": 1
+}

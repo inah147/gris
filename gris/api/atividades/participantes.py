@@ -1,0 +1,631 @@
+"""Lista de participantes de uma atividade do calendário.
+
+A geração parte das **seções elegíveis** (por padrão, as seções da atividade):
+
+- entram os Associados ativos cuja ``secao`` normalizada está nas elegíveis; beneficiário
+  vai para a categoria "Beneficiário" e os demais (adultos) para "Escotista";
+- a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
+- "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria;
+- com "responsáveis participam" (configurado na cobrança, fase 6), entra também o primeiro
+  responsável de cada beneficiário participante, na categoria "Responsável".
+
+Gerar de novo só **acrescenta** quem falta: quem foi removido continua removido (a linha
+existe, com ``removido = 1``) e quem foi incluído à mão não sai.
+
+As funções puras (``participantes_esperados``, ``aplicar``, ``resumo``) não tocam o banco; as
+de banco fazem uma consulta por fonte, nunca uma por pessoa.
+
+O coordenador não tem papel no DocType: depois de ``exigir_gerir``, as gravações usam
+``ignore_permissions=True`` (a checagem de acesso é a de ``permissoes``).
+"""
+
+from __future__ import annotations
+
+import frappe
+from frappe import _
+from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
+
+from gris.api.associados_vencimento_notificacoes import eh_menor
+from gris.api.atividades.permissoes import exigir_gerir, exigir_participantes
+from gris.gris.doctype.participante_da_atividade.participante_da_atividade import chave_do_participante
+from gris.utils.chefes import normalizar_texto
+
+DOCTYPE = "Participante da Atividade"
+DIRETORIA = "Diretoria"
+CATEGORIA_BENEFICIARIO = "Beneficiário"
+CATEGORIA_ESCOTISTA = "Escotista"
+CATEGORIA_RESPONSAVEL = "Responsável"
+CATEGORIAS_PADRAO = (CATEGORIA_BENEFICIARIO, CATEGORIA_ESCOTISTA, CATEGORIA_RESPONSAVEL)
+CATEGORIA_DIRIGENTE = "Dirigente"
+ORIGEM_SECAO = "Seção"
+ORIGEM_MANUAL = "Manual"
+ORIGEM_RESPONSAVEL = "Responsável do jovem"
+TIPOS_DE_PESSOA = ("Associado", "Responsavel")
+CAMPOS_DA_LISTA = (
+	"name",
+	"tipo_pessoa",
+	"pessoa",
+	"nome",
+	"secao",
+	"telefone",
+	"adulto",
+	"origem",
+	"categoria",
+	"acompanha",
+	"valor_final",
+	"status_pagamento",
+	"removido",
+	"motivo_remocao",
+	"removido_por",
+	"removido_em",
+	"creation",
+)
+
+
+# ------------------------------------------------------------------ funções puras
+
+
+def _secoes_normalizadas(secoes) -> set[str]:
+	return {normalizar_texto(s) for s in secoes or [] if normalizar_texto(s)}
+
+
+def _categoria_do_associado(associado) -> str:
+	categoria = cstr(associado.get("categoria")).strip()
+	return CATEGORIA_BENEFICIARIO if categoria == CATEGORIA_BENEFICIARIO else CATEGORIA_ESCOTISTA
+
+
+def _primeiro_responsavel(vinculos: list) -> dict | None:
+	"""Primeiro responsável marcado; sem marca, o guardião legal; senão o primeiro da lista."""
+	if not vinculos:
+		return None
+	ordenados = sorted(
+		vinculos,
+		key=lambda v: (cint(v.get("primeiro_responsavel")), cint(v.get("é_guardiao_legal"))),
+		reverse=True,
+	)
+	return ordenados[0]
+
+
+def participantes_esperados(
+	secoes: list[str],
+	associados: list,
+	vinculos: dict[str, list] | None = None,
+	config: dict | None = None,
+) -> list[dict]:
+	"""Quem a geração põe na lista, sem duplicar ninguém.
+
+	``associados``: dicts com name, nome_completo, secao, categoria, status_no_grupo,
+	data_de_nascimento e telefone. ``vinculos``: beneficiário → lista de vínculos com
+	responsavel, nome, telefone, primeiro_responsavel e é_guardiao_legal. ``config``:
+	``data_inicio`` (idade na data da atividade), ``todo_o_grupo`` e ``responsaveis_participam``.
+	"""
+	config = config or {}
+	vinculos = vinculos or {}
+	inicio = getdate(config.get("data_inicio")) if config.get("data_inicio") else getdate()
+	todo = bool(cint(config.get("todo_o_grupo")))
+	elegiveis = _secoes_normalizadas(secoes)
+	com_diretoria = todo or normalizar_texto(DIRETORIA) in elegiveis
+
+	saida: list[dict] = []
+	vistos: set[tuple[str, str]] = set()
+
+	def incluir(item: dict):
+		chave = (item["tipo_pessoa"], item["pessoa"])
+		if chave in vistos:
+			return
+		vistos.add(chave)
+		saida.append(item)
+
+	beneficiarios = []
+	for a in associados:
+		if cstr(a.get("status_no_grupo")).strip() != "Ativo" or not a.get("name"):
+			continue
+		secao = cstr(a.get("secao")).strip()
+		pela_secao = bool(secao) and (todo or normalizar_texto(secao) in elegiveis)
+		pela_diretoria = com_diretoria and cstr(a.get("categoria")).strip() == CATEGORIA_DIRIGENTE
+		if not (pela_secao or pela_diretoria):
+			continue
+		categoria = _categoria_do_associado(a)
+		incluir(
+			{
+				"tipo_pessoa": "Associado",
+				"pessoa": a["name"],
+				"nome": cstr(a.get("nome_completo")).strip(),
+				"secao": secao if pela_secao else DIRETORIA,
+				"telefone": cstr(a.get("telefone")).strip(),
+				"adulto": 0 if eh_menor(a, inicio) else 1,
+				"categoria": categoria,
+				"origem": ORIGEM_SECAO,
+			}
+		)
+		if categoria == CATEGORIA_BENEFICIARIO:
+			beneficiarios.append(a)
+
+	if cint(config.get("responsaveis_participam")):
+		for a in beneficiarios:
+			v = _primeiro_responsavel(vinculos.get(a["name"]) or [])
+			if not v or not v.get("responsavel"):
+				continue
+			incluir(
+				{
+					"tipo_pessoa": "Responsavel",
+					"pessoa": v["responsavel"],
+					"nome": cstr(v.get("nome")).strip(),
+					"secao": "",
+					"telefone": cstr(v.get("telefone")).strip(),
+					"adulto": 1,
+					"categoria": CATEGORIA_RESPONSAVEL,
+					"origem": ORIGEM_RESPONSAVEL,
+				}
+			)
+	return saida
+
+
+def aplicar(existentes, esperados: list[dict]) -> list[dict]:
+	"""Os esperados que ainda não têm linha. Linha removida também conta: não volta sozinha."""
+	ja_tem = {(cstr(e.get("tipo_pessoa")), cstr(e.get("pessoa"))) for e in existentes or []}
+	return [e for e in esperados if (e["tipo_pessoa"], e["pessoa"]) not in ja_tem]
+
+
+def resumo(participantes) -> dict:
+	"""Contagens da lista (sem os removidos), para o cabeçalho e a aba."""
+	ativos = [p for p in participantes if not cint(p.get("removido"))]
+	adultos = sum(1 for p in ativos if cint(p.get("adulto")))
+	por_status: dict[str, int] = {}
+	for p in ativos:
+		status = cstr(p.get("status_pagamento")) or "Não liberado"
+		por_status[status] = por_status.get(status, 0) + 1
+	return {
+		"total": len(ativos),
+		"adultos": adultos,
+		"jovens": len(ativos) - adultos,
+		"removidos": len(participantes) - len(ativos),
+		"por_status": por_status,
+	}
+
+
+def contagem_por_secao(secoes: list[str], esperados: list[dict], todo_o_grupo: bool = False) -> list[dict]:
+	"""Quantos membros cada seção elegível rendeu: seção digitada diferente aparece com 0."""
+	if todo_o_grupo:
+		return []
+	contagem = {normalizar_texto(s): 0 for s in secoes}
+	for e in esperados:
+		if e["origem"] != ORIGEM_SECAO:
+			continue
+		chave = normalizar_texto(e["secao"])
+		if chave in contagem:
+			contagem[chave] += 1
+	return [{"secao": s, "membros": contagem.get(normalizar_texto(s), 0)} for s in secoes]
+
+
+# ------------------------------------------------------------------ banco
+
+
+def _atividade(nome: str) -> frappe._dict:
+	dados = frappe.db.get_value(
+		"Calendario",
+		nome,
+		[
+			"name",
+			"atividade",
+			"inicio",
+			"todo_o_grupo",
+			"abertura_geral",
+			"sem_atividade",
+			"tem_participantes",
+		],
+		as_dict=True,
+	)
+	if not dados:
+		frappe.throw(_("Atividade não encontrada."), frappe.DoesNotExistError)
+	return dados
+
+
+def _exigir_lista_ligada(atividade: frappe._dict):
+	if not cint(atividade.tem_participantes):
+		frappe.throw(
+			_("Esta atividade não usa lista de participantes. Ligue a lista em Editar dados gerais.")
+		)
+
+
+def secoes_elegiveis(nome: str) -> list[str]:
+	"""Seções da atividade (a fase 6 permite escolher outras na cobrança)."""
+	return frappe.get_all(
+		"Calendario Secao",
+		filters={"parenttype": "Calendario", "parent": nome},
+		pluck="secao",
+		order_by="idx asc",
+	)
+
+
+def _associados_ativos() -> list:
+	return frappe.get_all(
+		"Associado",
+		filters={"status_no_grupo": "Ativo"},
+		fields=[
+			"name",
+			"nome_completo",
+			"secao",
+			"categoria",
+			"status_no_grupo",
+			"data_de_nascimento",
+			"telefone",
+		],
+	)
+
+
+def _vinculos_dos(beneficiarios: list[str]) -> dict[str, list]:
+	"""Vínculos dos beneficiários com nome e celular do responsável, em duas consultas."""
+	if not beneficiarios:
+		return {}
+	linhas = frappe.get_all(
+		"Responsavel Vinculo",
+		filters={"beneficiario_associado": ["in", beneficiarios], "responsavel": ["is", "set"]},
+		fields=["beneficiario_associado", "responsavel", "primeiro_responsavel", "é_guardiao_legal"],
+	)
+	contatos = {
+		r.name: r
+		for r in frappe.get_all(
+			"Responsavel",
+			filters={"name": ["in", list({linha.responsavel for linha in linhas})]},
+			fields=["name", "nome_completo", "celular", "telefone_secundario"],
+		)
+	}
+	por_beneficiario: dict[str, list] = {}
+	for linha in linhas:
+		contato = contatos.get(linha.responsavel)
+		if not contato:
+			continue
+		por_beneficiario.setdefault(linha.beneficiario_associado, []).append(
+			{
+				"responsavel": linha.responsavel,
+				"nome": contato.nome_completo,
+				"telefone": contato.celular or contato.telefone_secundario or "",
+				"primeiro_responsavel": linha.primeiro_responsavel,
+				"é_guardiao_legal": linha.get("é_guardiao_legal"),
+			}
+		)
+	return por_beneficiario
+
+
+def _config_da_geracao(atividade: frappe._dict) -> dict:
+	# "Responsáveis participam" e as seções elegíveis vêm da cobrança (fase 6).
+	return {
+		"data_inicio": getdate(atividade.inicio) if atividade.inicio else None,
+		"todo_o_grupo": cint(atividade.todo_o_grupo or atividade.abertura_geral),
+		"responsaveis_participam": 0,
+	}
+
+
+def _esperados(atividade: frappe._dict) -> tuple[list[str], list[dict]]:
+	secoes = secoes_elegiveis(atividade.name)
+	config = _config_da_geracao(atividade)
+	associados = _associados_ativos()
+	vinculos = {}
+	if config["responsaveis_participam"]:
+		vinculos = _vinculos_dos([a.name for a in associados if a.categoria == CATEGORIA_BENEFICIARIO])
+	return secoes, participantes_esperados(secoes, associados, vinculos, config)
+
+
+def _existentes(nome: str, campos=("tipo_pessoa", "pessoa")) -> list:
+	return frappe.get_all(DOCTYPE, filters={"atividade": nome}, fields=list(campos))
+
+
+def contagens_por_atividade(nomes: list[str]) -> dict[str, dict]:
+	"""Participantes (sem removidos) por atividade, numa consulta agrupada."""
+	if not nomes:
+		return {}
+	linhas = frappe.get_all(
+		DOCTYPE,
+		filters={"atividade": ["in", nomes], "removido": 0},
+		fields=["atividade", "adulto", "count(*) as n"],
+		group_by="atividade, adulto",
+	)
+	saida: dict[str, dict] = {}
+	for linha in linhas:
+		item = saida.setdefault(linha.atividade, {"total": 0, "adultos": 0, "jovens": 0})
+		item["total"] += cint(linha.n)
+		item["adultos" if cint(linha.adulto) else "jovens"] += cint(linha.n)
+	return saida
+
+
+def _inserir(nome_atividade: str, item: dict) -> str:
+	doc = frappe.get_doc(
+		{
+			"doctype": DOCTYPE,
+			"atividade": nome_atividade,
+			"acompanha": 1 if cint(item.get("adulto")) else 0,
+			"status_pagamento": "Não liberado",
+			**item,
+		}
+	)
+	# Coordenador sem papel no DocType: o acesso já foi conferido em `exigir_gerir`.
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+# ------------------------------------------------------------------ endpoints
+
+
+@frappe.whitelist(methods=["POST"])
+def gerar_participantes(atividade: str, previa: int | str = 1) -> dict:
+	"""Inclui quem falta das seções elegíveis. Com ``previa=1`` só conta, sem gravar."""
+	exigir_gerir(atividade)
+	dados = _atividade(atividade)
+	_exigir_lista_ligada(dados)
+	secoes, esperados = _esperados(dados)
+	novos = aplicar(_existentes(atividade), esperados)
+	adultos = sum(1 for n in novos if n["adulto"])
+	saida = {
+		"ok": True,
+		"novos": len(novos),
+		"adultos": adultos,
+		"jovens": len(novos) - adultos,
+		"esperados": len(esperados),
+		"secoes": contagem_por_secao(secoes, esperados, bool(cint(dados.todo_o_grupo))),
+		"todo_o_grupo": cint(dados.todo_o_grupo),
+	}
+	if cint(previa):
+		return saida
+	for item in novos:
+		_inserir(atividade, item)
+	return saida
+
+
+def _pessoa(tipo_pessoa: str, pessoa: str) -> frappe._dict:
+	if tipo_pessoa == "Associado":
+		dados = frappe.db.get_value(
+			"Associado",
+			pessoa,
+			["name", "nome_completo", "secao", "categoria", "data_de_nascimento", "telefone"],
+			as_dict=True,
+		)
+		if dados:
+			dados.nome = dados.nome_completo
+		return dados
+	dados = frappe.db.get_value(
+		"Responsavel", pessoa, ["name", "nome_completo", "celular", "telefone_secundario"], as_dict=True
+	)
+	if dados:
+		dados.update(
+			nome=dados.nome_completo, secao="", telefone=dados.celular or dados.telefone_secundario or ""
+		)
+	return dados
+
+
+def categorias_da_atividade(atividade: str) -> list[str]:
+	"""Categorias que a pessoa pode receber. A fase 6 acrescenta as da cobrança."""
+	return list(CATEGORIAS_PADRAO)
+
+
+def categoria_sugerida(tipo_pessoa: str, pessoa) -> str:
+	if tipo_pessoa == "Responsavel":
+		return CATEGORIA_RESPONSAVEL
+	return _categoria_do_associado(pessoa)
+
+
+@frappe.whitelist(methods=["POST"])
+def adicionar_participante(
+	atividade: str, tipo_pessoa: str, pessoa: str, categoria: str | None = None
+) -> dict:
+	"""Inclui à mão um Associado ou Responsavel. Quem tinha sido removido volta para a lista."""
+	exigir_gerir(atividade)
+	dados_atividade = _atividade(atividade)
+	_exigir_lista_ligada(dados_atividade)
+	if tipo_pessoa not in TIPOS_DE_PESSOA:
+		frappe.throw(_("Escolha um associado ou um responsável."))
+	dados = _pessoa(tipo_pessoa, cstr(pessoa).strip())
+	if not dados:
+		frappe.throw(_("Pessoa não encontrada."))
+	categoria = cstr(categoria).strip() or categoria_sugerida(tipo_pessoa, dados)
+	if categoria not in categorias_da_atividade(atividade):
+		frappe.throw(_("Categoria inválida para esta atividade."))
+
+	inicio = getdate(dados_atividade.inicio)
+	adulto = 1 if tipo_pessoa == "Responsavel" or not eh_menor(dados, inicio) else 0
+	chave = chave_do_participante(atividade, tipo_pessoa, dados.name)
+	existente = frappe.db.get_value(DOCTYPE, {"chave": chave}, ["name", "removido"], as_dict=True)
+	if existente and not cint(existente.removido):
+		frappe.throw(_("{0} já está na lista.").format(dados.nome))
+	if existente:
+		doc = frappe.get_doc(DOCTYPE, existente.name)
+		doc.update(
+			{
+				"removido": 0,
+				"motivo_remocao": "",
+				"removido_por": None,
+				"removido_em": None,
+				"origem": ORIGEM_MANUAL,
+				"categoria": categoria,
+				"status_pagamento": "Não liberado",
+				"acompanha": adulto,
+			}
+		)
+		doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
+		return {"ok": True, "participante": doc.name, "voltou": True}
+
+	nome = _inserir(
+		atividade,
+		{
+			"tipo_pessoa": tipo_pessoa,
+			"pessoa": dados.name,
+			"nome": cstr(dados.nome).strip(),
+			"secao": cstr(dados.secao).strip(),
+			"telefone": cstr(dados.telefone).strip(),
+			"adulto": adulto,
+			"categoria": categoria,
+			"origem": ORIGEM_MANUAL,
+		},
+	)
+	return {"ok": True, "participante": nome, "voltou": False}
+
+
+def _participante(nome: str):
+	if not frappe.db.exists(DOCTYPE, nome):
+		frappe.throw(_("Participante não encontrado."), frappe.DoesNotExistError)
+	return frappe.get_doc(DOCTYPE, nome)
+
+
+@frappe.whitelist(methods=["POST"])
+def remover_participante(participante: str, motivo: str) -> dict:
+	"""Tira a pessoa da lista (remoção lógica, com motivo). Quem já pagou não sai por aqui."""
+	doc = _participante(participante)
+	exigir_gerir(doc.atividade)
+	motivo = cstr(motivo).strip()
+	if not motivo:
+		frappe.throw(_("Diga o motivo da remoção."))
+	if cint(doc.removido):
+		frappe.throw(_("{0} já foi removido da lista.").format(doc.nome))
+	if doc.status_pagamento == "Pago":
+		frappe.throw(
+			_("{0} já pagou e não pode ser removido por aqui. Fale com o financeiro.").format(doc.nome)
+		)
+	doc.update(
+		{
+			"removido": 1,
+			"motivo_remocao": motivo[:1000],
+			"removido_por": frappe.session.user,
+			"removido_em": now_datetime(),
+			"status_pagamento": "Cancelado",
+		}
+	)
+	doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def marcar_acompanha(participante: str, acompanha: int | str) -> dict:
+	"""Adulto que acompanha (ou não) a atividade: vai para a lista de escotistas da segurança."""
+	doc = _participante(participante)
+	exigir_gerir(doc.atividade)
+	if not cint(doc.adulto):
+		frappe.throw(_("Só adultos acompanham a atividade."))
+	doc.acompanha = 1 if cint(acompanha) else 0
+	doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
+	return {"ok": True, "acompanha": doc.acompanha}
+
+
+def _linha(p) -> dict:
+	return {
+		"name": p.name,
+		"tipo_pessoa": p.tipo_pessoa,
+		"pessoa": p.pessoa,
+		"nome": p.nome or "",
+		"secao": p.secao or "",
+		"telefone": p.telefone or "",
+		"adulto": cint(p.adulto),
+		"origem": p.origem or "",
+		"categoria": p.categoria or "",
+		"acompanha": cint(p.acompanha),
+		"valor_final": p.valor_final,
+		"status_pagamento": p.status_pagamento or "Não liberado",
+		"removido": cint(p.removido),
+		"motivo_remocao": p.motivo_remocao or "",
+		"removido_em": str(get_datetime(p.removido_em).date()) if p.removido_em else "",
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def listar_participantes(atividade: str) -> dict:
+	"""Lista (com os removidos, marcados) e o resumo. Só quem gere e o financeiro."""
+	exigir_participantes(atividade)
+	linhas = frappe.get_all(
+		DOCTYPE,
+		filters={"atividade": atividade},
+		fields=list(CAMPOS_DA_LISTA),
+		order_by="removido asc, adulto asc, nome asc",
+	)
+	return {
+		"participantes": [_linha(p) for p in linhas],
+		"resumo": resumo(linhas),
+		"categorias": categorias_da_atividade(atividade),
+	}
+
+
+def _jovens_dos_responsaveis(responsaveis: list[str]) -> dict[str, list[str]]:
+	"""Nome dos beneficiários de cada responsável (para distinguir homônimos), em duas consultas."""
+	if not responsaveis:
+		return {}
+	vinculos = frappe.get_all(
+		"Responsavel Vinculo",
+		filters={"responsavel": ["in", responsaveis], "beneficiario_associado": ["is", "set"]},
+		fields=["responsavel", "beneficiario_associado"],
+	)
+	nomes = dict(
+		frappe.get_all(
+			"Associado",
+			filters={"name": ["in", list({v.beneficiario_associado for v in vinculos})]},
+			fields=["name", "nome_completo"],
+			as_list=True,
+		)
+	)
+	saida: dict[str, list[str]] = {}
+	for v in vinculos:
+		nome = nomes.get(v.beneficiario_associado)
+		if nome:
+			saida.setdefault(v.responsavel, []).append(nome)
+	return saida
+
+
+@frappe.whitelist(methods=["GET"])
+def buscar_pessoas(atividade: str, termo: str) -> list[dict]:
+	"""Associados e responsáveis pelo nome, para o diálogo "Adicionar pessoa"."""
+	exigir_gerir(atividade)
+	termo = cstr(termo).strip()
+	if len(termo) < 2:
+		return []
+	inicio = getdate(_atividade(atividade).inicio)
+	na_lista = {
+		(p.tipo_pessoa, p.pessoa): cint(p.removido)
+		for p in _existentes(atividade, ("tipo_pessoa", "pessoa", "removido"))
+	}
+	padrao = f"%{termo}%"
+	associados = frappe.get_all(
+		"Associado",
+		filters={"nome_completo": ["like", padrao]},
+		fields=["name", "nome_completo", "secao", "categoria", "status_no_grupo", "data_de_nascimento"],
+		order_by="status_no_grupo asc, nome_completo asc",
+		limit_page_length=8,
+	)
+	responsaveis = frappe.get_all(
+		"Responsavel",
+		filters={"nome_completo": ["like", padrao]},
+		fields=["name", "nome_completo"],
+		order_by="nome_completo asc",
+		limit_page_length=6,
+	)
+	saida = []
+	for a in associados:
+		detalhe = [
+			"Associado",
+			cstr(a.categoria) or "—",
+			cstr(a.secao) or "sem seção",
+		]
+		if a.status_no_grupo != "Ativo":
+			detalhe.append("inativo")
+		saida.append(
+			{
+				"tipo_pessoa": "Associado",
+				"pessoa": a.name,
+				"nome": a.nome_completo,
+				"detalhe": " · ".join(detalhe),
+				"categoria": _categoria_do_associado(a),
+				"adulto": 0 if eh_menor(a, inicio) else 1,
+				"na_lista": ("Associado", a.name) in na_lista and not na_lista[("Associado", a.name)],
+			}
+		)
+	jovens = _jovens_dos_responsaveis([r.name for r in responsaveis])
+	for r in responsaveis:
+		de = jovens.get(r.name) or []
+		saida.append(
+			{
+				"tipo_pessoa": "Responsavel",
+				"pessoa": r.name,
+				"nome": r.nome_completo,
+				"detalhe": f"Responsável de {', '.join(de)}" if de else "Responsável",
+				"categoria": CATEGORIA_RESPONSAVEL,
+				"adulto": 1,
+				"na_lista": ("Responsavel", r.name) in na_lista and not na_lista[("Responsavel", r.name)],
+			}
+		)
+	return saida

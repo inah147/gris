@@ -76,6 +76,7 @@ PALAVRAS_CHAVE: dict[str, str] = {
 	"/financeiro/relatorios": "balanço demonstrativo",
 	"/financeiro/pareceres": "comissão fiscal",
 	"/calendario": "agenda eventos atividades",
+	"/calendario/atividades": "acampamento excursão saída participantes",
 	"/gestao_adultos/organograma": "estrutura equipes áreas hierarquia",
 	"/gestao_adultos/atvs": "voluntários termo de adesão",
 	"/gestao_adultos/entrevista_competencias": "competências avaliação",

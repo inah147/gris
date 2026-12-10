@@ -1,0 +1,46 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+
+{% block title %}Atividades{% endblock %}
+
+{# index.js e index.css são injetados pelo Frappe (assets co-localizados). #}
+
+{% block page_header %}
+<header class="atvs-cabeca">
+	<div>
+		<h1>Atividades</h1>
+		<p>Atividades abertas do grupo, uma por linha, com o que falta para cada uma.</p>
+	</div>
+	<div class="atvs-cabeca__acoes">
+		<a class="btn-outline" href="/calendario">{{ lucide_icon("calendar-days", size="sm") }} Calendário</a>
+		{% if dados.pode_criar %}
+		<a class="btn-primary" href="/calendario?nova=1">{{ lucide_icon("plus", size="sm") }} Nova atividade</a>
+		{% endif %}
+	</div>
+</header>
+{% endblock %}
+
+{% block main %}
+<script type="application/json" id="atvs-dados">{{ dados | tojson }}</script>
+
+<div class="atvs-pagina">
+	<div class="atvs-filtros">
+		<div class="atvs-chips" role="group" aria-label="Filtro rápido" id="atvs-chips"></div>
+		<div class="atvs-filtros__campos">
+			<div class="atvs-filtros__select">
+				{{ select(id="atvs-secao", items=secao_items, selected="", trigger_attrs={"aria-label": "Filtrar por seção"}) }}
+			</div>
+			<div class="atvs-filtros__select">
+				{{ select(id="atvs-mes", items=mes_items, selected="", trigger_attrs={"aria-label": "Filtrar por mês"}) }}
+			</div>
+			<label class="atvs-busca">
+				{{ lucide_icon("search", size="sm") }}
+				<input type="search" id="atvs-busca" class="input" placeholder="Buscar atividade" aria-label="Buscar atividade pelo nome" autocomplete="off">
+			</label>
+		</div>
+	</div>
+
+	<section class="card atvs-lista" aria-label="Atividades abertas" aria-live="polite" id="atvs-lista"></section>
+</div>
+{% endblock %}

@@ -1,0 +1,351 @@
+/* Lista de atividades abertas. Cor de ramo só como bolinha ao lado da seção. */
+
+.atvs-cabeca {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 1.25rem;
+}
+.atvs-cabeca h1 {
+	font-family: var(--font-heading);
+	font-size: clamp(1.75rem, 2.6vw, 2.125rem);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	line-height: 1.1;
+	margin: 0;
+}
+.atvs-cabeca p {
+	color: var(--muted-foreground);
+	margin: 0.25rem 0 0;
+}
+.atvs-cabeca__acoes {
+	display: flex;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.atvs-pagina {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+/* ------------------------------------------------------------- filtros */
+.atvs-filtros {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+.atvs-chips {
+	display: flex;
+	gap: 0.375rem;
+	flex-wrap: wrap;
+}
+.atvs-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2.25rem;
+	padding: 0 0.875rem;
+	border-radius: 9999px;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	background: var(--card);
+	box-shadow: inset 0 0 0 1px var(--border);
+	transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out),
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.atvs-chip:active {
+	transform: scale(0.97);
+}
+.atvs-chip[aria-pressed="true"] {
+	color: var(--tint-foreground);
+	background: var(--tint);
+	box-shadow: inset 0 0 0 1px transparent;
+}
+.atvs-chip__n {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+.atvs-filtros__campos {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+}
+.atvs-filtros__select {
+	width: 11.5rem;
+}
+.atvs-filtros__select .select,
+.atvs-filtros__select button {
+	width: 100%;
+}
+.atvs-busca {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 13rem;
+}
+.atvs-busca .ds-lucide {
+	position: absolute;
+	left: 0.75rem;
+	color: var(--muted-foreground);
+	pointer-events: none;
+}
+.atvs-busca .input {
+	width: 100%;
+	padding-left: 2.25rem;
+}
+
+/* ------------------------------------------------------------- lista */
+.atvs-lista {
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+}
+.atvs-lista--vazia {
+	padding: 1.5rem 1rem;
+}
+.atvs-mes {
+	margin: 0;
+	padding: 0.875rem 1.25rem 0.375rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--muted-foreground);
+	background: var(--soft);
+	border-top: 1px solid var(--card-line);
+}
+.atvs-mes:first-child {
+	border-top: 0;
+}
+.atvs-linha {
+	display: grid;
+	grid-template-columns: 3rem minmax(0, 1fr) auto 1.25rem;
+	gap: 1rem;
+	align-items: center;
+	padding: 0.875rem 1.25rem;
+	color: inherit;
+	text-decoration: none;
+	border-top: 1px solid var(--card-line);
+	transition: background-color 150ms var(--ease-out);
+}
+.atvs-mes + .atvs-linha {
+	border-top: 0;
+}
+.atvs-linha:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+.atvs-linha > .ds-lucide {
+	color: var(--muted-foreground);
+}
+.atvs-dia {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: 3rem;
+	border-radius: 0.75rem;
+	background: var(--tint);
+	color: var(--tint-foreground);
+	line-height: 1;
+}
+.atvs-dia b {
+	font-family: var(--font-heading);
+	font-size: 1.25rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.atvs-dia small {
+	font-size: 0.6875rem;
+	margin-top: 0.125rem;
+}
+.atvs-linha__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3125rem;
+	min-width: 0;
+}
+.atvs-linha__titulo {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	font-weight: 600;
+	font-size: 1rem;
+	line-height: 1.3;
+}
+.atvs-voce {
+	font-size: 0.75rem;
+	font-weight: 500;
+	padding: 0.0625rem 0.5rem;
+	border-radius: 9999px;
+	color: var(--teal-ink);
+	background: var(--teal-bg);
+}
+.atvs-meta {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem 0.75rem;
+	flex-wrap: wrap;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+/* Ícone e texto quebram juntos: senão o relógio fica sozinho numa linha no celular. */
+.atvs-meta__item {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 0.375rem;
+	min-width: 0;
+}
+.atvs-meta__item > .ds-lucide {
+	flex-shrink: 0;
+	margin-top: 0.125rem;
+}
+.atvs-secoes {
+	display: flex;
+	gap: 0.25rem 0.875rem;
+	flex-wrap: wrap;
+	font-size: 0.8125rem;
+}
+.atvs-secao {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+.atvs-bolinha {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+	background: var(--cor, var(--muted-foreground));
+}
+.atvs-lado {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.375rem;
+	text-align: right;
+}
+.atvs-selos {
+	display: flex;
+	gap: 0.375rem;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.atvs-selo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+}
+.atvs-selo--abr {
+	background: var(--teal-bg);
+	color: var(--teal-ink);
+}
+.atvs-selo--cobranca {
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+.atvs-info {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.atvs-pendencia {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--warning-ink);
+}
+.atvs-vazio {
+	border: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.atvs-linha:hover {
+		background: var(--soft);
+	}
+	.atvs-chip:hover:not([aria-pressed="true"]) {
+		color: var(--foreground);
+	}
+}
+
+@media (max-width: 1023px) {
+	.atvs-filtros__campos {
+		width: 100%;
+	}
+	.atvs-filtros__select,
+	.atvs-busca {
+		flex: 1;
+		width: auto;
+	}
+}
+
+/* Celular: lista. Seções e selos descem para baixo do título. */
+@media (max-width: 767px) {
+	.atvs-cabeca__acoes {
+		width: 100%;
+	}
+	.atvs-cabeca__acoes > * {
+		flex: 1;
+		justify-content: center;
+	}
+	.atvs-chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		width: 100%;
+		scrollbar-width: none;
+		margin: 0 -1rem;
+		padding: 0 1rem;
+		width: calc(100% + 2rem);
+	}
+	.atvs-chip {
+		flex: none;
+		min-height: 2.75rem;
+	}
+	.atvs-filtros__campos {
+		flex-wrap: wrap;
+	}
+	.atvs-busca {
+		flex-basis: 100%;
+	}
+	.atvs-busca .input {
+		min-height: 2.75rem;
+	}
+	.atvs-linha {
+		grid-template-columns: 2.75rem minmax(0, 1fr);
+		gap: 0.75rem;
+		align-items: start;
+		padding: 0.875rem 1rem;
+	}
+	.atvs-linha > .ds-lucide {
+		display: none;
+	}
+	.atvs-dia {
+		height: 2.75rem;
+	}
+	.atvs-lado {
+		grid-column: 2;
+		align-items: flex-start;
+		text-align: left;
+	}
+	.atvs-selos {
+		justify-content: flex-start;
+	}
+	.atvs-mes {
+		padding: 0.75rem 1rem 0.375rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.atvs-chip {
+		transition: none;
+	}
+}

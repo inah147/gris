@@ -15,7 +15,7 @@ from frappe.utils import cint, cstr, getdate, today
 
 from gris.api.atividades import permissoes
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
-from gris.api.atividades.participantes import contagens_por_atividade
+from gris.api.atividades.participantes import contagens_por_atividade, nao_autorizados
 from gris.api.calendario.atividades import (
 	anexar_detalhes,
 	catalogo_de_secoes,
@@ -56,7 +56,19 @@ def abas_visiveis(
 	return abas
 
 
-def preparacao(atividade: dict, abas: list[str], participantes: int) -> list[dict]:
+def _item_participantes(participantes: int, nao_autorizados: int) -> dict:
+	if not participantes:
+		return {"estado": "pendente", "texto": "Lista ainda não montada"}
+	if nao_autorizados:
+		rotulo = "não autorizado" if nao_autorizados == 1 else "não autorizados"
+		return {
+			"estado": "parcial",
+			"texto": f"{participantes} na lista · {nao_autorizados} {rotulo} (registro)",
+		}
+	return {"estado": "ok", "texto": f"{participantes} na lista"}
+
+
+def preparacao(atividade: dict, abas: list[str], participantes: int, nao_autorizados: int = 0) -> list[dict]:
 	"""O que falta para a atividade sair, só com os itens que se aplicam a ela."""
 	endereco = atividade.get("endereco") or {}
 	if endereco.get("lat") is not None:
@@ -66,7 +78,13 @@ def preparacao(atividade: dict, abas: list[str], participantes: int) -> list[dic
 	else:
 		item_endereco = {"estado": "pendente", "texto": "Falta o endereço"}
 	itens = [
-		{"chave": "endereco", "rotulo": "Endereço", "icone": "map-pin", "acao": "editar", **item_endereco}
+		{
+			"chave": "endereco",
+			"rotulo": "Endereço",
+			"icone": "map-pin",
+			"acao": "editar-endereco",
+			**item_endereco,
+		}
 	]
 	if "participantes" in abas:
 		itens.append(
@@ -75,8 +93,7 @@ def preparacao(atividade: dict, abas: list[str], participantes: int) -> list[dic
 				"rotulo": "Participantes",
 				"icone": "users",
 				"aba": "participantes",
-				"estado": "ok" if participantes else "pendente",
-				"texto": f"{participantes} na lista" if participantes else "Lista ainda não montada",
+				**_item_participantes(participantes, nao_autorizados),
 			}
 		)
 	if "seguranca" in abas:
@@ -284,6 +301,11 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		[c["associado"] for c in atividade["coordenadores"]], com_telefone=ve_participantes
 	)
 	encerrada = getdate(atividade["fim"]) < getdate(today())
+	sem_autorizacao = (
+		nao_autorizados(nome, atividade["fim"])
+		if pode_gerir and "participantes" in abas and contagem["total"]
+		else 0
+	)
 	return {
 		"atividade": atividade,
 		"hoje": today(),
@@ -293,7 +315,7 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"pode_editar_tudo": permissoes.eh_gestor_do_calendario(user),
 		"ve_participantes": "participantes" in abas,
 		"participantes": contagem if "participantes" in abas else None,
-		"preparacao": preparacao(atividade, abas, contagem["total"]) if pode_gerir else [],
+		"preparacao": preparacao(atividade, abas, contagem["total"], sem_autorizacao) if pode_gerir else [],
 		"mapa": mapa_embutido(atividade["endereco"], chave, origem_da_sede()),
 		"mapa_sem_chave": not chave,
 		"busca_de_endereco": google_maps.disponivel() if pode_gerir else False,

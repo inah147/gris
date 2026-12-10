@@ -9,6 +9,10 @@ A geração parte das **seções elegíveis** (por padrão, as seções da ativi
 - com "responsáveis participam" (configurado na cobrança, fase 6), entra também o primeiro
   responsável de cada beneficiário participante, na categoria "Responsável".
 
+O registro escoteiro não é gravado na linha: ``listar_participantes`` lê a validade atual do
+Associado (a importação do Paxtu muda a data) e diz se ela cobre a atividade até o último dia.
+Por enquanto é esse o único critério de "autorizado a participar".
+
 Gerar de novo só **acrescenta** quem falta: quem foi removido continua removido (a linha
 existe, com ``removido = 1``) e quem foi incluído à mão não sai.
 
@@ -23,7 +27,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
+from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime, today
 
 from gris.api.associados_vencimento_notificacoes import eh_menor
 from gris.api.atividades.permissoes import exigir_gerir, exigir_participantes
@@ -161,6 +165,58 @@ def participantes_esperados(
 	return saida
 
 
+REGISTRO_COBRE = "cobre"
+REGISTRO_VENCE_ANTES = "vence_antes"
+REGISTRO_VENCIDO = "vencido"
+REGISTRO_SEM_VALIDADE = "sem_validade"
+REGISTRO_NAO_SE_APLICA = "nao_se_aplica"
+
+
+def _data_br(dia) -> str:
+	return getdate(dia).strftime("%d/%m/%Y")
+
+
+def situacao_do_registro(tipo_pessoa: str, validade, ultimo_dia, hoje) -> dict:
+	"""O registro cobre a atividade inteira? E, por isso, a pessoa está autorizada a ir?
+
+	O registro precisa estar ativo em **todos** os dias, então a validade é comparada com o
+	último dia. No próprio dia da validade o registro já conta como vencido (mesma regra da
+	régua de vencimento), por isso cobrir exige validade **depois** do último dia.
+	Responsável não é associado: não tem registro e, por ora, nada o impede.
+	"""
+	if tipo_pessoa != "Associado":
+		return {
+			"estado": REGISTRO_NAO_SE_APLICA,
+			"texto": "Não é associado",
+			"autorizado": True,
+		}
+	if not validade:
+		return {
+			"estado": REGISTRO_SEM_VALIDADE,
+			"texto": "Sem validade no cadastro",
+			"autorizado": False,
+		}
+	validade, ultimo_dia, hoje = getdate(validade), getdate(ultimo_dia), getdate(hoje)
+	if validade > ultimo_dia:
+		return {"estado": REGISTRO_COBRE, "texto": f"Válido até {_data_br(validade)}", "autorizado": True}
+	if validade <= hoje:
+		return {
+			"estado": REGISTRO_VENCIDO,
+			"texto": f"Vencido desde {_data_br(validade)}",
+			"autorizado": False,
+		}
+	return {
+		"estado": REGISTRO_VENCE_ANTES,
+		"texto": f"Vence em {_data_br(validade)}, antes do fim",
+		"autorizado": False,
+	}
+
+
+def ultimo_dia_da_atividade(inicio, termino):
+	"""Dia em que a atividade termina; sem término, é de um dia só."""
+	return getdate(termino or inicio)
+
+
 def aplicar(existentes, esperados: list[dict]) -> list[dict]:
 	"""Os esperados que ainda não têm linha. Linha removida também conta: não volta sozinha."""
 	ja_tem = {(cstr(e.get("tipo_pessoa")), cstr(e.get("pessoa"))) for e in existentes or []}
@@ -171,6 +227,7 @@ def resumo(participantes) -> dict:
 	"""Contagens da lista (sem os removidos), para o cabeçalho e a aba."""
 	ativos = [p for p in participantes if not cint(p.get("removido"))]
 	adultos = sum(1 for p in ativos if cint(p.get("adulto")))
+	nao_autorizados = sum(1 for p in ativos if p.get("autorizado") is False)
 	por_status: dict[str, int] = {}
 	for p in ativos:
 		status = cstr(p.get("status_pagamento")) or "Não liberado"
@@ -180,6 +237,7 @@ def resumo(participantes) -> dict:
 		"adultos": adultos,
 		"jovens": len(ativos) - adultos,
 		"removidos": len(participantes) - len(ativos),
+		"nao_autorizados": nao_autorizados,
 		"por_status": por_status,
 	}
 
@@ -209,6 +267,7 @@ def _atividade(nome: str) -> frappe._dict:
 			"name",
 			"atividade",
 			"inicio",
+			"termino",
 			"todo_o_grupo",
 			"abertura_geral",
 			"sem_atividade",
@@ -505,6 +564,37 @@ def marcar_acompanha(participante: str, acompanha: int | str) -> dict:
 	return {"ok": True, "acompanha": doc.acompanha}
 
 
+def _validades(linhas) -> dict[str, object]:
+	"""Validade do registro de cada associado da lista, numa consulta só."""
+	associados = sorted({p.pessoa for p in linhas if p.tipo_pessoa == "Associado" and p.pessoa})
+	if not associados:
+		return {}
+	return dict(
+		frappe.get_all(
+			"Associado",
+			filters={"name": ["in", associados]},
+			fields=["name", "validade_registro"],
+			as_list=True,
+		)
+	)
+
+
+def nao_autorizados(nome: str, ultimo_dia) -> int:
+	"""Quantos da lista não estão autorizados (registro), para a Preparação. Duas consultas."""
+	linhas = frappe.get_all(
+		DOCTYPE,
+		filters={"atividade": nome, "removido": 0},
+		fields=["tipo_pessoa", "pessoa"],
+	)
+	validades = _validades(linhas)
+	hoje = getdate(today())
+	return sum(
+		1
+		for p in linhas
+		if not situacao_do_registro(p.tipo_pessoa, validades.get(p.pessoa), ultimo_dia, hoje)["autorizado"]
+	)
+
+
 def _linha(p) -> dict:
 	return {
 		"name": p.name,
@@ -522,6 +612,8 @@ def _linha(p) -> dict:
 		"removido": cint(p.removido),
 		"motivo_remocao": p.motivo_remocao or "",
 		"removido_em": str(get_datetime(p.removido_em).date()) if p.removido_em else "",
+		"registro": {"estado": p.registro["estado"], "texto": p.registro["texto"]},
+		"autorizado": p.autorizado,
 	}
 
 
@@ -529,14 +621,22 @@ def _linha(p) -> dict:
 def listar_participantes(atividade: str) -> dict:
 	"""Lista (com os removidos, marcados) e o resumo. Só quem gere e o financeiro."""
 	exigir_participantes(atividade)
+	dados = _atividade(atividade)
+	ultimo_dia = ultimo_dia_da_atividade(dados.inicio, dados.termino)
+	hoje = getdate(today())
 	linhas = frappe.get_all(
 		DOCTYPE,
 		filters={"atividade": atividade},
 		fields=list(CAMPOS_DA_LISTA),
 		order_by="removido asc, adulto asc, nome asc",
 	)
+	validades = _validades(linhas)
+	for p in linhas:
+		p.registro = situacao_do_registro(p.tipo_pessoa, validades.get(p.pessoa), ultimo_dia, hoje)
+		p.autorizado = p.registro["autorizado"]
 	return {
 		"participantes": [_linha(p) for p in linhas],
+		"ultimo_dia": str(ultimo_dia),
 		"resumo": resumo(linhas),
 		"categorias": categorias_da_atividade(atividade),
 	}

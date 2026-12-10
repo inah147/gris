@@ -161,6 +161,9 @@
 						<header class="atv-card__cabeca">
 							<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("map-pin", size="sm") }}</span>
 							<div><h2 id="atv-local-titulo">Local</h2></div>
+							{% if dados.pode_gerir and a.endereco.texto %}
+							<div class="atv-card__acoes"><button type="button" class="btn-sm-ghost" data-acao="editar-endereco">{{ lucide_icon("pencil", size="sm") }} Alterar endereço</button></div>
+							{% endif %}
 						</header>
 						{% if a.endereco.texto %}
 							{% if dados.mapa %}
@@ -200,7 +203,7 @@
 								<h2>Onde vai ser?</h2>
 								{% if dados.pode_gerir %}
 								<p>Com o endereço, o Gris mostra o mapa, a distância da sede e os botões para abrir no Google Maps e no Waze.</p>
-								<div class="empty-actions"><button type="button" class="btn-primary" data-acao="editar" data-foco-campo="endereco">{{ lucide_icon("map-pin", size="sm") }} Adicionar endereço</button></div>
+								<div class="empty-actions"><button type="button" class="btn-primary" data-acao="editar-endereco">{{ lucide_icon("map-pin", size="sm") }} Adicionar endereço</button></div>
 								{% else %}
 								<p>A coordenação ainda não informou o endereço{% if a.local %}. Local: {{ a.local | e }}{% endif %}.</p>
 								{% endif %}
@@ -275,12 +278,12 @@
 		<div class="atv-passo" data-passo="form" hidden>
 			<header>
 				<div class="atv-etapas" aria-hidden="true"><i class="on"></i><i></i><span>Preencher</span></div>
-				<h2 id="atv-form-titulo">Editar dados gerais</h2>
+				<h2 id="atv-form-titulo" data-titulo-geral="Editar dados gerais" data-titulo-endereco="{{ 'Alterar endereço' if a.endereco.texto else 'Adicionar endereço' }}">Editar dados gerais</h2>
 				<p>{{ a.titulo | e }} · {{ a.quando | e }}</p>
 			</header>
 			<section class="atv-form" id="atv-form">
 				{% if tipo != "sem" %}
-				<div class="atv-campos">
+				<div class="atv-campos" data-grupo="endereco">
 					<div class="grid gap-2 atv-endereco-campo">
 						<label class="label" for="atv-f-endereco">Endereço</label>
 						{% if dados.busca_de_endereco %}
@@ -301,6 +304,8 @@
 						<label class="label" for="atv-f-local">Nome do lugar</label>
 						<input type="text" id="atv-f-local" class="input" maxlength="140" placeholder="Ex.: Sítio Recanto, Sede">
 					</div>
+				</div>
+				<div class="atv-campos" data-grupo="geral">
 					<div class="grid gap-2">
 						<label class="label" for="atv-f-ponto">Saída e retorno</label>
 						<input type="text" id="atv-f-ponto" class="input" maxlength="140" placeholder="Ex.: Sede, sáb 7h30 · retorno dom 16h">
@@ -321,7 +326,7 @@
 				</div>
 				{% endif %}
 
-				<div class="atv-campos">
+				<div class="atv-campos" data-grupo="geral">
 					<div class="grid gap-2">
 						<label class="label" for="atv-f-descricao">Descrição</label>
 						<textarea id="atv-f-descricao" class="textarea" rows="3" maxlength="2000" placeholder="O que vai acontecer, o que levar, avisos para as famílias"></textarea>
@@ -329,7 +334,7 @@
 				</div>
 
 				{% if tipo == "atv" %}
-				<div class="atv-campos" id="atv-f-usa">
+				<div class="atv-campos" id="atv-f-usa" data-grupo="geral">
 					<div class="grid gap-2">
 						<span class="label">O que esta atividade usa</span>
 						<div class="atv-usa">
@@ -345,11 +350,11 @@
 					</div>
 				</div>
 				{% else %}
-				<p class="atv-ajuda atv-ajuda--bloco">{{ lucide_icon("info", size="sm") }}{{ rotulo_tipo }} não tem lista de participantes nem cobrança.</p>
+				<p class="atv-ajuda atv-ajuda--bloco" data-grupo="geral">{{ lucide_icon("info", size="sm") }}{{ rotulo_tipo }} não tem lista de participantes nem cobrança.</p>
 				{% endif %}
 
 				{% if dados.pode_editar_tudo %}
-				<p class="atv-ajuda atv-ajuda--bloco">{{ lucide_icon("calendar-days", size="sm") }}<span>Nome, datas, seções e nível mudam no <a href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">calendário</a>.</span></p>
+				<p class="atv-ajuda atv-ajuda--bloco" data-grupo="geral">{{ lucide_icon("calendar-days", size="sm") }}<span>Nome, datas, seções e nível mudam no <a href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">calendário</a>.</span></p>
 				{% endif %}
 			</section>
 			<footer>

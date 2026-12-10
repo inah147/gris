@@ -313,6 +313,19 @@ def cenario_pagina(t, ctx):
 	checa("abas do gestor", abas(t.page), ["Dados gerais", "Participantes", "Segurança"])
 	verdade("cartão Preparação", t.page.locator(".atv-prep").count())
 	verdade("rota da sede no Local", "38 km · 52 min" in t.page.locator("#atv-local").inner_text())
+	# A troca Local/Rota só aparece com a sede localizada (Definicao da UEL) e a chave do mapa.
+	rota = t.page.locator('[data-mapa="rota"]')
+	if rota.count():
+		verdade(
+			"troca fora do mapa (o Google ocupa os cantos)",
+			not t.page.locator(".atv-mapa [data-mapa]").count(),
+		)
+		rota.click()
+		verdade("Rota da sede troca o mapa", "/directions?" in t.page.get_attribute("#atv-mapa", "src"))
+		checa("Rota da sede marcada", rota.get_attribute("aria-pressed"), "true")
+		t.page.locator('[data-mapa="lugar"]').click()
+	else:
+		print("  (sede sem localização no site: troca Local/Rota não testada)")
 	t.foto("02-dados-gerais")
 
 

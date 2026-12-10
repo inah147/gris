@@ -368,7 +368,7 @@ def _aplicar_endereco(doc, endereco) -> None:
 	doc.endereco = _texto(endereco.get("texto"), 500)
 	doc.cidade = _texto(endereco.get("cidade"), 140)
 	doc.uf = _texto(endereco.get("uf"), 2).upper()
-	lat, lng, place_id = endereco.get("lat"), endereco.get("lng"), _texto(endereco.get("place_id"), 300)
+	lat, lng, place_id = endereco.get("lat"), endereco.get("lng"), cstr(endereco.get("place_id")).strip()
 	if doc.endereco and place_id_valido(place_id) and tem_coordenadas(lat, lng):
 		doc.place_id, doc.latitude, doc.longitude = place_id, flt(lat), flt(lng)
 	else:

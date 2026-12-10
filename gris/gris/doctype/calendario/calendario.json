@@ -150,7 +150,7 @@
   },
   {
    "fieldname": "place_id",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Place ID (Google)",
    "read_only": 1
   },

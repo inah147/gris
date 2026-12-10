@@ -319,3 +319,150 @@ class TestCalendarioBuscaEVisitaDoGrupo(FrappeTestCase):
 
 		self.assertEqual(sem["todo_visita"], 0)
 		self.assertEqual(abertura["todo_visita"], 0)
+
+
+PLACE_ID = "ChIJ-teste-0123456789"
+ENDERECO = {
+	"texto": "Estrada do Exemplo, km 12 - Campo Largo - PR",
+	"cidade": "Campo Largo",
+	"uf": "pr",
+	"place_id": PLACE_ID,
+	"lat": -25.4,
+	"lng": -49.5,
+}
+
+
+def _associado(nome: str, categoria: str = "Escotista", status: str = "Ativo") -> str:
+	doc = frappe.get_doc(
+		{
+			"doctype": "Associado",
+			"nome_completo": nome,
+			"cpf": frappe.generate_hash(length=32),
+			"data_de_nascimento": "1990-01-01",
+			"categoria": categoria,
+			"historico_no_grupo": [{"data_de_ingresso": "2020-01-01"}],
+		}
+	).insert(ignore_permissions=True)
+	# O status sai do histórico no save: o inativo é gravado direto.
+	frappe.db.set_value("Associado", doc.name, "status_no_grupo", status, update_modified=False)
+	return doc.name
+
+
+class TestCalendarioAtividadesEndereco(FrappeTestCase):
+	"""Endereço, coordenação e "o que a atividade usa" no formulário do /calendario."""
+
+	def setUp(self):
+		for alvo in (
+			"gris.api.calendario_notificacoes.notificar_alteracao_calendario",
+			"gris.api.atividades.mapas.enfileirar_rota_da_sede",
+		):
+			patcher = patch(alvo)
+			self.addCleanup(patcher.stop)
+			patcher.start()
+		frappe.set_user("Administrator")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def test_criar_com_endereco_do_google_e_coordenacao(self):
+		marina = _associado("Marina Exemplo Teste")
+
+		criada = atividades.salvar_atividade(
+			_dados(endereco=ENDERECO, coordenadores=[marina], ponto_de_encontro="Sede, 7h30"), previa=0
+		)["atividade"]
+
+		doc = frappe.get_doc("Calendario", criada["name"])
+		self.assertEqual((doc.place_id, doc.cidade, doc.uf), (PLACE_ID, "Campo Largo", "PR"))
+		self.assertAlmostEqual(doc.latitude, -25.4)
+		self.assertEqual([c.associado for c in doc.coordenadores], [marina])
+		self.assertEqual(criada["coordenadores"][0]["nome"], "Marina Exemplo Teste")
+		self.assertEqual(criada["endereco"]["place_id"], PLACE_ID)
+		self.assertIn("query_place_id", criada["links"]["google_maps"])
+		self.assertEqual((criada["tem_participantes"], criada["tem_cobranca"]), (1, 0))
+
+	def test_endereco_digitado_fica_so_como_texto(self):
+		criada = atividades.salvar_atividade(
+			_dados(endereco={"texto": "Parque Exemplo, portaria", "place_id": "", "lat": None}), previa=0
+		)["atividade"]
+
+		self.assertIsNone(criada["endereco"]["lat"])
+		self.assertEqual(criada["endereco"]["texto"], "Parque Exemplo, portaria")
+		self.assertIn("waze.com/ul?q=", criada["links"]["waze"])
+
+	def test_previa_mostra_endereco_coordenacao_e_cobranca(self):
+		marina = _associado("Marina Exemplo Teste")
+		criada = atividades.salvar_atividade(_dados(), previa=0)["atividade"]
+
+		plano = atividades.salvar_atividade(
+			_dados(name=criada["name"], endereco=ENDERECO, coordenadores=[marina], tem_cobranca=1),
+			previa=1,
+			versao=criada["versao"],
+		)["plano"]
+
+		mudancas = {m["campo"]: (m["antes"], m["depois"]) for m in plano["mudancas"]}
+		self.assertEqual(mudancas["endereco"], ("—", ENDERECO["texto"]))
+		self.assertEqual(mudancas["coordenadores"], ("—", "Marina Exemplo Teste"))
+		self.assertEqual(mudancas["tem_cobranca"], ("desligada", "ligada"))
+		self.assertNotIn("tem_participantes", mudancas)
+
+	def test_cobranca_sem_lista_e_recusada_na_previa(self):
+		with self.assertRaises(frappe.ValidationError):
+			atividades.salvar_atividade(_dados(tem_participantes=0, tem_cobranca=1), previa=1)
+
+	def test_coordenacao_so_de_adulto_ativo(self):
+		jovem = _associado("Jovem Exemplo Teste", categoria="Beneficiário")
+		inativo = _associado("Inativo Exemplo Teste", status="Inativo")
+
+		for nome in (jovem, inativo, "nao-existe"):
+			with self.assertRaises(frappe.ValidationError):
+				atividades.salvar_atividade(_dados(coordenadores=[nome]), previa=1)
+
+	def test_coordenador_que_ja_estava_continua_mesmo_inativo(self):
+		marina = _associado("Marina Exemplo Teste")
+		criada = atividades.salvar_atividade(_dados(coordenadores=[marina]), previa=0)["atividade"]
+		frappe.db.set_value("Associado", marina, "status_no_grupo", "Inativo")
+		versao = frappe.db.get_value("Calendario", criada["name"], "modified")
+
+		atividades.salvar_atividade(
+			_dados(name=criada["name"], coordenadores=[marina], local="Outro"), previa=0, versao=str(versao)
+		)
+
+		self.assertEqual(frappe.get_doc("Calendario", criada["name"]).coordenadores[0].associado, marina)
+
+	def test_sem_atividade_limpa_endereco_e_coordenacao(self):
+		marina = _associado("Marina Exemplo Teste")
+
+		criada = atividades.salvar_atividade(
+			_dados(tipo="sem", titulo="ZZ Recesso", endereco=ENDERECO, coordenadores=[marina]), previa=0
+		)["atividade"]
+
+		self.assertEqual(criada["endereco"]["texto"], "")
+		self.assertEqual(criada["coordenadores"], [])
+		self.assertEqual(criada["tem_participantes"], 0)
+
+	def test_ano_traz_endereco_e_coordenacao_sem_chave_de_servidor(self):
+		marina = _associado("Marina Exemplo Teste")
+		criada = atividades.salvar_atividade(_dados(endereco=ENDERECO, coordenadores=[marina]), previa=0)[
+			"atividade"
+		]
+
+		dados = atividades.dados_do_ano(int(DIA[:4]))
+
+		minha = next(a for a in dados["atividades"] if a["name"] == criada["name"])
+		self.assertEqual(minha["coordenadores"][0]["associado"], marina)
+		self.assertEqual(minha["endereco"]["cidade"], "Campo Largo")
+		self.assertEqual(set(dados["mapas"]), {"busca"})
+
+	def test_so_descricao_nao_avisa_metodos_mas_endereco_avisa(self):
+		criada = atividades.salvar_atividade(_dados(), previa=0)["atividade"]
+
+		descricao = atividades.salvar_atividade(
+			_dados(name=criada["name"], descricao="Levar lanterna"), previa=1, versao=criada["versao"]
+		)["plano"]
+		endereco = atividades.salvar_atividade(
+			_dados(name=criada["name"], endereco=ENDERECO), previa=1, versao=criada["versao"]
+		)["plano"]
+
+		self.assertFalse(descricao["avisa_metodos"])
+		self.assertTrue(endereco["avisa_metodos"])

@@ -12,8 +12,26 @@
   "local",
   "nivel",
   "id",
+  "descricao",
   "sem_atividade",
   "abertura_geral",
+  "endereco_section",
+  "endereco",
+  "cidade",
+  "uf",
+  "ponto_de_encontro",
+  "column_break_endereco",
+  "place_id",
+  "latitude",
+  "longitude",
+  "distancia_sede_km",
+  "duracao_sede_min",
+  "rota_calculada_em",
+  "coordenacao_section",
+  "coordenadores",
+  "usa_section",
+  "tem_participantes",
+  "tem_cobranca",
   "secoes_section",
   "todo_o_grupo",
   "todo_grupo_recebe_visita",
@@ -28,12 +46,12 @@
   {
    "fieldname": "inicio",
    "fieldtype": "Datetime",
-   "label": "In\u00edcio"
+   "label": "Início"
   },
   {
    "fieldname": "termino",
    "fieldtype": "Datetime",
-   "label": "T\u00e9rmino"
+   "label": "Término"
   },
   {
    "fieldname": "local",
@@ -43,16 +61,16 @@
   {
    "fieldname": "nivel",
    "fieldtype": "Select",
-   "label": "N\u00edvel",
+   "label": "Nível",
    "options": "Local\nRegional\nNacional\nInteramericano\nMundial"
   },
   {
+   "description": "Identificador da atividade; gerado ao criar pelo portal.",
    "fieldname": "id",
    "fieldtype": "Data",
    "label": "id",
-   "unique": 1,
    "read_only": 1,
-   "description": "Identificador da atividade; gerado ao criar pelo portal."
+   "unique": 1
   },
   {
    "default": "0",
@@ -73,7 +91,7 @@
   },
   {
    "default": "0",
-   "description": "A atividade vale para todas as se\u00e7\u00f5es do grupo. Abertura Geral marca isto sozinha.",
+   "description": "A atividade vale para todas as seções do grupo. Abertura Geral marca isto sozinha.",
    "fieldname": "todo_o_grupo",
    "fieldtype": "Check",
    "label": "Todo o grupo"
@@ -90,14 +108,123 @@
    "depends_on": "eval:!doc.todo_o_grupo",
    "fieldname": "secoes",
    "fieldtype": "Table",
-   "label": "Se\u00e7\u00f5es participantes",
+   "label": "Seções participantes",
    "options": "Calendario Secao"
+  },
+  {
+   "fieldname": "descricao",
+   "fieldtype": "Small Text",
+   "label": "Descrição"
+  },
+  {
+   "fieldname": "endereco_section",
+   "fieldtype": "Section Break",
+   "label": "Endereço"
+  },
+  {
+   "description": "Endereço formatado. Preenchido pela busca do Google ou digitado à mão.",
+   "fieldname": "endereco",
+   "fieldtype": "Small Text",
+   "label": "Endereço"
+  },
+  {
+   "fieldname": "cidade",
+   "fieldtype": "Data",
+   "label": "Cidade"
+  },
+  {
+   "fieldname": "uf",
+   "fieldtype": "Data",
+   "label": "UF",
+   "length": 2
+  },
+  {
+   "description": "Ex.: Sede, sáb 7h30 · retorno dom 16h",
+   "fieldname": "ponto_de_encontro",
+   "fieldtype": "Data",
+   "label": "Saída e retorno"
+  },
+  {
+   "fieldname": "column_break_endereco",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "place_id",
+   "fieldtype": "Data",
+   "label": "Place ID (Google)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "distancia_sede_km",
+   "fieldtype": "Float",
+   "label": "Distância da sede (km)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "duracao_sede_min",
+   "fieldtype": "Int",
+   "label": "Tempo da sede (min)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rota_calculada_em",
+   "fieldtype": "Datetime",
+   "label": "Rota calculada em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coordenacao_section",
+   "fieldtype": "Section Break",
+   "label": "Coordenação"
+  },
+  {
+   "description": "Quem coordena pode gerir participantes, segurança, ofícios e pagamentos desta atividade.",
+   "fieldname": "coordenadores",
+   "fieldtype": "Table",
+   "label": "Coordenadores",
+   "options": "Calendario Coordenador"
+  },
+  {
+   "depends_on": "eval:!doc.abertura_geral && !doc.sem_atividade",
+   "fieldname": "usa_section",
+   "fieldtype": "Section Break",
+   "label": "O que esta atividade usa"
+  },
+  {
+   "default": "1",
+   "description": "Quem vai, por seção ou à mão. Abertura geral e Sem atividade nunca têm.",
+   "fieldname": "tem_participantes",
+   "fieldtype": "Check",
+   "label": "Lista de participantes"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.tem_participantes",
+   "description": "Pagamento pela InfinitePay com aviso no WhatsApp. Precisa da lista de participantes.",
+   "fieldname": "tem_cobranca",
+   "fieldtype": "Check",
+   "label": "Cobrança pelo Gris"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-09 10:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Calendario",

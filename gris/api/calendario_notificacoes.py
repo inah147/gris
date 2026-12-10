@@ -18,6 +18,8 @@ _LABEL_CAMPOS = {
 	"inicio": "Início",
 	"termino": "Término",
 	"local": "Local",
+	"endereco": "Endereço",
+	"ponto_de_encontro": "Saída e retorno",
 	"secao": "Seção",
 	"nivel": "Nível",
 	"sem_atividade": "Sem Atividade",

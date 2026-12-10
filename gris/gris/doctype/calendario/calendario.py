@@ -12,13 +12,15 @@ juntou os antigos.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, get_datetime
+from frappe.utils import cint, cstr, flt, get_datetime
 
 _CAMPOS_MONITORADOS = (
 	"atividade",
 	"inicio",
 	"termino",
 	"local",
+	"endereco",
+	"ponto_de_encontro",
 	"nivel",
 	"sem_atividade",
 	"abertura_geral",
@@ -65,6 +67,9 @@ class Calendario(Document):
 
 		self._validar_secoes()
 		self._validar_periodo()
+		self._validar_o_que_usa()
+		self._normalizar_endereco()
+		self._validar_coordenadores()
 
 		if cint(self.sem_atividade) and secoes_com_visita(self):
 			frappe.throw(
@@ -91,6 +96,66 @@ class Calendario(Document):
 		if self.inicio and self.termino and get_datetime(self.termino) < get_datetime(self.inicio):
 			frappe.throw(_("O término não pode ser antes do início."))
 
+	def _validar_o_que_usa(self):
+		"""Abertura geral e Sem atividade nunca têm lista nem cobrança; cobrança exige lista."""
+		if cint(self.abertura_geral) or cint(self.sem_atividade):
+			self.tem_participantes = 0
+			self.tem_cobranca = 0
+			return
+		if cint(self.tem_cobranca) and not cint(self.tem_participantes):
+			frappe.throw(_("A cobrança pelo Gris precisa da lista de participantes ligada."))
+
+	def _normalizar_endereco(self):
+		if cint(self.sem_atividade):
+			# Sem atividade não acontece em lugar nenhum.
+			for campo in ("endereco", "cidade", "uf", "ponto_de_encontro", "place_id"):
+				self.set(campo, "")
+			self.latitude = self.longitude = None
+		self.endereco = cstr(self.endereco).strip()
+		self.cidade = cstr(self.cidade).strip()
+		self.uf = cstr(self.uf).strip().upper()[:2]
+		self.place_id = cstr(self.place_id).strip()
+
+		from gris.api.atividades.mapas import tem_coordenadas
+
+		if not tem_coordenadas(self.latitude, self.longitude):
+			self.latitude = self.longitude = None
+			self.place_id = ""
+		if self._coordenadas_mudaram():
+			# A rota antiga não vale mais: o job recalcula depois do commit.
+			self.distancia_sede_km = None
+			self.duracao_sede_min = None
+			self.rota_calculada_em = None
+
+	def _coordenadas_mudaram(self) -> bool:
+		antes = self.get_doc_before_save()
+		if not antes:
+			return False
+		return (round(flt(antes.latitude), 7), round(flt(antes.longitude), 7)) != (
+			round(flt(self.latitude), 7),
+			round(flt(self.longitude), 7),
+		)
+
+	def _validar_coordenadores(self):
+		vistos = set()
+		linhas = []
+		for linha in self.get("coordenadores") or []:
+			if not linha.associado or linha.associado in vistos:
+				continue
+			vistos.add(linha.associado)
+			linhas.append(linha)
+		self.set("coordenadores", linhas)
+
+	def _agendar_rota_da_sede(self):
+		from gris.api.atividades.mapas import enfileirar_rota_da_sede, tem_coordenadas
+
+		if not tem_coordenadas(self.latitude, self.longitude):
+			return
+		antes = self.get_doc_before_save()
+		if antes and not self._coordenadas_mudaram() and self.rota_calculada_em:
+			return
+		enfileirar_rota_da_sede(self.name)
+
 	def _dados_para_aviso(self) -> dict:
 		return {
 			"evento_name": self.name,
@@ -111,6 +176,8 @@ class Calendario(Document):
 			frappe.log_error(frappe.get_traceback(), f"Notificacao after_insert Calendario {self.name}")
 
 	def on_update(self):
+		self._agendar_rota_da_sede()
+
 		# O insert também chama on_update: o aviso de "criado" já saiu no after_insert.
 		# Limpa a marca para um save seguinte no mesmo objeto voltar a avisar.
 		if self.flags.get("notificacao_enviada"):

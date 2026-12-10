@@ -155,6 +155,27 @@
 		return { ok: true, dados: json ? json.message : null };
 	}
 
+	// GET para os proxies do Maps (whitelist só aceita GET): mesma forma de resposta do `chamar`.
+	async function consultar(metodo, params) {
+		let resposta;
+		try {
+			resposta = await fetch(`${API}${metodo}?${new URLSearchParams(params)}`, {
+				headers: { "X-Requested-With": "XMLHttpRequest" },
+				credentials: "same-origin",
+			});
+		} catch (_) {
+			return { ok: false, erro: "Sem conexão. Confira a internet e tente de novo." };
+		}
+		let json = null;
+		try {
+			json = await resposta.json();
+		} catch (_) {
+			/* resposta sem JSON: fica a mensagem genérica */
+		}
+		if (!resposta.ok) return { ok: false, erro: mensagemDoErro(json, resposta.status) };
+		return { ok: true, dados: json ? json.message : null };
+	}
+
 	function aviso(categoria, texto) {
 		document.dispatchEvent(
 			new CustomEvent("basecoat:toast", {
@@ -454,13 +475,49 @@
 		const t = TIPOS[tipo];
 		const visitas = a.todo_o_grupo ? !!a.todo_visita : a.secoes.some((s) => s.visita);
 		const quantas = Number(a.secoes.length) || 0;
+		const end = a.endereco || {};
+		const lugar = [
+			end.texto,
+			end.texto ? "" : [end.cidade, end.uf].filter(Boolean).join(" – "),
+		]
+			.filter(Boolean)
+			.join("");
+		const rota = a.rota
+			? `<small class="cal-rota">${esc(String(a.rota.km).replace(".", ","))} km · ${esc(
+					duracao(a.rota.min)
+			  )} de carro a partir da sede</small>`
+			: "";
 		const fatos = [
 			`<li>${icone("calendar-days")}<span>${esc(a.quando)}</span></li>`,
-			a.local ? `<li>${icone("map-pin")}<span>${esc(a.local)}</span></li>` : "",
+			a.local || lugar
+				? `<li>${icone("map-pin")}<span>${a.local ? `<b>${esc(a.local)}</b>` : ""}${
+						lugar ? `<small>${esc(lugar)}</small>` : ""
+				  }${rota}</span></li>`
+				: "",
+			a.ponto_de_encontro
+				? `<li>${icone("bus")}<span>${esc(a.ponto_de_encontro)}</span></li>`
+				: "",
 			a.nivel
 				? `<li>${icone("flag")}<span>Nível ${esc(a.nivel.toLowerCase())}</span></li>`
 				: "",
+			a.coordenadores && a.coordenadores.length
+				? `<li>${icone("user-round-check")}<span>Coordenação: ${esc(
+						a.coordenadores.map((c) => c.nome || "—").join(", ")
+				  )}</span></li>`
+				: "",
 		].join("");
+		const links =
+			a.links && a.links.google_maps
+				? `<div class="cal-mapas">
+					<a class="btn-sm-outline" href="${esc(
+						a.links.google_maps
+					)}" target="_blank" rel="noopener noreferrer">${icone("map")} Google Maps</a>
+					<a class="btn-sm-outline" href="${esc(
+						a.links.waze
+					)}" target="_blank" rel="noopener noreferrer">${icone("navigation")} Waze</a>
+				</div>`
+				: "";
+		const descricao = a.descricao ? `<p class="cal-descricao">${esc(a.descricao)}</p>` : "";
 		passoDinamico.innerHTML = `
 			${cabecalho(
 				esc(a.titulo),
@@ -471,6 +528,7 @@
 			)}
 			<section>
 				<ul class="cal-fatos">${fatos}</ul>
+				${links}${descricao}
 				<div class="cal-bloco">
 					<h3><span>${a.todo_o_grupo ? "Quem participa" : `Seções participantes · ${quantas}`}</span>${
 			visitas
@@ -504,6 +562,23 @@
 
 	/* ---- formulário ---- */
 
+	const enderecoVazio = (texto = "") => ({
+		texto,
+		cidade: "",
+		uf: "",
+		place_id: "",
+		lat: null,
+		lng: null,
+	});
+
+	function duracao(min) {
+		const m = Number(min) || 0;
+		if (m < 60) return `${m} min`;
+		const h = Math.floor(m / 60),
+			resto = m % 60;
+		return resto ? `${h}h${String(resto).padStart(2, "0")}` : `${h}h`;
+	}
+
 	function novoRascunho(base, dia) {
 		if (base)
 			return JSON.parse(
@@ -526,6 +601,12 @@
 			hf: "12:00",
 			local: "",
 			nivel: "",
+			endereco: enderecoVazio(),
+			ponto_de_encontro: "",
+			descricao: "",
+			coordenadores: [],
+			tem_participantes: 1,
+			tem_cobranca: 0,
 			todo_o_grupo: 0,
 			todo_visita: 0,
 			secoes: [],
@@ -555,6 +636,17 @@
 		$("#cal-f-local").value = r.local || "";
 		const nivel = $("#cal-f-nivel");
 		if (nivel && "value" in nivel) nivel.value = r.nivel || "";
+		r.endereco = r.endereco || enderecoVazio();
+		$("#cal-f-endereco").value = r.endereco.texto || "";
+		mostrarEnderecoEscolhido();
+		$("#cal-f-ponto").value = r.ponto_de_encontro || "";
+		$("#cal-f-descricao").value = r.descricao || "";
+		const coord = $("#cal-f-coord");
+		if (coord && "value" in coord)
+			coord.value = (r.coordenadores || []).map((c) => c.associado || c);
+		$("#cal-f-participantes input").checked = r.tem_participantes !== 0;
+		$("#cal-f-cobranca input").checked = !!r.tem_cobranca;
+		sessaoMaps = novaSessao();
 		$("#cal-f-erro-secoes").hidden = true;
 		$('[data-acao="cancelar-form"]', passoForm).textContent = r.name ? "Voltar" : "Cancelar";
 		atualizarForm();
@@ -609,6 +701,12 @@
 		$("#cal-f-abr-nota").hidden = !abertura;
 		$("#cal-f-secoes-bloco").hidden = abertura;
 		$("#cal-f-onde").hidden = r.tipo === "sem";
+		$("#cal-f-usa").hidden = r.tipo !== "atv";
+		const comLista = $("#cal-f-participantes input").checked;
+		const cobranca = $("#cal-f-cobranca input");
+		cobranca.disabled = !comLista;
+		if (!comLista) cobranca.checked = false;
+		$("#cal-f-cobranca").classList.toggle("cal-usa--off", !comLista);
 		desenharChips();
 		$("#cal-f-chips").classList.toggle("cal-chips--off", !!r.todo_o_grupo);
 		const comVisitas = r.tipo === "atv" && (r.todo_o_grupo || r.secoes.length);
@@ -670,6 +768,16 @@
 		r.local = $("#cal-f-local").value.trim();
 		const nivel = $("#cal-f-nivel");
 		r.nivel = (nivel && nivel.value) || "";
+		const texto = $("#cal-f-endereco").value.trim();
+		// Mexeu no texto depois de escolher um lugar: o lugar não vale mais, fica o texto.
+		if (!r.endereco || texto !== r.endereco.texto) r.endereco = enderecoVazio(texto);
+		r.ponto_de_encontro = $("#cal-f-ponto").value.trim();
+		r.descricao = $("#cal-f-descricao").value.trim();
+		const coord = $("#cal-f-coord");
+		const escolhidos = coord && Array.isArray(coord.value) ? coord.value : [];
+		r.coordenadores = escolhidos.map((associado) => ({ associado }));
+		r.tem_participantes = $("#cal-f-participantes input").checked ? 1 : 0;
+		r.tem_cobranca = r.tem_participantes && $("#cal-f-cobranca input").checked ? 1 : 0;
 	}
 
 	function paraOServidor(r) {
@@ -684,6 +792,12 @@
 			hf: r.hf,
 			local: r.local,
 			nivel: r.nivel,
+			endereco: r.endereco,
+			ponto_de_encontro: r.ponto_de_encontro,
+			descricao: r.descricao,
+			coordenadores: (r.coordenadores || []).map((c) => c.associado || c),
+			tem_participantes: r.tem_participantes,
+			tem_cobranca: r.tem_cobranca,
 			todo_o_grupo: r.todo_o_grupo,
 			todo_visita: r.todo_o_grupo && r.todo_visita ? 1 : 0,
 			secoes: r.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
@@ -777,12 +891,32 @@
 					.map((t) => `<li>${icone("door-open")}<span>${esc(t)}</span></li>`)
 					.join("")}</ul></div>`
 			: "";
-		const onde =
-			criando && plano.local
-				? `<ul class="cal-fatos"><li>${icone("map-pin")}<span>${esc(plano.local)}${
-						plano.nivel ? ` · nível ${esc(plano.nivel.toLowerCase())}` : ""
-				  }</span></li></ul>`
-				: "";
+		const fatosNovos = criando
+			? [
+					plano.local || plano.endereco
+						? `<li>${icone("map-pin")}<span>${esc(
+								[plano.local, plano.endereco].filter(Boolean).join(" · ")
+						  )}${
+								plano.nivel ? ` · nível ${esc(plano.nivel.toLowerCase())}` : ""
+						  }</span></li>`
+						: "",
+					plano.coordenadores
+						? `<li>${icone("user-round-check")}<span>Coordenação: ${esc(
+								plano.coordenadores
+						  )}</span></li>`
+						: "",
+					plano.resumo.tipo === "atv"
+						? `<li>${icone("list-checks")}<span>${
+								plano.tem_participantes
+									? `Lista de participantes${
+											plano.tem_cobranca ? " e cobrança pelo Gris" : ""
+									  }`
+									: "Sem lista de participantes"
+						  }</span></li>`
+						: "",
+			  ].join("")
+			: "";
+		const onde = fatosNovos ? `<ul class="cal-fatos">${fatosNovos}</ul>` : "";
 
 		passoDinamico.innerHTML = `
 			${cabecalho(
@@ -806,7 +940,7 @@
 					)
 					.join("")}
 				${
-					semMudanca
+					semMudanca || plano.avisa_metodos === false
 						? ""
 						: caixaAviso(
 								"info",
@@ -865,9 +999,9 @@
 		desenhar();
 		aviso(
 			"success",
-			`${r.name ? "Alteração salva" : "Atividade criada"}: ${
-				salva.titulo
-			}. Métodos vai receber o aviso.`
+			`${r.name ? "Alteração salva" : "Atividade criada"}: ${salva.titulo}.${
+				resp.dados.plano.avisa_metodos === false ? "" : " Métodos vai receber o aviso."
+			}`
 		);
 	}
 
@@ -1149,6 +1283,7 @@
 			estado.rascunho.todo_visita = t.checked ? 1 : 0;
 			return;
 		}
+		if (t.closest("#cal-f-participantes")) return atualizarForm();
 		if (t.closest("#cal-f-dia-inteiro") || t.closest("#cal-f-todo")) {
 			lerForm();
 			atualizarForm();
@@ -1259,6 +1394,11 @@
 	// Esc com o calendário de um datepicker aberto fecha só o datepicker, não o diálogo
 	// (fechar o diálogo jogaria fora o formulário preenchido).
 	dlg.addEventListener("cancel", (ev) => {
+		if (listaEnderecos && listaEnderecos.matches(":popover-open")) {
+			ev.preventDefault();
+			fecharSugestoes();
+			return;
+		}
 		const aberto = $$(".datepicker, .timepicker", dlg).find((d) => {
 			const pop = $("[data-datepicker-popover], [data-timepicker-popover]", d);
 			return pop && (pop.matches(":popover-open") || (!pop.hidden && pop.offsetParent));
@@ -1268,6 +1408,180 @@
 			if (typeof aberto.close === "function") aberto.close();
 		}
 	});
+
+	/* ---- endereço: sugestões do Google pelo proxy do servidor ---- */
+
+	const campoEndereco = $("#cal-f-endereco");
+	const listaEnderecos = $("#cal-f-endereco-lista");
+	const novaSessao = () =>
+		window.crypto && crypto.randomUUID
+			? crypto.randomUUID()
+			: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+	let sessaoMaps = novaSessao(),
+		esperaEndereco,
+		pedidoEndereco = 0;
+
+	function mostrarEnderecoEscolhido() {
+		const alvo = $("#cal-f-endereco-escolhido");
+		const e = estado.rascunho && estado.rascunho.endereco;
+		const noMapa = e && e.place_id && e.lat !== null;
+		alvo.hidden = !noMapa;
+		alvo.innerHTML = noMapa
+			? `${icone("map-pin-check")}<span>No mapa${
+					e.cidade ? ` · ${esc([e.cidade, e.uf].filter(Boolean).join(" – "))}` : ""
+			  }. A distância da sede é calculada ao salvar.</span>`
+			: "";
+	}
+
+	// Abre embaixo do campo; sem espaço embaixo e com mais em cima, abre em cima.
+	function posicionarSugestoes() {
+		const r = campoEndereco.getBoundingClientRect();
+		const abaixo = window.innerHeight - r.bottom - 12;
+		const acima = r.top - 12;
+		const emCima = abaixo < 200 && acima > abaixo;
+		const altura = Math.min(288, emCima ? acima : abaixo);
+		Object.assign(listaEnderecos.style, {
+			top: emCima ? "auto" : `${r.bottom + 4}px`,
+			bottom: emCima ? `${window.innerHeight - r.top + 4}px` : "auto",
+			left: `${r.left}px`,
+			width: `${r.width}px`,
+			maxHeight: `${Math.max(altura, 120)}px`,
+		});
+	}
+
+	function abrirSugestoes(html) {
+		listaEnderecos.innerHTML = html;
+		posicionarSugestoes();
+		if (!listaEnderecos.matches(":popover-open")) listaEnderecos.showPopover();
+		campoEndereco.setAttribute("aria-expanded", "true");
+	}
+
+	function fecharSugestoes() {
+		if (listaEnderecos && listaEnderecos.matches(":popover-open"))
+			listaEnderecos.hidePopover();
+		if (campoEndereco) campoEndereco.setAttribute("aria-expanded", "false");
+	}
+
+	async function sugerirEnderecos(texto) {
+		const meu = ++pedidoEndereco;
+		abrirSugestoes(`<p class="cal-nada">Buscando…</p>`);
+		const r = await consultar("gris.api.atividades.mapas.sugerir_enderecos", {
+			texto,
+			sessao: sessaoMaps,
+		});
+		if (meu !== pedidoEndereco) return;
+		const dados = r.ok ? r.dados : null;
+		if (!dados || !dados.ok) {
+			const erro = (dados && dados.erro) || r.erro || "Não foi possível buscar agora.";
+			return abrirSugestoes(
+				`<p class="cal-nada">${esc(erro)} O texto digitado fica como endereço.</p>`
+			);
+		}
+		if (!dados.sugestoes.length)
+			return abrirSugestoes(
+				`<p class="cal-nada">Nada encontrado. O texto digitado fica como endereço.</p>`
+			);
+		abrirSugestoes(
+			dados.sugestoes
+				.map(
+					(s) =>
+						`<button type="button" class="cal-sugestao" role="option" data-lugar="${esc(
+							s.place_id
+						)}">${icone("map-pin")}<span><b>${esc(s.titulo)}</b><small>${esc(
+							s.detalhe
+						)}</small></span></button>`
+				)
+				.join("") + `<p class="cal-sugestoes__google">powered by Google</p>`
+		);
+	}
+
+	async function escolherLugar(placeId) {
+		fecharSugestoes();
+		campoEndereco.disabled = true;
+		const r = await consultar("gris.api.atividades.mapas.detalhar_endereco", {
+			place_id: placeId,
+			sessao: sessaoMaps,
+		});
+		campoEndereco.disabled = false;
+		sessaoMaps = novaSessao(); // a sessão do Google termina no detalhe
+		const dados = r.ok ? r.dados : null;
+		if (!dados || !dados.ok) {
+			campoEndereco.focus();
+			return aviso("error", (dados && dados.erro) || r.erro);
+		}
+		const l = dados.lugar;
+		estado.rascunho.endereco = {
+			texto: l.endereco,
+			cidade: l.cidade,
+			uf: l.uf,
+			place_id: l.place_id,
+			lat: l.latitude,
+			lng: l.longitude,
+		};
+		campoEndereco.value = l.endereco;
+		const local = $("#cal-f-local");
+		if (!local.value.trim() && l.nome) local.value = l.nome.slice(0, 140);
+		mostrarEnderecoEscolhido();
+		campoEndereco.focus();
+	}
+
+	if (listaEnderecos) {
+		campoEndereco.addEventListener("input", () => {
+			clearTimeout(esperaEndereco);
+			if (estado.rascunho) {
+				estado.rascunho.endereco = enderecoVazio(campoEndereco.value.trim());
+				mostrarEnderecoEscolhido();
+			}
+			const texto = campoEndereco.value.trim();
+			if (texto.length < 3) {
+				pedidoEndereco++;
+				return fecharSugestoes();
+			}
+			esperaEndereco = setTimeout(() => sugerirEnderecos(texto), 300);
+		});
+		campoEndereco.addEventListener("keydown", (ev) => {
+			if (ev.key === "ArrowDown" && listaEnderecos.matches(":popover-open")) {
+				const primeiro = $(".cal-sugestao", listaEnderecos);
+				if (primeiro) {
+					ev.preventDefault();
+					primeiro.focus();
+				}
+			}
+		});
+		listaEnderecos.addEventListener("keydown", (ev) => {
+			const itens = $$(".cal-sugestao", listaEnderecos);
+			const i = itens.indexOf(document.activeElement);
+			if (ev.key === "ArrowDown" && i < itens.length - 1) {
+				ev.preventDefault();
+				itens[i + 1].focus();
+			} else if (ev.key === "ArrowUp") {
+				ev.preventDefault();
+				(i > 0 ? itens[i - 1] : campoEndereco).focus();
+			}
+		});
+		listaEnderecos.addEventListener("click", (ev) => {
+			const item = ev.target.closest("[data-lugar]");
+			if (item) escolherLugar(item.dataset.lugar);
+		});
+		document.addEventListener("pointerdown", (ev) => {
+			if (!ev.target.closest("#cal-f-endereco-lista, #cal-f-endereco")) fecharSugestoes();
+		});
+		// Rolar o diálogo leva a lista junto com o campo; fora da área visível, ela fecha.
+		dlg.addEventListener(
+			"scroll",
+			() => {
+				if (!listaEnderecos.matches(":popover-open")) return;
+				// O <dialog> mede 0 de altura: a área visível é a da caixa.
+				const caixa = $(".cal-dlg__caixa", dlg).getBoundingClientRect();
+				const campo = campoEndereco.getBoundingClientRect();
+				if (campo.bottom < caixa.top || campo.top > caixa.bottom) fecharSugestoes();
+				else posicionarSugestoes();
+			},
+			true
+		);
+		window.addEventListener("resize", fecharSugestoes);
+		dlg.addEventListener("close", fecharSugestoes);
+	}
 
 	cal.addEventListener("gris:calendar:event-click", (ev) => {
 		const id = String((ev.detail && ev.detail.id) || "");

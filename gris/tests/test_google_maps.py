@@ -1,0 +1,388 @@
+# Copyright (c) 2026, Grupo Escoteiro Professora Inah de Mello - 47/SP and contributors
+# For license information, please see license.txt
+
+"""Cliente do Google Maps: payloads, field masks, erros como dado e limite diário.
+
+Nenhum teste fala com o Google: `requests` é sempre substituído.
+"""
+
+from unittest.mock import MagicMock, patch
+
+import frappe
+import requests
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, today
+
+from gris.api.atividades import mapas
+from gris.utils import google_maps
+
+PLACE_ID = "ChIJ-teste-0123456789"
+
+
+def _resposta(json=None, status=200):
+	r = MagicMock()
+	r.status_code = status
+	r.json.return_value = json if json is not None else {}
+	return r
+
+
+LUGAR = {
+	"id": PLACE_ID,
+	"displayName": {"text": "Sítio Recanto Exemplo"},
+	"formattedAddress": "Estrada do Exemplo, km 12 - Campo Largo - PR, Brasil",
+	"location": {"latitude": -25.4, "longitude": -49.5},
+	"addressComponents": [
+		{"longText": "Campo Largo", "shortText": "Campo Largo", "types": ["administrative_area_level_2"]},
+		{"longText": "Paraná", "shortText": "PR", "types": ["administrative_area_level_1"]},
+	],
+}
+
+
+class TestGoogleMaps(FrappeTestCase):
+	def setUp(self):
+		frappe.db.set_single_value(
+			google_maps.DOCTYPE,
+			{
+				"habilitar_google_maps": 1,
+				"raio_busca_km": 15,
+				"limite_diario_chamadas": 0,
+				"chamadas_hoje": 0,
+				"chamadas_dia": today(),
+				"ultimo_erro": "",
+			},
+		)
+		chave = patch("gris.utils.google_maps._chave_servidor", return_value="chave-de-teste")
+		self.addCleanup(chave.stop)
+		chave.start()
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	# ---------------------------------------------------------------- payloads
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_autocomplete_monta_payload_e_le_sugestoes(self, post):
+		post.return_value = _resposta(
+			{
+				"suggestions": [
+					{
+						"placePrediction": {
+							"placeId": PLACE_ID,
+							"text": {"text": "Recanto Exemplo, Campo Largo"},
+							"structuredFormat": {
+								"mainText": {"text": "Recanto Exemplo"},
+								"secondaryText": {"text": "Campo Largo - PR"},
+							},
+						}
+					},
+					{"queryPrediction": {"text": {"text": "recanto"}}},
+				]
+			}
+		)
+
+		r = google_maps.autocompletar("Recanto Ex", "sessao-0123456789", (-25.43, -49.27))
+
+		self.assertTrue(r["ok"])
+		self.assertEqual(
+			r["sugestoes"],
+			[{"place_id": PLACE_ID, "titulo": "Recanto Exemplo", "detalhe": "Campo Largo - PR"}],
+		)
+		url = post.call_args.args[0]
+		corpo = post.call_args.kwargs["json"]
+		cabecalhos = post.call_args.kwargs["headers"]
+		self.assertEqual(url, google_maps.URL_AUTOCOMPLETE)
+		self.assertEqual(corpo["input"], "Recanto Ex")
+		self.assertEqual(corpo["sessionToken"], "sessao-0123456789")
+		self.assertEqual(corpo["includedRegionCodes"], ["br"])
+		self.assertEqual(corpo["locationBias"]["circle"]["center"], {"latitude": -25.43, "longitude": -49.27})
+		self.assertEqual(cabecalhos["X-Goog-Api-Key"], "chave-de-teste")
+		self.assertIn("suggestions.placePrediction.placeId", cabecalhos["X-Goog-FieldMask"])
+		self.assertEqual(post.call_args.kwargs["timeout"], google_maps.TIMEOUT)
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_autocomplete_ignora_sessao_invalida_e_texto_curto(self, post):
+		post.return_value = _resposta({"suggestions": []})
+
+		self.assertEqual(google_maps.autocompletar("ab"), {"ok": True, "sugestoes": []})
+		post.assert_not_called()
+
+		google_maps.autocompletar("Rua das Flores", "x; drop")
+		self.assertNotIn("sessionToken", post.call_args.kwargs["json"])
+
+	@patch("gris.utils.google_maps.requests.get")
+	def test_detalhar_usa_field_mask_e_extrai_cidade_e_uf(self, get):
+		get.return_value = _resposta(LUGAR)
+
+		r = google_maps.detalhar(PLACE_ID, "sessao-0123456789")
+
+		self.assertTrue(r["ok"])
+		self.assertEqual(r["lugar"]["cidade"], "Campo Largo")
+		self.assertEqual(r["lugar"]["uf"], "PR")
+		self.assertEqual(r["lugar"]["latitude"], -25.4)
+		self.assertEqual(get.call_args.args[0], google_maps.URL_LUGAR.format(place_id=PLACE_ID))
+		self.assertEqual(
+			get.call_args.kwargs["headers"]["X-Goog-FieldMask"],
+			"id,formattedAddress,location,addressComponents,displayName",
+		)
+		self.assertEqual(get.call_args.kwargs["params"]["sessionToken"], "sessao-0123456789")
+
+	@patch("gris.utils.google_maps.requests.get")
+	def test_detalhar_recusa_place_id_estranho_sem_chamar(self, get):
+		r = google_maps.detalhar("../../etc")
+
+		self.assertFalse(r["ok"])
+		get.assert_not_called()
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_rota_le_distancia_e_duracao(self, post):
+		post.return_value = _resposta({"routes": [{"distanceMeters": 38420, "duration": "3121s"}]})
+
+		r = google_maps.rota((-25.43, -49.27), (-25.4, -49.5))
+
+		self.assertEqual(r, {"ok": True, "distancia_km": 38.4, "duracao_min": 53})
+		self.assertEqual(post.call_args.args[0], google_maps.URL_ROTA)
+		self.assertEqual(
+			post.call_args.kwargs["headers"]["X-Goog-FieldMask"], "routes.distanceMeters,routes.duration"
+		)
+		self.assertEqual(post.call_args.kwargs["json"]["travelMode"], "DRIVE")
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_matriz_devolve_na_ordem_dos_destinos(self, post):
+		post.return_value = _resposta(
+			[
+				{
+					"originIndex": 0,
+					"destinationIndex": 1,
+					"distanceMeters": 2000,
+					"duration": "300s",
+					"condition": "ROUTE_EXISTS",
+				},
+				{"originIndex": 0, "destinationIndex": 0, "condition": "ROUTE_NOT_FOUND"},
+			]
+		)
+
+		r = google_maps.rotas_para_varios((0.1, 0.1), [(0.2, 0.2), (0.3, 0.3)])
+
+		self.assertEqual(r["rotas"], [None, {"distancia_km": 2.0, "duracao_min": 5}])
+		self.assertEqual(len(post.call_args.kwargs["json"]["destinations"]), 2)
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_proximos_por_tipo_restringe_ao_raio(self, post):
+		post.return_value = _resposta({"places": [dict(LUGAR, nationalPhoneNumber="(41) 3333-0000")]})
+
+		r = google_maps.proximos(-25.4, -49.5, "Hospital", raio_km=10)
+
+		corpo = post.call_args.kwargs["json"]
+		self.assertEqual(post.call_args.args[0], google_maps.URL_BUSCA_PROXIMOS)
+		self.assertEqual(corpo["includedTypes"], ["hospital"])
+		self.assertEqual(corpo["locationRestriction"]["circle"]["radius"], 10000.0)
+		self.assertEqual(r["lugares"][0]["telefone"], "(41) 3333-0000")
+		self.assertEqual(r["lugares"][0]["tipo"], "Hospital")
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_proximos_por_texto_filtra_quem_fica_fora_do_raio(self, post):
+		longe = dict(LUGAR, id="ChIJ-longe-0123456789", location={"latitude": -23.5, "longitude": -46.6})
+		post.return_value = _resposta({"places": [longe, LUGAR]})
+
+		r = google_maps.proximos(-25.4, -49.5, "UPA", raio_km=15)
+
+		self.assertEqual(post.call_args.args[0], google_maps.URL_BUSCA_TEXTO)
+		self.assertEqual(post.call_args.kwargs["json"]["textQuery"], "UPA 24h")
+		self.assertEqual([lugar["place_id"] for lugar in r["lugares"]], [PLACE_ID])
+
+	def test_proximos_recusa_tipo_desconhecido(self):
+		self.assertEqual(google_maps.proximos(0.1, 0.1, "Pizzaria")["codigo"], "parametro")
+
+	# ---------------------------------------------------------------- falhas como dado
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_erro_http_vira_dado_e_fica_registrado(self, post):
+		post.return_value = _resposta({"error": {"message": "API key not valid"}}, status=403)
+
+		r = google_maps.autocompletar("Rua das Flores")
+
+		self.assertEqual(r["codigo"], "http")
+		self.assertIn("API key not valid", frappe.db.get_single_value(google_maps.DOCTYPE, "ultimo_erro"))
+
+	@patch("gris.utils.google_maps.requests.post", side_effect=requests.Timeout())
+	def test_timeout_vira_dado(self, _post):
+		self.assertEqual(google_maps.rota((0.1, 0.1), (0.2, 0.2))["codigo"], "timeout")
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_resposta_vazia(self, post):
+		post.return_value = _resposta({})
+
+		self.assertEqual(google_maps.rota((0.1, 0.1), (0.2, 0.2))["codigo"], "vazio")
+		self.assertEqual(google_maps.geocodificar("Rua das Flores, 100")["codigo"], "vazio")
+		self.assertEqual(google_maps.autocompletar("Rua das Flores"), {"ok": True, "sugestoes": []})
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_sem_chave_nao_chama_o_google(self, post):
+		with patch("gris.utils.google_maps._chave_servidor", return_value=""):
+			r = google_maps.autocompletar("Rua das Flores")
+			self.assertFalse(google_maps.disponivel())
+
+		self.assertEqual(r["codigo"], "sem_chave")
+		post.assert_not_called()
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_desligado_nao_chama_o_google(self, post):
+		frappe.db.set_single_value(google_maps.DOCTYPE, "habilitar_google_maps", 0)
+
+		self.assertEqual(google_maps.rota((0.1, 0.1), (0.2, 0.2))["codigo"], "sem_chave")
+		post.assert_not_called()
+
+	# ---------------------------------------------------------------- limite diário
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_para_no_limite_diario(self, post):
+		post.return_value = _resposta({"routes": [{"distanceMeters": 1000, "duration": "60s"}]})
+		frappe.db.set_single_value(google_maps.DOCTYPE, "limite_diario_chamadas", 2)
+
+		resultados = [google_maps.rota((0.1, 0.1), (0.2, 0.2)) for _ in range(3)]
+
+		self.assertEqual([r["ok"] for r in resultados], [True, True, False])
+		self.assertEqual(resultados[2]["codigo"], "limite")
+		self.assertEqual(post.call_count, 2)
+		self.assertEqual(google_maps.configuracao().chamadas_hoje, 2)
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_contador_zera_na_virada_do_dia(self, post):
+		post.return_value = _resposta({"routes": [{"distanceMeters": 1000, "duration": "60s"}]})
+		frappe.db.set_single_value(
+			google_maps.DOCTYPE,
+			{"limite_diario_chamadas": 2, "chamadas_hoje": 2, "chamadas_dia": add_days(today(), -1)},
+		)
+
+		self.assertTrue(google_maps.rota((0.1, 0.1), (0.2, 0.2))["ok"])
+		self.assertEqual(google_maps.configuracao().chamadas_hoje, 1)
+
+
+class TestLinksEMapas(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_links_com_coordenadas_e_place_id(self):
+		links = mapas.links_externos(-25.4, -49.5, PLACE_ID)
+
+		self.assertEqual(
+			links["google_maps"],
+			f"https://www.google.com/maps/search/?api=1&query=-25.4000000%2C-49.5000000&query_place_id={PLACE_ID}",
+		)
+		self.assertEqual(links["waze"], "https://waze.com/ul?ll=-25.4000000,-49.5000000&navigate=yes")
+
+	def test_links_sem_coordenadas_usam_o_texto(self):
+		links = mapas.links_externos(None, None, None, "Parque Exemplo, portaria")
+
+		self.assertIn("query=Parque+Exemplo%2C+portaria", links["google_maps"])
+		self.assertIn("q=Parque%20Exemplo%2C%20portaria", links["waze"])
+		self.assertEqual(mapas.links_externos(), {})
+
+	def test_coordenadas_fora_da_faixa_nao_valem(self):
+		self.assertFalse(mapas.tem_coordenadas(91, 10))
+		self.assertFalse(mapas.tem_coordenadas(0, 0))
+		self.assertFalse(mapas.tem_coordenadas("", 1))
+		self.assertTrue(mapas.tem_coordenadas(-25.4, -49.5))
+
+	def test_endereco_da_uel(self):
+		self.assertEqual(
+			mapas.endereco_da_uel(
+				{
+					"rua": "Rua Exemplo",
+					"numero": "100",
+					"bairro": "Centro",
+					"cidade": "Curitiba",
+					"uf": "PR",
+					"cep": "80000-000",
+				}
+			),
+			"Rua Exemplo, 100, Centro, Curitiba - PR, 80000-000",
+		)
+
+	@patch("gris.utils.google_maps.rota", return_value={"ok": True, "distancia_km": 12.5, "duracao_min": 20})
+	@patch("gris.api.atividades.mapas.origem_da_sede", return_value=(-25.43, -49.27))
+	@patch("gris.api.atividades.mapas.enfileirar_rota_da_sede")
+	@patch("gris.api.calendario_notificacoes.notificar_alteracao_calendario")
+	def test_rota_da_sede_grava_sem_mudar_a_versao(self, _aviso, enfileirar, _origem, rota):
+		doc = frappe.get_doc(
+			{
+				"doctype": "Calendario",
+				"atividade": "ZZ Rota",
+				"inicio": "2027-03-13 08:00:00",
+				"termino": "2027-03-13 18:00:00",
+				"todo_o_grupo": 1,
+				"endereco": "Estrada do Exemplo, km 12",
+				"place_id": PLACE_ID,
+				"latitude": -25.4,
+				"longitude": -49.5,
+			}
+		).insert(ignore_permissions=True)
+		enfileirar.assert_called_once_with(doc.name)
+		modificado = frappe.db.get_value("Calendario", doc.name, "modified")
+
+		mapas.calcular_rota_da_sede(doc.name)
+
+		gravado = frappe.db.get_value(
+			"Calendario", doc.name, ["distancia_sede_km", "duracao_sede_min", "modified"], as_dict=True
+		)
+		self.assertEqual((gravado.distancia_sede_km, gravado.duracao_sede_min), (12.5, 20))
+		self.assertEqual(gravado.modified, modificado)
+		rota.assert_called_once_with((-25.43, -49.27), (-25.4, -49.5))
+
+	@patch("gris.api.atividades.mapas.enfileirar_rota_da_sede")
+	@patch("gris.api.calendario_notificacoes.notificar_alteracao_calendario")
+	def test_mudar_o_endereco_apaga_a_rota_antiga_e_recalcula(self, _aviso, enfileirar):
+		doc = frappe.get_doc(
+			{
+				"doctype": "Calendario",
+				"atividade": "ZZ Rota 2",
+				"inicio": "2027-03-13 08:00:00",
+				"termino": "2027-03-13 18:00:00",
+				"todo_o_grupo": 1,
+				"place_id": PLACE_ID,
+				"latitude": -25.4,
+				"longitude": -49.5,
+				"distancia_sede_km": 12.5,
+				"rota_calculada_em": "2027-01-01 10:00:00",
+			}
+		).insert(ignore_permissions=True)
+		enfileirar.reset_mock()
+
+		doc.descricao = "Só a descrição"
+		doc.save(ignore_permissions=True)
+		enfileirar.assert_not_called()
+
+		doc.latitude, doc.longitude = -25.5, -49.6
+		doc.save(ignore_permissions=True)
+		self.assertIsNone(doc.distancia_sede_km)
+		enfileirar.assert_called_once_with(doc.name)
+
+	@patch("gris.utils.google_maps.geocodificar")
+	def test_geocodificar_sede_e_idempotente(self, geocodificar):
+		frappe.db.set_single_value(
+			"Definicao da UEL",
+			{"rua": "Rua Exemplo", "numero": "100", "latitude": -25.43, "longitude": -49.27},
+		)
+
+		self.assertTrue(mapas.geocodificar_sede()["pulado"])
+		geocodificar.assert_not_called()
+
+	@patch("gris.utils.google_maps.geocodificar")
+	def test_geocodificar_sede_grava_coordenadas_e_cidade(self, geocodificar):
+		geocodificar.return_value = {"ok": True, "lugar": google_maps.lugar_do_google(LUGAR)}
+		frappe.db.set_single_value(
+			"Definicao da UEL",
+			{
+				"rua": "Rua Exemplo",
+				"numero": "100",
+				"cidade": "",
+				"uf": "",
+				"latitude": None,
+				"longitude": None,
+			},
+		)
+
+		self.assertTrue(mapas.geocodificar_sede()["ok"])
+		uel = frappe.db.get_singles_dict("Definicao da UEL")
+		self.assertEqual((uel.cidade, uel.uf), ("Campo Largo", "PR"))
+		self.assertAlmostEqual(float(uel.latitude), -25.4)

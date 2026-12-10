@@ -63,7 +63,9 @@ TIPOS_DE_SERVICO = {
 }
 
 _SESSAO_VALIDA = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
-_PLACE_ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{10,300}$")
+# O Google não fixa tamanho para o place_id: o de um endereço (começa com "Ek…") carrega o
+# endereço codificado e passa fácil de 200 caracteres. O teto aqui só barra lixo.
+_PLACE_ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{10,1000}$")
 
 
 # ------------------------------------------------------------------ configuração

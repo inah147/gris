@@ -381,6 +381,17 @@ class TestCalendarioAtividadesEndereco(FrappeTestCase):
 		self.assertIn("query_place_id", criada["links"]["google_maps"])
 		self.assertEqual((criada["tem_participantes"], criada["tem_cobranca"]), (1, 0))
 
+	def test_place_id_longo_de_endereco_nao_trunca(self):
+		# Place ID de endereço (não de estabelecimento) codifica o endereço e passa de 200 caracteres.
+		longo = "Ek" + "ZSLiBSaW8gR3JhbmRlIGRvIFN1bCAtIFZpbGEgQm9hIFZpc3RhLCBCYXJ1ZXJp" * 4 + "-_x"
+		self.assertGreater(len(longo), 200)
+
+		criada = atividades.salvar_atividade(_dados(endereco={**ENDERECO, "place_id": longo}), previa=0)[
+			"atividade"
+		]
+
+		self.assertEqual(frappe.db.get_value("Calendario", criada["name"], "place_id"), longo)
+
 	def test_endereco_digitado_fica_so_como_texto(self):
 		criada = atividades.salvar_atividade(
 			_dados(endereco={"texto": "Parque Exemplo, portaria", "place_id": "", "lat": None}), previa=0

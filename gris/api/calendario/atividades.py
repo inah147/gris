@@ -584,12 +584,50 @@ def _conferir_versao(doc, versao: str | None):
 		)
 
 
+# O que o coordenador muda pelo formulário da página. O resto (tipo, nome, datas, seções,
+# nível) continua com quem edita o calendário.
+CAMPOS_DA_PAGINA = (
+	"descricao",
+	"ponto_de_encontro",
+	"endereco",
+	"local",
+	"coordenadores",
+	"tem_participantes",
+	"tem_cobranca",
+)
+
+
+def _so_coordenador(nome: str | None) -> bool:
+	"""True quando quem salva só pode pelo vínculo de coordenador (sem papel do calendário)."""
+	if pode_editar() and frappe.has_permission("Calendario", "write" if nome else "create"):
+		return False
+	from gris.api.atividades.permissoes import pode_gerir_atividade
+
+	if nome and frappe.db.exists("Calendario", nome) and pode_gerir_atividade(nome):
+		return True
+	frappe.throw(_("Você não pode alterar o calendário."), frappe.PermissionError)
+
+
+def _dados_do_coordenador(doc, dados: dict) -> dict:
+	"""Os dados gravados, com só os campos da página vindos do formulário."""
+	base = serializar(doc)
+	base["dia_inteiro"] = 0 if base["hi"] else 1
+	base.pop("endereco", None)
+	base.pop("coordenadores", None)
+	base.update({k: dados[k] for k in CAMPOS_DA_PAGINA if k in dados})
+	return base
+
+
 @frappe.whitelist(methods=["POST"])
 def salvar_atividade(dados: str | dict, previa: int | str = 1, versao: str | None = None) -> dict:
-	"""Cria (sem ``name``) ou altera uma atividade. Com ``previa=1`` só devolve o plano."""
+	"""Cria (sem ``name``) ou altera uma atividade. Com ``previa=1`` só devolve o plano.
+
+	O coordenador da atividade (sem papel do calendário) altera só os campos da página da
+	atividade (`CAMPOS_DA_PAGINA`); o que vier a mais é ignorado.
+	"""
 	dados = frappe.parse_json(dados) if isinstance(dados, str) else (dados or {})
 	nome = cstr(dados.get("name")).strip() or None
-	_exigir_editor("write" if nome else "create")
+	so_coordenador = _so_coordenador(nome)
 
 	if nome:
 		doc = frappe.get_doc("Calendario", nome)
@@ -599,6 +637,8 @@ def salvar_atividade(dados: str | dict, previa: int | str = 1, versao: str | Non
 		doc = frappe.new_doc("Calendario")
 		antes = None
 
+	if so_coordenador:
+		dados = _dados_do_coordenador(doc, dados)
 	_aplicar(doc, dados)
 	doc.validate()  # mesmas regras do save, sem gravar: a prévia já recusa o que o save recusaria
 	plano = _plano(antes, _foto(doc), doc, nome)
@@ -609,7 +649,8 @@ def salvar_atividade(dados: str | dict, previa: int | str = 1, versao: str | Non
 	if _sem_mudanca(plano):
 		frappe.throw(_("Nada mudou nesta atividade."))
 	if nome:
-		doc.save()
+		# Coordenador sem papel no DocType: o acesso foi conferido em `_so_coordenador`.
+		doc.save(ignore_permissions=so_coordenador)
 	else:
 		doc.insert()
 

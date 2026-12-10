@@ -104,6 +104,8 @@ website_redirects = [
 website_route_rules = [
 	{"from_route": "/contribuicao/<token>", "to_route": "contribuicao"},
 	{"from_route": "/convite/<token>", "to_route": "festas/meu_convite"},
+	# Página da atividade do calendário (/calendario/atividades é a lista, em www).
+	{"from_route": "/calendario/atividades/<id>", "to_route": "calendario/atividade"},
 ]
 
 # Generators

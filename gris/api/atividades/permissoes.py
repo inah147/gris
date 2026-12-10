@@ -106,6 +106,11 @@ def pode_ver_pagamentos(atividade, user: str | None = None) -> bool:
 	return eh_do_financeiro(user) or pode_gerir_atividade(atividade, user)
 
 
+def pode_ver_participantes(atividade, user: str | None = None) -> bool:
+	"""Participantes (com telefones) ficam com quem gere e com o financeiro, se houver cobrança."""
+	return pode_gerir_atividade(atividade, user) or pode_ver_pagamentos(atividade, user)
+
+
 def pode_usar_mapas(user: str | None = None) -> bool:
 	"""Busca de endereço: quem edita o calendário ou coordena alguma atividade."""
 	return eh_gestor_do_calendario(user) or bool(atividades_que_coordena(user))
@@ -132,6 +137,12 @@ def exigir_gerir(atividade):
 	exigir_ver(atividade)
 	if not pode_gerir_atividade(atividade):
 		_negar(_("Só a coordenação da atividade e quem edita o calendário podem fazer isso."))
+
+
+def exigir_participantes(atividade):
+	exigir_ver(atividade)
+	if not pode_ver_participantes(atividade):
+		_negar(_("Você não tem acesso aos participantes desta atividade."))
 
 
 def exigir_pagamentos(atividade):

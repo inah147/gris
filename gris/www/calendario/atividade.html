@@ -1,0 +1,363 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import switch %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+
+{% block title %}{{ atividade.titulo | e }}{% endblock %}
+
+{# atividade.js e atividade.css são injetados pelo Frappe (assets co-localizados):
+   não referenciar manualmente, duplica o carregamento. Jinja do Frappe não escapa sozinho:
+   todo texto da atividade passa por `| e`. #}
+
+{% set a = atividade %}
+{% set tipo = a.tipo if a.tipo in ("atv", "abr", "sem") else "atv" %}
+{% set rotulo_tipo = {"atv": "Atividade", "abr": "Abertura geral", "sem": "Sem atividade"}[tipo] %}
+
+{# O título fica no cartão da atividade: sem o cabeçalho genérico do template base. #}
+{% block page_header %}{% endblock %}
+
+{% block main %}
+<script type="application/json" id="atv-dados">{{ dados | tojson }}</script>
+
+<div class="atv-pagina">
+	<section class="card atv-cabeca" aria-labelledby="atv-titulo">
+		<div class="atv-cabeca__topo">
+			<span class="atv-tile atv-tile--{{ tipo }}" aria-hidden="true">{{ lucide_icon("door-open" if tipo == "abr" else "tent") }}</span>
+			<div class="atv-cabeca__texto">
+				<div class="atv-selos">
+					<span class="badge atv-selo atv-selo--{{ tipo }}">{{ rotulo_tipo }}</span>
+					{% if a.nivel %}<span class="badge atv-selo">Nível {{ a.nivel | lower | e }}</span>{% endif %}
+					{% if a.tem_cobranca %}<span class="badge atv-selo atv-selo--cobranca">{{ lucide_icon("wallet", size="sm") }}Cobrança pelo Gris</span>{% endif %}
+					{% if dados.encerrada %}<span class="badge atv-selo atv-selo--encerrada">Já aconteceu</span>{% endif %}
+				</div>
+				<h1 id="atv-titulo">{{ a.titulo | e }}</h1>
+				{% if a.coordenadores %}
+				<p class="atv-coord-linha">Coordenação
+					{% for c in a.coordenadores %}<b>{{ c.nome | e }}</b>{% if not loop.last %}{{ " e " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}
+				</p>
+				{% elif dados.pode_gerir and tipo == "atv" %}
+				<p class="atv-coord-linha">Ninguém na coordenação ainda.</p>
+				{% endif %}
+			</div>
+			{% if dados.pode_gerir %}
+			<div class="atv-cabeca__acoes">
+				<button type="button" class="btn-outline" data-acao="editar">{{ lucide_icon("pencil", size="sm") }} Editar dados gerais</button>
+				{% call dropdown_menu(
+					trigger=lucide_icon("ellipsis-vertical"),
+					id="atv-mais",
+					trigger_attrs={"class": "btn-icon-outline", "aria-label": "Mais ações"},
+					popover_attrs={"data-align": "end"}
+				) %}
+					<a role="menuitem" href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">{{ lucide_icon("calendar-days", size="sm") }} Abrir no calendário</a>
+					{% if tipo == "atv" and not a.tem_cobranca %}
+					<div role="menuitem" data-acao="ativar-cobranca">{{ lucide_icon("wallet", size="sm") }} Ativar cobrança</div>
+					{% endif %}
+				{% endcall %}
+			</div>
+			{% endif %}
+		</div>
+		<dl class="atv-numeros">
+			<div>
+				<dt>{{ lucide_icon("calendar-days", size="sm") }}Quando</dt>
+				<dd>{{ a.quando | e }}</dd>
+			</div>
+			<div>
+				<dt>{{ lucide_icon("map-pin", size="sm") }}Onde</dt>
+				<dd>
+					{{ (a.local or a.endereco.texto or "A definir") | e }}
+					{% if dados.km_texto %}<small>{{ dados.km_texto }} da sede</small>{% endif %}
+				</dd>
+			</div>
+			<div>
+				<dt>{{ lucide_icon("users-round", size="sm") }}Quem participa</dt>
+				<dd>
+					{% if dados.participantes is not none and dados.participantes.total %}
+					<span id="atv-numero-participantes">{{ dados.participantes.total }}</span>
+					<small>{{ dados.participantes.jovens }} {{ "jovem" if dados.participantes.jovens == 1 else "jovens" }} · {{ dados.participantes.adultos }} {{ "adulto" if dados.participantes.adultos == 1 else "adultos" }}</small>
+					{% elif a.todo_o_grupo %}
+					Todo o grupo
+					{% else %}
+					{{ a.secoes | length }} {{ "seção" if (a.secoes | length) == 1 else "seções" }}
+					{% endif %}
+				</dd>
+			</div>
+		</dl>
+	</section>
+
+	{% if dados.preparacao %}
+	<section class="card atv-prep" aria-labelledby="atv-prep-titulo">
+		<header class="atv-card__cabeca">
+			<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("list-checks", size="sm") }}</span>
+			<div>
+				<h2 id="atv-prep-titulo">Preparação</h2>
+				<p>O que a atividade precisa antes de sair. Toque para resolver.</p>
+			</div>
+		</header>
+		<ul class="atv-prep__itens">
+			{% for item in dados.preparacao %}
+			<li>
+				<button type="button" class="atv-prep__item atv-prep__item--{{ item.estado }}" {% if item.aba %}data-ir-aba="{{ item.aba }}"{% else %}data-acao="{{ item.acao }}"{% endif %}>
+					<span class="atv-prep__nome">{{ lucide_icon(item.icone, size="sm") }}<b>{{ item.rotulo }}</b></span>
+					<span class="atv-prep__estado">{{ lucide_icon("circle-check-big" if item.estado == "ok" else "circle-dashed", size="sm") }}{{ item.texto }}</span>
+				</button>
+			</li>
+			{% endfor %}
+		</ul>
+	</section>
+	{% endif %}
+
+	<div class="tabs atv-abas" id="atv-abas">
+		<nav role="tablist" aria-orientation="horizontal" aria-label="Partes da atividade">
+			{% for aba in dados.abas %}
+			<button type="button" role="tab" id="atv-aba-{{ aba.chave }}" aria-controls="atv-painel-{{ aba.chave }}" aria-selected="{{ 'true' if loop.index == aba_indice else 'false' }}" tabindex="0" data-aba="{{ aba.chave }}">
+				{{ aba.rotulo }}{% if aba.chave == "participantes" and dados.participantes and dados.participantes.total %}<span class="atv-aba__n" id="atv-aba-n">{{ dados.participantes.total }}</span>{% endif %}
+			</button>
+			{% endfor %}
+		</nav>
+
+		{% for aba in dados.abas %}
+		<div role="tabpanel" id="atv-painel-{{ aba.chave }}" aria-labelledby="atv-aba-{{ aba.chave }}" tabindex="-1" aria-selected="{{ 'true' if loop.index == aba_indice else 'false' }}" {% if loop.index != aba_indice %}hidden{% endif %} class="atv-painel">
+			{% if aba.chave == "dados" %}
+			<div class="atv-colunas">
+				<div class="atv-pilha">
+					<section class="card atv-card" aria-labelledby="atv-sobre-titulo">
+						<header class="atv-card__cabeca">
+							<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("file-text", size="sm") }}</span>
+							<div><h2 id="atv-sobre-titulo">Sobre a atividade</h2></div>
+						</header>
+						{% if a.descricao %}
+						<p class="atv-descricao">{{ a.descricao | e }}</p>
+						{% elif dados.pode_gerir %}
+						<p class="atv-vazio-texto">Sem descrição. Conte o que vai acontecer e o que levar em <button type="button" class="atv-link" data-acao="editar">Editar dados gerais</button>.</p>
+						{% endif %}
+						<dl class="atv-kv">
+							{% if a.ponto_de_encontro %}
+							<div>
+								<dt>{{ lucide_icon("bus", size="sm") }}Saída e retorno</dt>
+								<dd>{{ a.ponto_de_encontro | e }}</dd>
+							</div>
+							{% endif %}
+							{% if a.nivel %}
+							<div>
+								<dt>{{ lucide_icon("flag", size="sm") }}Nível</dt>
+								<dd>{{ a.nivel | e }}</dd>
+							</div>
+							{% endif %}
+						</dl>
+						<div class="atv-kv__bloco">
+							<p class="atv-kv__rotulo">{{ "Quem participa" if a.todo_o_grupo else "Seções" }}</p>
+							<ul class="atv-secoes" id="atv-secoes">
+								{% if a.todo_o_grupo %}
+								<li>{{ lucide_icon("users-round", size="sm") }}Todo o grupo</li>
+								{% else %}
+								{% for s in a.secoes %}<li data-secao="{{ s.secao | e }}"><span class="atv-bolinha"></span>{{ s.secao | e }}</li>{% endfor %}
+								{% endif %}
+							</ul>
+						</div>
+					</section>
+
+					<section class="card atv-card" aria-labelledby="atv-local-titulo" id="atv-local">
+						<header class="atv-card__cabeca">
+							<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("map-pin", size="sm") }}</span>
+							<div><h2 id="atv-local-titulo">Local</h2></div>
+						</header>
+						{% if a.endereco.texto %}
+							{% if dados.mapa %}
+							<div class="atv-mapa">
+								{% if dados.mapa.rota %}
+								<div class="atv-mapa__modos" role="group" aria-label="O que mostrar no mapa">
+									<button type="button" data-mapa="lugar" aria-pressed="true">Local</button>
+									<button type="button" data-mapa="rota" aria-pressed="false">Rota da sede</button>
+								</div>
+								{% endif %}
+								<iframe id="atv-mapa" title="Mapa de {{ (a.local or a.endereco.texto) | e }}" src="{{ dados.mapa.lugar | e }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+							</div>
+							{% elif dados.mapa_sem_chave and dados.pode_gerir %}
+							<div class="atv-aviso atv-aviso--atencao">{{ lucide_icon("triangle-alert", size="sm") }}<div>O mapa está desligado porque a <b>chave do Google Maps</b> não foi configurada. Quem administra o Gris configura em <b>Configurações de Localização</b>; os links abaixo buscam pelo texto do endereço.</div></div>
+							{% endif %}
+							<div class="atv-endereco">
+								<div>
+									{% if a.local %}<p class="atv-endereco__nome">{{ a.local | e }}</p>{% endif %}
+									<p class="atv-endereco__texto" id="atv-endereco-texto">{{ a.endereco.texto | e }}</p>
+								</div>
+							</div>
+							{% if dados.rota_texto %}
+							<p class="atv-rota">{{ lucide_icon("route", size="sm") }}<span><b>{{ dados.rota_texto }}</b> de carro a partir da sede</span></p>
+							{% elif a.endereco.lat is not none and dados.pode_gerir %}
+							<p class="atv-rota atv-rota--pendente">{{ lucide_icon("route", size="sm") }}<span>A distância da sede é calculada logo depois de salvar o endereço.</span></p>
+							{% endif %}
+							<div class="atv-links">
+								{% if a.links.google_maps %}
+								<a class="btn-sm-outline" href="{{ a.links.google_maps | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("map", size="sm") }} Abrir no Google Maps</a>
+								<a class="btn-sm-outline" href="{{ a.links.waze | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("navigation", size="sm") }} Abrir no Waze</a>
+								{% endif %}
+								<button type="button" class="btn-sm-ghost" data-acao="copiar-endereco">{{ lucide_icon("copy", size="sm") }} Copiar endereço</button>
+							</div>
+						{% else %}
+							<section class="empty atv-vazio">
+								<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-search.png" alt="" class="empty-image empty-image--sm"></div>
+								<h2>Onde vai ser?</h2>
+								{% if dados.pode_gerir %}
+								<p>Com o endereço, o Gris mostra o mapa, a distância da sede e os botões para abrir no Google Maps e no Waze.</p>
+								<div class="empty-actions"><button type="button" class="btn-primary" data-acao="editar" data-foco-campo="endereco">{{ lucide_icon("map-pin", size="sm") }} Adicionar endereço</button></div>
+								{% else %}
+								<p>A coordenação ainda não informou o endereço{% if a.local %}. Local: {{ a.local | e }}{% endif %}.</p>
+								{% endif %}
+							</section>
+						{% endif %}
+					</section>
+				</div>
+
+				<div class="atv-pilha">
+					<section class="card atv-card" aria-labelledby="atv-coord-titulo">
+						<header class="atv-card__cabeca">
+							<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("user-round", size="sm") }}</span>
+							<div><h2 id="atv-coord-titulo">Coordenação</h2></div>
+						</header>
+						{% if a.coordenadores %}
+						<ul class="atv-pessoas">
+							{% for c in a.coordenadores %}
+							<li>
+								<span class="atv-avatar" aria-hidden="true">{{ (c.nome or "?")[:1] | upper | e }}</span>
+								<span class="atv-pessoas__texto"><b>{{ c.nome | e }}</b>{% if c.detalhe %}<small>{{ c.detalhe | e }}</small>{% endif %}</span>
+								{% if c.telefone %}
+								<a class="btn-icon-ghost" href="tel:{{ c.telefone | replace(' ', '') | e }}" aria-label="Ligar para {{ c.nome | e }}">{{ lucide_icon("phone", size="sm") }}</a>
+								{% endif %}
+							</li>
+							{% endfor %}
+						</ul>
+						{% else %}
+						<p class="atv-vazio-texto">{% if dados.pode_gerir %}Ninguém na coordenação. Quem coordena gere participantes, segurança e pagamentos desta atividade sem precisar de papel no calendário.{% else %}Ninguém na coordenação ainda.{% endif %}</p>
+						{% if dados.pode_gerir %}<button type="button" class="btn-sm-outline atv-alinha-inicio" data-acao="editar" data-foco-campo="coordenacao">{{ lucide_icon("user-plus", size="sm") }} Escolher coordenação</button>{% endif %}
+						{% endif %}
+					</section>
+					{% if not dados.ve_participantes and not dados.pode_gerir %}
+					<div class="atv-aviso atv-aviso--info">{{ lucide_icon("eye", size="sm") }}<div>Você está vendo como <b>consulta</b>: participantes e pagamentos ficam com a coordenação e o financeiro, e os telefones pessoais não aparecem.</div></div>
+					{% endif %}
+				</div>
+			</div>
+			{% elif aba.chave == "participantes" %}
+			<div id="atv-participantes" class="atv-pilha" aria-live="polite">
+				<section class="card atv-card atv-carregando"><p class="atv-vazio-texto">Carregando a lista…</p></section>
+			</div>
+			{% elif aba.chave == "seguranca" %}
+			<section class="card atv-card">
+				<section class="empty atv-vazio">
+					<div class="empty-icon">{{ lucide_icon("shield-check", size="lg") }}</div>
+					<h2>Plano de segurança</h2>
+					<p>Serviços de emergência próximos, riscos, checklist e contatos vão ficar aqui, com exportação em PDF. Esta parte chega numa próxima etapa.</p>
+				</section>
+			</section>
+			{% elif aba.chave == "pagamentos" %}
+			<section class="card atv-card">
+				<section class="empty atv-vazio">
+					<div class="empty-icon">{{ lucide_icon("wallet", size="lg") }}</div>
+					<h2>Pagamentos</h2>
+					<p>Categorias, valores, prazo e o acompanhamento de quem pagou vão ficar aqui. Esta parte chega numa próxima etapa.</p>
+				</section>
+			</section>
+			{% endif %}
+		</div>
+		{% endfor %}
+	</div>
+</div>
+
+{% if dados.pode_gerir %}
+<dialog id="atv-dlg" class="dialog atv-dlg" aria-labelledby="atv-dlg-titulo" onclick="if (event.target === this) this.close()">
+	<div class="atv-dlg__caixa">
+		<button type="button" class="btn-icon-ghost atv-dlg__fechar" data-acao="fechar" aria-label="Fechar">{{ lucide_icon("x") }}</button>
+
+		{# Confirmação, participantes e avisos são montados pelo JS. #}
+		<div class="atv-passo" data-passo="dinamico" hidden></div>
+
+		{# O formulário fica no HTML para os componentes (select, switch) nascerem inicializados. #}
+		<div class="atv-passo" data-passo="form" hidden>
+			<header>
+				<div class="atv-etapas" aria-hidden="true"><i class="on"></i><i></i><span>Preencher</span></div>
+				<h2 id="atv-form-titulo">Editar dados gerais</h2>
+				<p>{{ a.titulo | e }} · {{ a.quando | e }}</p>
+			</header>
+			<section class="atv-form" id="atv-form">
+				{% if tipo != "sem" %}
+				<div class="atv-campos">
+					<div class="grid gap-2 atv-endereco-campo">
+						<label class="label" for="atv-f-endereco">Endereço</label>
+						{% if dados.busca_de_endereco %}
+						<div class="atv-endereco-campo__caixa">
+							{{ lucide_icon("search", size="sm") }}
+							<input type="text" id="atv-f-endereco" class="input" maxlength="500" placeholder="Busque um endereço ou lugar" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="atv-f-endereco-lista" aria-autocomplete="list" aria-describedby="atv-f-endereco-ajuda">
+						</div>
+						{# Fica na top layer (Popover API): dentro do diálogo rolável a lista seria cortada. #}
+						<div id="atv-f-endereco-lista" class="atv-sugestoes" popover="manual" role="listbox" aria-label="Sugestões de endereço"></div>
+						<p class="atv-ajuda" id="atv-f-endereco-ajuda">Escolha uma sugestão para o mapa e a distância da sede. Sem escolher, fica só o texto.</p>
+						{% else %}
+						<input type="text" id="atv-f-endereco" class="input" maxlength="500" placeholder="Rua, número, bairro e cidade" aria-describedby="atv-f-endereco-ajuda">
+						<p class="atv-ajuda" id="atv-f-endereco-ajuda">A busca do Google Maps está desligada: o endereço fica como texto e os links abrem a busca pelo texto.</p>
+						{% endif %}
+						<p class="atv-endereco-campo__escolhido" id="atv-f-endereco-escolhido" hidden></p>
+					</div>
+					<div class="grid gap-2">
+						<label class="label" for="atv-f-local">Nome do lugar</label>
+						<input type="text" id="atv-f-local" class="input" maxlength="140" placeholder="Ex.: Sítio Recanto, Sede">
+					</div>
+					<div class="grid gap-2">
+						<label class="label" for="atv-f-ponto">Saída e retorno</label>
+						<input type="text" id="atv-f-ponto" class="input" maxlength="140" placeholder="Ex.: Sede, sáb 7h30 · retorno dom 16h">
+					</div>
+					<div class="grid gap-2">
+						<span class="label" id="atv-f-coord-rotulo">Coordenação</span>
+						{{ select(
+							id="atv-f-coord",
+							items=coordenador_items,
+							multiple=true,
+							placeholder="Ninguém na coordenação",
+							search_placeholder="Buscar adulto…",
+							is_combobox=true,
+							trigger_attrs={"aria-labelledby": "atv-f-coord-rotulo", "aria-describedby": "atv-f-coord-ajuda"}
+						) }}
+						<p class="atv-ajuda" id="atv-f-coord-ajuda">Quem coordena gere participantes, segurança, ofícios e pagamentos desta atividade.</p>
+					</div>
+				</div>
+				{% endif %}
+
+				<div class="atv-campos">
+					<div class="grid gap-2">
+						<label class="label" for="atv-f-descricao">Descrição</label>
+						<textarea id="atv-f-descricao" class="textarea" rows="3" maxlength="2000" placeholder="O que vai acontecer, o que levar, avisos para as famílias"></textarea>
+					</div>
+				</div>
+
+				{% if tipo == "atv" %}
+				<div class="atv-campos" id="atv-f-usa">
+					<div class="grid gap-2">
+						<span class="label">O que esta atividade usa</span>
+						<div class="atv-usa">
+							<div class="atv-usa__item">
+								{{ switch(name="atv-f-participantes", label="Lista de participantes", attrs={"id": "atv-f-participantes", "aria-describedby": "atv-f-participantes-ajuda"}) }}
+								<p class="atv-ajuda" id="atv-f-participantes-ajuda">Quem vai, por seção ou à mão. Desligue em atividades abertas a todos.</p>
+							</div>
+							<div class="atv-usa__item" id="atv-f-cobranca-item">
+								{{ switch(name="atv-f-cobranca", label="Cobrança pelo Gris", attrs={"id": "atv-f-cobranca", "aria-describedby": "atv-f-cobranca-ajuda"}) }}
+								<p class="atv-ajuda" id="atv-f-cobranca-ajuda">Pagamento pela InfinitePay com aviso no WhatsApp. Precisa da lista de participantes.</p>
+							</div>
+						</div>
+					</div>
+				</div>
+				{% else %}
+				<p class="atv-ajuda atv-ajuda--bloco">{{ lucide_icon("info", size="sm") }}{{ rotulo_tipo }} não tem lista de participantes nem cobrança.</p>
+				{% endif %}
+
+				{% if dados.pode_editar_tudo %}
+				<p class="atv-ajuda atv-ajuda--bloco">{{ lucide_icon("calendar-days", size="sm") }}<span>Nome, datas, seções e nível mudam no <a href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">calendário</a>.</span></p>
+				{% endif %}
+			</section>
+			<footer>
+				<button type="button" class="btn-outline" data-acao="fechar">Cancelar</button>
+				<button type="button" class="btn-primary" data-acao="revisar">Revisar e salvar {{ lucide_icon("arrow-right", size="sm") }}</button>
+			</footer>
+		</div>
+	</div>
+</dialog>
+{% endif %}
+{% endblock %}

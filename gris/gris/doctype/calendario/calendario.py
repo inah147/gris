@@ -104,6 +104,23 @@ class Calendario(Document):
 			return
 		if cint(self.tem_cobranca) and not cint(self.tem_participantes):
 			frappe.throw(_("A cobrança pelo Gris precisa da lista de participantes ligada."))
+		if not cint(self.tem_cobranca) and not self.is_new() and self._alguem_pagou():
+			gravado = frappe.db.get_value("Calendario", self.name, "tem_cobranca")
+			if cint(gravado):
+				frappe.throw(_("Alguém já pagou esta atividade: a cobrança não pode ser desligada."))
+
+	def _alguem_pagou(self) -> bool:
+		return bool(
+			frappe.db.exists(
+				"Participante da Atividade", {"atividade": self.name, "status_pagamento": "Pago"}
+			)
+		)
+
+	def _apagar_participantes(self):
+		# A lista de participantes é da atividade: sai junto, a não ser que alguém tenha pago.
+		if self._alguem_pagou():
+			frappe.throw(_("Alguém já pagou esta atividade: ela não pode ser excluída."))
+		frappe.db.delete("Participante da Atividade", {"atividade": self.name})
 
 	def _normalizar_endereco(self):
 		if cint(self.sem_atividade):
@@ -215,6 +232,7 @@ class Calendario(Document):
 			frappe.log_error(frappe.get_traceback(), f"Notificacao on_update Calendario {self.name}")
 
 	def on_trash(self):
+		self._apagar_participantes()
 		try:
 			from gris.api.calendario_notificacoes import notificar_alteracao_calendario
 

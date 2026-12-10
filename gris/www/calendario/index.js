@@ -510,6 +510,17 @@
 					}
 				</div>
 			</section>
+			${
+				tipo === "sem"
+					? ""
+					: `<a class="cal-abrir-pagina" href="/calendario/atividades/${encodeURIComponent(
+							a.name
+					  )}">${icone("tent")}<span><b>Abrir página da atividade</b><small>${
+							podeEditar()
+								? "Endereço, coordenação, participantes e preparação"
+								: "Endereço, mapa e o que a atividade precisa"
+					  }</small></span>${icone("chevron-right")}</a>`
+			}
 			<footer>
 				${
 					podeEditar()
@@ -1316,4 +1327,24 @@
 		cal.addEventListener("basecoat:initialized", desenhar, { once: true });
 		desenhar();
 	}
+
+	// Vindo da lista ou da página da atividade: `?atividade=<name>` abre o detalhe no mês
+	// dela e `?nova=1` abre o formulário vazio. A URL volta a ser /calendario.
+	(async () => {
+		const params = new URLSearchParams(window.location.search);
+		const alvo = params.get("atividade");
+		const nova = params.get("nova") === "1";
+		if (!alvo && !nova) return;
+		const url = new URL(window.location.href);
+		["atividade", "nova"].forEach((p) => url.searchParams.delete(p));
+		window.history.replaceState(null, "", url);
+		if (nova && podeEditar()) {
+			estado.atual = null;
+			return abrirForm(null);
+		}
+		const a = alvo && estado.dados.atividades.find((x) => x.name === alvo);
+		if (!a) return;
+		await irPara(estado.modo === "week" ? a.ini : `${a.ini.slice(0, 8)}01`);
+		abrirDetalhe(a.name);
+	})();
 })();

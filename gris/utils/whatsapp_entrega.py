@@ -6,6 +6,10 @@ Evolution guarda no banco (``DATABASE_SAVE_MESSAGE_UPDATE``) e expõe em
 ``/chat/findStatusMessage``. Esta rotina pergunta por cada mensagem recente e grava a
 resposta no campo ``entrega``.
 
+A entrega só avança (``ORDEM_DA_ENTREGA``): a mensagem "Entregue" continua sendo conferida
+durante a janela, até virar "Lida", e nunca volta para "Sem confirmação" — nem quando a
+Evolution não devolve nada sobre ela.
+
 A consulta lê o banco da Evolution e não passa pelo WhatsApp, por isso fica fora da fila
 cadenciada de envio. Grupos não entram: o WhatsApp não manda confirmação de entrega de
 mensagem de grupo, e o envio já grava "Não rastreável (grupo)".
@@ -41,6 +45,16 @@ LIMITE_POR_RODADA = 300
 
 _STATUS_LIDA = {"READ", "PLAYED"}
 
+# Quanto mais à frente, mais a mensagem avançou. "Erro na entrega" fica antes de "Entregue",
+# a mesma precedência de ``entrega_pelos_status``.
+ORDEM_DA_ENTREGA = {
+	ENTREGA_AGUARDANDO: 0,
+	ENTREGA_SEM_CONFIRMACAO: 1,
+	ENTREGA_ERRO: 2,
+	ENTREGA_ENTREGUE: 3,
+	ENTREGA_LIDA: 4,
+}
+
 
 def entrega_pelos_status(status: list[str]) -> str | None:
 	"""Traduz os ``messages.update`` de uma mensagem no valor do campo ``entrega``.
@@ -71,7 +85,11 @@ def _status_na_evolution(config: dict, id_mensagem: str) -> list[str]:
 
 
 def conciliar_entregas() -> None:
-	"""Scheduler (de hora em hora): atualiza a entrega das mensagens das últimas 72 horas."""
+	"""Scheduler (a cada 15 minutos): atualiza a entrega das mensagens das últimas 72 horas.
+
+	As que ainda não têm confirmação vêm primeiro; as já entregues, que só podem virar "Lida",
+	ocupam o que sobrar de ``LIMITE_POR_RODADA``.
+	"""
 	logger = obter_logger("whatsapp_entrega")
 	agora = now_datetime()
 
@@ -94,18 +112,9 @@ def conciliar_entregas() -> None:
 		definir_resumo("Integração com o WhatsApp desligada: nada a conferir.")
 		return
 
-	pendentes = frappe.get_all(
-		LOG_DOCTYPE,
-		filters={
-			"status": STATUS_ENVIADA,
-			"entrega": ["in", [ENTREGA_AGUARDANDO, ENTREGA_SEM_CONFIRMACAO]],
-			"id_mensagem": ["is", "set"],
-			"enviada_em": [">=", agora - JANELA_DE_CONFERENCIA],
-		},
-		fields=["name", "id_mensagem", "enviada_em", "entrega"],
-		order_by="enviada_em asc",
-		limit=LIMITE_POR_RODADA,
-	)
+	pendentes = _em_conferencia([ENTREGA_AGUARDANDO, ENTREGA_SEM_CONFIRMACAO], agora, LIMITE_POR_RODADA)
+	if len(pendentes) < LIMITE_POR_RODADA:
+		pendentes += _em_conferencia([ENTREGA_ENTREGUE], agora, LIMITE_POR_RODADA - len(pendentes))
 	metrica("conferidas", len(pendentes), incrementar=False)
 
 	atualizadas = 0
@@ -120,12 +129,33 @@ def conciliar_entregas() -> None:
 
 		if entrega is None and agora - get_datetime(linha.enviada_em) >= PRAZO_PARA_CONFIRMAR:
 			entrega = ENTREGA_SEM_CONFIRMACAO
-		if entrega and entrega != linha.entrega:
+		if entrega and _avanca(linha.entrega, entrega):
 			_gravar(linha.name, entrega, agora)
 			atualizadas += 1
 			metrica(entrega)
 
 	definir_resumo(f"{atualizadas} de {len(pendentes)} mensagem(ns) com a entrega atualizada.")
+
+
+def _em_conferencia(entregas: list[str], agora, limite: int) -> list:
+	"""Mensagens enviadas na janela, com id na Evolution e uma das ``entregas``."""
+	return frappe.get_all(
+		LOG_DOCTYPE,
+		filters={
+			"status": STATUS_ENVIADA,
+			"entrega": ["in", entregas],
+			"id_mensagem": ["is", "set"],
+			"enviada_em": [">=", agora - JANELA_DE_CONFERENCIA],
+		},
+		fields=["name", "id_mensagem", "enviada_em", "entrega"],
+		order_by="enviada_em asc",
+		limit=limite,
+	)
+
+
+def _avanca(atual: str | None, nova: str) -> bool:
+	"""Se ``nova`` está à frente de ``atual`` — a entrega nunca anda para trás."""
+	return ORDEM_DA_ENTREGA.get(nova, -1) > ORDEM_DA_ENTREGA.get(atual or "", -1)
 
 
 def _gravar(name: str, entrega: str, quando) -> None:

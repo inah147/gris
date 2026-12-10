@@ -445,6 +445,46 @@ def cenario_endereco(t, ctx):
 	verdade("prévia só com o endereço", "Endereço" in previa and "Descrição" not in previa)
 	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
 
+	# Escolher uma sugestão, digitar a mais e apagar de volta: o lugar do Google volta junto.
+	# O Google é falso (page.route): nada sai daqui para a API de verdade.
+	lugar = {
+		"place_id": "ChIJ-e2e-exemplo-0123456789",
+		"nome": "Recanto Exemplo",
+		"endereco": "Estrada do Exemplo, km 14 - Campo Largo - PR",
+		"cidade": "Campo Largo",
+		"uf": "PR",
+		"latitude": -25.45,
+		"longitude": -49.52,
+	}
+	sugestao = {"place_id": lugar["place_id"], "titulo": lugar["nome"], "detalhe": "Campo Largo - PR"}
+	page.route(
+		"**/gris.api.atividades.mapas.sugerir_enderecos*",
+		lambda r: r.fulfill(json={"message": {"ok": True, "sugestoes": [sugestao]}}),
+	)
+	page.route(
+		"**/gris.api.atividades.mapas.detalhar_endereco*",
+		lambda r: r.fulfill(json={"message": {"ok": True, "lugar": lugar}}),
+	)
+	page.locator('#atv-local [data-acao="editar-endereco"]').click()
+	page.wait_for_selector("#atv-f-endereco", state="visible")
+	page.fill("#atv-f-endereco", "")
+	page.type("#atv-f-endereco", "Recanto", delay=20)
+	page.locator(".atv-sugestao").first.click()
+	page.wait_for_selector("#atv-f-endereco-escolhido", state="visible")
+	page.type("#atv-f-endereco", "Mus", delay=20)
+	verdade("digitar a mais tira do mapa", page.locator("#atv-f-endereco-escolhido").is_hidden())
+	for _ in range(3):
+		page.keyboard.press("Backspace")
+	verdade("apagar de volta põe no mapa", page.locator("#atv-f-endereco-escolhido").is_visible())
+	page.wait_for_timeout(500)  # as sugestões do texto apagado abrem; um clique fora fecha
+	page.locator("#atv-form-titulo").click()
+	page.locator('[data-acao="revisar"]').click()
+	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
+	previa = page.locator('[data-passo="dinamico"] .atv-diff').inner_text()
+	verdade("prévia diz que vai para o mapa", "Ponto no mapa" in previa)
+	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+	page.unroute("**/gris.api.atividades.mapas.*")
+
 	page.locator('.atv-prep [data-acao="editar-endereco"]').click()
 	page.wait_for_selector("#atv-f-endereco", state="visible")
 	verdade("Preparação abre o mesmo diálogo", page.locator("#atv-f-descricao").is_hidden())

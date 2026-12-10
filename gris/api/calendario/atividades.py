@@ -35,6 +35,7 @@ ROTULOS = {
 	"local": "Local",
 	"nivel": "Nível",
 	"endereco": "Endereço",
+	"no_mapa": "Ponto no mapa",
 	"ponto_de_encontro": "Saída e retorno",
 	"descricao": "Descrição",
 	"coordenadores": "Coordenação",
@@ -278,8 +279,14 @@ def _foto(doc) -> dict:
 	cidade, uf = cstr(doc.get("cidade")).strip(), cstr(doc.get("uf")).strip()
 	if endereco and cidade and cidade not in endereco:
 		endereco = f"{endereco} · {' - '.join(p for p in (cidade, uf) if p)}"
+	from gris.api.atividades.mapas import tem_coordenadas
+
 	return {
 		"endereco": endereco,
+		# Escolher no Google o mesmo texto que já estava digitado também é mudança.
+		"no_mapa": cstr(doc.get("place_id")).strip()
+		if tem_coordenadas(doc.get("latitude"), doc.get("longitude"))
+		else "",
 		"ponto_de_encontro": cstr(doc.get("ponto_de_encontro")).strip(),
 		"descricao": cstr(doc.get("descricao")).strip(),
 		"coordenadores": ", ".join(
@@ -538,6 +545,7 @@ CAMPOS_DA_PREVIA = (
 	"quando",
 	"local",
 	"endereco",
+	"no_mapa",
 	"ponto_de_encontro",
 	"nivel",
 	"descricao",
@@ -560,6 +568,7 @@ _FORMATO_DA_PREVIA = {
 	"descricao": _resumo_do_texto,
 	"tem_participantes": lambda v: "ligada" if v else "desligada",
 	"tem_cobranca": lambda v: "ligada" if v else "desligada",
+	"no_mapa": lambda v: "sim" if v else "não, só o texto",
 }
 
 

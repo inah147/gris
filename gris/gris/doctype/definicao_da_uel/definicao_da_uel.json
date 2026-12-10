@@ -22,17 +22,21 @@
   "endereco_section",
   "rua",
   "bairro",
+  "cidade",
+  "uf",
   "column_break_tjzn",
   "numero",
   "cep",
   "column_break_qupn",
   "complemento",
+  "latitude",
+  "longitude",
   "atividades_section",
   "dia_de_atividade",
   "column_break_smws",
-  "hor\u00e1rio_de_in\u00edcio",
+  "horário_de_início",
   "column_break_pfkz",
-  "hor\u00e1rio_de_t\u00e9rmino",
+  "horário_de_término",
   "documentos_section",
   "documentos"
  ],
@@ -106,28 +110,28 @@
    "fieldname": "tipo_uel",
    "fieldtype": "Select",
    "label": "Tipo de UEL",
-   "options": "Grupo Escoteiro\nSe\u00e7\u00e3o Aut\u00f4noma"
+   "options": "Grupo Escoteiro\nSeção Autônoma"
   },
   {
    "fieldname": "regiao",
    "fieldtype": "Select",
-   "label": "Regi\u00e3o",
+   "label": "Região",
    "options": "AL\nAP\nAM\nBA\nCE\nDF\nES\nGO\nMA\nMT\nMS\nMG\nPA\nPB\nPR\nPE\nPI\nRJ\nRN\nRS\nRO\nRR\nSC\nSP\nSE\nTO"
   },
   {
    "fieldname": "numero",
    "fieldtype": "Data",
-   "label": "N\u00famero"
+   "label": "Número"
   },
   {
    "fieldname": "informacoes_da_uel_section",
    "fieldtype": "Section Break",
-   "label": "Informa\u00e7\u00f5es da UEL"
+   "label": "Informações da UEL"
   },
   {
    "fieldname": "endereco_section",
    "fieldtype": "Section Break",
-   "label": "Endere\u00e7o"
+   "label": "Endereço"
   },
   {
    "fieldname": "documentos_section",
@@ -163,25 +167,49 @@
    "fieldname": "dia_de_atividade",
    "fieldtype": "Select",
    "label": "Dia de atividade",
-   "options": "Domingo\nSegunda\nTer\u00e7a\nQuarta\nQuinta\nSexta\nS\u00e1bado"
+   "options": "Domingo\nSegunda\nTerça\nQuarta\nQuinta\nSexta\nSábado"
   },
   {
    "fieldname": "column_break_smws",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "hor\u00e1rio_de_in\u00edcio",
+   "fieldname": "horário_de_início",
    "fieldtype": "Time",
-   "label": "Hor\u00e1rio de in\u00edcio"
+   "label": "Horário de início"
   },
   {
    "fieldname": "column_break_pfkz",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "hor\u00e1rio_de_t\u00e9rmino",
+   "fieldname": "horário_de_término",
    "fieldtype": "Time",
-   "label": "Hor\u00e1rio de t\u00e9rmino"
+   "label": "Horário de término"
+  },
+  {
+   "fieldname": "cidade",
+   "fieldtype": "Data",
+   "label": "Cidade"
+  },
+  {
+   "fieldname": "uf",
+   "fieldtype": "Data",
+   "label": "UF",
+   "length": 2
+  },
+  {
+   "description": "Preenchida pela geocodificação do endereço. Origem das rotas das atividades.",
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7"
   }
  ],
  "grid_page_length": 50,
@@ -189,7 +217,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-01-14 12:58:20.302811",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Definicao da UEL",

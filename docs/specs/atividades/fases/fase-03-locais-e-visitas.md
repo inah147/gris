@@ -18,6 +18,8 @@ Curadoria de locais já usados e registro de visitas técnicas pelo celular, com
      `file-upload` (privadas), revisão e "Concluir visita";
    - "Atualizar visita técnica" cria uma visita nova copiando as respostas da última (sem as fotos).
 3. **Vínculo com a atividade**:
+   - cria o campo `Calendario.local_atividade` (Link `Local de Atividade`, §3.1 do plano). Ficou fora da fase 1 porque o
+     Frappe recusa Link para um DocType que ainda não existe;
    - o combobox de endereço ganha a seção "Locais salvos";
    - o local escolhido preenche o endereço e grava `local_atividade`;
    - "Salvar como local" na página da atividade;

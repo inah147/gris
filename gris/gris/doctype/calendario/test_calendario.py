@@ -123,3 +123,33 @@ class TestCalendario(FrappeTestCase):
 		mudancas = self.notificar.call_args.kwargs["changed_fields"]
 		self.assertEqual(mudancas["secoes"], (["Alcateia", "Tropa"], ["Clã", "Tropa"]))
 		self.assertEqual(self.notificar.call_args.kwargs["secoes"], ["Tropa", "Clã"])
+
+	# ---------------------------------------------------------------- o que a atividade usa
+
+	def test_abertura_geral_e_sem_atividade_nunca_tem_lista_nem_cobranca(self):
+		abertura = self._criar(secoes=(), abertura_geral=1, tem_participantes=1, tem_cobranca=1)
+		sem = self._criar(sem_atividade=1, tem_participantes=1, tem_cobranca=1)
+
+		for doc in (abertura, sem):
+			self.assertEqual((doc.tem_participantes, doc.tem_cobranca), (0, 0))
+
+	def test_cobranca_sem_lista_e_recusada(self):
+		with self.assertRaises(frappe.ValidationError):
+			self._criar(tem_participantes=0, tem_cobranca=1)
+
+	def test_atividade_nasce_com_lista_e_sem_cobranca(self):
+		doc = self._criar()
+
+		self.assertEqual((doc.tem_participantes, doc.tem_cobranca), (1, 0))
+
+	def test_coordenadas_invalidas_viram_so_texto(self):
+		doc = self._criar(endereco="Rua Exemplo, 100", place_id="ChIJ-x", latitude=120, longitude=10)
+
+		self.assertEqual(doc.endereco, "Rua Exemplo, 100")
+		self.assertIsNone(doc.latitude)
+		self.assertEqual(doc.place_id, "")
+
+	def test_sem_atividade_nao_tem_endereco(self):
+		doc = self._criar(sem_atividade=1, endereco="Rua Exemplo", ponto_de_encontro="Sede")
+
+		self.assertEqual((doc.endereco, doc.ponto_de_encontro), ("", ""))

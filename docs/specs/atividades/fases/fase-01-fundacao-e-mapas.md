@@ -58,10 +58,27 @@ cliente do Google Maps e permissão central.
 
 ## Critérios de aceite
 
-- [ ] Criar uma atividade com endereço do autocomplete grava `place_id`, lat/lng e cidade, e calcula a distância da sede.
-- [ ] Sem chave, o campo aceita texto livre e nada quebra.
-- [ ] O modal do `/calendario` mostra o endereço e os botões Maps e Waze.
-- [ ] Nenhuma chave de servidor aparece no HTML ou no JS.
+- [x] Criar uma atividade com endereço do autocomplete grava `place_id`, lat/lng e cidade, e calcula a distância da sede (validado com o Google simulado; falta o teste com a chave real).
+- [x] Sem chave, o campo aceita texto livre e nada quebra.
+- [x] O modal do `/calendario` mostra o endereço e os botões Maps e Waze.
+- [x] Nenhuma chave de servidor aparece no HTML ou no JS.
+
+## Registro da execução (10/12/2026)
+
+- `Calendario.local_atividade` foi para a [fase 3](fase-03-locais-e-visitas.md): o Frappe recusa Link para um DocType
+  que ainda não existe.
+- A geocodificação usa a busca textual da Places API (New). Assim a Geocoding API não precisa ser ativada no GCP.
+- UBS e UPA não têm tipo no Google: usam `searchText` com viés no círculo e o raio é filtrado no servidor.
+- Os proxies são GET, e o Frappe dá rollback em GET. Por isso eles ligam `frappe.local.flags.commit` para gravar o
+  contador diário e o último erro.
+- As coordenadas do lugar vêm do navegador, que as recebeu de `detalhar_endereco`. O servidor só aceita coordenadas
+  válidas junto com um `place_id`; sem isso, o endereço fica como texto.
+- O cache da rota é gravado com `update_modified=False`, para não derrubar a versão de quem está editando.
+- Endereço e "Saída e retorno" passaram a entrar no aviso de WhatsApp de Métodos. Descrição, coordenação e os
+  switches não entram, e a prévia só promete o aviso quando ele de fato sai (`plano.avisa_metodos`).
+- Chave ausente no `salvar_atividade` mantém o valor gravado, para clientes antigos não zerarem campos.
+- Configurações de Localização ganhou o botão "Localizar a sede" (Desk).
+- RF-05 ("Abrir página da atividade") fica para a fase 2, junto com a página.
 
 ## Prompt de abertura
 

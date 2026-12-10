@@ -219,7 +219,8 @@
 
 	/* ---- formulário "Editar dados gerais" ---- */
 
-	const estado = { rascunho: null };
+	// `lugar`: o último lugar do Google escolhido (ou o gravado), enquanto o diálogo está aberto.
+	const estado = { rascunho: null, lugar: null };
 	const enderecoVazio = (texto = "") => ({
 		texto,
 		cidade: "",
@@ -228,6 +229,10 @@
 		lat: null,
 		lng: null,
 	});
+	// Texto mudado depois da escolha = só texto (o lugar do Google não vale mais). Se a pessoa
+	// apaga o que digitou a mais e volta ao texto do lugar, o lugar volta junto.
+	const enderecoDoTexto = (texto) =>
+		estado.lugar && estado.lugar.texto === texto ? { ...estado.lugar } : enderecoVazio(texto);
 
 	function setSwitch(id, ligado) {
 		const i = $(`#${id} input`);
@@ -267,8 +272,9 @@
 		if (!dlg) return;
 		aplicarModo(modo);
 		const e = atv.endereco || {};
+		estado.lugar = e.place_id ? { ...e } : null;
 		estado.rascunho = {
-			endereco: e.place_id ? { ...e } : enderecoVazio(e.texto || ""),
+			endereco: estado.lugar ? { ...estado.lugar } : enderecoVazio(e.texto || ""),
 		};
 		const campo = $("#atv-f-endereco");
 		if (campo) campo.value = e.texto || "";
@@ -299,8 +305,7 @@
 		const dadosForm = { descricao: $("#atv-f-descricao").value.trim() };
 		if (campo) {
 			const texto = campo.value.trim();
-			// Texto mudado depois da escolha = só texto (o lugar do Google não vale mais).
-			if (r.endereco.texto !== texto) r.endereco = enderecoVazio(texto);
+			if (r.endereco.texto !== texto) r.endereco = enderecoDoTexto(texto);
 			dadosForm.endereco = r.endereco;
 			dadosForm.local = $("#atv-f-local").value.trim();
 			dadosForm.ponto_de_encontro = $("#atv-f-ponto").value.trim();
@@ -546,7 +551,7 @@
 			return aviso("error", (d && d.erro) || r.erro);
 		}
 		const l = d.lugar;
-		estado.rascunho.endereco = {
+		estado.lugar = {
 			texto: l.endereco,
 			cidade: l.cidade,
 			uf: l.uf,
@@ -554,6 +559,7 @@
 			lat: l.latitude,
 			lng: l.longitude,
 		};
+		estado.rascunho.endereco = { ...estado.lugar };
 		campoEndereco.value = l.endereco;
 		const local = $("#atv-f-local");
 		if (local && !local.value.trim() && l.nome) local.value = l.nome.slice(0, 140);
@@ -565,7 +571,7 @@
 		campoEndereco.addEventListener("input", () => {
 			clearTimeout(esperaEndereco);
 			if (estado.rascunho) {
-				estado.rascunho.endereco = enderecoVazio(campoEndereco.value.trim());
+				estado.rascunho.endereco = enderecoDoTexto(campoEndereco.value.trim());
 				mostrarEnderecoEscolhido();
 			}
 			const texto = campoEndereco.value.trim();

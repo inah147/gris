@@ -417,6 +417,26 @@ class TestCalendarioAtividadesEndereco(FrappeTestCase):
 		self.assertEqual(mudancas["tem_cobranca"], ("desligada", "ligada"))
 		self.assertNotIn("tem_participantes", mudancas)
 
+	def test_escolher_no_google_o_mesmo_texto_poe_no_mapa(self):
+		# Endereço gravado só como texto; depois a pessoa escolhe a sugestão que dá o mesmo texto.
+		texto = {**ENDERECO, "place_id": "", "lat": None, "lng": None}
+		criada = atividades.salvar_atividade(_dados(endereco=texto), previa=0)["atividade"]
+		self.assertIsNone(criada["endereco"]["lat"])
+
+		plano = atividades.salvar_atividade(
+			_dados(name=criada["name"], endereco=ENDERECO), previa=1, versao=criada["versao"]
+		)
+		self.assertFalse(plano["sem_mudanca"])
+		mudancas = {m["campo"]: (m["antes"], m["depois"]) for m in plano["plano"]["mudancas"]}
+		self.assertEqual(mudancas, {"no_mapa": ("não, só o texto", "sim")})
+		self.assertFalse(plano["plano"]["avisa_metodos"])
+
+		salva = atividades.salvar_atividade(
+			_dados(name=criada["name"], endereco=ENDERECO), previa=0, versao=criada["versao"]
+		)["atividade"]
+		self.assertEqual(salva["endereco"]["place_id"], PLACE_ID)
+		self.assertAlmostEqual(salva["endereco"]["lat"], -25.4)
+
 	def test_cobranca_sem_lista_e_recusada_na_previa(self):
 		with self.assertRaises(frappe.ValidationError):
 			atividades.salvar_atividade(_dados(tem_participantes=0, tem_cobranca=1), previa=1)

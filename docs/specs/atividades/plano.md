@@ -36,7 +36,7 @@
 | Token | `Token de Pagamento de Atividade` (`destinatario_tipo`, `destinatario`, `token` com unique e `secrets.token_urlsafe(24)`, `criado_em`). Um token por destinatário, reaproveitado entre atividades, como em `contribuicao_token.py` |
 | Cobrança | `cobranca.emitir_para_participante(participante)`: valida o status, reaproveita a pendente com o mesmo valor e marca como `Substituída` a de valor diferente. `insert` de `Cobranca Infinitepay` com `finalidade="Atividade"`, `participante_atividade`, `associado` (se houver), item `descricao="{atividade} - {nome}"`, `quantidade=1`, `preco=valor_final`, `redirect_url` da página de origem e cliente pelo destinatário. O `order_nsu` é `AT-{participante}-{YYYYmmddHHMMSS}` |
 | Confirmação | `on_cobranca_atualizada(doc, method)`: ignora se `finalidade != "Atividade"`. Com `status_mudou_para(doc, "Pago")` → `db.set_value` no participante (`status_pagamento`, `pago_em`), recalcula os totais por consulta agregada (`SUM`) e grava no `Financeiro da Atividade` com `db.set_value` (memória: nunca `doc.save` do pai com cópia velha). Enfileira `lancar_credito(cobranca)` |
-| Extrato | `lancar_credito` imita `cobranca_contribuicao.lancar_baixa`: `criar_transacao_de_sistema` com id `COBIP-{cobranca}`, Crédito, a carteira de `Configuracoes de Atividades.carteira_recebimento`, a categoria configurada e `nome_atividade`. O repasse cria `TRF-AT-{financeiro}-{idx}`: Débito na carteira de recebimento e Crédito no destino quando o destino é Carteira, com `repasse_entre_contas=1` (o `validate` já marca pela categoria) |
+| Extrato | `lancar_credito` imita `cobranca_contribuicao.lancar_baixa`: `criar_transacao_de_sistema` com id `COBIP-{cobranca}`, Crédito, a carteira de `Configuracoes de Atividades.carteira_recebimento`, a categoria configurada e `nome_atividade`. O repasse **não cria transação**: vincula a saída (Débito na carteira de recebimento) e a chegada (Crédito no destino) já importadas, marcando as duas com `repasse_entre_contas=1`, `nome_atividade` e `transacao_revisada=1`. Os valores anteriores desses campos ficam guardados na linha do repasse para o "Desfazer". Sugestão do par em `financeiro.sugerir_saidas` / `sugerir_chegadas` (regras em RF-40a), no molde de `conciliacao.py` (`_similaridade`, `TOLERANCIA_VALOR`) |
 | Janela e mensagens | Job `hourly` `api/atividades/mensagens.processar_janelas()`: seleciona Agendado com `inicio_pagamento <= agora` e Recebendo com `limite_vendas <= agora`, e trata cada um com `frappe.db.savepoint`. Os carimbos `abertura_avisada_em` e `encerramento_avisado_em` garantem idempotência. O agrupamento por destinatário é uma função pura `mensagens_de_abertura(participantes)` → `[{destinatario, telefone, jovens:[...], link}]`. O envio usa `enviar_texto(..., contexto={assunto, destinatario_tipo, destinatario_nome, associado}, chave_agrupamento=f"atividade-abertura:{atividade}:{destinatario}")` |
 | Grupo do financeiro | `Configuracoes de Atividades.grupo_financeiro_whatsapp` (Select com `listar_grupos_whatsapp_para_select`), lido com `get_singles_dict` (memória: Check de Single lê 0) |
 | Interruptores | `msg_abertura_pagamento`, `msg_participante_incluido` e `msg_encerramento_financeiro` (Check, padrão 1) + modelos de texto com `{variáveis}` substituídas por `re.sub(r"\{(\w+)\}")` num dicionário fechado (padrão das assembleias) |
@@ -139,7 +139,7 @@ Select). Os sim/não são Select `\nSim\nNão` para distinguir "não respondido"
 | `categorias` | Table `Categoria de Participacao` (`nome`, `valor`) |
 | `secoes_elegiveis` | Table `Secao Elegivel da Atividade` (`secao`) |
 | `total_previsto`, `total_arrecadado`, `total_repassado` | Currency (recalculados) |
-| `repasses` | Table `Repasse da Atividade` (`valor`, `data`, `destino_tipo` Select Carteira/Instituicao Financeira, `destino` Dynamic Link, `observacao`, `registrado_por`, `transacao_extrato`) |
+| `repasses` | Table `Repasse da Atividade` (`destino_tipo` Select Carteira/Instituicao Financeira, `destino` Dynamic Link, `transacao_saida` e `transacao_chegada` Link Transacao Extrato Geral, `valor` Currency = valor da saída (só leitura), `diferenca` Currency, `data` = data da saída, `status` Select Vinculado/Aguardando chegada, `vinculado_por` Data "Sistema" ou usuário, `estado_anterior` JSON com `repasse_entre_contas`/`nome_atividade`/`transacao_revisada` de cada ponta, `observacao`, `registrado_por`) |
 | `abertura_avisada_em`, `encerramento_avisado_em` | Datetime |
 | `finalizado_em`, `finalizado_por`, `justificativa_finalizacao` | Datetime, Link User, Small Text |
 
@@ -199,7 +199,13 @@ evidências.
 | Menor sem responsável com telefone | Usa o fallback de `resolver_destinatario`; sem número, registra no log como falha |
 | Mensagens desligadas | Nenhum `Log de Mensagem` criado |
 | Encerramento | Pendentes Canceladas; uma mensagem ao grupo; o job rodando de novo não envia outra |
-| Repasse maior que o saldo | Recusado |
+| Repasse maior que o saldo | Recusado (saída > saldo + R$ 1,00) |
+| Mesma transação em dois repasses | Recusado |
+| Chegada com R$ 2,00 a menos (tarifa) | Diferença exibida; exige confirmação |
+| Uma candidata de chegada com valor igual | Pré-selecionada; o job diário vincula sozinho o "Aguardando chegada" |
+| Duas candidatas de valor igual | Nenhuma pré-selecionada; o job não vincula |
+| Desfazer repasse | As duas transações voltam aos valores anteriores |
+| Finalizar com repasse "Aguardando chegada" | Recusado |
 | Finalizar com saldo | Exige justificativa (ou bloqueia, conforme a decisão de design) |
 | Ofício com campo alterado | Prévia e PDF usam o valor alterado; a contagem dos participantes não muda |
 | Contato do local sem telefone e sem e-mail | Recusado |

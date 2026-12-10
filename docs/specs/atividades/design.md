@@ -32,9 +32,12 @@
 6. **Link do WhatsApp sem login** mostra só a família daquele link. O link da InfinitePay nunca vai na mensagem.
 7. **Financeiro usa a mesma página da atividade**, com Fechamento, Repasses e Finalizar a mais. A lista do financeiro
    separa Recebendo · A finalizar · Finalizadas, com o saldo não repassado em destaque.
-8. **Visita técnica é um passo a passo no celular** (5 passos), com Sim/Não grandes, salvamento automático ("Salvo às
+8. **Repasse é vínculo, não lançamento.** O financeiro escolhe a saída da Infinitepay e a chegada no destino, que já
+   vieram pela importação do extrato. O Gris lista as candidatas e só pré-seleciona quando há uma única de valor igual
+   na janela. Sem chegada importada ainda, registra só a saída ("Aguardando chegada") e o job diário fecha depois.
+9. **Visita técnica é um passo a passo no celular** (5 passos), com Sim/Não grandes, salvamento automático ("Salvo às
    14:32"), fotos e revisão que aponta pendências. Atualizar cria uma visita nova pré-preenchida; o histórico fica.
-9. **Vazios com o mascote** (lista vazia `gris-sad`, busca `gris-search`, "gerar lista" `gris-idea`); ícone Lucide só
+10. **Vazios com o mascote** (lista vazia `gris-sad`, busca `gris-search`, "gerar lista" `gris-idea`); ícone Lucide só
    em vazio utilitário.
 
 ## Movimento (choreograph / emil)
@@ -72,7 +75,7 @@ Itens que as telas trouxeram e já entraram na spec: RF-48 (reenviar link), RF-4
 | Ofícios | o-lista, o-form, o-form-m | 5 |
 | Pagamentos | g-config, g-confirmar, g-recebendo | 6 |
 | Responsável | r-lista, r-adulto, r-token, r-gerando, r-confirmando, r-pago, r-estados | 7 |
-| Financeiro | f-lista, f-detalhe, f-repasse, f-finalizar | 8 |
+| Financeiro | f-lista, f-detalhe, f-repasse, f-repasse-pendente, f-finalizar | 8 |
 | Locais e visitas | l-lista, l-detalhe, l-visitas, l-novo, l-visita-1…5 | 3 |
 | Mensagens | m-abertura, m-incluido, m-encerramento | 7 (encerramento: 7/8) |
 
@@ -83,3 +86,6 @@ divergirem, vale a macro.
 ## Histórico
 
 - **10/12/2026 — rodada 1.** Canvas e protótipo publicados; 3 decisões abertas.
+- **10/12/2026 — ajuste do repasse.** Pedido do usuário: o repasse deve selecionar a transação de saída e a de
+  chegada, com sugestão automática. Nada é lançado no extrato. Nova prancheta f-repasse-pendente; RF-40/40a/42 e
+  fase 8 reescritos.

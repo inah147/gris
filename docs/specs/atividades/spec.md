@@ -54,7 +54,7 @@ escoteiro (pp. 395–404).
 | Pagamento | `/responsavel/atividades`, `/meu_painel/atividades` e `/atividade/pagar/<token>` (sem login). Botão Pagar, que gera o link da InfinitePay com o produto `{atividade} - {nome do jovem}`. Depois do pagamento, Abrir comprovante |
 | Mensagens | WhatsApp na abertura do pagamento (menor de idade → responsável; sempre com link do Gris), aviso a quem é incluído depois e encerramento para o grupo do financeiro com o valor arrecadado |
 | Financeiro | `/financeiro/atividades`: atividades recebendo ou encerradas e não finalizadas. Detalhe na mesma página da atividade, com repasses (valor, data e carteira ou conta) e finalização |
-| Extrato | Pagamento confirmado → crédito no Extrato Geral (carteira de recebimento). Repasse → transferência. Conciliação diária |
+| Extrato | Pagamento confirmado → crédito no Extrato Geral (carteira de recebimento). Repasse → vínculo de duas transações que já estão no extrato (saída da InfinitePay e chegada no destino), com sugestão automática. Conciliação diária |
 | Locais | `/calendario/locais`: lista, cadastro e detalhe (nome, endereço, tipo, contatos, informações, aba Visita técnica e data da última visita) |
 | Visitas técnicas | Checklist do pedido (acesso e transporte, estrutura, sinal por operadora) + "segurança e ambiente" (Anexo 2) + fotos. Atualizar cria uma visita nova pré-preenchida e mantém o histórico |
 | Configuração | Single `Configuracoes de Atividades`: chave do Maps, raio de busca, grupo do financeiro, interruptores e textos das mensagens, carteira e categoria do extrato |
@@ -93,7 +93,7 @@ escoteiro (pp. 395–404).
 | Link na mensagem | Sempre `/atividade/pagar/<token>` do Gris. Nunca o link da InfinitePay |
 | Destinatário | Participante menor de 18 → responsável (`resolver_destinatario`). Adulto → o próprio. Um responsável com dois filhos recebe **uma** mensagem |
 | Encerramento | Passada a data-limite, cobranças pendentes viram `Cancelada`, e o grupo do financeiro recebe o total arrecadado, quantos pagaram e quantos estão isentos |
-| Repasse | Valor > 0, data e destino (Carteira ou Instituição Financeira ativa). Soma dos repasses ≤ arrecadado |
+| Repasse | Não cria lançamento: liga a **transação de saída** (Débito na carteira de recebimento) à **transação de chegada** (Crédito na Carteira ou Instituição Financeira de destino), ambas já no Extrato Geral. Valor do repasse = valor da saída. Cada transação entra em no máximo um repasse. Soma dos repasses ≤ arrecadado. A chegada pode ficar pendente ("Aguardando chegada") até o extrato do destino ser importado |
 | Finalizar | Só Gestor Financeiro, com status Encerrado. Com saldo não repassado, exige justificativa (a decisão final sai da iteração de design) |
 | Ofício: contagem | Adultos e crianças saem dos participantes não removidos (idade na data de início, menor de 18 = criança). Sem participantes, saem das seções. Editável no ofício, sem alterar os participantes |
 | Ofício: número | Sequencial por ano, `NNN/AAAA`, atribuído ao exportar pela primeira vez |
@@ -290,16 +290,48 @@ Com "Enviar mensagens" desligado na atividade, nenhuma mensagem é enviada. Os i
 prazo, arrecadado, repassado, saldo e pagos/total.
 
 ### RF-40 — Repasse
-Na aba Pagamentos da página da atividade, o Gestor Financeiro vê "Registrar repasse": valor (sugerido = saldo), data,
-destino (carteira ou conta cadastrada) e observação. Grava a linha e cria a transferência no extrato.
+Na aba Pagamentos da página da atividade, o Gestor Financeiro vê "Registrar repasse". O repasse **não cria
+lançamento**: o dinheiro já saiu e chegou de verdade, e as duas pontas já estão (ou vão estar) no Extrato Geral pela
+importação. O diálogo pede:
+
+1. **Destino**: Carteira ou Instituição Financeira ativa.
+2. **Transação de saída**: Débito na carteira de recebimento (Infinitepay), escolhido numa lista de candidatas.
+3. **Transação de chegada**: Crédito no destino, escolhido numa lista de candidatas.
+4. Observação (opcional).
+
+O valor do repasse é o da saída, sem campo de valor livre. Se a chegada tiver valor diferente (tarifa), a diferença
+aparece e exige confirmação. Ao registrar, as duas transações ficam com `repasse_entre_contas=1`, `nome_atividade` e
+`transacao_revisada=1`, e deixam de contar como receita ou despesa nos painéis. "Desfazer repasse" solta as duas e
+devolve os valores anteriores desses campos.
+
+Se a chegada ainda não está no extrato, dá para registrar só a saída: o repasse fica "Aguardando chegada".
+
+### RF-40a — Sugestão automática do par
+Candidatas de **saída**: Débito, carteira = carteira de recebimento, `excluir_do_total=0`, fora de outro repasse, data a
+partir do início do pagamento da atividade e valor ≤ saldo + R$ 1,00. Ordem: valor igual ao saldo primeiro, depois a
+menor diferença de valor, a data mais próxima do encerramento e a semelhança da descrição com o destino (nome da
+carteira ou da instituição, "pix", "transf").
+
+Candidatas de **chegada** (calculadas depois de escolher a saída): Crédito no destino (`carteira` ou `instituicao`),
+fora de outro repasse, que não seja crédito de cobrança (`COBIP-…`), valor a ±R$ 1,00 da saída e data entre 1 dia
+antes e 5 dias depois da saída. Ordem: diferença de valor, distância em dias e semelhança da descrição.
+
+A sugestão só vem **pré-selecionada** quando há exatamente uma candidata com valor igual na janela. Nos outros casos,
+a lista aparece com a melhor marcada como "mais provável" e sem seleção, para o financeiro decidir. Há também "Buscar
+outra transação" (busca por descrição, valor ou data dentro das mesmas regras de carteira e sinal).
+
+O job diário de conciliação tenta fechar os repasses "Aguardando chegada": com exatamente uma candidata de valor igual,
+vincula sozinho e registra quem (Sistema) e quando. Com zero ou várias, não faz nada.
 
 ### RF-41 — Finalizar
-Botão "Finalizar" com conferência: arrecadado, repassado, saldo e lista de pendências. Ao confirmar, status Finalizado,
+Botão "Finalizar" com conferência: arrecadado, repassado, saldo e lista de pendências (inclui repasse "Aguardando
+chegada", que bloqueia a finalização até ser vinculado ou desfeito). Ao confirmar, status Finalizado,
 com quem e quando. Atividade finalizada fica só leitura na cobrança.
 
 ### RF-42 — Extrato
-Crédito por pagamento (`COBIP-…`, carteira de recebimento, `nome_atividade`) e transferência por repasse. A
-conciliação diária reaproveita `conciliar_baixas_de_cobranca`.
+Crédito por pagamento (`COBIP-…`, carteira de recebimento, `nome_atividade`). O repasse não lança nada: marca as duas
+transações importadas (RF-40). A conciliação diária reaproveita `conciliar_baixas_de_cobranca` para os créditos e
+fecha os repasses "Aguardando chegada" (RF-40a).
 
 ### Locais e visitas
 

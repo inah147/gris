@@ -659,6 +659,13 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertEqual(dados["preparacao"], [])
 		self.assertEqual(dados["atividade"]["coordenadores"][0]["telefone"], "")
 
+	def test_contexto_diz_se_a_sede_esta_localizada(self):
+		frappe.set_user(COORDENADORA)
+		with patch("gris.api.atividades.pagina.origem_da_sede", return_value=None):
+			self.assertFalse(pagina.contexto_da_atividade(self.atividade, "dados")["sede_localizada"])
+		with patch("gris.api.atividades.pagina.origem_da_sede", return_value=(-23.5, -46.6)):
+			self.assertTrue(pagina.contexto_da_atividade(self.atividade, "dados")["sede_localizada"])
+
 	def test_contexto_da_pagina_para_a_coordenadora(self):
 		frappe.set_user(COORDENADORA)
 

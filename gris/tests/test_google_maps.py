@@ -381,10 +381,48 @@ class TestLinksEMapas(FrappeTestCase):
 			},
 		)
 
-		self.assertTrue(mapas.geocodificar_sede()["ok"])
+		with patch("gris.api.atividades.mapas.enfileirar_rotas_das_atividades") as rotas:
+			self.assertTrue(mapas.geocodificar_sede()["ok"])
+		# Quem já tinha endereço ganha a distância agora que a sede tem ponto.
+		rotas.assert_called_once_with()
 		uel = frappe.db.get_singles_dict("Definicao da UEL")
 		self.assertEqual((uel.cidade, uel.uf), ("Campo Largo", "PR"))
 		self.assertAlmostEqual(float(uel.latitude), -25.4)
+
+	@patch("gris.api.atividades.mapas.calcular_rota_da_sede", return_value={"ok": True})
+	@patch("gris.api.calendario_notificacoes.notificar_alteracao_calendario")
+	@patch("gris.api.atividades.mapas.enfileirar_rota_da_sede")
+	def test_recalcular_rotas_so_das_proximas_com_ponto(self, _enfileirar, _aviso, calcular):
+		def criar(nome, dia, com_ponto):
+			ponto = {"place_id": PLACE_ID, "latitude": -25.4, "longitude": -49.5} if com_ponto else {}
+			return (
+				frappe.get_doc(
+					{
+						"doctype": "Calendario",
+						"atividade": nome,
+						"inicio": f"{dia} 08:00:00",
+						"termino": f"{dia} 18:00:00",
+						"todo_o_grupo": 1,
+						**ponto,
+					}
+				)
+				.insert(ignore_permissions=True)
+				.name
+			)
+
+		proxima = criar("ZZ Rota próxima", add_days(today(), 10), True)
+		criar("ZZ Rota sem ponto", add_days(today(), 10), False)
+		criar("ZZ Rota passada", add_days(today(), -10), True)
+
+		mapas.recalcular_rotas_das_atividades()
+
+		chamadas = [c.args[0] for c in calcular.call_args_list]
+		self.assertIn(proxima, chamadas)
+		self.assertEqual(
+			set(chamadas)
+			& set(frappe.get_all("Calendario", {"atividade": ["like", "ZZ Rota%"]}, pluck="name")),
+			{proxima},
+		)
 
 
 class TestRaioDeBusca(FrappeTestCase):

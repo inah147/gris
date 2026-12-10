@@ -36,6 +36,11 @@
 			.normalize("NFD")
 			.replace(/[̀-ͯ]/g, "");
 	const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+	// "2027-03-15" → "15/03/2027", sem passar por Date (fuso não mexe no dia).
+	const dataCurta = (iso) => {
+		const [a, m, d] = String(iso || "").split("-");
+		return d ? `${d}/${m}/${a}` : "";
+	};
 
 	const dados = JSON.parse(fonte.textContent);
 	const atv = dados.atividade;
@@ -243,8 +248,24 @@
 		item.classList.toggle("atv-usa--off", !comLista);
 	}
 
-	function abrirForm({ foco, cobranca } = {}) {
+	// Modo "endereco": o mesmo formulário, só com Endereço e Nome do lugar à vista. Os outros
+	// campos continuam preenchidos com o valor atual, então a prévia só mostra o endereço.
+	function aplicarModo(modo) {
+		const soEndereco = modo === "endereco";
+		$$('[data-grupo="geral"]', passoForm).forEach((el) => {
+			el.hidden = soEndereco;
+		});
+		const titulo = $("#atv-form-titulo");
+		if (titulo)
+			titulo.textContent = soEndereco
+				? titulo.dataset.tituloEndereco
+				: titulo.dataset.tituloGeral;
+		passoForm.classList.toggle("atv-passo--endereco", soEndereco);
+	}
+
+	function abrirForm({ foco, cobranca, modo } = {}) {
 		if (!dlg) return;
+		aplicarModo(modo);
 		const e = atv.endereco || {};
 		estado.rascunho = {
 			endereco: e.place_id ? { ...e } : enderecoVazio(e.texto || ""),
@@ -624,6 +645,7 @@
 			categorias: [],
 			filtroCategoria: "",
 			filtroStatus: "",
+			soNaoAutorizados: false,
 			busca: "",
 			verRemovidos: false,
 			escolhido: null,
@@ -631,6 +653,8 @@
 		};
 		const podeGerir = !!dados.pode_gerir;
 		const comCobranca = !!atv.tem_cobranca;
+		// Ordem do filtro. "Cancelado" é de quem foi removido, e removido não entra no filtro.
+		const STATUS_DO_FILTRO = ["Não liberado", "Aguardando", "Pago", "Isento"];
 		const STATUS_CLASSE = {
 			Pago: "ok",
 			Aguardando: "atencao",
@@ -667,6 +691,7 @@
 			st.carregado = true;
 			st.lista = r.dados.participantes;
 			st.resumo = r.dados.resumo;
+			st.ultimoDia = r.dados.ultimo_dia;
 			st.categorias = r.dados.categorias;
 			atualizarContagens();
 			if (!st.lista.length) return desenharVazio();
@@ -754,23 +779,64 @@
 					!p.removido &&
 					(!st.filtroCategoria || p.categoria === st.filtroCategoria) &&
 					(!st.filtroStatus || p.status_pagamento === st.filtroStatus) &&
+					(!st.soNaoAutorizados || !p.autorizado) &&
 					(!busca || semAcento(`${p.nome} ${p.secao}`).includes(busca))
 			);
 		}
 
-		function idade(p) {
-			const base = p.adulto ? "Adulto" : "Jovem";
-			return p.origem === "Manual" ? `${base} · incluído à mão` : base;
-		}
+		const subtitulo = (p, ...extra) =>
+			[
+				p.secao,
+				...extra,
+				p.adulto ? "adulto" : "jovem",
+				p.origem === "Manual" ? "incluído à mão" : "",
+			]
+				.filter(Boolean)
+				.join(" · ");
 
-		function celAcompanha(p) {
+		// "Equipe responsável" (o campo `acompanha`): adultos que respondem pelos jovens e
+		// entram no plano de segurança com telefone. Jovem nunca é da equipe.
+		function celEquipe(p) {
 			if (!p.adulto) return `<span class="atv-mudo">—</span>`;
 			if (!podeGerir)
-				return p.acompanha ? "Acompanha" : `<span class="atv-mudo">Não acompanha</span>`;
+				return p.acompanha ? "Na equipe" : `<span class="atv-mudo">Fora da equipe</span>`;
 			return `<label class="atv-acompanha"><input type="checkbox" class="input" data-acompanha="${esc(
 				p.name
-			)}" ${p.acompanha ? "checked" : ""}><span>Acompanha</span></label>`;
+			)}" ${p.acompanha ? "checked" : ""} aria-label="${esc(
+				`${p.nome} na equipe responsável`
+			)}"><span>Na equipe</span></label>`;
 		}
+
+		const REGISTRO_CLASSE = {
+			cobre: "ok",
+			vence_antes: "atencao",
+			vencido: "perigo",
+			sem_validade: "perigo",
+			nao_se_aplica: "neutro",
+		};
+		const REGISTRO_ICONE = {
+			cobre: "circle-check",
+			vence_antes: "triangle-alert",
+			vencido: "circle-x",
+			sem_validade: "circle-question-mark",
+			nao_se_aplica: "minus",
+		};
+		function celRegistro(p) {
+			const r = p.registro || {};
+			const classe = Object.prototype.hasOwnProperty.call(REGISTRO_CLASSE, r.estado)
+				? REGISTRO_CLASSE[r.estado]
+				: "neutro";
+			const nomeIcone = Object.prototype.hasOwnProperty.call(REGISTRO_ICONE, r.estado)
+				? REGISTRO_ICONE[r.estado]
+				: "minus";
+			return `<span class="atv-registro atv-registro--${classe}">${icone(nomeIcone)}${esc(
+				r.texto || "—"
+			)}</span>`;
+		}
+		const celAutorizado = (p) =>
+			p.autorizado
+				? `<span class="atv-autorizado">${icone("check")}Sim</span>`
+				: `<span class="atv-status atv-status--perigo">${icone("ban")}Não</span>`;
 
 		function acoes(p) {
 			if (!podeGerir) return "";
@@ -791,11 +857,12 @@
 				<td><span class="atv-quem"><span class="atv-avatar" aria-hidden="true">${esc(
 					iniciais(p.nome)
 				)}</span><span><b>${esc(p.nome)}</b><small>${esc(
-				p.secao || "—"
+				subtitulo(p)
 			)}</small></span></span></td>
 				<td>${esc(p.categoria)}</td>
-				<td><span class="atv-mudo">${esc(idade(p))}</span></td>
-				<td>${celAcompanha(p)}</td>
+				<td>${celRegistro(p)}</td>
+				<td>${celAutorizado(p)}</td>
+				<td>${celEquipe(p)}</td>
 				${
 					comCobranca
 						? `<td><span class="atv-status atv-status--${statusSeguro(
@@ -808,17 +875,21 @@
 		}
 
 		function linhaLista(p) {
-			const sub = [p.secao, p.categoria, p.adulto ? "adulto" : "jovem"]
-				.filter(Boolean)
-				.join(" · ");
+			const sub = subtitulo(p, p.categoria);
 			const tag = podeGerir ? "button" : "div";
 			return `<li><${tag} ${
 				podeGerir ? `type="button" data-folha="${esc(p.name)}"` : ""
 			} class="atv-pessoa">
 				<span class="atv-avatar" aria-hidden="true">${esc(iniciais(p.nome))}</span>
 				<span class="atv-pessoa__texto"><b>${esc(p.nome)}</b><small>${esc(sub)}${
-				p.adulto && !p.acompanha ? " · não acompanha" : ""
-			}</small></span>
+				p.adulto && !p.acompanha ? " · fora da equipe" : ""
+			}</small>${
+				p.autorizado
+					? ""
+					: `<span class="atv-pessoa__alerta">${icone("ban")}Não autorizado · ${esc(
+							(p.registro && p.registro.texto) || ""
+					  )}</span>`
+			}</span>
 				${
 					comCobranca
 						? `<span class="atv-status atv-status--${statusSeguro(
@@ -869,14 +940,32 @@
 				)
 				.join("");
 			const status = comCobranca
-				? Object.keys(r.por_status)
-						.map(
-							(s) =>
-								`<button type="button" data-status="${esc(s)}" aria-pressed="${
-									st.filtroStatus === s
-								}">${esc(s)} <span>${r.por_status[s]}</span></button>`
-						)
-						.join("")
+				? `<select class="select atv-filtro-status" id="atv-part-status" aria-label="Filtrar por status de pagamento">
+					<option value="">Todos os pagamentos</option>
+					${STATUS_DO_FILTRO.map(
+						(s) =>
+							`<option value="${esc(s)}" ${
+								st.filtroStatus === s ? "selected" : ""
+							}>${esc(s)} (${r.por_status[s] || 0})</option>`
+					).join("")}
+				</select>`
+				: "";
+			const naoAutorizados = r.nao_autorizados || 0;
+			const avisoRegistro = naoAutorizados
+				? caixaAviso(
+						"atencao",
+						"triangle-alert",
+						`<b>${plural(
+							naoAutorizados,
+							"pessoa não está autorizada",
+							"pessoas não estão autorizadas"
+						)} a participar:</b> o registro escoteiro não fica ativo até o último dia da atividade (${esc(
+							dataCurta(st.ultimoDia)
+						)}). Renovação pela diretoria do grupo.
+						<button type="button" class="atv-link" data-acao="so-nao-autorizados" aria-pressed="${
+							st.soNaoAutorizados
+						}">${st.soNaoAutorizados ? "Mostrar todos" : "Ver quem"}</button>`
+				  )
 				: "";
 			painel.innerHTML = `
 				<section class="card atv-card atv-resumo-lista" aria-label="Resumo da lista">
@@ -884,7 +973,7 @@
 						<div><dt>Na lista</dt><dd>${r.total}</dd></div>
 						<div><dt>Jovens</dt><dd>${r.jovens}</dd></div>
 						<div><dt>Adultos</dt><dd>${r.adultos}</dd></div>
-						<div><dt>Adultos que acompanham</dt><dd>${acompanham}</dd></div>
+						<div><dt>Equipe responsável</dt><dd>${acompanham}</dd></div>
 					</dl>
 				</section>
 				<section class="card atv-card" aria-labelledby="atv-part-titulo">
@@ -909,26 +998,26 @@
 					</header>
 					<div class="atv-filtros">
 						<div class="atv-segmento" role="group" aria-label="Filtrar por categoria">${filtrosCategoria}</div>
-						${
-							status
-								? `<div class="atv-segmento" role="group" aria-label="Filtrar por pagamento">${status}</div>`
-								: ""
-						}
+						${status}
 						<label class="atv-busca">${icone(
 							"search"
 						)}<input type="search" class="input" id="atv-part-busca" placeholder="Buscar pessoa" aria-label="Buscar pessoa na lista" value="${esc(
 				st.busca
 			)}" autocomplete="off"></label>
 					</div>
+					${avisoRegistro}
 					${
 						lista.length
 							? `<div class="atv-tabela-caixa"><table class="table atv-tabela">
-						<thead><tr><th scope="col">Pessoa</th><th scope="col">Categoria</th><th scope="col">Idade</th><th scope="col">Acompanha</th>${
+						<thead><tr><th scope="col">Pessoa</th><th scope="col">Categoria</th><th scope="col">Registro</th><th scope="col">Autorizado a participar</th><th scope="col">Equipe responsável</th>${
 							comCobranca ? `<th scope="col">Pagamento</th>` : ""
 						}<th scope="col"><span class="atv-oculto">Ações</span></th></tr></thead>
 						<tbody>${lista.map(linhaTabela).join("")}</tbody>
 					</table></div>
-					<ul class="atv-lista-pessoas">${lista.map(linhaLista).join("")}</ul>`
+					<ul class="atv-lista-pessoas">${lista.map(linhaLista).join("")}</ul>
+					<p class="atv-ajuda atv-legenda">${icone(
+						"info"
+					)}<span><b>Equipe responsável</b>: adultos que respondem pelos jovens durante a atividade. Entram no plano de segurança com nome e telefone. Desmarque quem vai só como participante, como um pioneiro maior de idade ou um responsável acompanhando o filho.</span></p>`
 							: `<p class="atv-vazio-texto">Ninguém na lista com esses filtros.</p>`
 					}
 					<p class="atv-rodape">Mostrando ${plural(lista.length, "pessoa", "pessoas")} de ${r.total}${
@@ -1224,22 +1313,19 @@
 			if (!p) return;
 			const pago = p.status_pagamento === "Pago";
 			passoDinamico.innerHTML = `
-				${cabecalho(
-					esc(p.nome),
-					esc(
-						[p.secao, p.categoria, p.adulto ? "adulto" : "jovem", p.telefone]
-							.filter(Boolean)
-							.join(" · ")
-					)
-				)}
+				${cabecalho(esc(p.nome), esc(subtitulo(p, p.categoria, p.telefone)))}
 				<section class="atv-folha">
+					<dl class="atv-folha__dados">
+						<div><dt>Registro</dt><dd>${celRegistro(p)}</dd></div>
+						<div><dt>Autorizado a participar</dt><dd>${celAutorizado(p)}</dd></div>
+					</dl>
 					${
 						p.adulto
 							? `<label class="atv-acompanha atv-acompanha--cheio"><input type="checkbox" class="input" data-acompanha="${esc(
 									p.name
 							  )}" ${
 									p.acompanha ? "checked" : ""
-							  }><span>Acompanha a atividade (entra na lista de escotistas da segurança)</span></label>`
+							  }><span>Na equipe responsável (responde pelos jovens e entra no plano de segurança)</span></label>`
 							: ""
 					}
 					${
@@ -1260,16 +1346,11 @@
 		if (painel) {
 			painel.addEventListener("click", (ev) => {
 				const el = ev.target.closest(
-					"[data-categoria],[data-status],[data-remover],[data-reincluir],[data-folha]"
+					"[data-categoria],[data-remover],[data-reincluir],[data-folha]"
 				);
 				if (!el) return;
 				if (el.dataset.categoria !== undefined) {
 					st.filtroCategoria = el.dataset.categoria;
-					return desenhar();
-				}
-				if (el.dataset.status !== undefined) {
-					st.filtroStatus =
-						st.filtroStatus === el.dataset.status ? "" : el.dataset.status;
 					return desenhar();
 				}
 				if (el.dataset.remover) return abrirRemover(el.dataset.remover);
@@ -1288,6 +1369,11 @@
 				}, 200);
 			});
 			painel.addEventListener("change", (ev) => {
+				if (ev.target.id === "atv-part-status") {
+					st.filtroStatus = ev.target.value;
+					desenhar();
+					return $("#atv-part-status").focus();
+				}
 				if (ev.target.dataset.acompanha) marcarAcompanha(ev.target);
 			});
 		}
@@ -1326,6 +1412,10 @@
 				st.verRemovidos = !st.verRemovidos;
 				desenhar();
 			},
+			soNaoAutorizados() {
+				st.soNaoAutorizados = !st.soNaoAutorizados;
+				desenhar();
+			},
 		};
 	})();
 
@@ -1338,6 +1428,8 @@
 		switch (el.dataset.acao) {
 			case "editar":
 				return abrirForm({ foco: el.dataset.focoCampo });
+			case "editar-endereco":
+				return abrirForm({ modo: "endereco" });
 			case "ativar-cobranca":
 				return abrirForm({ foco: "cobranca", cobranca: true });
 			case "copiar-endereco":
@@ -1352,6 +1444,8 @@
 				return confirmar(el);
 			case "recarregar":
 				return window.location.reload();
+			case "so-nao-autorizados":
+				return participantes.soNaoAutorizados();
 			case "recarregar-lista":
 				return participantes.carregar(true);
 			case "gerar":

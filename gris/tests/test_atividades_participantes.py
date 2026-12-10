@@ -161,6 +161,70 @@ class TestParticipantesEsperados(TestCase):
 		)
 
 
+class TestRegistroAutoriza(TestCase):
+	"""Registro ativo em todos os dias da atividade = autorizado a participar."""
+
+	ULTIMO_DIA = "2027-03-15"
+	HOJE = "2027-03-01"
+
+	def situacao(self, validade, tipo="Associado"):
+		return participantes.situacao_do_registro(tipo, validade, self.ULTIMO_DIA, self.HOJE)
+
+	def test_validade_depois_do_ultimo_dia_cobre(self):
+		r = self.situacao("2027-03-16")
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("cobre", True))
+		self.assertEqual(r["texto"], "Válido até 16/03/2027")
+
+	def test_validade_no_ultimo_dia_nao_cobre(self):
+		# No dia da validade o registro já conta como vencido (regra da régua).
+		r = self.situacao("2027-03-15")
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("vence_antes", False))
+
+	def test_vence_no_meio_da_atividade_nao_autoriza(self):
+		r = self.situacao("2027-03-14")
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("vence_antes", False))
+		self.assertEqual(r["texto"], "Vence em 14/03/2027, antes do fim")
+
+	def test_ja_vencido(self):
+		r = self.situacao("2026-11-30")
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("vencido", False))
+		self.assertEqual(r["texto"], "Vencido desde 30/11/2026")
+
+	def test_sem_validade_nao_autoriza(self):
+		r = self.situacao(None)
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("sem_validade", False))
+
+	def test_responsavel_nao_tem_registro(self):
+		r = self.situacao(None, tipo="Responsavel")
+
+		self.assertEqual((r["estado"], r["autorizado"]), ("nao_se_aplica", True))
+
+	def test_ultimo_dia_e_o_do_termino(self):
+		self.assertEqual(
+			str(participantes.ultimo_dia_da_atividade("2027-03-13 08:00:00", "2027-03-15 16:00:00")),
+			"2027-03-15",
+		)
+		self.assertEqual(
+			str(participantes.ultimo_dia_da_atividade("2027-03-13 08:00:00", None)), "2027-03-13"
+		)
+
+	def test_resumo_conta_nao_autorizados_sem_os_removidos(self):
+		r = participantes.resumo(
+			[
+				{"adulto": 0, "autorizado": False},
+				{"adulto": 1, "autorizado": True},
+				{"adulto": 0, "autorizado": False, "removido": 1},
+			]
+		)
+
+		self.assertEqual(r["nao_autorizados"], 1)
+
+
 class TestRegrasDaPagina(TestCase):
 	def test_abertura_geral_so_tem_dados_e_seguranca(self):
 		self.assertEqual(pagina.abas_visiveis("abr", 1, 1, True, True), ["dados", "seguranca"])
@@ -194,6 +258,19 @@ class TestRegrasDaPagina(TestCase):
 
 		self.assertEqual(itens[0]["estado"], "pendente")
 		self.assertEqual((itens[1]["estado"], itens[1]["texto"]), ("ok", "34 na lista"))
+
+	def test_preparacao_avisa_quem_nao_esta_autorizado(self):
+		itens = pagina.preparacao({"endereco": {}}, ["dados", "participantes"], 34, 2)
+
+		self.assertEqual(
+			(itens[1]["estado"], itens[1]["texto"]),
+			("parcial", "34 na lista · 2 não autorizados (registro)"),
+		)
+
+	def test_endereco_da_preparacao_abre_so_o_endereco(self):
+		itens = pagina.preparacao({"endereco": {}}, ["dados"], 0)
+
+		self.assertEqual(itens[0]["acao"], "editar-endereco")
 
 	def test_mapa_sem_chave_nao_monta_url(self):
 		self.assertIsNone(pagina.mapa_embutido({"texto": "Rua X", "lat": -23.5, "lng": -46.6}, "", None))
@@ -523,6 +600,52 @@ class TestParticipantesNoBanco(FrappeTestCase):
 			)
 
 		contar()
+		self.assertEqual(contar(), antes)
+
+	def test_lista_diz_o_registro_e_quem_esta_autorizado(self):
+		# Atividade de 13 a 14/03/2027: o registro precisa valer depois do dia 14.
+		frappe.db.set_value("Associado", self.jovem, "validade_registro", "2027-06-30")
+		frappe.db.set_value("Associado", self.jovem2, "validade_registro", "2027-03-14")
+		frappe.db.set_value("Associado", self.chefe, "validade_registro", None)
+		frappe.set_user(COORDENADORA)
+		participantes.gerar_participantes(self.atividade, previa=0)
+
+		lista = participantes.listar_participantes(self.atividade)
+
+		por_pessoa = {p["pessoa"]: p for p in lista["participantes"]}
+		self.assertEqual(lista["ultimo_dia"], "2027-03-14")
+		self.assertEqual(
+			(por_pessoa[self.jovem]["registro"]["estado"], por_pessoa[self.jovem]["autorizado"]),
+			("cobre", True),
+		)
+		self.assertFalse(por_pessoa[self.jovem2]["autorizado"])
+		self.assertEqual(por_pessoa[self.chefe]["registro"]["estado"], "sem_validade")
+		self.assertEqual(lista["resumo"]["nao_autorizados"], 2)
+		self.assertEqual(participantes.nao_autorizados(self.atividade, "2027-03-14"), 2)
+
+		dados = pagina.contexto_da_atividade(self.atividade, "participantes")
+		item = next(i for i in dados["preparacao"] if i["chave"] == "participantes")
+		self.assertEqual(item["estado"], "parcial")
+
+	def test_listar_le_a_validade_numa_consulta_so(self):
+		frappe.set_user(COORDENADORA)
+		participantes.gerar_participantes(self.atividade, previa=0)
+
+		def contar() -> int:
+			original = frappe.db.sql
+			chamadas = []
+
+			def sql(*args, **kwargs):
+				chamadas.append(args[0])
+				return original(*args, **kwargs)
+
+			with patch.object(frappe.db, "sql", side_effect=sql):
+				participantes.listar_participantes(self.atividade)
+			return len(chamadas)
+
+		contar()
+		antes = contar()
+		participantes.adicionar_participante(self.atividade, "Associado", self.coordenadora)
 		self.assertEqual(contar(), antes)
 
 	def test_contexto_da_pagina_para_o_visualizador(self):

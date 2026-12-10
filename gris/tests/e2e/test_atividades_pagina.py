@@ -75,7 +75,7 @@ def _usuario(email, papeis=()):
 	return email
 
 
-def _associado(nome, categoria, nascimento, secao, ramo="", usuario=None):
+def _associado(nome, categoria, nascimento, secao, ramo="", usuario=None, validade="2027-12-31"):
 	import frappe
 
 	doc = frappe.get_doc(
@@ -88,6 +88,7 @@ def _associado(nome, categoria, nascimento, secao, ramo="", usuario=None):
 			"secao": secao,
 			"ramo": ramo or "Não se aplica",
 			"telefone": "11 90000-0000",
+			"validade_registro": validade,
 			"historico_no_grupo": [{"data_de_ingresso": "2020-01-01"}],
 		}
 	).insert(ignore_permissions=True)
@@ -116,14 +117,15 @@ def semear():
 	coordenadora = _associado(
 		"Marina Exemplo", "Escotista", "1986-04-02", "Tropa Exemplo", "Escoteiro", coord_user
 	)
-	_associado("Rafael Exemplo", "Escotista", "1991-08-15", "Clã Exemplo", "Pioneiro")
-	for nome, nascimento in (
-		("Ana Exemplo", "2014-02-10"),
-		("Bruno Exemplo", "2013-07-21"),
-		("Carla Exemplo", "2015-01-30"),
-		("Davi Exemplo", "2012-11-05"),
+	# Registro: Rafael vence no último dia do acampamento (15/03) e Davi já venceu.
+	_associado("Rafael Exemplo", "Escotista", "1991-08-15", "Clã Exemplo", "Pioneiro", validade="2027-03-15")
+	for nome, nascimento, validade in (
+		("Ana Exemplo", "2014-02-10", "2027-12-31"),
+		("Bruno Exemplo", "2013-07-21", "2027-12-31"),
+		("Carla Exemplo", "2015-01-30", "2027-12-31"),
+		("Davi Exemplo", "2012-11-05", "2026-11-30"),
 	):
-		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo", "Escoteiro")
+		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo", "Escoteiro", validade=validade)
 	_associado("Elisa Exemplo", "Beneficiário", "2008-03-01", "Clã Exemplo", "Pioneiro")
 	responsavel = frappe.get_doc(
 		{"doctype": "Responsavel", "nome_completo": "Paulo Exemplo", "cpf": _cpf()}
@@ -325,7 +327,22 @@ def cenario_participantes(t, ctx):
 
 	page.locator('#atv-participantes [data-acao="gerar"]').click()
 	page.wait_for_selector("#atv-participantes .atv-tabela tbody tr")
-	checa("7 pessoas geradas", page.locator("#atv-participantes .atv-tabela tbody tr").count(), 7)
+	linhas = "#atv-participantes .atv-tabela tbody tr"
+	checa("7 pessoas geradas", page.locator(linhas).count(), 7)
+
+	aviso = page.locator("#atv-participantes .atv-aviso--atencao").inner_text()
+	verdade("aviso de registro com 2 não autorizados", "2 pessoas não estão autorizadas" in aviso)
+	verdade("aviso diz o último dia", "15/03/2027" in aviso)
+	davi = page.locator(linhas, has_text="Davi Exemplo").inner_text()
+	verdade("Davi: vencido e não autorizado", "Vencido desde 30/11/2026" in davi and "Não" in davi)
+	rafael = page.locator(linhas, has_text="Rafael Exemplo").inner_text()
+	verdade("Rafael: vence no último dia, antes do fim", "Vence em 15/03/2027" in rafael)
+	ana = page.locator(linhas, has_text="Ana Exemplo").inner_text()
+	verdade("Ana: válido e autorizada", "Válido até 31/12/2027" in ana and "Sim" in ana)
+	page.locator('#atv-participantes [data-acao="so-nao-autorizados"]').click()
+	checa("Ver quem filtra os não autorizados", page.locator(linhas).count(), 2)
+	page.locator('#atv-participantes [data-acao="so-nao-autorizados"]').click()
+	checa("Mostrar todos volta a lista", page.locator(linhas).count(), 7)
 
 	page.locator('#atv-participantes [data-acao="adicionar"]').click()
 	page.wait_for_selector("#atv-add-busca", state="visible")
@@ -366,7 +383,80 @@ def cenario_participantes(t, ctx):
 		"1 removida" in page.locator("#atv-participantes .atv-rodape").inner_text(),
 	)
 	checa("aba da URL vem selecionada", abas(page)[1], "Participantes")
+	verdade(
+		"Preparação avisa os não autorizados",
+		"2 não autorizados (registro)" in page.locator(".atv-prep").inner_text(),
+	)
+	verdade(
+		"coluna Equipe responsável", "Equipe responsável" in page.locator(".atv-tabela thead").inner_text()
+	)
 	t.foto("06-participantes")
+
+
+def cenario_filtro_pagamento(t, ctx):
+	import frappe
+
+	page = t.page
+	print("\nFiltro por status de pagamento")
+	# Cobrança ligada direto no banco (pelo save sairia o aviso de Métodos) e uma pessoa isenta.
+	frappe.db.set_value("Calendario", ctx["acampamento"], "tem_cobranca", 1, update_modified=False)
+	isenta = frappe.db.get_value(
+		"Participante da Atividade", {"atividade": ctx["acampamento"], "nome": "Ana Exemplo"}
+	)
+	frappe.db.set_value("Participante da Atividade", isenta, "status_pagamento", "Isento")
+	frappe.db.commit()
+	try:
+		t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
+		page.wait_for_selector("#atv-part-status")
+		opcoes = page.locator("#atv-part-status option").all_inner_texts()
+		checa(
+			"select com todos os status",
+			[o.split(" (")[0] for o in opcoes],
+			["Todos os pagamentos", "Não liberado", "Aguardando", "Pago", "Isento"],
+		)
+		page.select_option("#atv-part-status", "Isento")
+		linhas = page.locator("#atv-participantes .atv-tabela tbody tr")
+		checa("só a isenta", linhas.count(), 1)
+		verdade("é a Ana", "Ana Exemplo" in linhas.first.inner_text())
+		t.foto("06b-filtro-pagamento")
+		page.select_option("#atv-part-status", "")
+		checa("todos de volta", linhas.count(), 7)
+	finally:
+		frappe.db.set_value("Calendario", ctx["acampamento"], "tem_cobranca", 0, update_modified=False)
+		frappe.db.set_value("Participante da Atividade", isenta, "status_pagamento", "Não liberado")
+		frappe.db.commit()
+
+
+def cenario_endereco(t, ctx):
+	page = t.page
+	print("\nSó o endereço")
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
+	page.locator('#atv-local [data-acao="editar-endereco"]').click()
+	page.wait_for_selector("#atv-f-endereco", state="visible")
+	checa("título do diálogo", page.locator("#atv-form-titulo").inner_text().strip(), "Alterar endereço")
+	verdade("descrição escondida", page.locator("#atv-f-descricao").is_hidden())
+	verdade("saída e retorno escondida", page.locator("#atv-f-ponto").is_hidden())
+	verdade("nome do lugar à vista", page.locator("#atv-f-local").is_visible())
+	t.foto("08b-endereco", alvo="dialogo")
+	page.fill("#atv-f-endereco", "Estrada do Exemplo, km 14, Campo Largo - PR")
+	page.locator('[data-acao="revisar"]').click()
+	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
+	previa = page.locator('[data-passo="dinamico"] .atv-diff').inner_text()
+	verdade("prévia só com o endereço", "Endereço" in previa and "Descrição" not in previa)
+	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+
+	page.locator('.atv-prep [data-acao="editar-endereco"]').click()
+	page.wait_for_selector("#atv-f-endereco", state="visible")
+	verdade("Preparação abre o mesmo diálogo", page.locator("#atv-f-descricao").is_hidden())
+	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+	page.locator('.atv-cabeca [data-acao="editar"]').click()
+	page.wait_for_selector("#atv-f-descricao", state="visible")
+	checa(
+		"Editar dados gerais volta completo",
+		page.locator("#atv-form-titulo").inner_text().strip(),
+		"Editar dados gerais",
+	)
+	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
 
 
 def cenario_participantes_celular(t, ctx):
@@ -417,7 +507,7 @@ def cenario_visualizador(t, ctx):
 	print("\nVisualizador")
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
 	checa("abas do visualizador", abas(t.page), ["Dados gerais", "Segurança"])
-	checa("sem Editar", t.page.locator('[data-acao="editar"]').count(), 0)
+	checa("sem Editar", t.page.locator('[data-acao="editar"], [data-acao="editar-endereco"]').count(), 0)
 	checa("sem Preparação", t.page.locator(".atv-prep").count(), 0)
 	t.foto("10-visualizador")
 
@@ -467,6 +557,8 @@ def rodar(ctx, prints):
 		cenario_lista(t, ctx)
 		cenario_pagina(t, ctx)
 		cenario_participantes(t, ctx)
+		cenario_filtro_pagamento(t, ctx)
+		cenario_endereco(t, ctx)
 		cenario_editar(t, ctx)
 		cenario_abertura(t, ctx)
 		cenario_calendario(t, ctx)

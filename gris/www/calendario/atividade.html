@@ -167,13 +167,14 @@
 						</header>
 						{% if a.endereco.texto %}
 							{% if dados.mapa %}
+							{% if dados.mapa.rota %}
+							{# Fora do mapa: dentro, o Google ocupa os cantos ("Abrir no Maps", o quadro da rota). #}
+							<div class="atv-mapa__modos" role="group" aria-label="O que mostrar no mapa">
+								<button type="button" data-mapa="lugar" aria-pressed="true">{{ lucide_icon("map-pin", size="sm") }} Local</button>
+								<button type="button" data-mapa="rota" aria-pressed="false">{{ lucide_icon("route", size="sm") }} Rota da sede</button>
+							</div>
+							{% endif %}
 							<div class="atv-mapa">
-								{% if dados.mapa.rota %}
-								<div class="atv-mapa__modos" role="group" aria-label="O que mostrar no mapa">
-									<button type="button" data-mapa="lugar" aria-pressed="true">Local</button>
-									<button type="button" data-mapa="rota" aria-pressed="false">Rota da sede</button>
-								</div>
-								{% endif %}
 								<iframe id="atv-mapa" title="Mapa de {{ (a.local or a.endereco.texto) | e }}" src="{{ dados.mapa.lugar | e }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
 							</div>
 							{% elif dados.mapa_sem_chave and dados.pode_gerir %}

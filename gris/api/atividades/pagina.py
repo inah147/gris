@@ -15,6 +15,8 @@ from frappe.utils import cint, cstr, getdate, today
 
 from gris.api.atividades import permissoes
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
+from gris.api.atividades.oficios import quantos_da_atividade
+from gris.api.atividades.oficios import situacao_para_preparacao as situacao_dos_oficios
 from gris.api.atividades.participantes import contagens_por_atividade, nao_autorizados
 from gris.api.atividades.seguranca import situacao_da_atividade
 from gris.api.calendario.atividades import (
@@ -76,10 +78,12 @@ def preparacao(
 	participantes: int,
 	nao_autorizados: int = 0,
 	seguranca: dict | None = None,
+	oficios: int | None = None,
 ) -> list[dict]:
 	"""O que falta para a atividade sair, só com os itens que se aplicam a ela.
 
 	``seguranca``: estado do plano (`seguranca.situacao_para_preparacao`); sem ele, pendente.
+	``oficios``: quantos ofícios a atividade já tem; None quando o item não se aplica.
 	"""
 	endereco = atividade.get("endereco") or {}
 	if endereco.get("lat") is not None:
@@ -115,6 +119,16 @@ def preparacao(
 				"icone": "shield-check",
 				"aba": "seguranca",
 				**(seguranca or {"estado": "pendente", "texto": "Plano ainda não preenchido"}),
+			}
+		)
+	if oficios is not None and atividade.get("tipo") == "atv":
+		itens.append(
+			{
+				"chave": "oficios",
+				"rotulo": "Ofícios",
+				"icone": "file-text",
+				"href": f"/calendario/oficios?{urlencode({'atividade': atividade.get('name') or ''})}",
+				**situacao_dos_oficios(oficios),
 			}
 		)
 	if "pagamentos" in abas:
@@ -376,6 +390,7 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 			contagem["total"],
 			sem_autorizacao,
 			situacao_da_atividade(nome) if pode_gerir and "seguranca" in abas else None,
+			quantos_da_atividade(nome) if pode_gerir and atividade["tipo"] == "atv" else None,
 		)
 		if pode_gerir
 		else [],

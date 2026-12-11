@@ -717,7 +717,8 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertEqual(dados["aba"], "participantes")
 		self.assertTrue(dados["pode_gerir"])
 		self.assertEqual(
-			[i["chave"] for i in dados["preparacao"]], ["endereco", "participantes", "seguranca"]
+			[i["chave"] for i in dados["preparacao"]],
+			["endereco", "participantes", "seguranca", "oficios"],
 		)
 
 

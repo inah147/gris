@@ -109,6 +109,8 @@ website_route_rules = [
 	# Locais de atividade (/calendario/locais é a lista, em www). A visita vem antes do detalhe.
 	{"from_route": "/calendario/locais/<nome>/visita", "to_route": "calendario/visita"},
 	{"from_route": "/calendario/locais/<nome>", "to_route": "calendario/local"},
+	# Ofícios (/calendario/oficios é a lista, em www); "novo" é o formulário em branco.
+	{"from_route": "/calendario/oficios/<oficio>", "to_route": "calendario/oficio"},
 ]
 
 # Generators

@@ -1,0 +1,226 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 20:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "numero",
+  "ano",
+  "sequencia",
+  "column_break_topo",
+  "modelo",
+  "atividade",
+  "destinatario_section",
+  "destinatario_nome",
+  "destinatario_cargo",
+  "column_break_destinatario",
+  "destinatario_orgao",
+  "conteudo_section",
+  "texto_adicional",
+  "valores",
+  "alterados",
+  "exportacao_section",
+  "pdf",
+  "google_doc_url",
+  "google_doc_hash",
+  "column_break_exportacao",
+  "gerado_por",
+  "exportado_em"
+ ],
+ "fields": [
+  {
+   "fieldname": "numero",
+   "fieldtype": "Data",
+   "label": "Número",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "length": 20,
+   "description": "NNN/AAAA, atribuído na primeira exportação."
+  },
+  {
+   "fieldname": "ano",
+   "fieldtype": "Int",
+   "label": "Ano",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "sequencia",
+   "fieldtype": "Int",
+   "label": "Sequência no ano",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "column_break_topo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "modelo",
+   "fieldtype": "Link",
+   "label": "Modelo",
+   "options": "Modelo de Oficio",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "atividade",
+   "fieldtype": "Link",
+   "label": "Atividade",
+   "options": "Calendario",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "destinatario_section",
+   "fieldtype": "Section Break",
+   "label": "Destinatário"
+  },
+  {
+   "fieldname": "destinatario_nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "length": 140
+  },
+  {
+   "fieldname": "destinatario_cargo",
+   "fieldtype": "Data",
+   "label": "Cargo",
+   "length": 140
+  },
+  {
+   "fieldname": "column_break_destinatario",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "destinatario_orgao",
+   "fieldtype": "Data",
+   "label": "Órgão",
+   "length": 140,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "conteudo_section",
+   "fieldtype": "Section Break",
+   "label": "Conteúdo"
+  },
+  {
+   "fieldname": "texto_adicional",
+   "fieldtype": "Small Text",
+   "label": "Texto adicional"
+  },
+  {
+   "fieldname": "valores",
+   "fieldtype": "JSON",
+   "label": "Valores usados",
+   "read_only": 1
+  },
+  {
+   "fieldname": "alterados",
+   "fieldtype": "JSON",
+   "label": "Campos alterados",
+   "read_only": 1,
+   "description": "Variáveis que deixaram de seguir a atividade."
+  },
+  {
+   "fieldname": "exportacao_section",
+   "fieldtype": "Section Break",
+   "label": "Exportação"
+  },
+  {
+   "fieldname": "pdf",
+   "fieldtype": "Attach",
+   "label": "PDF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_doc_url",
+   "fieldtype": "Data",
+   "label": "Google Docs",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_doc_hash",
+   "fieldtype": "Data",
+   "label": "Conteúdo do Google Docs",
+   "read_only": 1,
+   "hidden": 1,
+   "length": 64
+  },
+  {
+   "fieldname": "column_break_exportacao",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gerado_por",
+   "fieldtype": "Link",
+   "label": "Gerado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "exportado_em",
+   "fieldtype": "Datetime",
+   "label": "Exportado em",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Oficio",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Visualizador Calendario",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "numero",
+ "show_title_field_in_link": 0
+}

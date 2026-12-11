@@ -1,0 +1,344 @@
+/* Formulário do ofício: preencher à esquerda, prévia A4 à direita (no celular, em abas).
+   A folha em si (.ofc-folha) vem de /assets/gris/css/oficio_folha.css, a mesma do PDF. */
+
+.ofc-cabeca-pagina {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 1.25rem;
+}
+.ofc-cabeca-pagina h1 {
+	font-family: var(--font-heading);
+	font-size: clamp(1.75rem, 2.6vw, 2.125rem);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	line-height: 1.1;
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+.ofc-cabeca-pagina p {
+	color: var(--muted-foreground);
+	margin: 0.25rem 0 0;
+}
+.ofc-acoes {
+	display: flex;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+.ofc-acoes[hidden],
+.ofc-barra[hidden] {
+	display: none;
+}
+[data-exportar]:active:not(:disabled) {
+	transform: scale(0.97);
+}
+[data-exportar] {
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+[data-exportar][aria-busy="true"] {
+	cursor: progress;
+}
+
+.ofc-colunas {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+	gap: 1.25rem;
+	align-items: start;
+}
+
+/* ------------------------------------------------------------- formulário */
+.ofc-form {
+	padding: 1.25rem;
+	gap: 0.875rem;
+}
+.ofc-card__cabeca {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+}
+.ofc-card__cabeca h2 {
+	font-family: var(--font-heading);
+	font-weight: 600;
+	font-size: 1.0625rem;
+	margin: 0;
+}
+.ofc-card__icone {
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.5rem;
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+.ofc-sep {
+	height: 1px;
+	background: var(--border);
+	margin: 0.375rem 0;
+}
+.ofc-grupo {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+	margin: 0 0 0.25rem;
+}
+#ofc-corpo-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+}
+#ofc-corpo-form[hidden] {
+	display: none;
+}
+.ofc-grade {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 0.875rem 1rem;
+}
+.ofc-grade > .ofc-campo,
+.ofc-campo--meia {
+	grid-column: span 3;
+}
+.ofc-grade > .ofc-campo--inteira {
+	grid-column: 1 / -1;
+}
+.ofc-grade > .ofc-campo--terco {
+	grid-column: span 2;
+}
+.ofc-campo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	min-width: 0;
+}
+.ofc-campo .select {
+	width: 100%;
+	min-width: 0;
+}
+.ofc-campo .select > button {
+	width: 100%;
+	min-width: 0;
+	overflow: hidden;
+}
+.ofc-campo .select > button > .truncate {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ofc-origem {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	margin: 0;
+	min-height: 1.5rem;
+}
+.ofc-origem b {
+	color: var(--foreground);
+	font-weight: 500;
+}
+.ofc-campo--alterado .input {
+	border-color: color-mix(in srgb, #b45309 45%, var(--border));
+}
+.ofc-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1;
+	padding: 0.25rem 0.5rem;
+	border-radius: 9999px;
+	color: var(--tint-foreground);
+	background: var(--tint);
+	white-space: nowrap;
+}
+.ofc-tag .ds-lucide {
+	width: 0.75rem;
+	height: 0.75rem;
+}
+.ofc-tag--alterado {
+	color: #92400e;
+	background: #fef3c7;
+}
+.ofc-tag--vazio {
+	color: var(--muted-foreground);
+	background: var(--muted);
+}
+.ofc-dica {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	margin: 0;
+}
+.ofc-dica b {
+	color: var(--foreground);
+	font-weight: 500;
+}
+.ofc-link {
+	color: var(--primary);
+	font: inherit;
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.ofc-link:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+.ofc-vazio {
+	padding: 1.5rem 0.5rem;
+}
+
+/* ------------------------------------------------------------- prévia */
+.ofc-lado {
+	position: sticky;
+	top: 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+.ofc-previa {
+	background: #fff;
+	border-radius: 0.5rem;
+	box-shadow: 0 0 0 1px var(--border), 0 8px 24px -12px rgb(15 23 42 / 0.25);
+	transition: opacity 150ms var(--ease-out);
+}
+.ofc-previa[aria-busy="true"] {
+	opacity: 0.7;
+}
+/* A4 em escala: a fonte define o tamanho de tudo na folha (em). */
+.ofc-previa .ofc-folha {
+	font-size: 0.6875rem;
+	padding: 2.4em 2.6em 3em;
+	/* Pelo menos uma folha; texto mais longo cresce como a segunda página do PDF. */
+	aspect-ratio: 210 / 297;
+}
+.ofc-previa__vazia {
+	padding: 3rem 1.5rem;
+	min-height: 24rem;
+}
+.ofc-modelo-texto {
+	white-space: pre-wrap;
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.8125rem;
+	line-height: 1.55;
+	background: var(--muted);
+	border-radius: 0.5rem;
+	padding: 1rem;
+	margin: 0 0 0.5rem;
+	max-height: 36rem;
+	overflow: auto;
+}
+.ofc-nota {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	font-size: 0.875rem;
+	color: var(--tint-foreground);
+	background: var(--tint);
+	border-radius: 0.625rem;
+	padding: 0.625rem 0.75rem;
+	margin: 0;
+}
+.ofc-nota[hidden] {
+	display: none;
+}
+.ofc-nota .ds-lucide {
+	flex: none;
+	margin-top: 0.125rem;
+}
+
+/* ------------------------------------------------------------- celular */
+.ofc-segmento,
+.ofc-barra {
+	display: none;
+}
+
+@media (max-width: 1100px) {
+	.ofc-colunas {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+	}
+}
+
+@media (max-width: 860px) {
+	.ofc-acoes {
+		display: none;
+	}
+	.ofc-colunas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ofc-lado {
+		position: static;
+	}
+	.ofc-segmento {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		border-radius: 0.75rem;
+		background: var(--muted);
+		margin-bottom: 0.875rem;
+	}
+	.ofc-segmento button {
+		min-height: 2.75rem;
+		border-radius: 0.5rem;
+		font-weight: 500;
+		color: var(--muted-foreground);
+	}
+	.ofc-segmento button[aria-pressed="true"] {
+		background: var(--card);
+		color: var(--foreground);
+		box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+	}
+	.ofc-pagina[data-vista="preencher"] .ofc-lado,
+	.ofc-pagina[data-vista="previa"] .ofc-form {
+		display: none;
+	}
+	.ofc-abas > nav,
+	.ofc-card__cabeca {
+		display: none;
+	}
+	.ofc-grade > .ofc-campo,
+	.ofc-grade > .ofc-campo--meia {
+		grid-column: 1 / -1;
+	}
+	.ofc-previa .ofc-folha {
+		font-size: 0.5625rem;
+	}
+	.ofc-barra {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.5rem;
+		position: sticky;
+		bottom: 0;
+		padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+		margin-top: 0.875rem;
+		background: linear-gradient(to top, var(--background) 75%, transparent);
+	}
+	.ofc-barra button {
+		min-height: 2.75rem;
+		justify-content: center;
+	}
+	.ofc-campo .input {
+		min-height: 2.75rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-exportar],
+	.ofc-previa {
+		transition: none;
+	}
+	[data-exportar]:active:not(:disabled) {
+		transform: none;
+	}
+}

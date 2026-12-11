@@ -701,16 +701,17 @@ def salvar_campos(atividade: str, campos: str | dict) -> dict:
 	return _resposta(doc, erros=erros)
 
 
-def _encontrados(lat: float, lng: float, raio: int) -> tuple[list[dict], list[str]]:
-	"""Lugares de cada tipo (até 5) e os tipos que falharam."""
-	lugares, falhas = [], []
+def _encontrados(lat: float, lng: float, raio: int) -> tuple[list[dict], list[str], str]:
+	"""Lugares de cada tipo (até 5), os tipos que falharam e o motivo da última falha."""
+	lugares, falhas, motivo = [], [], ""
 	for tipo in padrao.TIPOS_DE_SERVICO:
 		r = google_maps.proximos(lat, lng, tipo, raio, limite=5)
 		if not r.get("ok"):
 			falhas.append(tipo)
+			motivo = r.get("erro") or motivo
 			continue
 		lugares.extend(r.get("lugares") or [])
-	return lugares, falhas
+	return lugares, falhas, motivo
 
 
 @frappe.whitelist(methods=["POST"])
@@ -726,12 +727,17 @@ def buscar_servicos(atividade: str) -> dict:
 		return {"ok": False, "erro": _("O Google Maps não está configurado. Inclua os serviços à mão.")}
 	frappe.local.flags.commit = True  # contador diário do Maps e último erro ficam mesmo em falha
 
-	lugares, falhas = _encontrados(origem[0], origem[1], raio_de_busca_km())
+	lugares, falhas, motivo = _encontrados(origem[0], origem[1], raio_de_busca_km())
 	if len(falhas) == len(padrao.TIPOS_DE_SERVICO):
-		return {"ok": False, "erro": _("Não foi possível buscar agora. Tente de novo em alguns minutos.")}
+		return {
+			"ok": False,
+			"erro": motivo or _("Não foi possível buscar agora. Tente de novo em alguns minutos."),
+		}
 	rotas = google_maps.rotas_para_varios(
 		origem, [(lugar["latitude"], lugar["longitude"]) for lugar in lugares]
 	)
+	# Sem a matriz de rotas, a busca segue com a distância em linha reta (e avisa).
+	sem_rotas = bool(lugares) and not rotas.get("ok")
 	rotas = rotas.get("rotas") if rotas.get("ok") else [None] * len(lugares)
 	encontrados = []
 	for lugar, rota in zip(lugares, rotas, strict=False):
@@ -777,12 +783,18 @@ def buscar_servicos(atividade: str) -> dict:
 		doc.hospital_referencia = mesmo.name if mesmo else ""
 	doc.buscado_em = now_datetime()
 	_gravar(doc)
-	aviso = ""
+	avisos = []
 	if falhas:
-		aviso = _("Não foi possível buscar {0} agora; o resto foi atualizado.").format(
-			frase_das_pendencias([{"texto": t} for t in falhas])
+		avisos.append(
+			_("Não foi possível buscar {0} agora; o resto foi atualizado.").format(
+				frase_das_pendencias([{"texto": t} for t in falhas])
+			)
 		)
-	return _resposta(doc, aviso=aviso, encontrados=len(encontrados))
+	if sem_rotas:
+		avisos.append(
+			_("O Google não calculou as rotas de carro: as distâncias estão em linha reta e sem tempo.")
+		)
+	return _resposta(doc, aviso=" ".join(avisos), encontrados=len(encontrados))
 
 
 _CAMPOS_DO_SERVICO = (

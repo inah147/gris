@@ -32,7 +32,7 @@ Regras para todas as fases:
 | 2 | [Página e participantes](fase-02-pagina-e-participantes.md) | 1 | concluída (#212) |
 | 3 | [Locais e visitas](fase-03-locais-e-visitas.md) | 1 | concluída (#213) |
 | 4 | [Plano de segurança](fase-04-plano-de-seguranca.md) | 2 (3 opcional) | concluída (#215) |
-| 5 | [Ofícios](fase-05-oficios.md) | 2 | pendente |
+| 5 | [Ofícios](fase-05-oficios.md) | 2 | concluída (#216) |
 | 6 | [Cobrança](fase-06-cobranca.md) | 2 | pendente |
 | 7 | [Pagamento e mensagens](fase-07-pagamento-e-mensagens.md) | 6 | pendente |
 | 8 | [Financeiro](fase-08-financeiro.md) | 6, 7 | pendente |

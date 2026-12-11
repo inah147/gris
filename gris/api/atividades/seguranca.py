@@ -75,7 +75,7 @@ def semear(doc, publico: str | None = None) -> dict:
 	riscos = {cstr(r.chave) for r in doc.get("riscos") or [] if r.chave}
 	itens = {cstr(i.chave) for i in doc.get("checklist") or [] if i.chave}
 	novos_riscos = novos_itens = 0
-	for chave, risco, tipo, acao, so_jovens in padrao.RISCOS:
+	for chave, risco, tipo, so_jovens in padrao.RISCOS:
 		if chave in riscos:
 			continue
 		doc.append(
@@ -84,7 +84,6 @@ def semear(doc, publico: str | None = None) -> dict:
 				"chave": chave,
 				"risco": risco,
 				"tipo": tipo,
-				"acao": acao,
 				"aplica": 0 if (adultos and so_jovens) else 1,
 			},
 		)
@@ -241,11 +240,9 @@ def pendencias(plano: dict, escotistas: int) -> list[dict]:
 			)
 	if servicos and not hospital_mais_proximo(servicos) and not plano.get("hospital_referencia"):
 		saida.append({"bloco": "hospital", "texto": "o hospital de referência"})
-	sem_avaliar = sum(
-		1
-		for r in plano.get("riscos") or []
-		if cint(r.get("aplica")) and not (r.get("probabilidade") and r.get("impacto"))
-	)
+	valem = [r for r in plano.get("riscos") or [] if cint(r.get("aplica"))]
+	sem_avaliar = sum(1 for r in valem if not (r.get("probabilidade") and r.get("impacto")))
+	sem_acao = sum(1 for r in valem if not cstr(r.get("acao")).strip())
 	if sem_avaliar:
 		saida.append(
 			{
@@ -253,6 +250,13 @@ def pendencias(plano: dict, escotistas: int) -> list[dict]:
 				"texto": _plural(
 					sem_avaliar, "risco sem probabilidade e impacto", "riscos sem probabilidade e impacto"
 				),
+			}
+		)
+	if sem_acao:
+		saida.append(
+			{
+				"bloco": "riscos",
+				"texto": _plural(sem_acao, "risco sem ação de prevenção", "riscos sem ação de prevenção"),
 			}
 		)
 	sem_resposta = sum(1 for i in plano.get("checklist") or [] if not i.get("resposta"))

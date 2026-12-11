@@ -241,8 +241,52 @@
 .seg-tabela--riscos td {
 	vertical-align: top;
 }
+/* A ação é texto longo (o que, quem, quando): quebra linha em vez de empurrar a tabela. */
 .seg-tabela--riscos td:nth-child(4) {
-	min-width: 14rem;
+	min-width: 16rem;
+	white-space: normal;
+	text-wrap: pretty;
+}
+.seg-tabela--riscos td:first-child {
+	white-space: normal;
+	min-width: 13.5rem;
+}
+/* Probabilidade e impacto: 1 a 3 tracinhos, na cor do nível (verde, amarelo, vermelho). */
+.seg-nivel {
+	display: inline-flex;
+	gap: 3px;
+	vertical-align: middle;
+}
+.seg-nivel > span {
+	width: 7px;
+	height: 15px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--muted-foreground) 20%, transparent);
+}
+.seg-nivel--1 > span:nth-child(-n + 1) {
+	background: var(--success);
+}
+.seg-nivel--2 > span:nth-child(-n + 2) {
+	background: var(--warning);
+}
+.seg-nivel--3 > span {
+	background: var(--destructive);
+}
+.seg-avaliacao {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin-top: 0.25rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-avaliacao > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+.seg-linha-clicavel {
+	cursor: pointer;
 }
 .seg-abrir {
 	padding: 0;
@@ -685,7 +729,8 @@
 	.seg-conferido--botao:hover {
 		background: var(--success-bg);
 	}
-	.seg-abrir:hover b {
+	.seg-abrir:hover b,
+	.seg-linha-clicavel:hover .seg-abrir b {
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}

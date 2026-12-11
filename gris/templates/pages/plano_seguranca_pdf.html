@@ -203,7 +203,7 @@
 		<td>{{ r.risco | e }}{% if r.tipo %}<br><span class="pequeno">{{ r.tipo | e }}</span>{% endif %}</td>
 		<td>{{ r.probabilidade | e or "—" }}</td>
 		<td>{{ r.impacto | e or "—" }}</td>
-		<td>{{ r.acao | e }}</td>
+		<td>{{ r.acao | e or "—" }}</td>
 		<td>{{ r.responsavel | e }}</td>
 	</tr>
 	{% endfor %}

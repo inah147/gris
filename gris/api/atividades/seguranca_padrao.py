@@ -14,65 +14,25 @@ from __future__ import annotations
 TIPOS_DE_RISCO = ("Físico", "Legal", "Institucional", "Natural", "Social e relacional")
 NIVEIS = ("Baixa", "Média", "Alta")
 
-# (chave, risco, tipo, ação de prevenção, só para jovens) — Anexo 3, p. 368.
+# (chave, risco, tipo, só para jovens) — Anexo 3, p. 368. A ação de prevenção do manual não vem
+# junto: curta demais para o plano ("Plano alternativo preparado"), ela começa em branco e a
+# coordenação descreve o que vai fazer nesta atividade.
 RISCOS = (
-	("sol", "Sol forte / calor excessivo", "Natural", "Protetor solar, água, pausas à sombra", False),
-	("chuva", "Chuva / clima instável", "Natural", "Plano alternativo preparado", False),
-	("animais", "Insetos / animais", "Natural", "Orientações dadas, ambiente inspecionado", False),
-	(
-		"perda_de_jovens",
-		"Risco de perda de jovens",
-		"Físico",
-		"Identificação visível e supervisão constante",
-		True,
-	),
-	(
-		"conflitos",
-		"Conflitos ou choro",
-		"Social e relacional",
-		"Equipe preparada para escuta e acolhimento emocional",
-		True,
-	),
-	(
-		"terreno",
-		"Terreno escorregadio / acidentado",
-		"Físico",
-		"Orientação prévia, calçados adequados",
-		False,
-	),
-	("altura", "Atividades em altura", "Físico", "Equipamentos certificados, instrutor habilitado", False),
-	("aquaticas", "Atividades aquáticas", "Físico", "Monitoramento constante, coletes salva-vidas", False),
-	("fogo", "Uso de fogo (fogueira / cozinha)", "Físico", "Área isolada, água e extintor próximos", False),
-	("via_publica", "Deslocamento em via pública", "Físico", "Adultos posicionados estrategicamente", False),
-	(
-		"desconhecidos",
-		"Contato com desconhecidos",
-		"Social e relacional",
-		"Instrução aos jovens e atenção da equipe",
-		True,
-	),
-	(
-		"alimentacao",
-		"Alimentação inadequada / alergias",
-		"Físico",
-		"Ficha médica conferida, cardápio revisado",
-		False,
-	),
-	("emergencia", "Emergência médica", "Físico", "Plano de evacuação e hospital referenciado", False),
-	(
-		"ansiedade",
-		"Crise de ansiedade ou pânico",
-		"Social e relacional",
-		"Equipe treinada e ambiente seguro",
-		False,
-	),
-	(
-		"violencia",
-		"Violência entre pares",
-		"Social e relacional",
-		"Supervisão constante e mediação ativa",
-		True,
-	),
+	("sol", "Sol forte / calor excessivo", "Natural", False),
+	("chuva", "Chuva / clima instável", "Natural", False),
+	("animais", "Insetos / animais", "Natural", False),
+	("perda_de_jovens", "Risco de perda de jovens", "Físico", True),
+	("conflitos", "Conflitos ou choro", "Social e relacional", True),
+	("terreno", "Terreno escorregadio / acidentado", "Físico", False),
+	("altura", "Atividades em altura", "Físico", False),
+	("aquaticas", "Atividades aquáticas", "Físico", False),
+	("fogo", "Uso de fogo (fogueira / cozinha)", "Físico", False),
+	("via_publica", "Deslocamento em via pública", "Físico", False),
+	("desconhecidos", "Contato com desconhecidos", "Social e relacional", True),
+	("alimentacao", "Alimentação inadequada / alergias", "Físico", False),
+	("emergencia", "Emergência médica", "Físico", False),
+	("ansiedade", "Crise de ansiedade ou pânico", "Social e relacional", False),
+	("violencia", "Violência entre pares", "Social e relacional", True),
 )
 
 # (chave, pergunta, só para jovens) — Anexo 1, item 3, p. 363.

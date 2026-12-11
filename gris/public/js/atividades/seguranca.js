@@ -548,8 +548,23 @@
 
 		/* ------------------------------------------------------------ riscos */
 
+		// Medidor de 1 a 3 tracinhos: baixa fica verde, média amarela, alta vermelha. A cor não
+		// fala sozinha: o número de tracinhos e o rótulo (leitor de tela e title) dizem o nível.
 		// Em branco é o normal no começo: a nota de pendências já conta quantos faltam.
-		const nivel = (v) => (v ? esc(v) : `<span class="atv-mudo">—</span>`);
+		const GRAU = { Baixa: 1, Média: 2, Alta: 3 };
+		const NO_MASCULINO = { Baixa: "baixo", Média: "médio", Alta: "alto" };
+		function nivel(valor, eixo) {
+			const grau = GRAU[valor];
+			if (!grau) return `<span class="atv-mudo">—</span>`;
+			const texto =
+				eixo === "impacto"
+					? `Impacto ${NO_MASCULINO[valor]}`
+					: `Probabilidade ${valor.toLowerCase()}`;
+			return `<span class="seg-nivel seg-nivel--${grau}" role="img" aria-label="${esc(
+				texto
+			)}" title="${esc(texto)}"><span></span><span></span><span></span></span>`;
+		}
+		const semAcao = () => `<span class="atv-mudo">Ação a descrever</span>`;
 
 		function blocoRiscos() {
 			const riscos = p().riscos || [];
@@ -561,31 +576,42 @@
 							r.name
 					  )}">${conteudo}</button>`
 					: conteudo;
+			// A linha toda abre o diálogo (o clique sobe até o data-seg do <tr>); o botão do nome
+			// continua sendo o alvo do teclado.
 			const linhas = valem
 				.map(
-					(r) => `<tr>
+					(r) => `<tr${
+						podeGerir
+							? ` class="seg-linha-clicavel" data-seg="editar-risco" data-linha="${esc(
+									r.name
+							  )}"`
+							: ""
+					}>
 						<td>${abrir(r, `<b>${esc(r.risco)}</b>`)}${
 						r.tipo ? `<small class="seg-meta">${esc(r.tipo)}</small>` : ""
 					}</td>
-						<td>${nivel(r.probabilidade)}</td>
-						<td>${nivel(r.impacto)}</td>
-						<td>${esc(r.acao)}</td>
+						<td>${nivel(r.probabilidade, "probabilidade")}</td>
+						<td>${nivel(r.impacto, "impacto")}</td>
+						<td>${r.acao ? esc(r.acao) : semAcao()}</td>
 						<td class="atv-mudo">${esc(r.responsavel)}</td>
 					</tr>`
 				)
 				.join("");
 			const avaliacao = (r) =>
-				r.probabilidade && r.impacto
-					? `Probabilidade ${r.probabilidade.toLowerCase()} · impacto ${r.impacto.toLowerCase()}`
-					: "";
+				r.probabilidade || r.impacto
+					? `<span class="seg-avaliacao"><span>Probabilidade ${nivel(
+							r.probabilidade,
+							"probabilidade"
+					  )}</span><span>Impacto ${nivel(r.impacto, "impacto")}</span></span>`
+					: `<small>Sem probabilidade e impacto</small>`;
 			const itens = valem
 				.map(
 					(r) =>
 						`<li class="seg-linha">${abrir(
 							r,
-							`<span class="seg-linha__texto"><b>${esc(r.risco)}</b><small>${
-								avaliacao(r) ? esc(avaliacao(r)) : "Sem probabilidade e impacto"
-							}</small>${r.acao ? `<small>${esc(r.acao)}</small>` : ""}</span>${
+							`<span class="seg-linha__texto"><b>${esc(r.risco)}</b>${avaliacao(
+								r
+							)}<small>${r.acao ? esc(r.acao) : semAcao()}</small></span>${
 								podeGerir ? icone("chevron-right") : ""
 							}`
 						)}</li>`
@@ -1218,7 +1244,7 @@
 					</div>
 					<div class="grid gap-2">
 						<label class="label" for="seg-r-acao">Ação de prevenção</label>
-						<textarea id="seg-r-acao" class="textarea" rows="2" maxlength="1000">${esc(
+						<textarea id="seg-r-acao" class="textarea" rows="4" maxlength="1000" placeholder="Explique o que será feito para reduzir este risco nesta atividade: o que, quem faz, quando e com quais recursos.">${esc(
 							r.acao || ""
 						)}</textarea>
 					</div>

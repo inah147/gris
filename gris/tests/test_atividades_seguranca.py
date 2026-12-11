@@ -35,6 +35,7 @@ class TestSemear(TestCase):
 
 		self.assertEqual(novos, {"riscos": 15, "checklist": 13})
 		self.assertTrue(all(r.aplica for r in doc.riscos))
+		self.assertTrue(all(not r.acao for r in doc.riscos), "a ação começa em branco")
 		self.assertIn("pais_informados", [i.chave for i in doc.checklist])
 
 	def test_adultos_recolhem_os_riscos_de_jovens_e_tiram_pais_informados(self):
@@ -200,7 +201,10 @@ class TestPendencias(TestCase):
 	def _plano(self, **campos):
 		base = {
 			"servicos": [{"tipo": "Hospital", "nome": "H", "conferido": 1}],
-			"riscos": [{"aplica": 1, "probabilidade": "Baixa", "impacto": "Baixa"}, {"aplica": 0}],
+			"riscos": [
+				{"aplica": 1, "probabilidade": "Baixa", "impacto": "Baixa", "acao": "Protetor e água"},
+				{"aplica": 0},
+			],
 			"checklist": [{"resposta": "Sim"}],
 			"transporte_descricao": "Carona dos pais",
 		}
@@ -216,6 +220,20 @@ class TestPendencias(TestCase):
 		plano = self._plano(riscos=[{"aplica": 0}])
 
 		self.assertEqual(seguranca.pendencias(plano, 1), [])
+
+	def test_risco_sem_acao_e_pendencia(self):
+		plano = self._plano(
+			riscos=[
+				{"aplica": 1, "probabilidade": "Alta", "impacto": "Alta", "acao": "  "},
+				{"aplica": 1, "probabilidade": "", "impacto": "", "acao": ""},
+				{"aplica": 0, "acao": ""},
+			]
+		)
+
+		self.assertEqual(
+			[p["texto"] for p in seguranca.pendencias(plano, 1)],
+			["1 risco sem probabilidade e impacto", "2 riscos sem ação de prevenção"],
+		)
 
 	def test_contratado_exige_empresa_cnpj_e_contato(self):
 		plano = self._plano(transporte_contratado=1, empresa_nome="Viação", empresa_cnpj="11.222.333/0001-81")

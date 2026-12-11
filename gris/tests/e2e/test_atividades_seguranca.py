@@ -485,6 +485,44 @@ def _escolher(page, select_id, texto):
 	page.locator(f"#{select_id} [role=option]", has_text=texto).first.click()
 
 
+ACAO_DO_SOL = (
+	"Atividades ao ar livre só até as 10h e depois das 16h. Cada patrulha leva 2 L de água por "
+	"jovem e protetor solar; a chefia de cada seção confere a reaplicação a cada 2 horas."
+)
+
+
+def riscos_no_computador(t, ctx):
+	"""Clique em qualquer ponto da linha abre o risco; medidores coloridos por nível."""
+	print("\n[riscos — 1280 px]")
+	page = t.page
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
+	t.esperar_plano()
+	linha_sol = page.locator("#seg-riscos tbody tr", has_text="Sol forte")
+	checa(
+		"medidor de média é amarelo (2)",
+		linha_sol.locator(".seg-nivel").first.get_attribute("class"),
+		"seg-nivel seg-nivel--2",
+	)
+	cor = linha_sol.locator(".seg-nivel--2 > span").first.evaluate("e => getComputedStyle(e).backgroundColor")
+	checa("cor do tracinho de média", cor, "rgb(245, 158, 11)")
+	# Clique na célula da ação, longe do nome.
+	page.locator("#seg-riscos tbody tr", has_text="Chuva").locator("td").nth(3).click()
+	page.wait_for_selector("#seg-r-acao", state="visible")
+	checa("diálogo do risco certo", page.input_value("#seg-r-risco"), "Chuva / clima instável")
+	_escolher(page, "seg-r-probabilidade", "Alta")
+	_escolher(page, "seg-r-impacto", "Média")
+	page.fill(
+		"#seg-r-acao",
+		"Previsão conferida na véspera e na manhã de cada dia. Com alerta de tempestade, as atividades "
+		"vão para o galpão do sítio; lona extra e cordas ficam no carro de apoio.",
+	)
+	_resposta(page, "salvar_risco", lambda: page.click("[data-seg=salvar-risco]"))
+	_esperar_dialogo_fechar(page)
+	chuva = next(r for r in _plano(ctx["acampamento"]).riscos if r.chave == "chuva")
+	checa("risco salvo pela linha", (chuva.probabilidade, chuva.impacto), ("Alta", "Média"))
+	t.foto("riscos", "#seg-riscos")
+
+
 def _esperar_dialogo_fechar(page):
 	page.wait_for_function("() => !document.querySelector('#atv-dlg').open", timeout=10000)
 
@@ -582,14 +620,35 @@ def coordenadora(t, ctx):
 	_escolher(page, "seg-r-probabilidade", "Média")
 	_escolher(page, "seg-r-impacto", "Baixa")
 	page.fill("#seg-r-responsavel", "Sara Exemplo")
+	checa("ação começa em branco", page.input_value("#seg-r-acao"), "")
+	verdade(
+		"placeholder pede o detalhe",
+		"reduzir este risco" in (page.get_attribute("#seg-r-acao", "placeholder") or ""),
+	)
+	page.fill("#seg-r-acao", ACAO_DO_SOL)
 	t.foto("risco-dialogo", "#atv-dlg > div")
 	_resposta(page, "salvar_risco", lambda: page.click("[data-seg=salvar-risco]"))
 	_esperar_dialogo_fechar(page)
 	sol = next(r for r in _plano(ctx["acampamento"]).riscos if r.chave == "sol")
 	checa(
 		"risco avaliado",
-		(sol.probabilidade, sol.impacto, sol.responsavel),
-		("Média", "Baixa", "Sara Exemplo"),
+		(sol.probabilidade, sol.impacto, sol.responsavel, sol.acao),
+		("Média", "Baixa", "Sara Exemplo", ACAO_DO_SOL),
+	)
+	item_sol = page.locator("#seg-riscos .seg-lista > li", has_text="Sol forte")
+	checa(
+		"medidor da probabilidade",
+		item_sol.locator(".seg-nivel").first.get_attribute("aria-label"),
+		"Probabilidade média",
+	)
+	checa(
+		"medidor do impacto",
+		item_sol.locator(".seg-nivel").nth(1).get_attribute("aria-label"),
+		"Impacto baixo",
+	)
+	verdade(
+		"risco sem ação avisa",
+		"Ação a descrever" in page.locator("#seg-riscos .seg-lista > li", has_text="Chuva").inner_text(),
 	)
 
 	# Um risco que não existe aqui sai da lista (e do PDF).
@@ -891,6 +950,7 @@ def cenarios(ctx, prints):
 		browser = _navegador(pw)
 		roteiro = (
 			("coord", CELULAR, coordenadora),
+			("coord", DESKTOP, riscos_no_computador),
 			("coord", CELULAR, falha_na_busca),
 			("coord", CELULAR, falha_ao_abrir),
 			("visu", CELULAR, visualizador),

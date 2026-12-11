@@ -99,7 +99,7 @@
 	// Uma linha embaixo do campo diz de onde veio o valor: "da atividade", "alterado · era X ·
 	// voltar ao automático" ou "sem dado".
 	function campoHtml(c) {
-		const id = `ofc-v-${c.chave}`;
+		const id = `ofc-v-${esc(c.chave)}`;
 		const vazio = !c.automatico && !c.alterado;
 		const origem = c.alterado
 			? `<span class="ofc-tag ofc-tag--alterado">${icone("pencil")}alterado</span>

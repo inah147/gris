@@ -91,16 +91,14 @@ class TestPermissoesDaAtividade(FrappeTestCase):
 		self.assertFalse(permissoes.pode_ver_atividade(self.alheia, COORDENADORA))
 		self.assertFalse(permissoes.pode_gerir_atividade(self.minha, OUTRO_ADULTO))
 
-	def test_pagina_edita_tudo_so_para_quem_edita_o_calendario(self):
-		from gris.api.atividades.pagina import contexto_da_atividade
+	def test_coordenadora_edita_tudo_menos_o_tipo_do_dia(self):
 		from gris.api.calendario.atividades import salvar_atividade
 
-		frappe.set_user(GESTOR)
-		self.assertTrue(contexto_da_atividade(self.minha)["pode_editar_tudo"])
+		frappe.set_user(COORDENADORA)
 		salvar_atividade(
 			{
 				"name": self.minha,
-				"tipo": "atv",
+				"tipo": "sem",
 				"titulo": "ZZ Minha renomeada",
 				"ini": "2027-03-20",
 				"fim": "2027-03-21",
@@ -108,37 +106,42 @@ class TestPermissoesDaAtividade(FrappeTestCase):
 				"nivel": "Distrital",
 				"todo_o_grupo": 0,
 				"secoes": [{"secao": "ZZ Tropa", "visita": 1}],
-			},
-			previa=0,
-		)
-		doc = frappe.get_doc("Calendario", self.minha)
-		self.assertEqual(
-			(doc.atividade, str(doc.inicio), doc.nivel, [s.secao for s in doc.secoes]),
-			("ZZ Minha renomeada", "2027-03-20 00:00:00", "Distrital", ["ZZ Tropa"]),
-		)
-
-		# A coordenação manda o formulário inteiro, mas nome, datas, seções e nível não mudam.
-		frappe.set_user(COORDENADORA)
-		self.assertFalse(contexto_da_atividade(self.minha)["pode_editar_tudo"])
-		salvar_atividade(
-			{
-				"name": self.minha,
-				"tipo": "atv",
-				"titulo": "ZZ Outro nome",
-				"ini": "2027-05-01",
-				"fim": "2027-05-01",
-				"dia_inteiro": 1,
-				"nivel": "Mundial",
-				"todo_o_grupo": 1,
 				"descricao": "Levar lanterna",
 			},
 			previa=0,
 		)
+
 		doc = frappe.get_doc("Calendario", self.minha)
 		self.assertEqual(
-			(doc.atividade, str(doc.inicio), doc.nivel, doc.todo_o_grupo, doc.descricao),
-			("ZZ Minha renomeada", "2027-03-20 00:00:00", "Distrital", 0, "Levar lanterna"),
+			(
+				doc.atividade,
+				str(doc.inicio),
+				str(doc.termino),
+				doc.nivel,
+				doc.todo_o_grupo,
+				[(s.secao, s.permite_visita_novos_associados) for s in doc.secoes],
+				doc.descricao,
+			),
+			(
+				"ZZ Minha renomeada",
+				"2027-03-20 00:00:00",
+				"2027-03-21 23:59:59",
+				"Distrital",
+				0,
+				[("ZZ Tropa", 1)],
+				"Levar lanterna",
+			),
 		)
+		# O tipo do dia não muda pela coordenação: continua Atividade.
+		self.assertEqual((doc.sem_atividade, doc.abertura_geral), (0, 0))
+
+	def test_link_do_tipo_do_dia_so_para_quem_edita_o_calendario(self):
+		from gris.api.atividades.pagina import contexto_da_atividade
+
+		frappe.set_user(GESTOR)
+		self.assertTrue(contexto_da_atividade(self.minha)["pode_editar_tudo"])
+		frappe.set_user(COORDENADORA)
+		self.assertFalse(contexto_da_atividade(self.minha)["pode_editar_tudo"])
 
 	def test_coordenadora_inativa_perde_a_gestao(self):
 		frappe.db.set_value("Associado", self.coordenadora, "status_no_grupo", "Inativo")

@@ -627,9 +627,19 @@ def _conferir_versao(doc, versao: str | None):
 		)
 
 
-# O que o coordenador muda pelo formulário da página. O resto (tipo, nome, datas, seções,
-# nível) continua com quem edita o calendário. Para quem fica aqui porque decide a lista.
+# O que o coordenador muda pelo formulário da página: tudo, menos o tipo do dia, que continua
+# com quem edita o calendário (decisão do usuário em 11/12/2026).
 CAMPOS_DA_PAGINA = (
+	"titulo",
+	"ini",
+	"fim",
+	"dia_inteiro",
+	"hi",
+	"hf",
+	"nivel",
+	"todo_o_grupo",
+	"todo_visita",
+	"secoes",
 	"descricao",
 	"publico",
 	"ponto_de_encontro",
@@ -653,7 +663,7 @@ def _so_coordenador(nome: str | None) -> bool:
 
 
 def _dados_do_coordenador(doc, dados: dict) -> dict:
-	"""Os dados gravados, com só os campos da página vindos do formulário."""
+	"""Os dados gravados, com os campos da página vindos do formulário (o tipo fica o gravado)."""
 	base = serializar(doc)
 	base["dia_inteiro"] = 0 if base["hi"] else 1
 	base.pop("endereco", None)
@@ -666,8 +676,8 @@ def _dados_do_coordenador(doc, dados: dict) -> dict:
 def salvar_atividade(dados: str | dict, previa: int | str = 1, versao: str | None = None) -> dict:
 	"""Cria (sem ``name``) ou altera uma atividade. Com ``previa=1`` só devolve o plano.
 
-	O coordenador da atividade (sem papel do calendário) altera só os campos da página da
-	atividade (`CAMPOS_DA_PAGINA`); o que vier a mais é ignorado.
+	O coordenador da atividade (sem papel do calendário) altera os campos da página da
+	atividade (`CAMPOS_DA_PAGINA`, tudo menos o tipo do dia); o que vier a mais é ignorado.
 	"""
 	dados = frappe.parse_json(dados) if isinstance(dados, str) else (dados or {})
 	nome = cstr(dados.get("name")).strip() or None

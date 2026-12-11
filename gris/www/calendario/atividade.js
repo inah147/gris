@@ -333,8 +333,8 @@
 		passoForm.classList.toggle("atv-passo--endereco", soEndereco);
 	}
 
-	/* Nome, datas, seções e nível: só para quem edita o calendário (o HTML só traz os campos
-	   para essa pessoa). O resto do formulário vale também para o coordenador. */
+	/* Nome, datas, seções e nível. Quem gere a atividade (papel do calendário ou coordenação)
+	   muda tudo pela página; só o tipo do dia fica no /calendario. */
 	const temCalendario = () => !!$("#atv-f-ini");
 
 	function preencherCalendario() {
@@ -555,8 +555,8 @@
 		return dadosForm;
 	}
 
-	// Quem edita o calendário manda a atividade inteira (o servidor regrava tudo); o
-	// coordenador também, mas o servidor só aproveita os campos da página.
+	// Manda a atividade inteira (o servidor regrava tudo). Do coordenador, o servidor ignora
+	// só o tipo do dia.
 	function paraOServidor(campos) {
 		return {
 			name: atv.name,

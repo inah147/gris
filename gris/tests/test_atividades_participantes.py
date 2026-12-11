@@ -760,12 +760,13 @@ class TestCoordenadoraSalvaPelaPagina(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def test_coordenadora_muda_so_os_campos_da_pagina(self):
+	def test_coordenadora_muda_os_dados_mas_nao_o_tipo_do_dia(self):
 		frappe.set_user(COORDENADORA)
+		# Campo ausente fica como estava; o tipo mandado é ignorado.
 		dados = {
 			"name": self.doc.name,
+			"tipo": "abr",
 			"titulo": "Outro nome",
-			"ini": "2027-05-01",
 			"descricao": "Levar lanche.",
 			"ponto_de_encontro": "Sede, 7h",
 			"coordenadores": [self.coordenadora],
@@ -775,10 +776,13 @@ class TestCoordenadoraSalvaPelaPagina(FrappeTestCase):
 
 		frappe.set_user("Administrator")
 		gravado = frappe.get_doc("Calendario", self.doc.name)
-		self.assertEqual(gravado.atividade, "ZZ Excursao")
+		self.assertEqual(gravado.atividade, "Outro nome")
 		self.assertEqual(str(gravado.inicio), "2027-04-10 08:00:00")
+		self.assertEqual((gravado.abertura_geral, gravado.sem_atividade), (0, 0))
 		self.assertEqual((gravado.descricao, gravado.ponto_de_encontro), ("Levar lanche.", "Sede, 7h"))
-		self.assertEqual([m["campo"] for m in r["plano"]["mudancas"]], ["ponto_de_encontro", "descricao"])
+		self.assertEqual(
+			[m["campo"] for m in r["plano"]["mudancas"]], ["titulo", "ponto_de_encontro", "descricao"]
+		)
 
 	def test_quem_nao_coordena_nao_salva(self):
 		_usuario(SEM_PAPEL)

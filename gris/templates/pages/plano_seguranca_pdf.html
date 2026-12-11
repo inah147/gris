@@ -69,7 +69,11 @@
 	table.t th { text-align: left; font-size: 7.5pt; font-weight: 600; color: #5d6873; padding: 0 2mm 1.2mm 0;
 		border-bottom: 1px solid #e6e9ed; }
 	table.t td { padding: 1.6mm 2mm 1.6mm 0; vertical-align: top; border-bottom: 1px solid #f1f3f5; }
+	table.t tr.grupo td { padding: 3mm 0 1mm; font-weight: 600; font-size: 9pt; color: #1f2933; border-bottom: 1px solid #dfe3e8; }
+	table.t tbody:first-of-type tr.grupo td { padding-top: 1mm; }
+	table.t tr.grupo .pequeno { font-weight: 400; margin-left: 1.5mm; }
 	table.t tr { break-inside: avoid; }
+	table.t tr.grupo { break-after: avoid; }
 	thead { display: table-header-group; }
 	.tel { font-weight: 600; font-size: 9.5pt; white-space: nowrap; }
 	.pequeno { font-size: 7.8pt; color: #5d6873; }
@@ -130,18 +134,21 @@
 <h2>Serviços de emergência próximos{% if p.buscado_em %}<small>buscados em {{ p.buscado_em }}</small>{% endif %}</h2>
 {% if p.servicos %}
 <table class="t">
-	<thead><tr><th style="width:17%">Tipo</th><th>Serviço</th><th style="width:21%">Telefone</th><th style="width:15%">Distância</th><th style="width:17%">Conferido</th></tr></thead>
+	<thead><tr><th>Serviço</th><th style="width:21%">Telefone</th><th style="width:15%">Distância</th><th style="width:17%">Conferido</th></tr></thead>
+	{% for g in p.servicos_por_grupo %}
+	{% set mistura = (g["itens"] | map(attribute="tipo") | unique | list | length) > 1 %}
 	<tbody>
-	{% for s in p.servicos %}
+	<tr class="grupo"><td colspan="4">{{ g.titulo | e }}{% if g.nota %} <span class="pequeno">{{ g.nota | e }}</span>{% endif %}</td></tr>
+	{% for s in g["itens"] %}
 	<tr>
-		<td>{{ s.tipo | e }}</td>
-		<td><b style="font-weight:600">{{ s.nome | e }}</b>{% if s.endereco %}<br><span class="pequeno">{{ s.endereco | e }}</span>{% endif %}</td>
+		<td><b style="font-weight:600">{{ s.nome | e }}</b><br><span class="pequeno">{% if mistura %}{{ s.rotulo | e }}{% if s.endereco %} · {% endif %}{% endif %}{{ s.endereco | e }}</span></td>
 		<td>{{ tel(s.telefone) }}</td>
 		<td class="nw">{{ s.rota_texto or "—" }}</td>
 		<td class="pequeno">{% if s.conferido %}<span class="sim">Sim</span>{% if s.conferido_em %}<br>{{ s.conferido_em }}{% endif %}{% else %}Não conferido{% endif %}</td>
 	</tr>
 	{% endfor %}
 	</tbody>
+	{% endfor %}
 </table>
 {% else %}
 <p class="muted">Nenhum serviço no plano ainda.</p>

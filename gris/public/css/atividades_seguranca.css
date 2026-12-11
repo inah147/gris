@@ -230,6 +230,10 @@
 .seg-tabela td:first-child {
 	min-width: 14rem;
 }
+/* As células do Basecoat não quebram linha: o endereço longo empurrava as ações para fora. */
+.seg-tabela--servicos td:first-child {
+	white-space: normal;
+}
 .seg-tabela .atv-tabela__acoes {
 	width: 5.5rem;
 	white-space: nowrap;
@@ -249,6 +253,40 @@
 }
 .seg-abrir b {
 	font-weight: 500;
+}
+
+/* Grupos da lista de serviços: Saúde, Bombeiros, Polícia, Outros. */
+.seg-tabela--servicos .seg-grupo th {
+	padding-top: 1.25rem;
+	padding-bottom: 0.375rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--foreground);
+	text-align: left;
+	background: transparent;
+}
+.seg-tabela--servicos tr.seg-grupo,
+.seg-tabela--servicos tr.seg-grupo:hover {
+	background: transparent;
+}
+.seg-tabela--servicos tbody:first-of-type .seg-grupo th {
+	padding-top: 0.5rem;
+}
+.seg-grupo small,
+.seg-grupo-titulo small {
+	margin-left: 0.375rem;
+	font-size: 0.8125rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+.seg-grupo-titulo {
+	display: none;
+	margin: 1.25rem 0 0.25rem;
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+.seg-grupo-titulo:first-child {
+	margin-top: 0.5rem;
 }
 
 /* Lista do celular (a tabela some abaixo de 768 px, como na aba Participantes). */
@@ -681,7 +719,8 @@
 		justify-content: center;
 		min-height: 2.75rem;
 	}
-	.seg-lista {
+	.seg-lista,
+	.seg-grupo-titulo {
 		display: block;
 	}
 	/* O cartão de emergência do celular não leva mapa (canvas s-plano-m): ligar vem antes. */

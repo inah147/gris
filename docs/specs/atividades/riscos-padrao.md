@@ -33,7 +33,9 @@
 | 14 | Crise de ansiedade ou pânico | Social e relacional | Equipe treinada e ambiente seguro |
 | 15 | Violência entre pares | Social e relacional | Supervisão constante e mediação ativa |
 
-Todos começam com probabilidade e impacto em branco e `aplica = 1`. O coordenador desmarca o que não se aplica.
+Todos começam com probabilidade, impacto e ação de prevenção em branco e `aplica = 1`. O coordenador desmarca o que não se aplica.
+
+A coluna "Ação de prevenção" é a do manual e serve só de referência: não é gravada no plano. Frases curtas como "Plano alternativo preparado" não dizem o que será feito naquela atividade. A coordenação descreve a ação (o que, quem, quando, com quais recursos), e risco sem ação conta como pendência do plano.
 
 ## Checklist de segurança (Anexo 1, item 3, p. 363)
 

@@ -1,0 +1,747 @@
+/* Aba Segurança da página da atividade (/calendario/atividades/<id>?aba=seguranca).
+   Usa as peças do atividade.css (atv-card, atv-aviso, atv-pessoas, atv-segmento) e só
+   acrescenta o que é do plano. Estado com o par fundo + tinta; vermelho só na emergência. */
+
+.seg {
+	gap: 1rem;
+}
+/* O .sr-only do build do Basecoat não esconde (só tem width:auto): recorte próprio. */
+.seg-oculto {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ---------------------------------------------------------------- emergência */
+
+.seg-emergencia {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+	padding: 0.625rem 0.875rem;
+	border-radius: 0.75rem;
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+.seg-samu {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.9375rem;
+	color: inherit;
+	text-decoration: none;
+	border-radius: 0.5rem;
+}
+.seg-samu b,
+.seg-numeros b {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.seg-numeros {
+	display: flex;
+	gap: 1rem;
+	margin: 0;
+	font-size: 0.875rem;
+}
+.seg-numeros a {
+	color: inherit;
+	text-decoration: none;
+	border-radius: 0.375rem;
+}
+.seg-samu:focus-visible,
+.seg-numeros a:focus-visible {
+	outline: 2px solid var(--destructive-ink);
+	outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- situação */
+
+.seg-situacao {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+}
+.seg-situacao > .atv-aviso {
+	flex: 1;
+}
+.seg-situacao--so-pdf {
+	justify-content: flex-end;
+}
+.seg-pdf {
+	flex: none;
+}
+.seg-ir {
+	padding: 0;
+	font: inherit;
+	font-weight: 600;
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+	border-radius: 0.25rem;
+}
+.seg-aviso--ok {
+	background: var(--success-bg);
+	color: var(--success-ink);
+}
+
+/* ---------------------------------------------------------------- blocos */
+
+.seg-bloco.card {
+	scroll-margin-top: 5rem;
+}
+.seg-cabeca__acoes {
+	align-items: center;
+}
+.seg-recolher {
+	flex: none;
+	margin: -0.25rem -0.5rem 0 0;
+}
+.seg-salvo {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.seg-salvo:empty {
+	display: none;
+}
+.seg-recolher .ds-lucide {
+	transition: transform 200ms var(--ease-out);
+}
+.seg-recolher[aria-expanded="false"] .ds-lucide {
+	transform: rotate(-90deg);
+}
+.seg-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-width: 0;
+}
+.seg-corpo[hidden] {
+	display: none;
+}
+.seg-par {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+	align-items: start;
+}
+.seg-duas {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 1.25rem;
+	align-items: start;
+}
+.seg-num {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.seg-meta {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-rodape {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	font-size: 0.875rem;
+}
+.seg-rodape-texto {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+/* ---------------------------------------------------------------- serviços */
+
+.seg-tile {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 0.625rem;
+	background: var(--soft);
+	color: var(--muted-foreground);
+}
+.seg-tile--urgente {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+.seg-servico {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+.seg-servico b,
+.seg-linha__texto b {
+	display: block;
+	font-weight: 500;
+}
+.seg-servico small,
+.seg-linha__texto small {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-tel {
+	color: inherit;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	text-decoration: none;
+	border-radius: 0.25rem;
+}
+.seg-tel:hover {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.seg-conferido {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--success-ink);
+	white-space: nowrap;
+}
+.seg-conferido--botao {
+	min-height: 2rem;
+	padding: 0 0.5rem;
+	border-radius: 0.5rem;
+	transition: background-color 150ms var(--ease-out);
+}
+.seg-acoes {
+	display: inline-flex;
+	gap: 0.125rem;
+}
+.seg-tabela td:first-child {
+	min-width: 14rem;
+}
+.seg-tabela .atv-tabela__acoes {
+	width: 5.5rem;
+	white-space: nowrap;
+}
+.seg-tabela--riscos td {
+	vertical-align: top;
+}
+.seg-tabela--riscos td:nth-child(4) {
+	min-width: 14rem;
+}
+.seg-abrir {
+	padding: 0;
+	font: inherit;
+	text-align: left;
+	color: inherit;
+	border-radius: 0.25rem;
+}
+.seg-abrir b {
+	font-weight: 500;
+}
+
+/* Lista do celular (a tabela some abaixo de 768 px, como na aba Participantes). */
+.seg-lista {
+	display: none;
+	list-style: none;
+	margin: 0 -1rem;
+	padding: 0;
+}
+.seg-lista > li + li {
+	border-top: 1px solid var(--card-line);
+}
+.seg-linha {
+	padding: 0.75rem 1rem;
+}
+.seg-linha__topo,
+.seg-linha > .seg-abrir {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+}
+.seg-linha__texto {
+	flex: 1;
+	min-width: 0;
+}
+.seg-linha > .seg-abrir > .ds-lucide {
+	flex: none;
+	color: var(--muted-foreground);
+}
+.seg-linha__acoes {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+	padding-left: 3rem;
+}
+.seg-ligar {
+	flex: none;
+	width: 2.75rem;
+	height: 2.75rem;
+}
+
+/* ---------------------------------------------------------------- hospital */
+
+.seg-hospital {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+}
+.seg-mapa {
+	aspect-ratio: 16 / 10;
+}
+.seg-hospital__texto {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+.seg-hospital__texto > span:not(.seg-tile) {
+	flex: 1;
+	min-width: 0;
+}
+.seg-hospital__texto b {
+	display: block;
+	font-weight: 500;
+}
+.seg-hospital__texto small {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-form {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.875rem 1rem;
+	align-content: start;
+}
+.seg-campo--cheio,
+.seg-form > .seg-campo:only-child {
+	grid-column: 1 / -1;
+}
+.seg-select {
+	display: block;
+	width: 100%;
+	min-width: 0;
+}
+.seg-select > button {
+	width: 100%;
+	min-width: 0;
+	justify-content: space-between;
+}
+.seg-select > button > .truncate {
+	min-width: 0;
+}
+/* A coluna implícita da .grid cresce até o rótulo da opção; travar em 1fr. */
+.seg-campo {
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+}
+.seg-ajuda {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-erro {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--destructive-ink);
+}
+.seg-kv {
+	margin: 0;
+}
+
+/* ---------------------------------------------------------------- checklist */
+
+.seg-checklist {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.seg-checklist > li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.75rem 0;
+}
+.seg-checklist > li + li {
+	border-top: 1px solid var(--card-line);
+}
+.seg-checklist > li:first-child {
+	padding-top: 0;
+}
+.seg-checklist__texto {
+	flex: 1;
+	min-width: 0;
+}
+.seg-checklist__texto > p {
+	margin: 0;
+}
+.seg-obs {
+	margin: 0.125rem 0 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-checklist__resposta {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex: none;
+}
+.seg-anotar {
+	color: var(--muted-foreground);
+}
+.seg-nota {
+	margin-top: 0.375rem;
+	max-width: 32rem;
+}
+.seg-simnao {
+	flex: none;
+}
+.seg-simnao button {
+	min-width: 3.25rem;
+	justify-content: center;
+}
+.seg-simnao button[data-valor="Sim"][aria-pressed="true"] {
+	background: var(--success-bg);
+	color: var(--success-ink);
+}
+.seg-simnao button[data-valor="Não"][aria-pressed="true"] {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+.seg-resposta {
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.seg-resposta--sim {
+	color: var(--success-ink);
+}
+.seg-resposta--nao {
+	color: var(--destructive-ink);
+}
+.seg-caixa {
+	display: flex;
+	gap: 0.5rem;
+	align-items: flex-start;
+	margin: 0;
+	padding: 0.75rem 0.875rem;
+	border-radius: 0.75rem;
+	background: var(--soft);
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.seg-caixa > .ds-lucide {
+	flex: none;
+	margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------- riscos fora */
+
+.seg-fora {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border-radius: 0.75rem;
+	background: var(--soft);
+}
+.seg-fora > li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.5rem 0.875rem;
+	color: var(--muted-foreground);
+}
+.seg-fora > li {
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+}
+/* Nome do risco ocupa o que sobra; sem espaço para os dois, o botão desce. */
+.seg-fora > li > span {
+	flex: 1 1 11rem;
+	min-width: 0;
+}
+.seg-fora > li > button {
+	flex: none;
+	margin-inline-start: -0.5rem;
+}
+.seg-fora > li + li {
+	border-top: 1px solid var(--border);
+}
+
+/* ---------------------------------------------------------------- pessoas */
+
+.seg-pessoas {
+	margin: 0;
+}
+.seg-pessoa-tel {
+	color: var(--muted-foreground);
+}
+
+/* ---------------------------------------------------------------- transporte */
+
+.seg-switch {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.seg-switch > span b {
+	display: block;
+	font-weight: 500;
+}
+.seg-switch > span small {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+/* ---------------------------------------------------------------- visita técnica */
+
+.seg-visita-linha {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.seg-visita-linha b {
+	font-weight: 600;
+	color: var(--foreground);
+}
+.seg-pontos {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 0.5rem;
+}
+.seg-pontos li {
+	display: flex;
+	gap: 0.5rem;
+	align-items: flex-start;
+	font-size: 0.875rem;
+}
+.seg-pontos li > .ds-lucide {
+	flex: none;
+	margin-top: 2px;
+	color: var(--destructive-ink);
+}
+.seg-pontos b {
+	font-weight: 500;
+}
+.seg-pontos small {
+	display: block;
+	color: var(--muted-foreground);
+}
+.seg-pontos-ok {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--success-ink);
+}
+.seg-fotos {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.seg-fotos a {
+	display: block;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: 0.625rem;
+	background: var(--soft);
+}
+.seg-fotos img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.seg-fotos a:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- diálogos */
+
+.seg-dlg-duas {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.875rem 1rem;
+}
+.seg-perigo {
+	color: var(--destructive-ink);
+}
+.seg-ajustar {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.seg-ajustar > li + li {
+	border-top: 1px solid var(--card-line);
+}
+.seg-ajustar__item {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 3rem;
+	padding: 0.375rem 0;
+	cursor: pointer;
+}
+.seg-ajustar__item b {
+	display: block;
+	font-weight: 500;
+}
+.seg-ajustar__item small {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.seg-conferido--botao:hover {
+		background: var(--success-bg);
+	}
+	.seg-abrir:hover b {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.seg-samu:hover b,
+	.seg-numeros a:hover b {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+@media (max-width: 1023px) {
+	.seg-duas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Celular: a aba vira o "cartão de emergência" (ligar com um toque, alvos de 44 px). */
+@media (max-width: 767px) {
+	.seg-emergencia {
+		position: sticky;
+		top: 0.5rem;
+		z-index: 5;
+		padding: 0;
+		background: none;
+		gap: 0.5rem;
+	}
+	.seg-samu {
+		justify-content: center;
+		width: 100%;
+		min-height: 3.25rem;
+		border-radius: 0.75rem;
+		background: var(--destructive-bg);
+		font-size: 1rem;
+		box-shadow: 0 6px 16px -10px rgb(15 23 42 / 0.35);
+	}
+	.seg-numeros {
+		width: 100%;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+	.seg-numeros a {
+		flex: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.25rem;
+		min-height: 2.75rem;
+		border-radius: 0.625rem;
+		background: var(--card);
+		box-shadow: 0 0 0 1px var(--border);
+		color: var(--foreground);
+	}
+	.seg-situacao {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.seg-pdf {
+		justify-content: center;
+		min-height: 2.75rem;
+	}
+	.seg-lista {
+		display: block;
+	}
+	/* O cartão de emergência do celular não leva mapa (canvas s-plano-m): ligar vem antes. */
+	.seg-mapa {
+		display: none;
+	}
+	.seg-cabeca__acoes > .btn-sm-ghost {
+		box-shadow: 0 0 0 1px var(--border);
+	}
+	.seg-checklist__resposta {
+		justify-content: flex-end;
+	}
+	.seg-checklist__resposta > .seg-simnao {
+		flex: 1;
+	}
+	.seg-par,
+	.seg-form,
+	.seg-dlg-duas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.seg-checklist > li {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.5rem;
+	}
+	/* .atv-segmento (inline-flex) vem depois, no CSS da rota: subir a especificidade. */
+	.atv-segmento.seg-simnao {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+	.seg-checklist__resposta > .seg-anotar {
+		order: 1;
+	}
+	.seg-simnao button {
+		min-height: 2.75rem;
+	}
+	.seg-switch .switch {
+		flex: none;
+	}
+	.seg-cabeca > div:not(.seg-cabeca__acoes) {
+		min-width: 0;
+	}
+	.seg-cabeca__acoes {
+		order: 3;
+		margin-left: 0;
+		width: 100%;
+	}
+	.seg-cabeca__acoes:not(:has(> :not(.seg-salvo:empty))) {
+		display: none;
+	}
+	.seg-pessoas .atv-pessoas__acoes .btn-icon-ghost,
+	.seg-acoes .btn-icon-ghost {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.seg-recolher .ds-lucide {
+		transition: none;
+	}
+}

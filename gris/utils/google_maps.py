@@ -22,7 +22,7 @@ import re
 
 import frappe
 import requests
-from frappe.utils import cint, flt, getdate, now_datetime, today
+from frappe.utils import cint, cstr, flt, getdate, now_datetime, today
 from frappe.utils.password import get_decrypted_password
 
 DOCTYPE = "Configuracoes de Localizacao"
@@ -128,6 +128,24 @@ def _reservar_chamada() -> bool:
 	return True
 
 
+def _detalhe_do_erro(resposta) -> str:
+	"""Mensagem do Google. A Route Matrix devolve o erro dentro de uma lista: ``[{"error": …}]``."""
+	try:
+		corpo = resposta.json()
+	except ValueError:
+		return ""
+	if isinstance(corpo, list):
+		corpo = corpo[0] if corpo else {}
+	erro = corpo.get("error") if isinstance(corpo, dict) else None
+	if not isinstance(erro, dict):
+		return ""
+	servico = ""
+	for detalhe in erro.get("details") or []:
+		if isinstance(detalhe, dict) and isinstance(detalhe.get("metadata"), dict):
+			servico = detalhe["metadata"].get("service") or servico
+	return " ".join(t for t in (cstr(erro.get("message")), f"({servico})" if servico else "") if t)
+
+
 def _post_ou_get(metodo: str, url: str, campos: str, corpo: dict | None = None, params=None) -> dict:
 	"""Faz a chamada e devolve ``{"ok": True, "dados": json}`` ou a falha como dado."""
 	cfg = configuracao()
@@ -152,12 +170,13 @@ def _post_ou_get(metodo: str, url: str, campos: str, corpo: dict | None = None, 
 		return _falha("rede", "Não foi possível falar com o Google Maps.")
 
 	if resposta.status_code >= 400:
-		detalhe = ""
-		try:
-			detalhe = (resposta.json().get("error") or {}).get("message") or ""
-		except ValueError:
-			pass
+		detalhe = _detalhe_do_erro(resposta)
 		_registrar_erro(f"HTTP {resposta.status_code} em {url}: {detalhe}"[:1000])
+		if resposta.status_code == 403:
+			return _falha(
+				"permissao",
+				"A chave do Google Maps não tem acesso a este serviço. Avise quem administra o Gris.",
+			)
 		return _falha("http", "O Google Maps recusou a busca. Avise quem administra o Gris.")
 
 	try:

@@ -4,7 +4,7 @@
 """Plano de segurança da atividade (fase 4): regras puras, endpoints, permissões e PDF."""
 
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -113,6 +113,59 @@ class TestServicos(TestCase):
 		self.assertEqual(seguranca.link_de_telefone("(41) 3000-0101"), "+554130000101")
 		self.assertEqual(seguranca.link_de_telefone("192"), "192")
 		self.assertEqual(seguranca.link_de_telefone(""), "")
+
+
+class TestErroDoGoogle(TestCase):
+	"""A Route Matrix devolve o erro numa lista; ler como dict derrubava a busca com 500."""
+
+	def _resposta(self, status, corpo):
+		resposta = MagicMock(status_code=status)
+		resposta.json.return_value = corpo
+		return resposta
+
+	def _chamar(self, resposta):
+		from gris.utils import google_maps
+
+		cfg = frappe._dict(habilitado=True)
+		with (
+			patch.object(google_maps, "configuracao", return_value=cfg),
+			patch.object(google_maps, "_chave_servidor", return_value="chave"),
+			patch.object(google_maps, "_reservar_chamada", return_value=True),
+			patch.object(google_maps, "_registrar_erro") as registrar,
+			patch("requests.post", return_value=resposta),
+		):
+			r = google_maps._post_ou_get("POST", "https://routes.googleapis.com/x", "campos", {})
+		return r, registrar
+
+	def test_erro_em_lista_vira_falha_legivel(self):
+		corpo = [
+			{
+				"error": {
+					"code": 403,
+					"message": "Permission denied on the service.",
+					"details": [{"metadata": {"service": "routes.googleapis.com"}}],
+				}
+			}
+		]
+
+		r, registrar = self._chamar(self._resposta(403, corpo))
+
+		self.assertEqual((r["ok"], r["codigo"]), (False, "permissao"))
+		self.assertIn("Avise quem administra", r["erro"])
+		self.assertIn("routes.googleapis.com", registrar.call_args.args[0])
+
+	def test_erro_sem_json_e_corpo_estranho(self):
+		sem_json = self._resposta(500, None)
+		sem_json.json.side_effect = ValueError
+		for resposta in (
+			sem_json,
+			self._resposta(400, []),
+			self._resposta(400, ["texto"]),
+			self._resposta(400, {"error": "x"}),
+		):
+			with self.subTest(corpo=resposta.json.return_value):
+				r, _ = self._chamar(resposta)
+				self.assertEqual((r["ok"], r["codigo"]), (False, "http"))
 
 
 class TestCnpj(TestCase):
@@ -370,6 +423,32 @@ class TestPlanoNoBanco(FrappeTestCase):
 		self.assertEqual(
 			frappe.db.count("Servico Proximo", {"parent": self.atividade}), len(r["plano"]["servicos"])
 		)
+
+	def test_sem_rotas_a_busca_segue_em_linha_reta_e_avisa(self):
+		with (
+			patch("gris.utils.google_maps.disponivel", return_value=True),
+			patch("gris.utils.google_maps.proximos", side_effect=_lugares),
+			patch(
+				"gris.utils.google_maps.rotas_para_varios",
+				return_value={"ok": False, "codigo": "permissao", "erro": "sem acesso"},
+			),
+		):
+			r = seguranca.buscar_servicos(self.atividade)
+
+		self.assertTrue(r["ok"])
+		self.assertIn("linha reta", r["aviso"])
+		self.assertTrue(r["plano"]["servicos"])
+		self.assertTrue(all(s["duracao_min"] in (None, "", 0) for s in r["plano"]["servicos"]))
+
+	def test_busca_que_falha_inteira_diz_o_motivo(self):
+		falha = {"ok": False, "codigo": "permissao", "erro": "A chave do Google Maps não tem acesso."}
+		with (
+			patch("gris.utils.google_maps.disponivel", return_value=True),
+			patch("gris.utils.google_maps.proximos", return_value=falha),
+		):
+			r = seguranca.buscar_servicos(self.atividade)
+
+		self.assertEqual(r, {"ok": False, "erro": "A chave do Google Maps não tem acesso."})
 
 	def test_hospital_de_referencia_sobrevive_a_nova_busca(self):
 		r, _ = self._buscar()

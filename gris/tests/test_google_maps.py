@@ -200,7 +200,8 @@ class TestGoogleMaps(FrappeTestCase):
 
 		r = google_maps.autocompletar("Rua das Flores")
 
-		self.assertEqual(r["codigo"], "http")
+		# 403 é chave sem acesso (inválida ou sem a API liberada): o texto pede o administrador.
+		self.assertEqual(r["codigo"], "permissao")
 		self.assertIn("API key not valid", frappe.db.get_single_value(google_maps.DOCTYPE, "ultimo_erro"))
 
 	@patch("gris.utils.google_maps.requests.post", side_effect=requests.Timeout())

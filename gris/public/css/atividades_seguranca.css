@@ -63,29 +63,8 @@
 
 /* ---------------------------------------------------------------- situação */
 
-.seg-situacao {
-	display: flex;
-	align-items: flex-start;
-	gap: 0.75rem;
-}
-.seg-situacao > .atv-aviso {
-	flex: 1;
-}
-.seg-situacao--so-pdf {
-	justify-content: flex-end;
-}
 .seg-pdf {
 	flex: none;
-}
-.seg-ir {
-	padding: 0;
-	font: inherit;
-	font-weight: 600;
-	color: inherit;
-	text-decoration: underline;
-	text-decoration-thickness: 1px;
-	text-underline-offset: 2px;
-	border-radius: 0.25rem;
 }
 .seg-aviso--ok {
 	background: var(--success-bg);
@@ -94,15 +73,12 @@
 
 /* ---------------------------------------------------------------- blocos */
 
+/* Ao ir direto a um bloco, ele para abaixo da barra do portal (e da faixa de partes no celular). */
 .seg-bloco.card {
-	scroll-margin-top: 5rem;
+	scroll-margin-top: calc(var(--seg-topo, 0px) + 1rem);
 }
 .seg-cabeca__acoes {
 	align-items: center;
-}
-.seg-recolher {
-	flex: none;
-	margin: -0.25rem -0.5rem 0 0;
 }
 .seg-salvo {
 	font-size: 0.8125rem;
@@ -112,26 +88,11 @@
 .seg-salvo:empty {
 	display: none;
 }
-.seg-recolher .ds-lucide {
-	transition: transform 200ms var(--ease-out);
-}
-.seg-recolher[aria-expanded="false"] .ds-lucide {
-	transform: rotate(-90deg);
-}
 .seg-corpo {
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;
 	min-width: 0;
-}
-.seg-corpo[hidden] {
-	display: none;
-}
-.seg-par {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 1rem;
-	align-items: start;
 }
 .seg-duas {
 	display: grid;
@@ -750,9 +711,6 @@
 /* Celular: a aba vira o "cartão de emergência" (ligar com um toque, alvos de 44 px). */
 @media (max-width: 767px) {
 	.seg-emergencia {
-		position: sticky;
-		top: 0.5rem;
-		z-index: 5;
 		padding: 0;
 		background: none;
 		gap: 0.5rem;
@@ -783,10 +741,6 @@
 		box-shadow: 0 0 0 1px var(--border);
 		color: var(--foreground);
 	}
-	.seg-situacao {
-		flex-direction: column;
-		align-items: stretch;
-	}
 	.seg-pdf {
 		justify-content: center;
 		min-height: 2.75rem;
@@ -808,7 +762,6 @@
 	.seg-checklist__resposta > .seg-simnao {
 		flex: 1;
 	}
-	.seg-par,
 	.seg-form,
 	.seg-dlg-duas {
 		grid-template-columns: minmax(0, 1fr);
@@ -848,12 +801,6 @@
 	.seg-acoes .btn-icon-ghost {
 		width: 2.75rem;
 		height: 2.75rem;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.seg-recolher .ds-lucide {
-		transition: none;
 	}
 }
 
@@ -914,3 +861,287 @@
 		min-height: 2.75rem;
 	}
 }
+
+/* ------------------------------------------------------- navegação por partes */
+/* Uma parte do plano por vez, como a pauta da condução de assembleias. A troca entre
+   coluna lateral e faixa no topo segue a largura do painel (o menu do portal abre e fecha),
+   não a da tela. */
+.seg {
+	container: seg / inline-size;
+}
+.seg-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+}
+.seg-nav__lista {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/* Relativo: o texto oculto do item pendente (absoluto) fica dentro da faixa que rola no celular. */
+.seg-nav__item {
+	position: relative;
+	font: inherit;
+	color: var(--foreground);
+	text-align: left;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color 150ms var(--ease-out, ease-out);
+}
+.seg-nav__item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+.seg-nav__marca {
+	display: inline-flex;
+	color: var(--muted-foreground);
+}
+.seg-nav__marca svg {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+.seg-nav__item[data-estado="ok"] .seg-nav__marca {
+	color: var(--success-ink);
+}
+.seg-nav__item[data-estado="pendente"] .seg-nav__marca {
+	color: var(--warning-ink);
+}
+.seg-nav__texto {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+	line-height: 1.3;
+}
+.seg-nav__texto small {
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+.seg-nav__item[data-estado="pendente"] .seg-nav__texto small {
+	color: var(--warning-ink);
+}
+.seg-nav__titulo {
+	margin: 0 0 0.5rem;
+	padding: 0 0.625rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.seg-conteudo {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-width: 0;
+	outline: none;
+}
+.seg-proxima {
+	display: flex;
+	justify-content: flex-end;
+}
+
+/* Resumo: o que falta, um por linha, e o hospital de referência. */
+.seg-faltam {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.seg-faltam > li + li {
+	border-top: 1px solid var(--border);
+}
+.seg-faltam__item {
+	display: grid;
+	grid-template-columns: 1.125rem minmax(0, 1fr) 1rem;
+	gap: 0.75rem;
+	align-items: center;
+	width: 100%;
+	min-height: 3.25rem;
+	padding: 0.5rem 0.25rem;
+	font: inherit;
+	text-align: left;
+	color: var(--foreground);
+	background: transparent;
+	border: 0;
+	border-radius: 0.5rem;
+	cursor: pointer;
+}
+.seg-faltam__item > svg:first-child {
+	width: 1.125rem;
+	height: 1.125rem;
+	color: var(--warning-ink);
+}
+.seg-faltam__item > svg:last-child {
+	width: 1rem;
+	height: 1rem;
+	color: var(--muted-foreground);
+}
+.seg-faltam__item b {
+	display: block;
+	font-weight: 500;
+}
+.seg-faltam__item small {
+	display: block;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.seg-faltam__item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 0;
+}
+.seg-resumo__texto {
+	margin: 0;
+	color: var(--muted-foreground);
+}
+.seg-resumo__hospital {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin-top: 1.25rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--border);
+}
+.seg-resumo__rotulo {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.seg-resumo__pdf {
+	margin-top: 1.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.seg-nav__item:hover,
+	.seg-faltam__item:hover {
+		background: var(--muted);
+	}
+}
+
+/* Painel largo: coluna lateral fixa, como a pauta da assembleia. */
+@container seg (min-width: 52rem) {
+	.seg-layout {
+		grid-template-columns: 15rem minmax(0, 1fr);
+		gap: 1.5rem;
+		align-items: start;
+	}
+	.seg-nav {
+		position: sticky;
+		top: calc(var(--seg-topo, 0px) + 1rem);
+	}
+	.seg-nav__lista {
+		flex-direction: column;
+		gap: 2px;
+	}
+	.seg-nav__item {
+		display: grid;
+		grid-template-columns: 1.125rem minmax(0, 1fr);
+		gap: 0.625rem;
+		align-items: start;
+		width: 100%;
+		padding: 0.5rem 0.625rem;
+		font-size: 0.875rem;
+		border-radius: 0.5rem;
+	}
+	.seg-nav__marca {
+		margin-top: 0.0625rem;
+	}
+	.seg-nav__item[aria-current] {
+		font-weight: 600;
+		background: color-mix(in srgb, var(--primary) 9%, var(--card));
+	}
+	.seg-nav__pdf {
+		margin-top: 1rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
+	}
+	.seg-nav__pdf .seg-pdf {
+		justify-content: center;
+		width: 100%;
+	}
+	.seg-resumo__pdf {
+		display: none;
+	}
+	/* Na coluna mais estreita, a tabela de riscos cede largura à ação. */
+	.seg-tabela--riscos td:first-child {
+		min-width: 9.5rem;
+	}
+	.seg-tabela--riscos td:nth-child(4) {
+		min-width: 12rem;
+	}
+	.seg-tabela--riscos td:nth-child(5) {
+		white-space: normal;
+		min-width: 6.5rem;
+	}
+}
+
+/* Painel estreito: faixa de partes no topo, presa logo abaixo da barra do portal. */
+@container seg (max-width: calc(52rem - 1px)) {
+	.seg-bloco.card {
+		scroll-margin-top: calc(var(--seg-topo, 0px) + 4.5rem);
+	}
+	.seg-nav {
+		position: sticky;
+		top: var(--seg-topo, 0px);
+		z-index: 6;
+		margin-inline: -1rem;
+		padding: 0.5rem 1rem;
+		background: var(--background);
+		box-shadow: 0 1px 0 var(--border);
+	}
+	.seg-nav__titulo,
+	.seg-nav__pdf,
+	.seg-nav__texto small {
+		display: none;
+	}
+	.seg-nav__lista {
+		gap: 0.375rem;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scrollbar-width: none;
+	}
+	.seg-nav__lista::-webkit-scrollbar {
+		display: none;
+	}
+	.seg-nav__lista > li {
+		flex: none;
+		scroll-snap-align: center;
+	}
+	.seg-nav__item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-height: 2.75rem;
+		padding: 0 0.875rem 0 0.75rem;
+		font-size: 0.875rem;
+		white-space: nowrap;
+		border: 1px solid var(--border);
+		border-radius: 9999px;
+	}
+	.seg-nav__marca svg {
+		width: 1rem;
+		height: 1rem;
+	}
+	.seg-nav__item[aria-current] {
+		font-weight: 600;
+		color: var(--primary);
+		border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+		background: color-mix(in srgb, var(--primary) 9%, var(--card));
+	}
+	.seg-proxima .btn-outline {
+		justify-content: center;
+		width: 100%;
+		min-height: 2.75rem;
+	}
+	.seg-resumo__pdf .seg-pdf {
+		justify-content: center;
+		width: 100%;
+		min-height: 2.75rem;
+	}
+}
+

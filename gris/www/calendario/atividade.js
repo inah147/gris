@@ -194,11 +194,44 @@
 
 	const dlg = $("#atv-dlg");
 	const passoForm = dlg && $('[data-passo="form"]', dlg);
-	if (passoForm)
+	if (passoForm) {
 		passoForm.addEventListener("click", (ev) => {
 			const b = ev.target.closest("[data-publico]");
-			if (b) marcarPublico(b.dataset.publico);
+			if (b) return marcarPublico(b.dataset.publico);
+			const chip = ev.target.closest("[data-secao-chip]");
+			if (!chip || !estado.quem) return;
+			const q = estado.quem,
+				nome = chip.dataset.secaoChip;
+			const i = q.secoes.findIndex((s) => s.secao === nome);
+			if (i >= 0) q.secoes.splice(i, 1);
+			else q.secoes.push({ secao: nome, visita: 0 });
+			const ordem = dados.secoes.map((s) => s.secao);
+			q.secoes.sort((x, y) => ordem.indexOf(x.secao) - ordem.indexOf(y.secao));
+			$("#atv-f-erro-secoes").hidden = true;
+			atualizarQuem();
+			const mesmo = $(`[data-secao-chip="${CSS.escape(nome)}"]`, passoForm);
+			if (mesmo) mesmo.focus();
 		});
+		passoForm.addEventListener("change", (ev) => {
+			const t = ev.target;
+			if (!estado.quem) return;
+			if (t.closest("#atv-f-ini")) return limitarData();
+			if (t.closest("#atv-f-fim") || t.closest("#atv-f-hi") || t.closest("#atv-f-hf"))
+				return limitarHorario();
+			if (t.closest("#atv-f-dia-inteiro")) return atualizarQuem();
+			if (t.closest("#atv-f-todo")) {
+				estado.quem.todo_o_grupo = t.checked ? 1 : 0;
+				$("#atv-f-erro-secoes").hidden = true;
+				return atualizarQuem();
+			}
+			if (t.dataset.visita === "todo") estado.quem.todo_visita = t.checked ? 1 : 0;
+			else if (t.dataset.visita !== undefined)
+				estado.quem.secoes[Number(t.dataset.visita)].visita = t.checked ? 1 : 0;
+		});
+		passoForm.addEventListener("input", (ev) => {
+			if (ev.target.id === "atv-f-nome") ev.target.removeAttribute("aria-invalid");
+		});
+	}
 	const passoDinamico = dlg && $('[data-passo="dinamico"]', dlg);
 
 	function abrirPasso(qual, direcao = "entra") {
@@ -300,6 +333,157 @@
 		passoForm.classList.toggle("atv-passo--endereco", soEndereco);
 	}
 
+	/* Nome, datas, seções e nível: só para quem edita o calendário (o HTML só traz os campos
+	   para essa pessoa). O resto do formulário vale também para o coordenador. */
+	const temCalendario = () => !!$("#atv-f-ini");
+
+	function preencherCalendario() {
+		const nome = $("#atv-f-nome");
+		if (nome) {
+			nome.value = atv.titulo || "";
+			nome.removeAttribute("aria-invalid");
+		}
+		const ini = $("#atv-f-ini"),
+			fim = $("#atv-f-fim");
+		if ("value" in ini) ini.value = atv.ini;
+		fim.dataset.min = atv.ini;
+		if ("value" in fim) fim.value = atv.fim < atv.ini ? atv.ini : atv.fim;
+		$("#atv-f-dia-inteiro input").checked = !atv.hi;
+		$("#atv-f-hi").value = atv.hi || "09:00";
+		$("#atv-f-hf").value = atv.hf || "12:00";
+		limitarHorario();
+		const nivel = $("#atv-f-nivel");
+		if (nivel && "value" in nivel) nivel.value = atv.nivel || "";
+		estado.quem = {
+			todo_o_grupo: atv.todo_o_grupo ? 1 : 0,
+			todo_visita: atv.todo_visita ? 1 : 0,
+			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
+		};
+		const todo = $("#atv-f-todo input");
+		if (todo) todo.checked = !!estado.quem.todo_o_grupo;
+		const erro = $("#atv-f-erro-secoes");
+		if (erro) erro.hidden = true;
+		atualizarQuem();
+	}
+
+	function atualizarQuem() {
+		$("#atv-f-horas").hidden = $("#atv-f-dia-inteiro input").checked;
+		const chips = $("#atv-f-chips");
+		if (!chips) return;
+		const q = estado.quem;
+		const escolhidas = new Set(q.secoes.map((s) => s.secao));
+		const grupos = [];
+		for (const s of dados.secoes) {
+			const rotulo = s.ramo || (s.secao === "Diretoria" ? "Adultos" : "Outras");
+			let g = grupos.find((x) => x.rotulo === rotulo);
+			if (!g) grupos.push((g = { rotulo, itens: [] }));
+			g.itens.push(s);
+		}
+		chips.innerHTML = grupos
+			.map(
+				(g) =>
+					`<div class="atv-chips__linha"><span>${esc(g.rotulo)}</span><div>${g.itens
+						.map(
+							(s) =>
+								`<button type="button" class="atv-chip" data-secao-chip="${esc(
+									s.secao
+								)}" aria-pressed="${escolhidas.has(
+									s.secao
+								)}"><span class="atv-bolinha" style="--cor:${corDoRamo(
+									s.ramo_slug
+								)}"></span>${esc(s.secao)}${icone("check")}</button>`
+						)
+						.join("")}</div></div>`
+			)
+			.join("");
+		chips.classList.toggle("atv-chips--off", !!q.todo_o_grupo);
+		const bloco = $("#atv-f-visitas-bloco");
+		if (!bloco) return;
+		const comVisitas = !!(q.todo_o_grupo || q.secoes.length);
+		bloco.hidden = !comVisitas;
+		$("#atv-f-visitas").innerHTML = !comVisitas
+			? ""
+			: q.todo_o_grupo
+			? `<label class="label atv-visita"><input type="checkbox" class="input" data-visita="todo" ${
+					q.todo_visita ? "checked" : ""
+			  }>Todo o grupo recebe novas famílias</label>`
+			: q.secoes
+					.map(
+						(s, i) =>
+							`<label class="label atv-visita"><input type="checkbox" class="input" data-visita="${i}" ${
+								s.visita ? "checked" : ""
+							}>${esc(s.secao)}</label>`
+					)
+					.join("");
+	}
+
+	// Término nunca antes do início; no mesmo dia, o horário final não fica antes do inicial.
+	function limitarData() {
+		const ini = $("#atv-f-ini"),
+			fim = $("#atv-f-fim");
+		const diaIni = String(ini.value || "").slice(0, 10);
+		if (!diaIni) return;
+		fim.dataset.min = diaIni;
+		const diaFim = String(fim.value || "").slice(0, 10);
+		fim.value = !diaFim || diaFim < diaIni ? diaIni : diaFim;
+		limitarHorario();
+	}
+
+	function limitarHorario() {
+		const hi = $("#atv-f-hi"),
+			hf = $("#atv-f-hf");
+		const mesmoDia =
+			String($("#atv-f-ini").value || "").slice(0, 10) ===
+			String($("#atv-f-fim").value || "").slice(0, 10);
+		const inicio = hi.value || "";
+		if (mesmoDia && inicio) {
+			hf.dataset.min = inicio;
+			if (hf.value && hf.value < inicio) hf.value = inicio;
+		} else delete hf.dataset.min;
+	}
+
+	function lerCalendario() {
+		const q = estado.quem;
+		const diaInteiro = $("#atv-f-dia-inteiro input").checked;
+		const ini = String($("#atv-f-ini").value || atv.ini).slice(0, 10);
+		const fim = String($("#atv-f-fim").value || atv.fim).slice(0, 10);
+		const nome = $("#atv-f-nome");
+		const nivel = $("#atv-f-nivel");
+		const todo = $("#atv-f-todo input");
+		const todoDoGrupo = todo ? (todo.checked ? 1 : 0) : atv.todo_o_grupo;
+		return {
+			titulo: nome ? nome.value.trim() : atv.titulo,
+			ini,
+			fim: fim < ini ? ini : fim,
+			dia_inteiro: diaInteiro ? 1 : 0,
+			hi: diaInteiro ? "00:00" : $("#atv-f-hi").value || "09:00",
+			hf: diaInteiro ? "23:59" : $("#atv-f-hf").value || "12:00",
+			nivel: nivel ? nivel.value || "" : atv.nivel,
+			todo_o_grupo: todoDoGrupo,
+			todo_visita: todoDoGrupo && q.todo_visita ? 1 : 0,
+			secoes: todoDoGrupo
+				? []
+				: q.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
+		};
+	}
+
+	// O servidor também recusa; aqui é só para apontar o campo antes da prévia.
+	function conferirCalendario(campos) {
+		const nome = $("#atv-f-nome");
+		if (nome && !campos.titulo) {
+			nome.setAttribute("aria-invalid", "true");
+			nome.focus();
+			return false;
+		}
+		const erro = $("#atv-f-erro-secoes");
+		if (erro && !campos.todo_o_grupo && !campos.secoes.length) {
+			erro.hidden = false;
+			erro.scrollIntoView({ block: "nearest" });
+			return false;
+		}
+		return true;
+	}
+
 	function marcarPublico(valor) {
 		$$("#atv-f-publico [data-publico]").forEach((b) =>
 			b.setAttribute("aria-pressed", String(b.dataset.publico === (valor || "Jovens")))
@@ -332,6 +516,7 @@
 		const coord = $("#atv-f-coord");
 		if (coord && "value" in coord) coord.value = atv.coordenadores.map((c) => c.associado);
 		marcarPublico(atv.publico);
+		if (temCalendario()) preencherCalendario();
 		setSwitch("atv-f-participantes", atv.tem_participantes || cobranca);
 		setSwitch("atv-f-cobranca", atv.tem_cobranca || cobranca);
 		atualizarSwitches();
@@ -360,6 +545,7 @@
 			const v = coord && "value" in coord ? coord.value : [];
 			dadosForm.coordenadores = Array.isArray(v) ? v : v ? [v] : [];
 		}
+		if (temCalendario()) Object.assign(dadosForm, lerCalendario());
 		const publico = $("#atv-f-publico [aria-pressed=true]");
 		if (publico) dadosForm.publico = publico.dataset.publico;
 		if ($("#atv-f-participantes")) {
@@ -394,6 +580,7 @@
 	async function revisar(botao) {
 		fecharSugestoes();
 		const campos = lerForm();
+		if (temCalendario() && !conferirCalendario(campos)) return;
 		estado.enviar = paraOServidor(campos);
 		botao.disabled = true;
 		const resp = await chamar("gris.api.calendario.atividades.salvar_atividade", {
@@ -443,6 +630,22 @@
 					)
 					.join("")}</dl></div>`
 			: "";
+		// O servidor chama o grupo inteiro de "Todo o grupo", como uma seção.
+		const grupo = plano.todo_o_grupo
+			? "Passa a ser todo o grupo"
+			: "Deixa de ser todo o grupo";
+		const linhaDaSecao = (s, verbo) => (s === "Todo o grupo" ? grupo : `${s} ${verbo}`);
+		const linhasDeQuem = [
+			...plano.secoes_incluidas.map((s) => linhaDaSecao(s, "entra")),
+			...plano.secoes_removidas.map((s) => linhaDaSecao(s, "sai")),
+			...plano.visitas_incluidas.map((s) => `${s} passa a receber visitas`),
+			...plano.visitas_removidas.map((s) => `${s} deixa de receber visitas`),
+		];
+		const quem = linhasDeQuem.length
+			? `<div class="atv-bloco"><h3>Quem participa</h3><ul class="atv-quem-muda">${linhasDeQuem
+					.map((t) => `<li>${esc(t)}</li>`)
+					.join("")}</ul></div>`
+			: "";
 		passoDinamico.innerHTML = `
 			${cabecalho(
 				"Confirmar alteração",
@@ -455,6 +658,7 @@
 		)}</small></div>
 				${semMudanca ? caixaAviso("info", "info", "Você não mudou nada. Volte e edite, ou feche.") : ""}
 				${mudancas}
+				${quem}
 				${plano.avisos
 					.filter((a) => a.tipo !== "feriado")
 					.map((a) => caixaAviso("atencao", "triangle-alert", esc(a.texto)))

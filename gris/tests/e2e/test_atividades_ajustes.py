@@ -13,7 +13,9 @@ Cobre, num celular de 390 px e no desktop:
   - lista de atividades sem "Abertura geral" nem "Sem atividade", com os selos "Para adultos"
     e "Distrital";
   - formulário do /calendario com Nível Distrital e "Para quem" (só para Atividade), até a prévia;
-  - página da atividade para adultos: selo, "Para quem" e o aviso na lista de participantes.
+  - página da atividade para adultos: selo, "Para quem" e o aviso na lista de participantes;
+  - "Editar dados gerais" com tudo (nome, datas, horário, seções, visitas e nível) para quem
+    edita o calendário, até a prévia.
 
 Nada é gravado pelo navegador no Calendario (avisaria Métodos no WhatsApp): o formulário vai só
 até a prévia. Dados fictícios ("Exemplo"), apagados no fim.
@@ -254,13 +256,21 @@ class Tela:
 				trocar('.portal-user-trigger__name', 'Pessoa Exemplo');
 				trocar('.portal-user-trigger__email', 'pessoa@exemplo.teste');
 				document.querySelectorAll('.portal-user-trigger img').forEach((e) => (e.style.visibility = 'hidden'));
-				// Seções do dev.gris têm nomes reais: no print, nomes fictícios.
-				document.querySelectorAll('.cal-chip').forEach((chip, n) => {
-					const texto = [...chip.childNodes].find((c) => c.nodeType === 3 && c.nodeValue.trim());
-					if (texto) texto.nodeValue = `Seção Exemplo ${n + 1}`;
-				});
+				// Seções do dev.gris têm nomes reais: no print, nomes fictícios (chips, visitas,
+				// prévia), sempre o mesmo nome fictício para a mesma seção.
+				const secoes = [...new Set(
+					[...document.querySelectorAll('.cal-chip[data-secao], [data-secao-chip]')]
+						.map((e) => e.dataset.secao || e.dataset.secaoChip)
+						.filter((n) => n && !/Exemplo/.test(n))
+				)];
+				const ficticio = new Map(secoes.map((n, i) => [n, `Seção Exemplo ${i + 1}`]));
+				const ordem = [...ficticio.keys()].sort((a, b) => b.length - a.length);
 				const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-				while (w.nextNode()) w.currentNode.nodeValue = w.currentNode.nodeValue.replace(/Administrator/g, 'Marina Exemplo');
+				while (w.nextNode()) {
+					let v = w.currentNode.nodeValue.replace(/Administrator/g, 'Marina Exemplo');
+					for (const n of ordem) if (v.includes(n)) v = v.split(n).join(ficticio.get(n));
+					if (v !== w.currentNode.nodeValue) w.currentNode.nodeValue = v;
+				}
 			}"""
 		)
 		sufixo = "celular" if self.celular else "desktop"
@@ -506,6 +516,73 @@ def cenario_atividade(t, ctx):
 		t.foto("atividade-participantes", "#atv-participantes .atv-vazio")
 
 
+def cenario_editar_tudo(t, ctx):
+	print("editar tudo na página da atividade" + (" (celular)" if t.celular else " (desktop)"))
+	p = t.page
+	t.abrir(f"/calendario/atividades/{ctx['jovens']}")
+	p.locator('.atv-cabeca [data-acao="editar"]').first.click()
+	p.wait_for_selector("#atv-dlg[open]", state="attached")
+	p.wait_for_timeout(400)
+	verdade("sem o aviso de 'muda no calendário'", p.get_by_text("Nome, datas, seções e nível").count() == 0)
+	checa("nome preenchido", p.locator("#atv-f-nome").input_value(), "Acampamento de Verão Exemplo")
+	checa(
+		"começa",
+		p.evaluate("() => String(document.querySelector('#atv-f-ini').value).slice(0, 10)"),
+		"2027-02-13",
+	)
+	checa(
+		"termina",
+		p.evaluate("() => String(document.querySelector('#atv-f-fim').value).slice(0, 10)"),
+		"2027-02-14",
+	)
+	checa("horário de início", p.evaluate("() => document.querySelector('#atv-f-hi').value"), "07:30")
+	checa("todo o grupo ligado", p.locator("#atv-f-todo input").is_checked(), True)
+	checa("nível", p.evaluate("() => document.querySelector('#atv-f-nivel').value"), "Local")
+
+	# Nome vazio é apontado antes da prévia.
+	p.locator("#atv-f-nome").fill("")
+	p.locator('#atv-dlg [data-acao="revisar"]').click()
+	checa("nome vazio fica inválido", p.locator("#atv-f-nome").get_attribute("aria-invalid"), "true")
+	p.locator("#atv-f-nome").fill("Acampamento de Verão Exemplo II")
+
+	# Sem "Todo o grupo" e sem seção: erro; com uma seção, a visita aparece.
+	p.locator("#atv-f-todo input").uncheck()
+	p.locator('#atv-dlg [data-acao="revisar"]').click()
+	verdade("pede uma seção", p.locator("#atv-f-erro-secoes").is_visible())
+	chip = p.locator("#atv-f-chips [data-secao-chip]").first
+	secao = chip.get_attribute("data-secao-chip")
+	chip.click()
+	checa("seção escolhida", chip.get_attribute("aria-pressed"), "true")
+	verdade("erro some", not p.locator("#atv-f-erro-secoes").is_visible())
+	p.locator('#atv-f-visitas [data-visita="0"]').check()
+
+	p.locator("#atv-f-dia-inteiro input").check()
+	verdade("dia inteiro esconde os horários", not p.locator("#atv-f-horas").is_visible())
+	p.locator("#atv-f-nivel button").first.click()
+	p.locator("#atv-f-nivel [role=option]", has_text="Regional").click()
+	p.wait_for_timeout(150)
+	if t.prints:
+		p.locator("#atv-f-nome").scroll_into_view_if_needed()
+		t.foto("atividade-editar-tudo", "#atv-dlg .atv-dlg__caixa")
+
+	with p.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
+		p.locator('#atv-dlg [data-acao="revisar"]').click()
+	plano = resp.value.json()["message"]["plano"]
+	rotulos = [m["rotulo"] for m in plano["mudancas"]]
+	verdade("prévia muda nome, quando e nível", {"Nome", "Quando", "Nível"} <= set(rotulos))
+	checa(
+		"seção entra e o grupo sai",
+		(plano["secoes_incluidas"], plano["secoes_removidas"]),
+		([secao], ["Todo o grupo"]),
+	)
+	checa("visita incluída", plano["visitas_incluidas"], [secao])
+	p.wait_for_timeout(300)
+	verdade("prévia lista quem participa", p.locator(".atv-quem-muda li").count() >= 2)
+	if t.prints:
+		t.foto("atividade-editar-tudo-previa", "#atv-dlg .atv-dlg__caixa")
+	p.keyboard.press("Escape")
+
+
 def rodar(ctx, prints):
 	import frappe
 	from playwright.sync_api import sync_playwright
@@ -523,6 +600,7 @@ def rodar(ctx, prints):
 				cenario_lista(t, ctx)
 				cenario_formulario(t, ctx)
 				cenario_atividade(t, ctx)
+				cenario_editar_tudo(t, ctx)
 			finally:
 				t.fechar()
 		browser.close()
@@ -536,6 +614,11 @@ def rodar(ctx, prints):
 		"público da atividade intacto",
 		frappe.db.get_value("Calendario", ctx["adultos"], "publico"),
 		"Adultos",
+	)
+	checa(
+		"nome intacto (só prévia)",
+		frappe.db.get_value("Calendario", ctx["jovens"], "atividade"),
+		"Acampamento de Verão Exemplo",
 	)
 
 

@@ -973,6 +973,87 @@
 	color: var(--muted-foreground);
 	margin: 0;
 }
+/* Nome, datas e seções no formulário (quem edita o calendário). */
+.atv-duas {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.875rem;
+}
+.atv-duas[hidden] {
+	display: none;
+}
+.atv-erro {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--destructive-ink);
+}
+.atv-chips {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	margin-top: 0.25rem;
+}
+.atv-chips--off {
+	opacity: 0.45;
+	pointer-events: none;
+}
+.atv-chips__linha {
+	display: grid;
+	grid-template-columns: 5.25rem minmax(0, 1fr);
+	gap: 0.625rem;
+	align-items: start;
+}
+.atv-chips__linha > span {
+	padding-top: 0.4375rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.atv-chips__linha > div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+.atv-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4375rem;
+	height: 2rem;
+	padding: 0 0.75rem 0 0.625rem;
+	border-radius: 9999px;
+	background: var(--soft);
+	font-size: 0.875rem;
+	font-weight: 500;
+	transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out),
+		transform 160ms var(--ease-out);
+}
+.atv-chip:active {
+	transform: scale(0.97);
+}
+.atv-chip > .ds-lucide {
+	display: none;
+}
+.atv-chip[aria-pressed="true"] {
+	background: var(--tint);
+	color: var(--tint-foreground);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.atv-chip[aria-pressed="true"] > .ds-lucide {
+	display: block;
+}
+.atv-visitas {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.5rem 1rem;
+	padding: 0.75rem 0.875rem;
+	border-radius: 0.75rem;
+	background: var(--soft);
+}
+.atv-visita {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	font-weight: 500;
+}
 .atv-ajuda--bloco {
 	padding: 0.875rem 0 0;
 	border-top: 1px solid var(--card-line);
@@ -1002,6 +1083,18 @@
 }
 .atv-diff {
 	margin: 0;
+}
+.atv-quem-muda {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.atv-quem-muda li {
+	padding: 0.5rem 0;
+	border-top: 1px solid var(--card-line);
+}
+.atv-quem-muda li:first-child {
+	border-top: 0;
 }
 .atv-diff > div {
 	display: grid;
@@ -1105,6 +1198,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+	.atv-chip:hover:not([aria-pressed="true"]) {
+		background: var(--soft-2);
+	}
+}
+@media (hover: hover) and (pointer: fine) {
 	.atv-prep__item:hover,
 	.atv-pessoa:hover,
 	.atv-resultado:hover:not(:disabled):not([aria-selected="true"]) {
@@ -1124,6 +1222,16 @@
 
 /* Celular: cabeçalho empilhado, tabela vira lista, diálogo vira folha. */
 @media (max-width: 767px) {
+	.atv-chips__linha {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.25rem;
+	}
+	.atv-chips__linha > span {
+		padding-top: 0;
+	}
+	.atv-visitas {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	.atv-cabeca__topo {
 		flex-wrap: wrap;
 		padding: 1.125rem 1rem;

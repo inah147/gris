@@ -2,8 +2,10 @@
 {% from "public/design_system/components/composed/basecoat-composed.html.jinja" import switch %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/composed/simple_icons.html.jinja" import simple_icon %}
+{% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
 {% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/timepicker.html.jinja" import timepicker %}
 
 {% block title %}{{ atividade.titulo | e }}{% endblock %}
 
@@ -320,6 +322,55 @@
 				<p>{{ a.titulo | e }} · {{ a.quando | e }}</p>
 			</header>
 			<section class="atv-form" id="atv-form">
+				{% if dados.pode_editar_tudo %}
+				<div class="atv-campos" data-grupo="geral">
+					{% if tipo != "abr" %}
+					<div class="grid gap-2">
+						<label class="label" for="atv-f-nome">Nome <span class="req" aria-hidden="true">*</span></label>
+						<input type="text" id="atv-f-nome" class="input" maxlength="140" required placeholder="Ex.: Acampamento de grupo">
+					</div>
+					{% endif %}
+					<div class="atv-duas">
+						<div class="grid gap-2">
+							<span class="label" id="atv-f-ini-rotulo">Começa</span>
+							{{ datepicker(id="atv-f-ini", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "atv-f-ini-rotulo"}) }}
+						</div>
+						<div class="grid gap-2">
+							<span class="label" id="atv-f-fim-rotulo">Termina</span>
+							{{ datepicker(id="atv-f-fim", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "atv-f-fim-rotulo"}) }}
+						</div>
+					</div>
+					{{ switch(name="atv-f-dia-inteiro", label="Dia inteiro", attrs={"id": "atv-f-dia-inteiro"}) }}
+					<div class="atv-duas" id="atv-f-horas">
+						<div class="grid gap-2">
+							<label class="label" for="atv-f-hi-campo">Das</label>
+							{{ timepicker(id="atv-f-hi", value="09:00", input_attrs={"id": "atv-f-hi-campo"}) }}
+						</div>
+						<div class="grid gap-2">
+							<label class="label" for="atv-f-hf-campo">Até</label>
+							{{ timepicker(id="atv-f-hf", value="12:00", input_attrs={"id": "atv-f-hf-campo"}) }}
+						</div>
+					</div>
+				</div>
+				{% if tipo != "abr" %}
+				<div class="atv-campos" data-grupo="geral">
+					<div class="grid gap-2">
+						<span class="label">Seções participantes <span class="req" aria-hidden="true">*</span></span>
+						{{ switch(name="atv-f-todo", label="Todo o grupo", attrs={"id": "atv-f-todo"}) }}
+						<div class="atv-chips" id="atv-f-chips" role="group" aria-label="Seções"></div>
+						<p class="atv-erro" id="atv-f-erro-secoes" hidden>Escolha pelo menos uma seção ou marque "Todo o grupo".</p>
+					</div>
+					{% if tipo == "atv" %}
+					<div class="grid gap-2" id="atv-f-visitas-bloco" hidden>
+						<span class="label">Visita de novos associados</span>
+						<p class="atv-ajuda">Marque as seções que recebem visitantes neste dia.</p>
+						<div class="atv-visitas" id="atv-f-visitas"></div>
+					</div>
+					{% endif %}
+				</div>
+				{% endif %}
+				{% endif %}
+
 				{% if tipo != "sem" %}
 				<div class="atv-campos" data-grupo="endereco">
 					<div class="grid gap-2 atv-endereco-campo">
@@ -375,8 +426,16 @@
 					</div>
 				</div>
 
-				{% if tipo == "atv" %}
+				{% set com_nivel = dados.pode_editar_tudo and tipo != "sem" %}
+				{% if com_nivel or tipo == "atv" %}
 				<div class="atv-campos" data-grupo="geral">
+					{% if com_nivel %}
+					<div class="grid gap-2">
+						<span class="label" id="atv-f-nivel-rotulo">Nível</span>
+						{{ select(id="atv-f-nivel", items=nivel_items, selected=a.nivel or "", trigger_attrs={"aria-labelledby": "atv-f-nivel-rotulo"}) }}
+					</div>
+					{% endif %}
+					{% if tipo == "atv" %}
 					<div class="grid gap-2">
 						<span class="label" id="atv-f-publico-rotulo">Para quem</span>
 						<div class="atv-segmento atv-segmento--cheio atv-segmento--publico" id="atv-f-publico" role="group" aria-labelledby="atv-f-publico-rotulo" aria-describedby="atv-f-publico-ajuda">
@@ -385,8 +444,11 @@
 						</div>
 						<p class="atv-ajuda" id="atv-f-publico-ajuda">Para adultos, gerar a lista traz só os adultos das seções, sem jovens e sem responsáveis.</p>
 					</div>
+					{% endif %}
 				</div>
+				{% endif %}
 
+				{% if tipo == "atv" %}
 				<div class="atv-campos" id="atv-f-usa" data-grupo="geral">
 					<div class="grid gap-2">
 						<span class="label">O que esta atividade usa</span>
@@ -407,7 +469,7 @@
 				{% endif %}
 
 				{% if dados.pode_editar_tudo %}
-				<p class="atv-ajuda atv-ajuda--bloco" data-grupo="geral">{{ lucide_icon("calendar-days", size="sm") }}<span>Nome, datas, seções e nível mudam no <a href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">calendário</a>.</span></p>
+				<p class="atv-ajuda atv-ajuda--bloco" data-grupo="geral">{{ lucide_icon("calendar-days", size="sm") }}<span>Para trocar o tipo do dia ({{ rotulo_tipo }}), use o <a href="/calendario?ano={{ a.ini[:4] }}&amp;atividade={{ a.name | urlencode }}">calendário</a>.</span></p>
 				{% endif %}
 			</section>
 			<footer>

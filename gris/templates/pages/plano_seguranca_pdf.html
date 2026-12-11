@@ -1,0 +1,246 @@
+{#- PDF do plano de segurança (WeasyPrint, A4 retrato). Montado por
+    gris.api.atividades.seguranca.contexto_do_pdf. O Jinja do Frappe não escapa sozinho:
+    todo texto digitado passa por `| e`. Telefones pessoais chegam vazios para quem só
+    consulta; os de serviços públicos chegam sempre. -#}
+{%- set p = plano -%}
+{%- set a = atividade -%}
+{%- macro tel(numero) -%}{% if numero %}<span class="tel">{{ numero | e }}</span>{% else %}<span class="muted">—</span>{% endif %}{%- endmacro -%}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Plano de segurança — {{ a.titulo | e }}</title>
+<style>
+	@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900;
+		src: url("design_system/fonts/figtree/figtree-latin-wght-normal.woff2") format("woff2"); }
+	@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900;
+		src: url("design_system/fonts/figtree/figtree-latin-ext-wght-normal.woff2") format("woff2");
+		unicode-range: U+0100-024F, U+1E00-1EFF; }
+	@font-face { font-family: "Bricolage"; font-style: normal; font-weight: 200 800;
+		src: url("design_system/fonts/bricolage/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2"); }
+
+	@page {
+		size: A4;
+		margin: 14mm 13mm 15mm 13mm;
+		@bottom-left { content: string(rodape); font-family: "Figtree", sans-serif; font-size: 7.5pt;
+			color: #5d6873; vertical-align: top; padding-top: 3mm; }
+		@bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: "Figtree", sans-serif;
+			font-size: 7.5pt; color: #5d6873; vertical-align: top; padding-top: 3mm; }
+	}
+	html, body { margin: 0; padding: 0; }
+	body { font-family: "Figtree", Helvetica, Arial, sans-serif; color: #151a1e; font-size: 9pt; line-height: 1.38; }
+	.rodape-str { display: block; height: 0; overflow: hidden; font-size: 0; string-set: rodape content(); }
+	.muted { color: #5d6873; }
+	p { margin: 0; }
+
+	.topo { width: 100%; border-collapse: collapse; border-bottom: 1px solid #e6e9ed; margin-bottom: 4mm; }
+	.topo td { vertical-align: middle; padding: 0 0 3mm; }
+	.topo__logo { width: 13mm; padding-right: 3mm !important; }
+	.topo__logo img { width: 12mm; height: 12mm; object-fit: contain; }
+	.topo__uel { font-weight: 600; font-size: 9.5pt; }
+	.topo__gerado { text-align: right; font-size: 8pt; color: #5d6873; }
+
+	h1 { font-family: "Bricolage", "Figtree", sans-serif; font-weight: 600; font-size: 19pt; line-height: 1.1;
+		margin: 0 0 1.5mm; letter-spacing: -0.01em; }
+	.meta { font-size: 9pt; color: #5d6873; margin-bottom: 4mm; }
+	.meta b { color: #151a1e; font-weight: 600; }
+
+	h2 { font-family: "Bricolage", "Figtree", sans-serif; font-weight: 600; font-size: 11.5pt; margin: 5mm 0 2mm;
+		break-after: avoid; }
+	h2 small { font-family: "Figtree", sans-serif; font-weight: 400; font-size: 8pt; color: #5d6873; margin-left: 2mm; }
+
+	/* Bloco de emergência: o que se lê primeiro, impresso ou no celular. */
+	.emerg { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.2pt solid #be123c;
+		border-radius: 3mm; break-inside: avoid; }
+	.emerg td { vertical-align: top; padding: 3.5mm 4mm; }
+	.emerg__titulo { font-size: 8pt; font-weight: 600; color: #be123c; text-transform: none; margin-bottom: 1.5mm; }
+	.numeros { font-family: "Bricolage", "Figtree", sans-serif; font-size: 15pt; font-weight: 600; line-height: 1.15; }
+	.numeros span { display: inline-block; margin-right: 6mm; }
+	.numeros small { font-family: "Figtree", sans-serif; font-size: 8pt; font-weight: 500; color: #5d6873;
+		display: block; }
+	.hosp { margin-top: 3mm; padding-top: 3mm; border-top: 1px solid #ffe4e6; }
+	.hosp__nome { font-weight: 600; font-size: 10pt; }
+	.hosp__tel { font-family: "Bricolage", "Figtree", sans-serif; font-size: 13pt; font-weight: 600; }
+	.qr { width: 30mm; text-align: center; border-left: 1px solid #ffe4e6; }
+	.qr img { width: 25mm; height: 25mm; }
+	.qr p { font-size: 7pt; color: #5d6873; line-height: 1.25; margin-top: 1mm; }
+
+	table.t { width: 100%; border-collapse: collapse; }
+	table.t th { text-align: left; font-size: 7.5pt; font-weight: 600; color: #5d6873; padding: 0 2mm 1.2mm 0;
+		border-bottom: 1px solid #e6e9ed; }
+	table.t td { padding: 1.6mm 2mm 1.6mm 0; vertical-align: top; border-bottom: 1px solid #f1f3f5; }
+	table.t tr { break-inside: avoid; }
+	thead { display: table-header-group; }
+	.tel { font-weight: 600; font-size: 9.5pt; white-space: nowrap; }
+	.pequeno { font-size: 7.8pt; color: #5d6873; }
+	.nw { white-space: nowrap; }
+	.sim { color: #15803d; font-weight: 600; }
+	.nao { color: #be123c; font-weight: 600; }
+	.colunas { width: 100%; border-collapse: collapse; }
+	.colunas > tbody > tr > td { width: 50%; vertical-align: top; padding: 0; }
+	.colunas > tbody > tr > td:first-child { padding-right: 4mm; }
+	.nota { font-size: 8pt; color: #5d6873; margin-top: 1.5mm; }
+	.caixa { background: #f3f5f7; border-radius: 2mm; padding: 2.5mm 3mm; font-size: 8.5pt; margin-top: 2mm;
+		break-inside: avoid; }
+	ul.lista { margin: 0; padding-left: 4mm; }
+	ul.lista li { margin: 0 0 0.8mm; }
+	.anexar { columns: 2; column-gap: 8mm; }
+</style>
+</head>
+<body>
+<span class="rodape-str">Plano de segurança · {{ a.titulo | e }} · {{ a.quando | e }}</span>
+
+<table class="topo"><tr>
+	{% if logo %}<td class="topo__logo"><img src="{{ logo }}" alt=""></td>{% endif %}
+	<td><p class="topo__uel">{{ uel | e }}</p><p class="muted">Plano de segurança da atividade</p></td>
+	<td class="topo__gerado">Gerado em {{ gerado_em }}</td>
+</tr></table>
+
+<h1>{{ a.titulo | e }}</h1>
+<p class="meta">
+	<b>{{ a.quando | e }}</b>
+	{% if a.local or a.endereco.texto %} · {{ a.local | e }}{% if a.local and a.endereco.texto %}, {% endif %}{{ a.endereco.texto | e }}{% endif %}
+	{% if participantes and participantes.total %} · {{ participantes.total }} participantes ({{ participantes.jovens }} {{ "jovem" if participantes.jovens == 1 else "jovens" }}, {{ participantes.adultos }} {{ "adulto" if participantes.adultos == 1 else "adultos" }}){% endif %}
+	{% if a.coordenadores %}<br>Coordenação: {% for c in a.coordenadores %}{{ c.nome | e }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+</p>
+
+<table class="emerg"><tr>
+	<td>
+		<p class="emerg__titulo">Em emergência</p>
+		<p class="numeros">{% for n in p.numeros_publicos %}<span>{{ n.numero }}<small>{{ n.nome }}</small></span>{% endfor %}</p>
+		<div class="hosp">
+			{% if p.hospital %}
+			<p class="pequeno">Hospital de referência</p>
+			<p class="hosp__nome">{{ p.hospital.nome | e }}</p>
+			{% if p.hospital.telefone %}<p class="hosp__tel">{{ p.hospital.telefone | e }}</p>{% endif %}
+			<p class="pequeno">{{ p.hospital.endereco | e }}{% if p.hospital.rota_texto %} · {{ p.hospital.rota_texto }} de carro{% endif %}</p>
+			{% else %}
+			<p class="muted">Hospital de referência ainda não definido.</p>
+			{% endif %}
+			{% if p.veiculo_apoio or p.condutor_apoio %}
+			<p style="margin-top:2mm">Veículo de apoio: <b>{{ p.veiculo_apoio | e or "—" }}</b>{% if p.condutor_apoio %} · condutor {{ p.condutor_apoio | e }}{% endif %}{% if p.telefone_condutor %} <span class="tel">{{ p.telefone_condutor | e }}</span>{% endif %}</p>
+			{% endif %}
+		</div>
+	</td>
+	{% if qr %}
+	<td class="qr"><img src="{{ qr }}" alt=""><p>Endereço da atividade no Google Maps</p></td>
+	{% endif %}
+</tr></table>
+
+<h2>Serviços de emergência próximos{% if p.buscado_em %}<small>buscados em {{ p.buscado_em }}</small>{% endif %}</h2>
+{% if p.servicos %}
+<table class="t">
+	<thead><tr><th style="width:17%">Tipo</th><th>Serviço</th><th style="width:21%">Telefone</th><th style="width:15%">Distância</th><th style="width:17%">Conferido</th></tr></thead>
+	<tbody>
+	{% for s in p.servicos %}
+	<tr>
+		<td>{{ s.tipo | e }}</td>
+		<td><b style="font-weight:600">{{ s.nome | e }}</b>{% if s.endereco %}<br><span class="pequeno">{{ s.endereco | e }}</span>{% endif %}</td>
+		<td>{{ tel(s.telefone) }}</td>
+		<td class="nw">{{ s.rota_texto or "—" }}</td>
+		<td class="pequeno">{% if s.conferido %}<span class="sim">Sim</span>{% if s.conferido_em %}<br>{{ s.conferido_em }}{% endif %}{% else %}Não conferido{% endif %}</td>
+	</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum serviço no plano ainda.</p>
+{% endif %}
+
+<table class="colunas"><tr>
+	<td>
+		<h2>{{ p.escotistas.titulo }}</h2>
+		{% if p.escotistas["itens"] %}
+		<table class="t">
+			<tbody>
+			{% for e in p.escotistas["itens"] %}
+			<tr><td>{{ e.nome | e }}{% if e.funcao %}<br><span class="pequeno">{{ e.funcao | e }}</span>{% endif %}</td><td class="nw" style="text-align:right">{% if p.ve_telefones %}{{ tel(e.telefone) }}{% endif %}</td></tr>
+			{% endfor %}
+			</tbody>
+		</table>
+		{% else %}
+		<p class="muted">Ninguém informado.</p>
+		{% endif %}
+	</td>
+	<td>
+		<h2>Apoio adicional</h2>
+		{% if p.apoio %}
+		<table class="t">
+			<tbody>
+			{% for c in p.apoio %}
+			<tr><td>{{ c.nome | e }}{% if c.funcao %}<br><span class="pequeno">{{ c.funcao | e }}</span>{% endif %}</td><td class="nw" style="text-align:right">{% if p.ve_telefones %}{{ tel(c.telefone) }}{% endif %}</td></tr>
+			{% endfor %}
+			</tbody>
+		</table>
+		{% else %}
+		<p class="muted">Nenhum contato de apoio.</p>
+		{% endif %}
+	</td>
+</tr></table>
+{% if not p.ve_telefones %}<p class="nota">Cópia de consulta: os telefones pessoais não aparecem. Os dos serviços públicos, sim.</p>{% endif %}
+
+<h2>Riscos e ações{% if riscos_fora %}<small>{{ riscos_fora }} {{ "risco do modelo não se aplica" if riscos_fora == 1 else "riscos do modelo não se aplicam" }}</small>{% endif %}</h2>
+{% if riscos %}
+<table class="t">
+	<thead><tr><th style="width:27%">Risco</th><th style="width:11%">Probabilidade</th><th style="width:9%">Impacto</th><th>Ação de prevenção</th><th style="width:15%">Responsável</th></tr></thead>
+	<tbody>
+	{% for r in riscos %}
+	<tr>
+		<td>{{ r.risco | e }}{% if r.tipo %}<br><span class="pequeno">{{ r.tipo | e }}</span>{% endif %}</td>
+		<td>{{ r.probabilidade | e or "—" }}</td>
+		<td>{{ r.impacto | e or "—" }}</td>
+		<td>{{ r.acao | e }}</td>
+		<td>{{ r.responsavel | e }}</td>
+	</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum risco marcado para esta atividade.</p>
+{% endif %}
+
+<h2>Checklist de segurança</h2>
+{% if p.checklist %}
+<table class="t">
+	<thead><tr><th>Item</th><th style="width:10%">Resposta</th><th style="width:36%">Observação</th></tr></thead>
+	<tbody>
+	{% for i in p.checklist %}
+	<tr>
+		<td>{{ i.item | e }}</td>
+		<td>{% if i.resposta == "Sim" %}<span class="sim">Sim</span>{% elif i.resposta == "Não" %}<span class="nao">Não</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+		<td class="pequeno">{{ i.observacao | e }}</td>
+	</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% endif %}
+<p class="caixa">{{ p.observacao_adultos | e }}</p>
+
+<h2>Transporte</h2>
+{% set t = p.transporte %}
+{% if t and t.contratado %}
+<p>Contratado: <b style="font-weight:600">{{ t.empresa_nome | e or "empresa não informada" }}</b>{% if t.empresa_cnpj %} · CNPJ {{ t.empresa_cnpj | e }}{% endif %}{% if t.contato_nome %} · contato {{ t.contato_nome | e }}{% endif %}{% if t.contato_telefone %} <span class="tel">{{ t.contato_telefone | e }}</span>{% endif %}</p>
+{% elif t and t.descricao %}
+<p>{{ t.descricao | e }}</p>
+{% else %}
+<p class="muted">Não informado.</p>
+{% endif %}
+
+{% if p.visita and p.visita.existe %}
+{% set v = p.visita %}
+<h2>Visita técnica ao local<small>{{ v.local_nome | e }}</small></h2>
+<p>Última visita em <b style="font-weight:600">{{ v.data_br }}</b>{% if v.quem %}, por {{ v.quem | e }}{% endif %}.
+{% if v.pontos %}{{ v.pontos | length }} {{ "ponto" if (v.pontos | length) == 1 else "pontos" }} de atenção:{% else %}Nenhum ponto de atenção.{% endif %}</p>
+{% if v.pontos %}
+<ul class="lista">
+	{% for pt in v.pontos %}<li>{{ pt.texto | e }}: {{ pt.resposta | e }}{% if pt.obs %} — {{ pt.obs | e }}{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+
+<h2>Anexar a este plano</h2>
+<ul class="lista anexar">
+	{% for d in documentos %}<li>{{ d }}</li>{% endfor %}
+</ul>
+</body>
+</html>

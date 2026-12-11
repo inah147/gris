@@ -16,6 +16,7 @@ from frappe.utils import cint, cstr, getdate, today
 from gris.api.atividades import permissoes
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
 from gris.api.atividades.participantes import contagens_por_atividade, nao_autorizados
+from gris.api.atividades.seguranca import situacao_da_atividade
 from gris.api.calendario.atividades import (
 	anexar_detalhes,
 	catalogo_de_secoes,
@@ -69,8 +70,17 @@ def _item_participantes(participantes: int, nao_autorizados: int) -> dict:
 	return {"estado": "ok", "texto": f"{participantes} na lista"}
 
 
-def preparacao(atividade: dict, abas: list[str], participantes: int, nao_autorizados: int = 0) -> list[dict]:
-	"""O que falta para a atividade sair, só com os itens que se aplicam a ela."""
+def preparacao(
+	atividade: dict,
+	abas: list[str],
+	participantes: int,
+	nao_autorizados: int = 0,
+	seguranca: dict | None = None,
+) -> list[dict]:
+	"""O que falta para a atividade sair, só com os itens que se aplicam a ela.
+
+	``seguranca``: estado do plano (`seguranca.situacao_para_preparacao`); sem ele, pendente.
+	"""
 	endereco = atividade.get("endereco") or {}
 	if endereco.get("lat") is not None:
 		item_endereco = {"estado": "ok", "texto": "No mapa"}
@@ -104,8 +114,7 @@ def preparacao(atividade: dict, abas: list[str], participantes: int, nao_autoriz
 				"rotulo": "Segurança",
 				"icone": "shield-check",
 				"aba": "seguranca",
-				"estado": "pendente",
-				"texto": "Plano ainda não preenchido",
+				**(seguranca or {"estado": "pendente", "texto": "Plano ainda não preenchido"}),
 			}
 		)
 	if "pagamentos" in abas:
@@ -361,7 +370,15 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"pode_editar_tudo": permissoes.eh_gestor_do_calendario(user),
 		"ve_participantes": "participantes" in abas,
 		"participantes": contagem if "participantes" in abas else None,
-		"preparacao": preparacao(atividade, abas, contagem["total"], sem_autorizacao) if pode_gerir else [],
+		"preparacao": preparacao(
+			atividade,
+			abas,
+			contagem["total"],
+			sem_autorizacao,
+			situacao_da_atividade(nome) if pode_gerir and "seguranca" in abas else None,
+		)
+		if pode_gerir
+		else [],
 		"mapa": mapa_embutido(atividade["endereco"], chave, sede),
 		"sede_localizada": sede is not None,
 		"mapa_sem_chave": not chave,

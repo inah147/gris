@@ -21,6 +21,27 @@
 		Outro: "phone",
 	};
 	const URGENTE = new Set(["Hospital", "UPA"]);
+	// Partes do plano na navegação. `blocos` são os cartões de cada uma (e as chaves das
+	// pendências que o servidor devolve); o Resumo junta o que falta e o hospital de referência.
+	const SECOES = [
+		{ id: "resumo", titulo: "Resumo", icone: "layout-list", blocos: [] },
+		{
+			id: "servicos",
+			titulo: "Serviços e hospital",
+			icone: "hospital",
+			blocos: ["servicos", "hospital"],
+		},
+		{ id: "riscos", titulo: "Riscos e ações", icone: "triangle-alert", blocos: ["riscos"] },
+		{ id: "checklist", titulo: "Checklist", icone: "list-checks", blocos: ["checklist"] },
+		{ id: "pessoas", titulo: "Pessoas", icone: "users", blocos: ["escotistas", "apoio"] },
+		{ id: "transporte", titulo: "Transporte", icone: "bus", blocos: ["transporte"] },
+		{ id: "visita", titulo: "Visita técnica", icone: "clipboard-check", blocos: ["visita"] },
+	];
+	const secaoDoBloco = (bloco) => (SECOES.find((s) => s.blocos.includes(bloco)) || SECOES[0]).id;
+	function secaoDaUrl() {
+		const pedida = new URL(window.location.href).searchParams.get("secao");
+		return SECOES.some((s) => s.id === pedida) ? pedida : "resumo";
+	}
 	const ESPERA_DIGITACAO = 900;
 
 	function criar(ctx) {
@@ -33,13 +54,14 @@
 			carregado: false,
 			carregando: false,
 			plano: null,
-			recolhidos: new Set(),
 			verFora: false,
 			notaAberta: null,
 			esperas: {},
 			pendentes: {},
 			// Última busca no Google: null | buscando | erro | aviso (com o texto).
 			busca: null,
+			// Parte do plano na tela (?secao=): uma por vez, como a pauta da assembleia.
+			secao: secaoDaUrl(),
 		};
 		const temOpcao = (lista, valor) => Object.prototype.hasOwnProperty.call(lista, valor);
 		const iconeDoTipo = (tipo) =>
@@ -116,7 +138,6 @@
 		const p = () => st.plano;
 
 		function cabecalhoBloco(nome, { titulo, sub = "", nomeIcone, acoes = "", extra = "" }) {
-			const aberto = !st.recolhidos.has(nome);
 			return `<header class="atv-card__cabeca seg-cabeca">
 				<span class="atv-card__icone" aria-hidden="true">${icone(nomeIcone)}</span>
 				<div>
@@ -126,19 +147,15 @@
 				<div class="atv-card__acoes seg-cabeca__acoes">
 					<span class="seg-salvo" data-salvo="${nome}" aria-live="polite"></span>
 					${extra}
-					${aberto ? acoes : ""}
+					${acoes}
 				</div>
-				<button type="button" class="btn-icon-ghost seg-recolher" data-seg="recolher" data-bloco="${nome}" aria-expanded="${aberto}" aria-controls="seg-corpo-${nome}" aria-label="${
-				aberto ? "Recolher" : "Mostrar"
-			} ${titulo}">${icone("chevron-down")}</button>
 			</header>`;
 		}
 
 		function bloco(nome, opcoes, corpo) {
-			const aberto = !st.recolhidos.has(nome);
 			return `<section class="card atv-card seg-bloco" id="seg-${nome}" aria-labelledby="seg-titulo-${nome}">
 				${cabecalhoBloco(nome, opcoes)}
-				<div class="seg-corpo" id="seg-corpo-${nome}"${aberto ? "" : " hidden"}>${corpo}</div>
+				<div class="seg-corpo" id="seg-corpo-${nome}">${corpo}</div>
 			</section>`;
 		}
 
@@ -185,38 +202,203 @@
 			</div>`;
 		}
 
-		function situacao() {
+		const botaoPdf = () =>
+			`<a class="${podeGerir ? "btn-primary" : "btn-outline"} seg-pdf" href="${esc(
+				p().pdf_url
+			)}" download>${icone("file-down")} ${podeGerir ? "Exportar PDF" : "Baixar PDF"}</a>`;
+
+		// Estado de cada parte na navegação: ok, pendente (com o que falta) ou neutro.
+		function estadoDaSecao(s) {
 			const plano = p();
-			if (!plano.existe) return "";
-			const pdf = `<a class="${
-				podeGerir ? "btn-primary" : "btn-outline"
-			} seg-pdf" href="${esc(plano.pdf_url)}" download>${icone("file-down")} ${
-				podeGerir ? "Exportar PDF" : "Baixar PDF"
-			}</a>`;
-			if (!podeGerir) return `<div class="seg-situacao seg-situacao--so-pdf">${pdf}</div>`;
-			const faltam = plano.pendencias || [];
-			const nota = faltam.length
-				? caixaAviso(
-						"atencao",
-						"circle-alert",
-						`Para fechar o plano: ${faltam
-							.map((f, i) => {
-								const sep = i === 0 ? "" : i === faltam.length - 1 ? " e " : ", ";
-								return `${sep}<button type="button" class="seg-ir" data-seg="ir" data-bloco="${esc(
-									f.bloco
-								)}">${esc(f.texto)}</button>`;
-							})
-							.join("")}.`
-				  )
-				: `<div class="atv-aviso seg-aviso--ok">${icone(
-						"circle-check-big"
-				  )}<div><b>Plano completo.</b> Exporte o PDF e anexe a programação, as fichas médicas e as autorizações.</div></div>`;
-			return `<div class="seg-situacao" id="seg-situacao">${nota}${pdf}</div>`;
+			if (s.id === "resumo")
+				return {
+					estado: "neutro",
+					sub: podeGerir ? "O que falta e o hospital" : "Hospital e PDF",
+				};
+			if (s.id === "visita") {
+				const v = plano.visita;
+				return {
+					estado: "neutro",
+					sub: v && v.existe ? `Visita de ${v.data_br}` : "Sem visita concluída",
+				};
+			}
+			const faltam = (plano.pendencias || []).filter((f) => s.blocos.includes(f.bloco));
+			if (podeGerir && faltam.length)
+				return {
+					estado: "pendente",
+					sub:
+						faltam[0].texto +
+						(faltam.length > 1 ? ` e mais ${faltam.length - 1}` : ""),
+				};
+			const servicos = plano.servicos || [];
+			const resumo = {
+				servicos: plural(servicos.length, "serviço", "serviços"),
+				riscos: plural(
+					(plano.riscos || []).filter((r) => r.aplica).length,
+					"risco",
+					"riscos"
+				),
+				checklist: plural((plano.checklist || []).length, "pergunta", "perguntas"),
+				pessoas: plural(
+					(plano.escotistas && plano.escotistas.total) || 0,
+					"escotista",
+					"escotistas"
+				),
+				transporte: plano.transporte_contratado ? "Contratado" : "Próprio",
+			}[s.id];
+			return {
+				estado: podeGerir ? "ok" : "neutro",
+				sub: podeGerir ? `Pronto · ${resumo}` : resumo,
+			};
+		}
+
+		function navegacao() {
+			const contaveis = SECOES.filter((s) => s.id !== "resumo" && s.id !== "visita");
+			const prontas = contaveis.filter((s) => estadoDaSecao(s).estado === "ok").length;
+			const itens = SECOES.map((s) => {
+				const { estado, sub } = estadoDaSecao(s);
+				const marca =
+					estado === "ok"
+						? icone("circle-check-big")
+						: estado === "pendente"
+						? icone("circle-dashed")
+						: icone(s.icone);
+				return `<li><button type="button" class="seg-nav__item" data-seg="secao" data-secao="${
+					s.id
+				}" data-estado="${estado}"${s.id === st.secao ? ' aria-current="true"' : ""}>
+					<span class="seg-nav__marca" aria-hidden="true">${marca}</span>
+					<span class="seg-nav__texto"><span>${esc(s.titulo)}</span><small>${esc(sub)}</small></span>
+					${estado === "pendente" ? `<span class="seg-oculto">, falta: ${esc(sub)}</span>` : ""}
+				</button></li>`;
+			}).join("");
+			return `<p class="seg-nav__titulo">${
+				podeGerir
+					? `Plano · ${prontas} de ${contaveis.length} partes prontas`
+					: "Plano de segurança"
+			}</p>
+				<ul class="seg-nav__lista">${itens}</ul>
+				<div class="seg-nav__pdf">${botaoPdf()}</div>`;
+		}
+
+		function blocoResumo() {
+			const plano = p();
+			const faltam = podeGerir ? plano.pendencias || [] : [];
+			const titulo = SECOES.reduce((m, s) => ({ ...m, [s.id]: s.titulo }), {});
+			let corpo;
+			if (!podeGerir) {
+				corpo = `<p class="seg-resumo__texto">Plano preparado pela coordenação. Tenha à mão o hospital de referência e os telefones de quem acompanha.</p>`;
+			} else if (faltam.length) {
+				corpo = `<ul class="seg-faltam">${faltam
+					.map(
+						(f) =>
+							`<li><button type="button" class="seg-faltam__item" data-seg="ir" data-bloco="${esc(
+								f.bloco
+							)}">${icone("circle-dashed")}<span><b>${esc(
+								f.texto.charAt(0).toUpperCase() + f.texto.slice(1)
+							)}</b><small>${esc(
+								titulo[secaoDoBloco(f.bloco)]
+							)}</small></span>${icone("chevron-right")}</button></li>`
+					)
+					.join("")}</ul>`;
+			} else {
+				corpo = `<div class="atv-aviso seg-aviso--ok">${icone(
+					"circle-check-big"
+				)}<div><b>Plano completo.</b> Exporte o PDF e anexe a programação, as fichas médicas e as autorizações.</div></div>`;
+			}
+			const h = plano.hospital;
+			const hospital = h
+				? `<div class="seg-resumo__hospital">
+					<p class="seg-resumo__rotulo">Hospital de referência</p>
+					<div class="seg-hospital__texto">
+						${tile(h.tipo)}
+						<span><b>${esc(h.nome)}${seloNatureza(h)}</b><small>${esc(
+						[h.rota_texto ? `${h.rota_texto} de carro` : "", h.telefone]
+							.filter(Boolean)
+							.join(" · ")
+				  )}</small></span>
+						${botaoLigar(h.tel, h.nome)}
+					</div>
+					${
+						h.rota_url
+							? `<div class="atv-links"><a class="btn-sm-outline" href="${esc(
+									h.rota_url
+							  )}" target="_blank" rel="noopener noreferrer">${icone(
+									"route"
+							  )} Abrir rota no Maps</a></div>`
+							: ""
+					}
+				</div>`
+				: "";
+			return bloco(
+				"resumo",
+				{
+					titulo: podeGerir
+						? faltam.length
+							? `Faltam ${plural(
+									faltam.length,
+									"item",
+									"itens"
+							  )} para fechar o plano`
+							: "Plano completo"
+						: "Plano de segurança",
+					sub: podeGerir ? "Toque num item para ir direto a ele." : "",
+					nomeIcone: "layout-list",
+				},
+				`${corpo}${hospital}<div class="seg-resumo__pdf">${botaoPdf()}</div>`
+			);
+		}
+
+		function conteudoDaSecao() {
+			const i = SECOES.findIndex((s) => s.id === st.secao);
+			const s = SECOES[i];
+			const corpo =
+				s.id === "resumo" ? blocoResumo() : s.blocos.map((b) => BLOCOS[b]()).join("");
+			const proxima = SECOES[i + 1];
+			return `${corpo || `<p class="atv-vazio-texto">Nada nesta parte.</p>`}${
+				proxima
+					? `<div class="seg-proxima"><button type="button" class="btn-outline" data-seg="secao" data-secao="${
+							proxima.id
+					  }">Próxima: ${esc(proxima.titulo)} ${icone("arrow-right")}</button></div>`
+					: ""
+			}`;
+		}
+
+		function trocarSecao(id, { foco = true } = {}) {
+			if (!SECOES.some((s) => s.id === id)) return;
+			st.secao = id;
+			const url = new URL(window.location.href);
+			if (id === "resumo") url.searchParams.delete("secao");
+			else url.searchParams.set("secao", id);
+			window.history.replaceState(null, "", url);
+			desenharNavegacao();
+			const conteudo = $("#seg-conteudo");
+			if (!conteudo) return;
+			conteudo.innerHTML = conteudoDaSecao();
+			conteudo.setAttribute("aria-label", SECOES.find((s) => s.id === id).titulo);
+			// Volta ao começo da parte se a pessoa já tinha rolado além dele.
+			const layout = $(".seg-layout");
+			const topo = parseFloat(getComputedStyle(painel).getPropertyValue("--seg-topo")) || 0;
+			const faixa = $(".seg-nav");
+			const presa =
+				faixa && getComputedStyle(faixa).position === "sticky" && faixa.offsetHeight < 120;
+			const folga = topo + (presa ? faixa.offsetHeight : 0) + 8;
+			if (layout && layout.getBoundingClientRect().top < folga)
+				window.scrollTo({
+					top: window.scrollY + layout.getBoundingClientRect().top - topo - 8,
+				});
+			const atual = $(".seg-nav__item[aria-current]");
+			if (atual) atual.scrollIntoView({ block: "nearest", inline: "center" });
+			if (foco) conteudo.focus({ preventScroll: true });
+		}
+
+		function desenharNavegacao() {
+			const nav = $("#seg-nav");
+			if (nav) nav.innerHTML = navegacao();
 		}
 
 		function desenharSituacao() {
-			const atual = $("#seg-situacao");
-			if (atual) atual.outerHTML = situacao();
+			desenharNavegacao();
+			if (st.secao === "resumo") redesenhar("resumo");
 		}
 
 		/* ------------------------------------------------------------ serviços */
@@ -961,6 +1143,7 @@
 		/* ------------------------------------------------------------ desenho */
 
 		const BLOCOS = {
+			resumo: blocoResumo,
 			servicos: blocoServicos,
 			hospital: blocoHospital,
 			riscos: blocoRiscos,
@@ -985,10 +1168,17 @@
 					${blocoVisita()}`;
 				return;
 			}
-			painel.innerHTML = `${emergencia()}${situacao()}
-				${blocoServicos()}${blocoHospital()}${blocoRiscos()}${blocoChecklist()}
-				<div class="seg-par">${blocoEscotistas()}${blocoApoio()}</div>
-				${blocoTransporte()}${blocoVisita()}`;
+			const atual = SECOES.find((s) => s.id === st.secao);
+			painel.innerHTML = `${emergencia()}
+				<div class="seg-layout">
+					<nav class="seg-nav" id="seg-nav" aria-label="Partes do plano de segurança">${navegacao()}</nav>
+					<div class="seg-conteudo" id="seg-conteudo" tabindex="-1" role="region" aria-label="${esc(
+						atual.titulo
+					)}">${conteudoDaSecao()}</div>
+				</div>`;
+			// A faixa do celular gruda logo abaixo da barra do portal (que também é fixa).
+			const barra = document.querySelector(".portal-topbar");
+			painel.style.setProperty("--seg-topo", `${barra ? barra.offsetHeight : 0}px`);
 		}
 
 		function redesenhar(nome) {
@@ -1390,24 +1580,14 @@
 				carregar(true);
 			},
 			"recarregar-pagina": () => window.location.reload(),
-			recolher: (el) => {
-				const nome = el.dataset.bloco;
-				if (st.recolhidos.has(nome)) st.recolhidos.delete(nome);
-				else st.recolhidos.add(nome);
-				redesenhar(nome);
-				const b = $(`#seg-${nome} [data-seg="recolher"]`);
-				if (b) b.focus();
-			},
+			secao: (el) => trocarSecao(el.dataset.secao),
 			ir: (el) => {
 				const nome = el.dataset.bloco;
-				st.recolhidos.delete(nome);
-				redesenhar(nome);
+				trocarSecao(secaoDoBloco(nome), { foco: false });
 				const alvo = $(`#seg-${nome}`);
 				if (alvo) {
 					alvo.scrollIntoView({ behavior: "smooth", block: "start" });
-					const foco =
-						$("button:not([data-seg=recolher]), input, a", $(`#seg-corpo-${nome}`)) ||
-						alvo;
+					const foco = $("button, input, a", $(`#seg-corpo-${nome}`)) || alvo;
 					setTimeout(() => foco.focus({ preventScroll: true }), 350);
 				}
 			},

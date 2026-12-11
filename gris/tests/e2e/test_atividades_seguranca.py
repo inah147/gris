@@ -8,13 +8,17 @@ Uso:
 
 Cobre, num celular de 390 px (e no desktop para os prints):
   - coordenadora sem papel do calendário: o plano nasce semeado (15 riscos, 13 itens), a faixa
-    "Emergência: SAMU 192" liga, os serviços (buscados com o Google simulado) aparecem com
+    "Emergência: SAMU 192" liga, a aba abre no Resumo e navega por partes (faixa presa no topo,
+    pendência que leva à parte, "Próxima", parte no endereço), os serviços (buscados com o Google simulado) aparecem com
     "Ligar", e cada bloco grava sozinho: conferir serviço, hospital de referência e condutor,
     risco pelo diálogo, checklist com observação, quem acompanha, apoio e transporte com CNPJ
     (inválido recusado no campo, válido formatado);
   - resumo da última visita técnica do local, com as fotos abrindo o carrossel;
   - PDF exportado pelo navegador (A4, até 3 páginas);
-  - visualizador: vê o plano e os telefones dos serviços, sem telefones pessoais nem edição;
+  - visualizador: vê o plano e os telefones dos serviços, sem telefones pessoais nem edição em
+    nenhuma parte;
+  - no computador: o menu lateral, o link direto para uma parte e a linha do risco que abre o
+    diálogo;
   - atividade "Para adultos": riscos de jovens recolhidos, sem "Pais informados" e o bloco
     "Adultos na atividade"; abertura geral: escotistas informados à mão.
 
@@ -411,16 +415,23 @@ class Tela:
 		self.page.wait_for_selector("#atv-seguranca .seg-emergencia", timeout=15000)
 		self.page.wait_for_timeout(250)
 
+	def secao(self, secao):
+		"""Abre uma parte do plano pelo menu (lateral no computador, faixa no celular)."""
+		self.page.locator(f"#seg-nav .seg-nav__item[data-secao={secao}]").click()
+		self.page.wait_for_selector(f"#seg-nav .seg-nav__item[data-secao={secao}][aria-current]")
+		self.page.wait_for_timeout(150)
+
 	def foto(self, nome, alvo="main", pagina_toda=False):
 		if not self.prints:
 			return
 		self.page.mouse.move(0, 0)  # sem tooltip de hover no print
 		self.page.evaluate(
-			"""() => {
+			"""(recorte) => {
 				document.querySelectorAll('#toaster, .bottom-bar-wrapper').forEach((e) => (e.style.display = 'none'));
-				// A faixa de emergência fica presa no topo no celular e cobre o recorte de um bloco.
-				document.querySelectorAll('.seg-emergencia').forEach((e) => (e.style.position = 'static'));
-				document.querySelectorAll('.portal-topbar').forEach((e) => (e.style.position = 'static'));
+				// No recorte de um bloco, o que fica preso no topo cobriria o bloco; na tela inteira, fica.
+				if (recorte) {
+					document.querySelectorAll('.seg-emergencia, .portal-topbar, .seg-nav').forEach((e) => (e.style.position = 'static'));
+				}
 				const trocar = (sel, texto) => document.querySelectorAll(sel).forEach((e) => (e.textContent = texto));
 				trocar('.portal-brand__uel', 'Grupo Escoteiro Exemplo');
 				trocar('.portal-user-trigger__name', 'Pessoa Exemplo');
@@ -433,7 +444,8 @@ class Tela:
 						.replace(/[\\w.-]+@e2e-seguranca\\.teste\\.gris/g, 'pessoa@exemplo.teste');
 					if (v !== w.currentNode.nodeValue) w.currentNode.nodeValue = v;
 				}
-			}"""
+			}""",
+			alvo != "tela",
 		)
 		sufixo = "celular" if self.celular else "desktop"
 		caminho = self.prints / f"{nome}-{sufixo}.png"
@@ -449,7 +461,7 @@ class Tela:
 		self.page.evaluate(
 			"""() => {
 				document.querySelectorAll('#toaster, .bottom-bar-wrapper').forEach((e) => (e.style.display = ''));
-				document.querySelectorAll('.portal-topbar, .seg-emergencia').forEach((e) => (e.style.position = ''));
+				document.querySelectorAll('.portal-topbar, .seg-emergencia, .seg-nav').forEach((e) => (e.style.position = ''));
 			}"""
 		)
 		print(f"  print: {caminho.name}")
@@ -495,8 +507,16 @@ def riscos_no_computador(t, ctx):
 	"""Clique em qualquer ponto da linha abre o risco; medidores coloridos por nível."""
 	print("\n[riscos — 1280 px]")
 	page = t.page
-	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
+	# A parte vem do endereço: o link direto abre em Riscos.
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca&secao=riscos")
 	t.esperar_plano()
+	checa("parte do endereço", _parte_atual(page), "riscos")
+	checa("menu lateral", page.locator("#seg-nav").evaluate("e => getComputedStyle(e).position"), "sticky")
+	verdade(
+		"menu à esquerda do conteúdo",
+		page.locator("#seg-nav").bounding_box()["x"] < page.locator("#seg-conteudo").bounding_box()["x"],
+	)
+	checa("só a parte aberta", page.locator("#seg-conteudo .seg-bloco").count(), 1)
 	linha_sol = page.locator("#seg-riscos tbody tr", has_text="Sol forte")
 	checa(
 		"medidor de média é amarelo (2)",
@@ -523,6 +543,24 @@ def riscos_no_computador(t, ctx):
 	t.foto("riscos", "#seg-riscos")
 
 
+def _parte_atual(page):
+	atual = page.locator("#seg-nav .seg-nav__item[aria-current]")
+	return atual.get_attribute("data-secao") if atual.count() == 1 else None
+
+
+# Em que parte do plano fica cada bloco (espelha SECOES do seguranca.js).
+PARTE_DO_BLOCO = {
+	"servicos": "servicos",
+	"hospital": "servicos",
+	"riscos": "riscos",
+	"checklist": "checklist",
+	"escotistas": "pessoas",
+	"apoio": "pessoas",
+	"transporte": "transporte",
+	"visita": "visita",
+}
+
+
 def _esperar_dialogo_fechar(page):
 	page.wait_for_function("() => !document.querySelector('#atv-dlg').open", timeout=10000)
 
@@ -533,8 +571,35 @@ def coordenadora(t, ctx):
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
 	t.esperar_plano()
 	checa("SAMU liga", page.locator("a.seg-samu").get_attribute("href"), "tel:192")
-	checa("riscos que valem", page.locator("#seg-riscos .seg-lista > li").count(), 15)
-	checa("itens do checklist", page.locator("#seg-checklist .seg-checklist > li").count(), 13)
+
+	# A aba abre no Resumo: o que falta, e cada item leva à parte certa.
+	checa("abre no Resumo", _parte_atual(page), "resumo")
+	checa(
+		"faixa de partes presa",
+		page.locator("#seg-nav").evaluate("e => getComputedStyle(e).position"),
+		"sticky",
+	)
+	checa("partes na faixa", page.locator("#seg-nav .seg-nav__item").count(), 7)
+	itens = page.locator("#seg-resumo [data-seg=ir]")
+	verdade("nota de pendências", itens.count() >= 3)
+	verdade(
+		"Resumo traz o PDF",
+		page.locator("#seg-resumo a.seg-pdf").is_visible(),
+	)
+	page.evaluate(
+		"() => window.scrollTo({ top: document.querySelector('.seg-emergencia').getBoundingClientRect().top + scrollY - 80, behavior: 'instant' })"
+	)
+	t.foto("plano", "tela")
+	ultimo = itens.last
+	bloco = ultimo.get_attribute("data-bloco")
+	ultimo.click()
+	page.wait_for_selector(f"#seg-{bloco}")
+	checa("pendência leva à parte", _parte_atual(page), PARTE_DO_BLOCO.get(bloco))
+	verdade("parte no endereço", f"secao={PARTE_DO_BLOCO.get(bloco)}" in page.url)
+
+	t.secao("servicos")
+	verdade("Resumo some ao trocar", page.locator("#seg-resumo").count() == 0)
+	verdade("endereço acompanha", "secao=servicos" in page.url)
 	servicos = page.locator("#seg-servicos .seg-lista > li")
 	checa("serviços encontrados", servicos.count(), 7)
 	selos = page.locator("#seg-servicos .seg-lista .seg-natureza")
@@ -556,11 +621,6 @@ def coordenadora(t, ctx):
 		servicos.first.locator("a.seg-ligar").get_attribute("href"),
 		"tel:+554130000101",
 	)
-	verdade("nota de pendências", page.locator("#seg-situacao [data-seg=ir]").count() >= 3)
-	page.evaluate(
-		"() => document.getElementById('atv-prep-titulo').closest('section, .card').scrollIntoView({ block: 'start' })"
-	)
-	t.foto("plano", "tela")
 
 	# Natureza no diálogo: só aparece para hospital, UPA e UBS.
 	page.locator("#seg-servicos [data-seg=incluir-servico]").first.click()
@@ -615,6 +675,17 @@ def coordenadora(t, ctx):
 	t.foto("hospital", "#seg-hospital")
 
 	# Risco pelo diálogo: probabilidade, impacto e responsável.
+	t.secao("riscos")
+	checa("riscos que valem", page.locator("#seg-riscos .seg-lista > li").count(), 15)
+	# Rolando a parte, a faixa fica presa logo abaixo da barra do portal.
+	page.evaluate("() => window.scrollBy({ top: 900, behavior: 'instant' })")
+	page.wait_for_timeout(200)
+	barra = page.locator(".portal-topbar").bounding_box()
+	faixa = page.locator("#seg-nav").bounding_box()
+	verdade(
+		f"faixa presa abaixo da barra ({faixa['y']:.0f} vs {barra['y'] + barra['height']:.0f})",
+		abs(faixa["y"] - (barra["y"] + barra["height"])) <= 2,
+	)
 	page.locator("#seg-riscos .seg-lista [data-seg=editar-risco]", has_text="Sol forte").click()
 	page.wait_for_selector("#seg-r-risco")
 	_escolher(page, "seg-r-probabilidade", "Média")
@@ -665,6 +736,8 @@ def coordenadora(t, ctx):
 	)
 
 	# Checklist: Sim e uma observação.
+	t.secao("checklist")
+	checa("itens do checklist", page.locator("#seg-checklist .seg-checklist > li").count(), 13)
 	primeiro = page.locator("#seg-checklist .seg-checklist > li").first
 	_resposta(page, "responder_item", lambda: primeiro.locator("[data-valor=Sim]").click())
 	primeiro = page.locator("#seg-checklist .seg-checklist > li").first
@@ -685,6 +758,17 @@ def coordenadora(t, ctx):
 		"1 de 13 respondidos",
 	)
 	t.foto("checklist", "#seg-checklist")
+
+	# "Próxima" no fim da parte segue a ordem do menu.
+	proxima = page.locator("#seg-conteudo .seg-proxima [data-seg=secao]")
+	checa("botão Próxima", proxima.inner_text().strip(), "Próxima: Pessoas")
+	proxima.click()
+	page.wait_for_selector("#seg-escotistas")
+	checa("Próxima abre Pessoas", _parte_atual(page), "pessoas")
+	verdade(
+		"foco no começo da parte",
+		page.evaluate("() => document.activeElement && document.activeElement.id") == "seg-conteudo",
+	)
 
 	# Quem acompanha: Sara sai do plano (e continua na lista de participantes).
 	checa("escotistas da lista", page.locator("#seg-escotistas .seg-pessoas > li").count(), 3)
@@ -713,14 +797,18 @@ def coordenadora(t, ctx):
 	checa("apoio no banco", [c.nome for c in _plano(ctx["acampamento"]).apoio], ["Sr. Exemplo"])
 
 	# Transporte contratado: CNPJ inválido fica no campo, válido sai pontuado.
-	page.locator("#seg-transporte").scroll_into_view_if_needed()
+	t.secao("transporte")
 	_resposta(page, "salvar_campos", lambda: page.locator("#seg-contratado").check(force=True))
 	page.wait_for_selector("#seg-empresa_nome")
 	page.fill("#seg-empresa_nome", "Viação Exemplo")
 	page.fill("#seg-empresa_cnpj", "11.111.111/1111-11")
 	page.locator("#seg-empresa_nome").focus()
-	page.wait_for_load_state("networkidle")
 	erro = page.locator('[data-erro-de="seg-empresa_cnpj"]')
+	# As gravações vão em fila (nome, depois CNPJ): esperar o aviso, não a rede.
+	try:
+		erro.wait_for(state="visible", timeout=10000)
+	except Exception:
+		pass
 	verdade("CNPJ inválido avisado", erro.is_visible() and "CNPJ" in erro.inner_text())
 	checa("CNPJ inválido não gravou", _plano(ctx["acampamento"]).empresa_cnpj or "", "")
 	t.foto("transporte-cnpj-invalido", "#seg-transporte")
@@ -740,6 +828,8 @@ def coordenadora(t, ctx):
 	)
 
 	# Visita técnica: fotos carregam e abrem o carrossel.
+	t.secao("visita")
+	checa("última parte sem Próxima", page.locator("#seg-conteudo .seg-proxima").count(), 0)
 	fotos = page.locator("#seg-visita .seg-fotos img")
 	checa("fotos da visita", fotos.count(), 3)
 	fotos.first.scroll_into_view_if_needed()
@@ -759,10 +849,11 @@ def coordenadora(t, ctx):
 		"sem estouro horizontal",
 		page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
 	)
+	t.secao("resumo")
 	t.foto("plano-preenchido", "main")
 
 	# PDF pelo mesmo link do botão.
-	href = page.locator("a.seg-pdf").get_attribute("href")
+	href = page.locator("#seg-resumo a.seg-pdf").get_attribute("href")
 	r = page.request.get(f"{BASE}{href}")
 	checa("PDF: status", r.status, 200)
 	checa("PDF: tipo", (r.headers.get("content-type") or "").split(";")[0], "application/pdf")
@@ -783,7 +874,7 @@ def falha_na_busca(t, ctx):
 	"""A busca que falha avisa no bloco, sem texto de exceção, e oferece tentar de novo."""
 	print("\n[busca no Google que falha — 390 px]")
 	page = t.page
-	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca&secao=servicos")
 	t.esperar_plano()
 	botao = page.locator("#seg-servicos [data-seg=buscar]")
 	if not botao.count():
@@ -858,7 +949,7 @@ def falha_ao_abrir(t, ctx):
 	t.foto("aba-falhou", "#atv-seguranca")
 	carga.locator("[data-seg=recarregar]").click()
 	t.esperar_plano()
-	verdade("segunda tentativa abre", page.locator("#seg-servicos").count() == 1)
+	verdade("segunda tentativa abre", page.locator("#seg-nav .seg-nav__item").count() == 7)
 	page.unroute("**/gris.api.atividades.seguranca.abrir_plano")
 
 
@@ -867,26 +958,38 @@ def visualizador(t, ctx):
 	page = t.page
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
 	t.esperar_plano()
-	for seletor in (
-		"[data-seg=conferir]",
-		"[data-seg=editar-risco]",
-		"[data-seg=responder]",
-		"[data-seg=ajustar-escotistas]",
-		"[data-seg=incluir-contato]",
-		"#seg-contratado",
-		"[data-campo]",
-		"#seg-situacao [data-seg=ir]",
-	):
-		checa(f"sem {seletor}", page.locator(f"#atv-seguranca {seletor}").count(), 0)
+	verdade("sem contagem de partes prontas", "partes prontas" not in page.locator("#seg-nav").inner_text())
+	checa(
+		"menu sem pendências",
+		page.locator("#seg-nav .seg-nav__item[data-estado=pendente]").count(),
+		0,
+	)
+	verdade("Resumo com o PDF", page.locator("#seg-resumo a.seg-pdf").is_visible())
+	checa("botão do PDF", page.locator("#seg-resumo a.seg-pdf").inner_text().strip(), "Baixar PDF")
+	t.foto("visualizador", "main")
+	# Nenhuma parte oferece edição a quem só consulta.
+	for secao in ("resumo", "servicos", "riscos", "checklist", "pessoas", "transporte", "visita"):
+		t.secao(secao)
+		for seletor in (
+			"[data-seg=conferir]",
+			"[data-seg=editar-risco]",
+			"[data-seg=responder]",
+			"[data-seg=ajustar-escotistas]",
+			"[data-seg=incluir-contato]",
+			"#seg-contratado",
+			"[data-campo]",
+			"[data-seg=ir]",
+		):
+			checa(f"{secao}: sem {seletor}", page.locator(f"#atv-seguranca {seletor}").count(), 0)
+	t.secao("servicos")
 	verdade("serviços com Ligar", page.locator("#seg-servicos a.seg-ligar").count() >= 6)
+	t.secao("pessoas")
 	checa("escotistas sem telefone", page.locator("#seg-escotistas a[href^='tel:']").count(), 0)
 	checa("apoio sem telefone", page.locator("#seg-apoio a[href^='tel:']").count(), 0)
 	verdade(
 		"aviso de telefones pessoais",
 		"Telefones pessoais ficam com a coordenação" in page.locator("#seg-escotistas").inner_text(),
 	)
-	checa("botão do PDF", page.locator("a.seg-pdf").inner_text().strip(), "Baixar PDF")
-	t.foto("visualizador", "main")
 
 
 def adultos(t, ctx):
@@ -894,30 +997,33 @@ def adultos(t, ctx):
 	page = t.page
 	t.abrir(f"/calendario/atividades/{ctx['adultos']}?aba=seguranca")
 	t.esperar_plano()
+	t.secao("pessoas")
 	checa(
 		"título do bloco de pessoas",
 		page.locator("#seg-titulo-escotistas").inner_text().strip(),
 		"Adultos na atividade",
 	)
+	t.foto("adultos-pessoas", "#seg-escotistas")
+	t.secao("riscos")
 	checa("riscos que valem", page.locator("#seg-riscos .seg-lista > li").count(), 11)
 	checa(
 		"riscos de jovens recolhidos",
 		page.locator("#seg-riscos [data-seg=ver-fora]").inner_text().strip(),
 		"4 riscos não se aplicam a esta atividade",
 	)
-	checa("itens do checklist", page.locator("#seg-checklist .seg-checklist > li").count(), 12)
-	verdade("sem Pais informados", "Pais informados" not in page.locator("#seg-checklist").inner_text())
 	page.click("#seg-riscos [data-seg=ver-fora]")
 	fora = page.locator("#seg-riscos-fora").inner_text()
 	verdade("perda de jovens recolhida", "perda de jovens" in fora)
 	t.foto("adultos-riscos", "#seg-riscos")
-	t.foto("adultos-pessoas", "#seg-escotistas")
+	t.secao("checklist")
+	checa("itens do checklist", page.locator("#seg-checklist .seg-checklist > li").count(), 12)
+	verdade("sem Pais informados", "Pais informados" not in page.locator("#seg-checklist").inner_text())
 
 
 def abertura(t, ctx):
 	print("\n[abertura geral — escotistas à mão]")
 	page = t.page
-	t.abrir(f"/calendario/atividades/{ctx['abertura']}?aba=seguranca")
+	t.abrir(f"/calendario/atividades/{ctx['abertura']}?aba=seguranca&secao=pessoas")
 	t.esperar_plano()
 	page.click("[data-seg=incluir-contato][data-tabela=escotistas]")
 	page.click("[data-seg=salvar-contato]")

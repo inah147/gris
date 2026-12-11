@@ -18,6 +18,7 @@ CAMPOS_DA_ATIVIDADE = (
 	"termino",
 	"local",
 	"nivel",
+	"publico",
 	"sem_atividade",
 	"abertura_geral",
 	"todo_o_grupo",

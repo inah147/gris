@@ -178,12 +178,17 @@ def pendencias_da_lista(atividade: dict, participantes: int) -> list[str]:
 
 
 def atividades_abertas(user: str | None = None) -> dict:
-	"""Atividades abertas (término ≥ hoje, sem "Sem atividade") que a pessoa pode ver.
+	"""Atividades abertas (término ≥ hoje) que a pessoa pode ver.
 
-	Uma linha por atividade, mesmo com várias seções: o doc ``Calendario`` já é único.
+	Só atividade de verdade: "Sem atividade" e "Abertura geral" ficam no calendário, não
+	aqui. Uma linha por atividade, mesmo com várias seções: o doc ``Calendario`` já é único.
 	"""
 	hoje = today()
-	atividades = [a for a in atividades_no_periodo(hoje, "9999-12-31") if not cint(a.sem_atividade)]
+	atividades = [
+		a
+		for a in atividades_no_periodo(hoje, "9999-12-31")
+		if not cint(a.sem_atividade) and not cint(a.abertura_geral)
+	]
 	anexar_detalhes(atividades)
 
 	papeis = permissoes.papeis_do_usuario(user)

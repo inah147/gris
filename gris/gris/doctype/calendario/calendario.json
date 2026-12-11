@@ -11,6 +11,7 @@
   "termino",
   "local",
   "nivel",
+  "publico",
   "id",
   "descricao",
   "sem_atividade",
@@ -63,7 +64,15 @@
    "fieldname": "nivel",
    "fieldtype": "Select",
    "label": "Nível",
-   "options": "Local\nRegional\nNacional\nInteramericano\nMundial"
+   "options": "Local\nDistrital\nRegional\nNacional\nInteramericano\nMundial"
+  },
+  {
+   "default": "Jovens",
+   "description": "Para adultos: a lista de participantes sai só com adultos e a cobrança vai para a própria pessoa.",
+   "fieldname": "publico",
+   "fieldtype": "Select",
+   "label": "Para quem",
+   "options": "Jovens\nAdultos"
   },
   {
    "description": "Identificador da atividade; gerado ao criar pelo portal.",
@@ -233,7 +242,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-11 01:22:03.282101",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Calendario",

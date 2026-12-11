@@ -197,6 +197,14 @@
 							{{ select(id="cal-f-nivel", items=nivel_items, selected="", trigger_attrs={"aria-labelledby": "cal-f-nivel-rotulo"}) }}
 						</div>
 					</div>
+					<div class="grid gap-2" id="cal-f-publico-bloco">
+						<span class="label" id="cal-f-publico-rotulo">Para quem</span>
+						<div class="cal-segmento" role="group" aria-labelledby="cal-f-publico-rotulo" aria-describedby="cal-f-publico-ajuda">
+							<button type="button" data-publico="Jovens" aria-pressed="true">Jovens</button>
+							<button type="button" data-publico="Adultos" aria-pressed="false">Adultos</button>
+						</div>
+						<p class="cal-ajuda" id="cal-f-publico-ajuda">Para adultos, a lista de participantes sai só com os adultos das seções, sem jovens e sem responsáveis.</p>
+					</div>
 				</div>
 			</section>
 			<footer>

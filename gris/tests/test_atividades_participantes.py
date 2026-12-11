@@ -128,6 +128,23 @@ class TestParticipantesEsperados(TestCase):
 			[("Associado", "j", "Beneficiário"), ("Responsavel", "r1", "Responsável")],
 		)
 
+	def test_atividade_para_adultos_nao_traz_jovens_nem_responsaveis(self):
+		vinculos = {"j": [{"responsavel": "r1", "nome": "Resp", "telefone": "1", "primeiro_responsavel": 1}]}
+		config = {"data_inicio": "2027-03-13", "responsaveis_participam": 1, "so_adultos": 1}
+
+		esperados = participantes.participantes_esperados(
+			[SECAO, "Diretoria"],
+			[
+				_associado("j"),
+				_associado("e", categoria="Escotista", data_de_nascimento="1990-01-01"),
+				_associado("d", secao="", categoria="Dirigente", data_de_nascimento="1980-01-01"),
+			],
+			vinculos,
+			config,
+		)
+
+		self.assertEqual([(e["pessoa"], e["adulto"]) for e in esperados], [("e", 1), ("d", 1)])
+
 	def test_segunda_geracao_nao_duplica_nem_desfaz_remocao(self):
 		esperados = participantes.participantes_esperados(
 			[SECAO], [_associado("a"), _associado("b"), _associado("c")], config={"data_inicio": "2027-03-13"}
@@ -399,6 +416,26 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertEqual(set(pessoas), {self.jovem, self.jovem2, self.chefe})
 		self.assertEqual(pessoas[self.chefe].categoria, "Escotista")
 		self.assertEqual(pessoas[self.jovem].origem, "Seção")
+
+	def test_atividade_para_adultos_gera_so_os_adultos(self):
+		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
+		frappe.set_user(COORDENADORA)
+
+		previa = participantes.gerar_participantes(self.atividade, previa=1)
+		self.assertEqual((previa["novos"], previa["jovens"], previa["adultos"]), (1, 0, 1))
+
+		participantes.gerar_participantes(self.atividade, previa=0)
+		self.assertEqual([p.pessoa for p in self._lista()], [self.chefe])
+
+	def test_lista_de_atividades_nao_mostra_abertura_nem_sem_atividade(self):
+		abertura = self._atividade("ZZ Abertura", abertura_geral=1, todo_o_grupo=1, tem_participantes=0)
+		sem = self._atividade("ZZ Recesso", sem_atividade=1, secoes=[{"secao": SECAO}], tem_participantes=0)
+
+		nomes = {a["name"] for a in pagina.atividades_abertas()["atividades"]}
+
+		self.assertIn(self.atividade, nomes)
+		self.assertNotIn(abertura, nomes)
+		self.assertNotIn(sem, nomes)
 
 	def test_gerar_de_novo_nao_duplica_nem_traz_removido(self):
 		frappe.set_user(COORDENADORA)

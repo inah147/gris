@@ -472,6 +472,9 @@
 			a.nivel
 				? `<li>${icone("flag")}<span>Nível ${esc(a.nivel.toLowerCase())}</span></li>`
 				: "",
+			a.publico === "Adultos"
+				? `<li>${icone("users-round")}<span>Para adultos</span></li>`
+				: "",
 		].join("");
 		const links =
 			a.links && a.links.google_maps
@@ -569,6 +572,7 @@
 			hf: "12:00",
 			local: "",
 			nivel: "",
+			publico: "Jovens",
 			todo_o_grupo: 0,
 			todo_visita: 0,
 			secoes: [],
@@ -652,6 +656,10 @@
 		$("#cal-f-abr-nota").hidden = !abertura;
 		$("#cal-f-secoes-bloco").hidden = abertura;
 		$("#cal-f-onde").hidden = r.tipo === "sem";
+		$("#cal-f-publico-bloco").hidden = r.tipo !== "atv";
+		$$("[data-publico]", passoForm).forEach((b) =>
+			b.setAttribute("aria-pressed", String(b.dataset.publico === (r.publico || "Jovens")))
+		);
 		desenharChips();
 		$("#cal-f-chips").classList.toggle("cal-chips--off", !!r.todo_o_grupo);
 		const comVisitas = r.tipo === "atv" && (r.todo_o_grupo || r.secoes.length);
@@ -727,6 +735,7 @@
 			hf: r.hf,
 			local: r.local,
 			nivel: r.nivel,
+			publico: r.tipo === "atv" && r.publico === "Adultos" ? "Adultos" : "Jovens",
 			todo_o_grupo: r.todo_o_grupo,
 			todo_visita: r.todo_o_grupo && r.todo_visita ? 1 : 0,
 			secoes: r.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
@@ -820,12 +829,20 @@
 					.map((t) => `<li>${icone("door-open")}<span>${esc(t)}</span></li>`)
 					.join("")}</ul></div>`
 			: "";
-		const onde =
-			criando && plano.local
-				? `<ul class="cal-fatos"><li>${icone("map-pin")}<span>${esc(plano.local)}${
-						plano.nivel ? ` · nível ${esc(plano.nivel.toLowerCase())}` : ""
-				  }</span></li></ul>`
-				: "";
+		const nivel = plano.nivel ? `nível ${plano.nivel.toLowerCase()}` : "";
+		const fatosDaNova = criando
+			? [
+					plano.local || nivel
+						? `<li>${icone("map-pin")}<span>${esc(
+								[plano.local, nivel].filter(Boolean).join(" · ")
+						  )}</span></li>`
+						: "",
+					plano.publico === "Adultos"
+						? `<li>${icone("users-round")}<span>Para adultos</span></li>`
+						: "",
+			  ].join("")
+			: "";
+		const onde = fatosDaNova ? `<ul class="cal-fatos">${fatosDaNova}</ul>` : "";
 
 		passoDinamico.innerHTML = `
 			${cabecalho(
@@ -1094,7 +1111,7 @@
 	document.addEventListener("click", async (ev) => {
 		fecharResultadosSeFora(ev.target);
 		const el = ev.target.closest(
-			"[data-acao],[data-modo],[data-atividade],[data-tipo],[data-secao],[data-resultado]"
+			"[data-acao],[data-modo],[data-atividade],[data-tipo],[data-publico],[data-secao],[data-resultado]"
 		);
 		if (!el) return;
 		if (el.dataset.resultado) return abrirResultado(el.dataset.resultado, el.dataset.ini);
@@ -1107,6 +1124,11 @@
 			lerForm();
 			estado.rascunho.tipo = el.dataset.tipo;
 			if (el.dataset.tipo === "abr") estado.rascunho.todo_o_grupo = 1;
+			return atualizarForm();
+		}
+		if (el.dataset.publico && estado.rascunho && dlg.contains(el)) {
+			lerForm();
+			estado.rascunho.publico = el.dataset.publico;
 			return atualizarForm();
 		}
 		if (el.dataset.secao && dlg.contains(el)) {

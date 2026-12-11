@@ -26,7 +26,11 @@ from gris.gris.doctype.calendario.calendario import secoes_com_visita
 PAPEIS_QUE_VEEM = ("Visualizador Calendario", "Gestor Calendario", "Editor Calendario", "System Manager")
 PAPEIS_QUE_EDITAM = ("Gestor Calendario", "Editor Calendario", "System Manager")
 ORDEM_DOS_RAMOS = ("Filhotes", "Lobinho", "Escoteiro", "Sênior", "Pioneiro")
-NIVEIS = ("Local", "Regional", "Nacional", "Interamericano", "Mundial")
+NIVEIS = ("Local", "Distrital", "Regional", "Nacional", "Interamericano", "Mundial")
+# Para quem é a atividade. "Adultos" muda a geração da lista (sem jovens nem responsáveis) e,
+# na fase 6, a cobrança, que vai para a própria pessoa.
+PUBLICOS = ("Jovens", "Adultos")
+PUBLICO_PADRAO = "Jovens"
 TIPOS = {"atv": "Atividade", "sem": "Sem atividade", "abr": "Abertura geral"}
 ROTULOS = {
 	"tipo": "Tipo do dia",
@@ -34,6 +38,7 @@ ROTULOS = {
 	"quando": "Quando",
 	"local": "Local",
 	"nivel": "Nível",
+	"publico": "Para quem",
 	"endereco": "Endereço",
 	"no_mapa": "Ponto no mapa",
 	"local_atividade": "Local salvo",
@@ -163,6 +168,7 @@ def serializar(atividade) -> dict:
 		"hf": None if inteiro else termino.strftime("%H:%M"),
 		"local": atividade.get("local") or "",
 		"nivel": atividade.get("nivel") or "",
+		"publico": _publico(atividade.get("publico")),
 		"todo_o_grupo": todo,
 		"todo_visita": cint(atividade.get("todo_grupo_recebe_visita")) if todo else 0,
 		"secoes": [] if todo else secoes,
@@ -276,6 +282,10 @@ def listar_atividades(ano: int | str | None = None) -> dict:
 # ------------------------------------------------------------------ edição
 
 
+def _publico(valor) -> str:
+	return valor if valor in PUBLICOS else PUBLICO_PADRAO
+
+
 def _foto(doc) -> dict:
 	"""O que a confirmação compara, num formato que não muda com o save."""
 	endereco = cstr(doc.get("endereco")).strip()
@@ -303,6 +313,7 @@ def _foto(doc) -> dict:
 		"quando": quando(doc.inicio, doc.termino) if doc.inicio else "",
 		"local": doc.local or "",
 		"nivel": doc.nivel or "",
+		"publico": _publico(doc.get("publico")),
 		"todo_o_grupo": cint(doc.todo_o_grupo or doc.abertura_geral),
 		"secoes": [linha.secao for linha in doc.get("secoes") or []],
 		"visitas": secoes_com_visita(doc),
@@ -351,6 +362,9 @@ def _aplicar(doc, dados: dict):
 	doc.local = "" if tipo == "sem" else cstr(dados.get("local")).strip()[:140]
 	nivel = cstr(dados.get("nivel")).strip()
 	doc.nivel = nivel if tipo != "sem" and nivel in NIVEIS else ""
+	# Chave ausente mantém o gravado. Só atividade tem público; o resto fica no padrão.
+	publico = dados.get("publico") if "publico" in dados else doc.get("publico")
+	doc.publico = _publico(publico) if tipo == "atv" else PUBLICO_PADRAO
 
 	_aplicar_detalhes(doc, dados, tipo, tipo_antes)
 
@@ -515,6 +529,7 @@ def _plano(antes: dict | None, depois: dict, doc, nome_atual: str | None) -> dic
 		"secoes": depois["secoes"],
 		"local": depois["local"],
 		"nivel": depois["nivel"],
+		"publico": depois["publico"],
 		"endereco": depois["endereco"],
 		"coordenadores": depois["coordenadores"],
 		"tem_participantes": depois["tem_participantes"],
@@ -565,6 +580,7 @@ CAMPOS_DA_PREVIA = (
 	"local_atividade",
 	"ponto_de_encontro",
 	"nivel",
+	"publico",
 	"descricao",
 	"coordenadores",
 	"tem_participantes",
@@ -582,6 +598,7 @@ def _resumo_do_texto(texto: str) -> str:
 
 _FORMATO_DA_PREVIA = {
 	"tipo": lambda v: TIPOS[v],
+	"publico": lambda v: "Para adultos" if v == "Adultos" else "Para jovens",
 	"descricao": _resumo_do_texto,
 	"tem_participantes": lambda v: "ligada" if v else "desligada",
 	"tem_cobranca": lambda v: "ligada" if v else "desligada",
@@ -611,9 +628,10 @@ def _conferir_versao(doc, versao: str | None):
 
 
 # O que o coordenador muda pelo formulário da página. O resto (tipo, nome, datas, seções,
-# nível) continua com quem edita o calendário.
+# nível) continua com quem edita o calendário. Para quem fica aqui porque decide a lista.
 CAMPOS_DA_PAGINA = (
 	"descricao",
+	"publico",
 	"ponto_de_encontro",
 	"endereco",
 	"local",

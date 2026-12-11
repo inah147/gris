@@ -36,6 +36,7 @@
 			<div class="atv-cabeca__texto">
 				<div class="atv-selos">
 					<span class="badge atv-selo atv-selo--{{ tipo }}">{{ rotulo_tipo }}</span>
+					{% if tipo == "atv" and a.publico == "Adultos" %}<span class="badge atv-selo">Para adultos</span>{% endif %}
 					{% if a.nivel %}<span class="badge atv-selo">Nível {{ a.nivel | lower | e }}</span>{% endif %}
 					{% if a.tem_cobranca %}<span class="badge atv-selo atv-selo--cobranca">{{ lucide_icon("wallet", size="sm") }}Cobrança pelo Gris</span>{% endif %}
 					{% if dados.encerrada %}<span class="badge atv-selo atv-selo--encerrada">Já aconteceu</span>{% endif %}
@@ -151,6 +152,12 @@
 							<div>
 								<dt>{{ lucide_icon("flag", size="sm") }}Nível</dt>
 								<dd>{{ a.nivel | e }}</dd>
+							</div>
+							{% endif %}
+							{% if tipo == "atv" %}
+							<div>
+								<dt>{{ lucide_icon("users-round", size="sm") }}Para quem</dt>
+								<dd>{{ "Adultos" if a.publico == "Adultos" else "Jovens" }}</dd>
 							</div>
 							{% endif %}
 						</dl>
@@ -369,6 +376,17 @@
 				</div>
 
 				{% if tipo == "atv" %}
+				<div class="atv-campos" data-grupo="geral">
+					<div class="grid gap-2">
+						<span class="label" id="atv-f-publico-rotulo">Para quem</span>
+						<div class="atv-segmento atv-segmento--cheio atv-segmento--publico" id="atv-f-publico" role="group" aria-labelledby="atv-f-publico-rotulo" aria-describedby="atv-f-publico-ajuda">
+							<button type="button" data-publico="Jovens" aria-pressed="true">Jovens</button>
+							<button type="button" data-publico="Adultos" aria-pressed="false">Adultos</button>
+						</div>
+						<p class="atv-ajuda" id="atv-f-publico-ajuda">Para adultos, gerar a lista traz só os adultos das seções, sem jovens e sem responsáveis.</p>
+					</div>
+				</div>
+
 				<div class="atv-campos" id="atv-f-usa" data-grupo="geral">
 					<div class="grid gap-2">
 						<span class="label">O que esta atividade usa</span>

@@ -116,8 +116,11 @@
 
 	function selos(a) {
 		const itens = [];
-		if (a.tipo === "abr")
-			itens.push(`<span class="badge atvs-selo atvs-selo--abr">Abertura geral</span>`);
+		// Nível e público são dado descritivo: selo neutro, só quando foge do padrão.
+		if (a.publico === "Adultos")
+			itens.push(`<span class="badge atvs-selo">Para adultos</span>`);
+		if (a.nivel && a.nivel !== "Local")
+			itens.push(`<span class="badge atvs-selo">${esc(a.nivel)}</span>`);
 		if (a.tem_cobranca)
 			itens.push(
 				`<span class="badge atvs-selo atvs-selo--cobranca">${icone(
@@ -131,7 +134,6 @@
 					a.participantes.total === 1 ? "participante" : "participantes"
 				}`
 			);
-		if (a.nivel && a.nivel !== "Local") info.push(`Nível ${a.nivel.toLowerCase()}`);
 		return `${itens.length ? `<span class="atvs-selos">${itens.join("")}</span>` : ""}${
 			info.length ? `<span class="atvs-info">${esc(info.join(" · "))}</span>` : ""
 		}${

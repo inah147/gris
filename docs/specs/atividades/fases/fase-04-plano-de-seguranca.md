@@ -38,7 +38,20 @@ campos vazios; telefones ocultos para o Visualizador.
 ## Critérios de aceite
 
 - [ ] Com uma atividade de endereço real (chave configurada), a busca traz os 5 tipos com telefone.
-- [ ] O PDF abre no celular e cabe em até 3 páginas numa atividade típica.
+- [x] O PDF abre no celular e cabe em até 3 páginas numa atividade típica.
+
+## Decisões na implementação
+
+- **Atividade para adultos** (`Calendario.publico = "Adultos"`): o plano nasce com os 4 riscos próprios de jovens
+  (perda de jovens, conflitos ou choro, contato com desconhecidos, violência entre pares) marcados como "não se
+  aplica", sem o item "Pais informados" no checklist, e o bloco de pessoas se chama "Adultos na atividade". Vale só na
+  criação: trocar o público depois não mexe no plano (os riscos recolhidos podem ser reativados).
+- **Quem acompanha** é a "Equipe responsável" da aba Participantes. Atividade sem lista (abertura geral, reunião) tem
+  os escotistas informados à mão no próprio plano.
+- **Gravação**: cada campo grava ao sair dele; o servidor trava a linha do plano (`for_update`) e o cliente manda uma
+  gravação por vez, para uma resposta antiga não devolver o valor velho de outro campo.
+- **PDF**: QR com `qrcode` (já dependência); o PDF só carrega data-URIs e arquivos de `gris/public/` (o plano tem texto
+  digitado por gente).
 
 ## Prompt de abertura
 

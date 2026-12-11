@@ -1,0 +1,406 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "local",
+  "local_nome",
+  "data",
+  "status",
+  "column_break_topo",
+  "responsavel",
+  "responsavel_nome",
+  "feita_por",
+  "copiada_de",
+  "concluida_em",
+  "concluida_por",
+  "acesso_section",
+  "condicoes_acesso",
+  "estacionamento",
+  "estacionamento_obs",
+  "embarque_seguro",
+  "embarque_seguro_obs",
+  "estrutura_section",
+  "qtd_banheiros",
+  "qtd_chuveiros",
+  "chuveiros_ok",
+  "chuveiros_obs",
+  "agua_potavel",
+  "agua_obs",
+  "abrigo_chuva",
+  "abrigo_obs",
+  "sinal_vivo",
+  "sinal_claro",
+  "sinal_tim",
+  "sinal_obs",
+  "seguranca_section",
+  "areas_risco",
+  "areas_risco_obs",
+  "sinalizacao_necessaria",
+  "sinalizacao_necessaria_obs",
+  "animais_perigosos",
+  "animais_perigosos_obs",
+  "socorro_proximo",
+  "socorro_proximo_obs",
+  "regras_locais",
+  "regras_locais_obs",
+  "autorizacao_responsavel",
+  "autorizacao_responsavel_obs",
+  "cuidados_ambientais",
+  "cuidados_ambientais_obs",
+  "alternativa_chuva",
+  "alternativa_chuva_obs",
+  "fotos_section",
+  "fotos",
+  "comentarios_section",
+  "comentarios"
+ ],
+ "fields": [
+  {
+   "fieldname": "local",
+   "fieldtype": "Link",
+   "label": "Local",
+   "options": "Local de Atividade",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "local_nome",
+   "fieldtype": "Data",
+   "label": "Nome do local",
+   "fetch_from": "local.nome",
+   "read_only": 1
+  },
+  {
+   "fieldname": "data",
+   "fieldtype": "Date",
+   "label": "Data da visita",
+   "reqd": 1,
+   "default": "Today",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Rascunho\nConcluída",
+   "default": "Rascunho",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Concluída não pode mais ser editada. Atualizar a visita cria uma nova."
+  },
+  {
+   "fieldname": "column_break_topo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "responsavel",
+   "fieldtype": "Link",
+   "label": "Quem fez",
+   "options": "Associado"
+  },
+  {
+   "fieldname": "responsavel_nome",
+   "fieldtype": "Data",
+   "label": "Nome de quem fez",
+   "fetch_from": "responsavel.nome_completo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "feita_por",
+   "fieldtype": "Link",
+   "label": "Usuário",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "copiada_de",
+   "fieldtype": "Link",
+   "label": "Copiada da visita",
+   "options": "Visita Tecnica",
+   "read_only": 1
+  },
+  {
+   "fieldname": "concluida_em",
+   "fieldtype": "Datetime",
+   "label": "Concluída em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "concluida_por",
+   "fieldtype": "Link",
+   "label": "Concluída por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "acesso_section",
+   "fieldtype": "Section Break",
+   "label": "Acesso e transporte"
+  },
+  {
+   "fieldname": "condicoes_acesso",
+   "fieldtype": "Small Text",
+   "label": "Condições das estradas ou trilhas"
+  },
+  {
+   "fieldname": "estacionamento",
+   "fieldtype": "Select",
+   "label": "Tem estacionamento?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "estacionamento_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Estacionamento"
+  },
+  {
+   "fieldname": "embarque_seguro",
+   "fieldtype": "Select",
+   "label": "Tem local seguro para embarque e desembarque dos jovens?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "embarque_seguro_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Embarque e desembarque"
+  },
+  {
+   "fieldname": "estrutura_section",
+   "fieldtype": "Section Break",
+   "label": "Estrutura"
+  },
+  {
+   "fieldname": "qtd_banheiros",
+   "fieldtype": "Int",
+   "label": "Banheiros",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "qtd_chuveiros",
+   "fieldtype": "Int",
+   "label": "Chuveiros",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "chuveiros_ok",
+   "fieldtype": "Select",
+   "label": "Chuveiros em boas condições?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "chuveiros_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Chuveiros em boas condições"
+  },
+  {
+   "fieldname": "agua_potavel",
+   "fieldtype": "Select",
+   "label": "Tem água potável?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "agua_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Água potável"
+  },
+  {
+   "fieldname": "abrigo_chuva",
+   "fieldtype": "Select",
+   "label": "Tem abrigo em caso de chuva?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "abrigo_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Abrigo para chuva"
+  },
+  {
+   "fieldname": "sinal_vivo",
+   "fieldtype": "Select",
+   "label": "Sinal Vivo",
+   "options": "\nBom\nFraco\nSem"
+  },
+  {
+   "fieldname": "sinal_claro",
+   "fieldtype": "Select",
+   "label": "Sinal Claro",
+   "options": "\nBom\nFraco\nSem"
+  },
+  {
+   "fieldname": "sinal_tim",
+   "fieldtype": "Select",
+   "label": "Sinal TIM",
+   "options": "\nBom\nFraco\nSem"
+  },
+  {
+   "fieldname": "sinal_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Sinal de telefone"
+  },
+  {
+   "fieldname": "seguranca_section",
+   "fieldtype": "Section Break",
+   "label": "Segurança e ambiente"
+  },
+  {
+   "fieldname": "areas_risco",
+   "fieldtype": "Select",
+   "label": "Há áreas de risco (rio, penhasco, terreno acidentado, arame farpado)?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "areas_risco_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Áreas de risco"
+  },
+  {
+   "fieldname": "sinalizacao_necessaria",
+   "fieldtype": "Select",
+   "label": "Alguma área perigosa precisa de sinalização?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "sinalizacao_necessaria_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Sinalização de áreas perigosas"
+  },
+  {
+   "fieldname": "animais_perigosos",
+   "fieldtype": "Select",
+   "label": "Há animais silvestres ou insetos perigosos?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "animais_perigosos_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Animais ou insetos perigosos"
+  },
+  {
+   "fieldname": "socorro_proximo",
+   "fieldtype": "Select",
+   "label": "Há socorro próximo (posto de saúde, hospital)?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "socorro_proximo_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Socorro próximo"
+  },
+  {
+   "fieldname": "regras_locais",
+   "fieldtype": "Select",
+   "label": "As regras do local são conhecidas (fogo, horários, restrições ambientais)?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "regras_locais_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Regras do local"
+  },
+  {
+   "fieldname": "autorizacao_responsavel",
+   "fieldtype": "Select",
+   "label": "Há autorização formal do responsável pelo local?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "autorizacao_responsavel_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Autorização do responsável"
+  },
+  {
+   "fieldname": "cuidados_ambientais",
+   "fieldtype": "Select",
+   "label": "Os cuidados ambientais foram combinados (lixo, áreas de proteção)?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "cuidados_ambientais_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Cuidados ambientais"
+  },
+  {
+   "fieldname": "alternativa_chuva",
+   "fieldtype": "Select",
+   "label": "Há alternativa em caso de chuva, emergência médica ou outro imprevisto?",
+   "options": "\nSim\nNão"
+  },
+  {
+   "fieldname": "alternativa_chuva_obs",
+   "fieldtype": "Small Text",
+   "label": "Observação · Alternativa para imprevistos"
+  },
+  {
+   "fieldname": "fotos_section",
+   "fieldtype": "Section Break",
+   "label": "Fotos"
+  },
+  {
+   "fieldname": "fotos",
+   "fieldtype": "Table",
+   "label": "Fotos",
+   "options": "Foto da Visita"
+  },
+  {
+   "fieldname": "comentarios_section",
+   "fieldtype": "Section Break",
+   "label": "Comentários finais"
+  },
+  {
+   "fieldname": "comentarios",
+   "fieldtype": "Text",
+   "label": "Comentários finais"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Visita Tecnica",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1,
+   "delete": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Visualizador Calendario",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "VT-.#####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "local_nome",
+ "track_changes": 1
+}

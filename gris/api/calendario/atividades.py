@@ -36,6 +36,7 @@ ROTULOS = {
 	"nivel": "Nível",
 	"endereco": "Endereço",
 	"no_mapa": "Ponto no mapa",
+	"local_atividade": "Local salvo",
 	"ponto_de_encontro": "Saída e retorno",
 	"descricao": "Descrição",
 	"coordenadores": "Coordenação",
@@ -47,6 +48,7 @@ CAMPOS_DE_DETALHE = (
 	"name",
 	"descricao",
 	"ponto_de_encontro",
+	"local_atividade",
 	"endereco",
 	"cidade",
 	"uf",
@@ -182,6 +184,7 @@ def serializar(atividade) -> dict:
 		if atividade.get("distancia_sede_km")
 		else None,
 		"links": links_externos(lat, lng, atividade.get("place_id"), atividade.get("endereco")),
+		"local_atividade": atividade.get("local_atividade") or "",
 		"coordenadores": [
 			{"associado": c.get("associado"), "nome": c.get("nome") or ""}
 			for c in atividade.get("coordenadores") or []
@@ -287,6 +290,7 @@ def _foto(doc) -> dict:
 		"no_mapa": cstr(doc.get("place_id")).strip()
 		if tem_coordenadas(doc.get("latitude"), doc.get("longitude"))
 		else "",
+		"local_atividade": _nome_do_local(doc.get("local_atividade")),
 		"ponto_de_encontro": cstr(doc.get("ponto_de_encontro")).strip(),
 		"descricao": cstr(doc.get("descricao")).strip(),
 		"coordenadores": ", ".join(
@@ -305,6 +309,12 @@ def _foto(doc) -> dict:
 		"ini": str(getdate(doc.inicio)) if doc.inicio else "",
 		"fim": str(getdate(doc.termino)) if doc.termino else "",
 	}
+
+
+def _nome_do_local(nome: str | None) -> str:
+	if not nome:
+		return ""
+	return frappe.db.get_value("Local de Atividade", nome, "nome") or nome
 
 
 def _data(valor, rotulo: str) -> date:
@@ -380,6 +390,12 @@ def _aplicar_endereco(doc, endereco) -> None:
 		doc.place_id, doc.latitude, doc.longitude = place_id, flt(lat), flt(lng)
 	else:
 		doc.place_id, doc.latitude, doc.longitude = "", None, None
+	# Local salvo escolhido no campo: vem junto com o endereço dele. Endereço mudado à mão
+	# depois da escolha chega sem o local (o navegador solta o vínculo).
+	local = cstr(endereco.get("local_atividade")).strip()
+	doc.local_atividade = (
+		local if doc.endereco and local and frappe.db.exists("Local de Atividade", local) else None
+	)
 
 
 def _aplicar_coordenadores(doc, nomes) -> None:
@@ -546,6 +562,7 @@ CAMPOS_DA_PREVIA = (
 	"local",
 	"endereco",
 	"no_mapa",
+	"local_atividade",
 	"ponto_de_encontro",
 	"nivel",
 	"descricao",

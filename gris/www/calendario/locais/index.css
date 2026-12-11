@@ -1,0 +1,241 @@
+/* Lista de locais de atividade. Tabela no desktop, cartões no celular. */
+
+.lcls-cabeca {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 1.25rem;
+}
+.lcls-cabeca h1 {
+	font-family: var(--font-heading);
+	font-size: clamp(1.75rem, 2.6vw, 2.125rem);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	line-height: 1.1;
+	margin: 0;
+}
+.lcls-cabeca p {
+	color: var(--muted-foreground);
+	margin: 0.25rem 0 0;
+}
+.lcls-cabeca__acoes {
+	display: flex;
+	gap: 0.5rem;
+}
+.lcls-pagina {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+/* ------------------------------------------------------------- filtros */
+.lcls-filtros {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+.lcls-chips {
+	display: flex;
+	gap: 0.375rem;
+	flex-wrap: wrap;
+}
+.lcls-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 2.25rem;
+	padding: 0 0.875rem;
+	border-radius: 9999px;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	background: var(--card);
+	box-shadow: inset 0 0 0 1px var(--border);
+	transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out),
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lcls-chip:active {
+	transform: scale(0.97);
+}
+.lcls-chip[aria-pressed="true"] {
+	color: var(--tint-foreground);
+	background: var(--tint);
+	box-shadow: inset 0 0 0 1px transparent;
+}
+.lcls-chip__n {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+.lcls-busca {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 15rem;
+}
+.lcls-busca .ds-lucide {
+	position: absolute;
+	left: 0.75rem;
+	color: var(--muted-foreground);
+	pointer-events: none;
+}
+.lcls-busca .input {
+	width: 100%;
+	padding-left: 2.25rem;
+}
+
+/* ------------------------------------------------------------- lista */
+.lcls-lista {
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+}
+.lcls-lista--vazia {
+	padding: 1.5rem 1rem;
+}
+.lcls-cab,
+.lcls-linha {
+	display: grid;
+	grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1.4fr) 6.5rem 1.25rem;
+	gap: 1rem;
+	align-items: center;
+	padding: 0.875rem 1.25rem;
+}
+.lcls-cab {
+	padding-block: 0.625rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	background: var(--soft);
+}
+.lcls-linha {
+	color: inherit;
+	text-decoration: none;
+	border-top: 1px solid var(--card-line);
+	transition: background-color 150ms var(--ease-out);
+}
+.lcls-linha:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+.lcls-local {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-width: 0;
+}
+.lcls-local__texto {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.lcls-local__texto b {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.lcls-local__texto small {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.lcls-tipo {
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.lcls-visita {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	align-items: center;
+}
+.lcls-andamento {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	font-size: 0.75rem;
+	color: var(--primary);
+}
+.lcls-andamento .ds-lucide {
+	width: 0.75rem;
+	height: 0.75rem;
+}
+.lcls-num b {
+	font-family: var(--font-heading);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.lcls-num small {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.lcls-ir {
+	color: var(--muted-foreground);
+}
+.lcls-vazio {
+	border: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.lcls-linha:hover {
+		background: var(--soft);
+	}
+	.lcls-chip:hover:not([aria-pressed="true"]) {
+		color: var(--foreground);
+	}
+}
+
+/* Celular: cada local vira um cartão (nome, cidade, selo e número de atividades). */
+@media (max-width: 767px) {
+	.lcls-busca {
+		width: 100%;
+	}
+	.lcls-busca .input,
+	.lcls-cabeca__acoes > * {
+		min-height: 2.75rem;
+	}
+	.lcls-cabeca__acoes {
+		width: 100%;
+	}
+	.lcls-cabeca__acoes > * {
+		flex: 1;
+		justify-content: center;
+	}
+	.lcls-cab {
+		display: none;
+	}
+	.lcls-linha {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"local ir"
+			"visita num";
+		gap: 0.625rem 0.75rem;
+		padding: 0.875rem 1rem;
+	}
+	.lcls-linha:first-of-type {
+		border-top: 0;
+	}
+	.lcls-local {
+		grid-area: local;
+	}
+	.lcls-tipo {
+		display: none;
+	}
+	.lcls-visita {
+		grid-area: visita;
+		padding-left: 3rem;
+	}
+	.lcls-num {
+		grid-area: num;
+		text-align: right;
+	}
+	.lcls-ir {
+		grid-area: ir;
+	}
+}

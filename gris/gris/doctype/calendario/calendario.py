@@ -128,6 +128,7 @@ class Calendario(Document):
 			for campo in ("endereco", "cidade", "uf", "ponto_de_encontro", "place_id"):
 				self.set(campo, "")
 			self.latitude = self.longitude = None
+			self.local_atividade = None
 		self.endereco = cstr(self.endereco).strip()
 		self.cidade = cstr(self.cidade).strip()
 		self.uf = cstr(self.uf).strip().upper()[:2]

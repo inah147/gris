@@ -7,6 +7,11 @@
 
 {% block title %}{{ atividade.titulo | e }}{% endblock %}
 
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
+{% endblock %}
+
 {# atividade.js e atividade.css são injetados pelo Frappe (assets co-localizados):
    não referenciar manualmente, duplica o carregamento. Jinja do Frappe não escapa sozinho:
    todo texto da atividade passa por `| e`. #}
@@ -20,6 +25,9 @@
 
 {% block main %}
 <script type="application/json" id="atv-dados">{{ dados | tojson }}</script>
+{# Campo Endereço (Google e locais salvos), compartilhado com /calendario/locais. Carrega antes
+   do atividade.js, que o Frappe injeta no fim da página. #}
+<script src="/assets/gris/js/atividades/endereco.js"></script>
 
 <div class="atv-pagina">
 	<section class="card atv-cabeca" aria-labelledby="atv-titulo">
@@ -187,6 +195,17 @@
 									<p class="atv-endereco__texto" id="atv-endereco-texto">{{ a.endereco.texto | e }}</p>
 								</div>
 							</div>
+							{% if dados.local_salvo %}
+							{% set ls = dados.local_salvo %}
+							<a class="atv-local-salvo" href="{{ ls.url | e }}" id="atv-local-salvo">
+								<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("bookmark", size="sm") }}</span>
+								<span class="atv-local-salvo__texto">
+									<b>{{ ls.nome | e }}</b>
+									<small class="atv-local-salvo__visita atv-local-salvo__visita--{{ ls.visita.estado }}">{{ lucide_icon("clipboard-check" if ls.visita.estado == "ok" else "clipboard-x" if ls.visita.estado == "sem" else "clipboard-clock", size="sm") }}{% if ls.visita.estado == "sem" %}Sem visita técnica{% else %}Visita técnica em {{ ls.ultima_visita_br }}{% if ls.visita.estado == "vencida" %} · mais de 1 ano{% endif %}{% endif %}</small>
+								</span>
+								<span class="atv-local-salvo__ir">Ver local {{ lucide_icon("chevron-right", size="sm") }}</span>
+							</a>
+							{% endif %}
 							{% if dados.rota_texto %}
 							<p class="atv-rota">{{ lucide_icon("route", size="sm") }}<span><b>{{ dados.rota_texto }}</b> de carro a partir da sede</span></p>
 							{% elif a.endereco.lat is not none and dados.pode_gerir and not dados.sede_localizada %}
@@ -200,6 +219,9 @@
 								<a class="btn-sm-outline" href="{{ a.links.waze | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("navigation", size="sm") }} Abrir no Waze</a>
 								{% endif %}
 								<button type="button" class="btn-sm-ghost" data-acao="copiar-endereco">{{ lucide_icon("copy", size="sm") }} Copiar endereço</button>
+								{% if dados.pode_salvar_como_local %}
+								<button type="button" class="btn-sm-ghost" data-acao="salvar-como-local">{{ lucide_icon("bookmark-plus", size="sm") }} Salvar como local</button>
+								{% endif %}
 							</div>
 						{% else %}
 							<section class="empty atv-vazio">
@@ -295,14 +317,18 @@
 				<div class="atv-campos" data-grupo="endereco">
 					<div class="grid gap-2 atv-endereco-campo">
 						<label class="label" for="atv-f-endereco">Endereço</label>
-						{% if dados.busca_de_endereco %}
+						{% if dados.busca_de_endereco or dados.locais_no_endereco %}
 						<div class="atv-endereco-campo__caixa">
 							{{ lucide_icon("search", size="sm") }}
-							<input type="text" id="atv-f-endereco" class="input" maxlength="500" placeholder="Busque um endereço ou lugar" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="atv-f-endereco-lista" aria-autocomplete="list" aria-describedby="atv-f-endereco-ajuda">
+							<input type="text" id="atv-f-endereco" class="input" maxlength="500" placeholder="{{ 'Busque um local salvo, endereço ou lugar' if dados.locais_no_endereco and dados.busca_de_endereco else 'Busque um endereço ou lugar' if dados.busca_de_endereco else 'Busque um local salvo ou digite o endereço' }}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="atv-f-endereco-lista" aria-autocomplete="list" aria-describedby="atv-f-endereco-ajuda">
 						</div>
 						{# Fica na top layer (Popover API): dentro do diálogo rolável a lista seria cortada. #}
 						<div id="atv-f-endereco-lista" class="atv-sugestoes" popover="manual" role="listbox" aria-label="Sugestões de endereço"></div>
+						{% if dados.busca_de_endereco %}
 						<p class="atv-ajuda" id="atv-f-endereco-ajuda">Escolha uma sugestão para o mapa e a distância da sede. Sem escolher, fica só o texto.</p>
+						{% else %}
+						<p class="atv-ajuda" id="atv-f-endereco-ajuda">A busca do Google Maps está desligada: escolha um local salvo ou digite o endereço, que fica como texto.</p>
+						{% endif %}
 						{% else %}
 						<input type="text" id="atv-f-endereco" class="input" maxlength="500" placeholder="Rua, número, bairro e cidade" aria-describedby="atv-f-endereco-ajuda">
 						<p class="atv-ajuda" id="atv-f-endereco-ajuda">A busca do Google Maps está desligada: o endereço fica como texto e os links abrem a busca pelo texto.</p>

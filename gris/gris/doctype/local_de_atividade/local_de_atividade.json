@@ -1,0 +1,195 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "nome",
+  "tipo",
+  "column_break_topo",
+  "ultima_visita",
+  "endereco_section",
+  "endereco",
+  "cidade",
+  "uf",
+  "column_break_endereco",
+  "place_id",
+  "latitude",
+  "longitude",
+  "distancia_sede_km",
+  "duracao_sede_min",
+  "rota_calculada_em",
+  "informacoes_section",
+  "informacoes",
+  "contatos_section",
+  "contatos"
+ ],
+ "fields": [
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "\nParticular\nPúblico",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_topo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ultima_visita",
+   "fieldtype": "Date",
+   "label": "Última visita técnica",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Data da última visita técnica concluída. Atualizada pela visita."
+  },
+  {
+   "fieldname": "endereco_section",
+   "fieldtype": "Section Break",
+   "label": "Endereço"
+  },
+  {
+   "fieldname": "endereco",
+   "fieldtype": "Small Text",
+   "label": "Endereço",
+   "description": "Endereço formatado. Preenchido pela busca do Google ou digitado à mão."
+  },
+  {
+   "fieldname": "cidade",
+   "fieldtype": "Data",
+   "label": "Cidade",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "uf",
+   "fieldtype": "Data",
+   "label": "UF",
+   "length": 2
+  },
+  {
+   "fieldname": "column_break_endereco",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "place_id",
+   "fieldtype": "Small Text",
+   "label": "Place ID (Google)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "distancia_sede_km",
+   "fieldtype": "Float",
+   "label": "Distância da sede (km)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "duracao_sede_min",
+   "fieldtype": "Int",
+   "label": "Tempo de carro da sede (min)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rota_calculada_em",
+   "fieldtype": "Datetime",
+   "label": "Rota calculada em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "informacoes_section",
+   "fieldtype": "Section Break",
+   "label": "Informações"
+  },
+  {
+   "fieldname": "informacoes",
+   "fieldtype": "Text",
+   "label": "Informações adicionais"
+  },
+  {
+   "fieldname": "contatos_section",
+   "fieldtype": "Section Break",
+   "label": "Contatos"
+  },
+  {
+   "fieldname": "contatos",
+   "fieldtype": "Table",
+   "label": "Contatos",
+   "options": "Contato do Local",
+   "description": "Pessoa e função são opcionais. Cada contato precisa de telefone ou e-mail."
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Local de Atividade",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1,
+   "delete": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Visualizador Calendario",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "LOC-.#####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "nome",
+ "show_title_field_in_link": 1,
+ "search_fields": "cidade",
+ "track_changes": 1
+}

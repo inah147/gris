@@ -1,0 +1,561 @@
+/* Visita técnica: passo a passo pensado para o celular, no local e às vezes sem sinal.
+   Sim/Não grandes (alvo ≥ 44 px), navegação fixa no rodapé, uma coluna. */
+
+.vst,
+.vst-leitura {
+	max-width: 40rem;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding-bottom: 6rem; /* espaço da navegação fixa */
+}
+.vst-oculto {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ------------------------------------------------------------- topo */
+.vst-topo {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+}
+.vst-sair {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2.75rem;
+	padding-right: 0.5rem;
+	font-weight: 500;
+	color: var(--primary);
+	text-decoration: none;
+}
+.vst-salvo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.vst-salvo--ok {
+	color: var(--teal-ink);
+}
+.vst-salvo--salvando .ds-lucide {
+	animation: vst-gira 900ms linear infinite;
+}
+.vst-salvo--offline {
+	color: var(--warning-ink);
+}
+.vst-salvo--erro {
+	color: var(--destructive-ink);
+}
+@keyframes vst-gira {
+	to {
+		transform: rotate(360deg);
+	}
+}
+.vst-progresso {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 0.3125rem;
+}
+.vst-progresso span {
+	height: 0.3125rem;
+	border-radius: 9999px;
+	background: var(--soft-2);
+	transition: background-color 200ms var(--ease-out);
+}
+.vst-progresso span.on {
+	background: var(--primary);
+}
+.vst-meta {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.vst-meta a {
+	color: inherit;
+}
+.vst-copiada {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border-radius: 0.75rem;
+	background: var(--tint);
+	color: var(--tint-foreground);
+	font-size: 0.875rem;
+}
+.vst-copiada .ds-lucide {
+	flex: none;
+	margin-top: 2px;
+}
+
+/* ------------------------------------------------------------- passos */
+.vst-passo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+}
+.vst-passo[hidden] {
+	display: none;
+}
+.vst-passo h1 {
+	font-family: var(--font-heading);
+	font-size: 1.625rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.15;
+	margin: 0.25rem 0 0;
+	outline: none;
+}
+.vst-ajuda {
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
+}
+
+/* pergunta */
+.vst-q {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	margin: 0;
+	padding: 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: var(--card);
+	min-width: 0;
+}
+.vst-q__t {
+	padding: 0;
+	font-weight: 500;
+	font-size: 1rem;
+	line-height: 1.35;
+}
+.vst-yn {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.5rem;
+}
+.vst-yn button,
+.vst-seg button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-height: 3rem;
+	border-radius: var(--radius-lg);
+	border: 1px solid var(--border);
+	background: var(--card);
+	font-weight: 500;
+	font-size: 1rem;
+	color: var(--foreground);
+	transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
+		color 150ms var(--ease-out), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.vst-yn button:active,
+.vst-seg button:active,
+.vst-nav button:active {
+	transform: scale(0.97);
+}
+.vst-yn button:focus-visible,
+.vst-seg button:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.vst-yn__sim[aria-pressed="true"] {
+	background: var(--teal-bg);
+	border-color: var(--teal-ink);
+	color: var(--teal-ink);
+}
+.vst-yn__nao[aria-pressed="true"] {
+	background: var(--destructive-bg);
+	border-color: var(--destructive-ink);
+	color: var(--destructive-ink);
+}
+.vst-obs-abrir {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 2.25rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--primary);
+}
+.vst-obs-abrir[hidden],
+.vst-obs[hidden] {
+	display: none;
+}
+
+/* sinal por operadora */
+.vst-op {
+	display: grid;
+	grid-template-columns: 3.5rem minmax(0, 1fr);
+	align-items: center;
+	gap: 0.5rem;
+}
+.vst-op > span {
+	font-weight: 500;
+}
+.vst-seg {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.375rem;
+}
+.vst-seg button {
+	min-height: 2.75rem;
+	font-size: 0.9375rem;
+}
+.vst-seg button[aria-pressed="true"] {
+	background: var(--tint);
+	border-color: var(--primary);
+	color: var(--tint-foreground);
+}
+
+/* números com − e + */
+.vst-nums {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.625rem;
+}
+.vst-num {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	padding: 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: var(--card);
+}
+.vst-num__caixa {
+	display: grid;
+	grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+	gap: 0.375rem;
+	align-items: center;
+}
+.vst-num__caixa .btn-icon-outline {
+	width: 2.75rem;
+	height: 2.75rem;
+}
+.vst-num__caixa .input {
+	min-height: 2.75rem;
+	text-align: center;
+	font-family: var(--font-heading);
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	-moz-appearance: textfield;
+}
+.vst-num__caixa .input::-webkit-inner-spin-button,
+.vst-num__caixa .input::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+/* ------------------------------------------------------------- fotos */
+.vst-fotos {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+}
+.vst-foto {
+	display: grid;
+	grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+	gap: 0.75rem;
+	align-items: start;
+	padding: 0.625rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: var(--card);
+}
+.vst-foto__img {
+	display: block;
+	aspect-ratio: 1;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+	background: var(--soft);
+}
+.vst-foto__img img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.vst-foto__campos {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+}
+.vst-foto__campos .input,
+.vst-foto__item > button {
+	min-height: 2.75rem;
+	width: 100%;
+}
+.vst-foto__remover {
+	width: 2.75rem;
+	height: 2.75rem;
+}
+.vst-foto__remover--confirmar {
+	width: auto;
+	padding: 0 0.625rem;
+	gap: 0.25rem;
+	color: var(--destructive-ink);
+	background: var(--destructive-bg);
+}
+
+/* ------------------------------------------------------------- revisão */
+.vst-revisao {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+}
+.vst-nota {
+	display: flex;
+	gap: 0.625rem;
+	align-items: flex-start;
+	padding: 0.875rem;
+	border-radius: var(--radius-xl);
+	background: var(--soft);
+	color: var(--foreground);
+	font-size: 0.9375rem;
+}
+.vst-nota > .ds-lucide {
+	flex: none;
+	margin-top: 3px;
+	color: var(--muted-foreground);
+}
+.vst-nota ul {
+	list-style: none;
+	margin: 0.375rem 0 0;
+	padding: 0;
+}
+.vst-nota--atencao {
+	background: var(--warning-bg);
+	color: var(--warning-ink);
+}
+.vst-nota--atencao > .ds-lucide {
+	color: inherit;
+}
+.vst-nota--ok {
+	background: var(--teal-bg);
+	color: var(--teal-ink);
+}
+.vst-nota--ok > .ds-lucide {
+	color: inherit;
+}
+.vst-ir {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	text-align: left;
+	min-height: 2.25rem;
+	padding: 0.25rem 0;
+	color: inherit;
+	font-weight: 500;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.vst-ir small {
+	font-weight: 400;
+	text-decoration: none;
+	opacity: 0.85;
+}
+.vst-ir--inline {
+	display: inline;
+	min-height: 0;
+	padding: 0;
+}
+
+/* conflito ou concluída */
+.vst-travada {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.625rem;
+	align-items: center;
+	padding: 0.875rem;
+	border-radius: var(--radius-xl);
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+	font-size: 0.9375rem;
+}
+.vst-travada > div {
+	flex: 1 1 14rem;
+}
+
+/* ------------------------------------------------------------- navegação */
+/* Durante a visita (modo tarefa) a barra inferior do portal sai: o rodapé é dos passos. */
+body:has(#vst) .bottom-bar-wrapper {
+	display: none;
+}
+body:has(#vst) {
+	padding-bottom: 0;
+}
+.vst-nav {
+	position: fixed;
+	inset: auto 0 0 0;
+	z-index: 20;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.5rem;
+	padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+	background: color-mix(in srgb, var(--background) 92%, transparent);
+	backdrop-filter: blur(8px);
+	border-top: 1px solid var(--border);
+}
+.vst-nav button {
+	min-height: 3rem;
+	justify-content: center;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.vst-nav button[hidden] {
+	display: none;
+}
+
+/* ------------------------------------------------------------- só leitura */
+.vst-card.card {
+	padding: 1.375rem 1.5rem;
+	gap: 1rem;
+}
+.vst-card.card > header {
+	padding-inline: 0; /* o padding já está no card */
+}
+.vst-card__cabeca h1 {
+	font-family: var(--font-heading);
+	font-size: 1.625rem;
+	font-weight: 600;
+	margin: 0.125rem 0;
+}
+.vst-checklist h2,
+.vst-comentarios h2 {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+	margin: 0.75rem 0 0.25rem;
+}
+.vst-checklist ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.vst-checklist__item {
+	display: flex;
+	gap: 0.625rem;
+	align-items: flex-start;
+	padding: 0.375rem 0;
+}
+.vst-checklist__item > span:last-child {
+	display: flex;
+	flex-direction: column;
+}
+.vst-checklist__item b {
+	font-weight: 500;
+}
+.vst-checklist__item small {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.vst-checklist__item--atencao small {
+	color: var(--destructive-ink);
+}
+.vst-marca {
+	flex: none;
+	margin-top: 2px;
+	display: inline-flex;
+}
+.vst-marca--ok {
+	color: var(--teal-ink);
+}
+.vst-marca--atencao {
+	color: var(--destructive-ink);
+}
+.vst-marca--vazio {
+	color: var(--muted-foreground);
+}
+.vst-galeria {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+	gap: 0.625rem;
+}
+.vst-galeria__foto {
+	position: relative;
+	display: block;
+	aspect-ratio: 4 / 3;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+	background: var(--soft);
+}
+.vst-galeria__foto img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.vst-galeria__foto span {
+	position: absolute;
+	inset: auto 0 0;
+	padding: 1rem 0.5rem 0.375rem;
+	font-size: 0.75rem;
+	color: #fff;
+	background: linear-gradient(transparent, #0009);
+}
+.vst-comentarios p {
+	margin: 0;
+	white-space: pre-line;
+}
+.vst-voltar {
+	align-self: flex-start;
+}
+.vst-leitura {
+	padding-bottom: 1rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.vst-yn button:hover:not([aria-pressed="true"]),
+	.vst-seg button:hover:not([aria-pressed="true"]) {
+		background: var(--soft);
+	}
+}
+
+/* Desktop: a navegação acompanha a coluna em vez de ocupar a tela toda. */
+@media (min-width: 768px) {
+	.vst-nav {
+		position: sticky;
+		bottom: 0;
+		margin: 0.5rem -1rem 0;
+		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+	}
+	.vst {
+		padding-bottom: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vst-salvo--salvando .ds-lucide {
+		animation: none;
+	}
+	.vst-yn button,
+	.vst-seg button,
+	.vst-nav button {
+		transition: none;
+	}
+	.vst-yn button:active,
+	.vst-seg button:active,
+	.vst-nav button:active {
+		transform: none;
+	}
+}

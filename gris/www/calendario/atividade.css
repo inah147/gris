@@ -293,6 +293,10 @@
 .atv-prep__item:active {
 	transform: scale(0.98);
 }
+a.atv-prep__item {
+	color: inherit;
+	text-decoration: none;
+}
 .atv-prep__nome {
 	display: flex;
 	align-items: center;

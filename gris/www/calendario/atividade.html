@@ -59,6 +59,9 @@
 			</div>
 			{% if dados.pode_gerir %}
 			<div class="atv-cabeca__acoes">
+				{% if tipo == "atv" %}
+				<a class="btn-outline" href="/calendario/oficios/novo?atividade={{ a.name | urlencode }}">{{ lucide_icon("file-text", size="sm") }} Gerar ofício</a>
+				{% endif %}
 				<button type="button" class="btn-outline" data-acao="editar">{{ lucide_icon("pencil", size="sm") }} Editar dados gerais</button>
 				{% call dropdown_menu(
 					trigger=lucide_icon("ellipsis-vertical"),
@@ -114,10 +117,17 @@
 		<ul class="atv-prep__itens">
 			{% for item in dados.preparacao %}
 			<li>
+				{% if item.href %}
+				<a class="atv-prep__item atv-prep__item--{{ item.estado }}" href="{{ item.href }}">
+					<span class="atv-prep__nome">{{ lucide_icon(item.icone, size="sm") }}<b>{{ item.rotulo }}</b></span>
+					<span class="atv-prep__estado">{{ lucide_icon("circle-check-big" if item.estado == "ok" else "circle-dashed", size="sm") }}{{ item.texto }}</span>
+				</a>
+				{% else %}
 				<button type="button" class="atv-prep__item atv-prep__item--{{ item.estado }}" {% if item.aba %}data-ir-aba="{{ item.aba }}"{% else %}data-acao="{{ item.acao }}"{% endif %}>
 					<span class="atv-prep__nome">{{ lucide_icon(item.icone, size="sm") }}<b>{{ item.rotulo }}</b></span>
 					<span class="atv-prep__estado">{{ lucide_icon("circle-check-big" if item.estado == "ok" else "circle-dashed", size="sm") }}{{ item.texto }}</span>
 				</button>
+				{% endif %}
 			</li>
 			{% endfor %}
 		</ul>

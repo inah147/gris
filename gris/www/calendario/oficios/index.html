@@ -1,0 +1,100 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+{% block title %}Ofícios{% endblock %}
+
+{# index.js e index.css são injetados pelo Frappe (assets co-localizados). Jinja do Frappe
+   não escapa sozinho: todo texto vindo do banco passa por `| e`. #}
+
+{% set filtro = ("&atividade=" ~ (dados.atividade | urlencode)) if dados.atividade else "" %}
+
+{% block page_header %}
+<header class="ofcs-cabeca">
+	<div>
+		<h1>Ofícios</h1>
+		{% if dados.atividade %}
+		<p>Ofícios de <b>{{ dados.titulo_atividade | e }}</b> · <a class="ofcs-link" href="/calendario/oficios">ver todos</a></p>
+		{% else %}
+		<p>Escolha um modelo, confira os dados da atividade e exporte em PDF ou Google Docs.</p>
+		{% endif %}
+	</div>
+	{% if dados.atividade %}
+	<div class="ofcs-cabeca__acoes">
+		<a class="btn-outline" href="/calendario/atividades/{{ dados.atividade | urlencode }}">{{ lucide_icon("arrow-left", size="sm") }} Voltar à atividade</a>
+	</div>
+	{% endif %}
+</header>
+{% endblock %}
+
+{% block main %}
+<div class="ofcs-pagina">
+	{% if dados.modelos %}
+	<section aria-labelledby="ofcs-modelos-titulo">
+		<h2 id="ofcs-modelos-titulo" class="ofcs-sr">Modelos</h2>
+		<ul class="ofcs-modelos">
+			{% for m in dados.modelos %}
+			<li>
+				<a class="card ofcs-modelo" href="/calendario/oficios/novo?modelo={{ m.name | urlencode }}{{ filtro }}">
+					<span class="ofcs-tile" aria-hidden="true">{{ lucide_icon(m.icone or "file-text") }}</span>
+					<h3>{{ m.titulo | e }}</h3>
+					{% if m.descricao %}<p>{{ m.descricao | e }}</p>{% endif %}
+					<span class="ofcs-modelo__usar">Usar modelo {{ lucide_icon("arrow-right", size="sm") }}</span>
+				</a>
+			</li>
+			{% endfor %}
+		</ul>
+	</section>
+	{% endif %}
+
+	<section class="card ofcs-gerados" aria-labelledby="ofcs-gerados-titulo">
+		<header class="ofcs-gerados__cabeca">
+			<span class="ofcs-gerados__icone" aria-hidden="true">{{ lucide_icon("files", size="sm") }}</span>
+			<h2 id="ofcs-gerados-titulo">Ofícios gerados</h2>
+			{% if dados.oficios %}
+			<label class="ofcs-busca">
+				{{ lucide_icon("search", size="sm") }}
+				<input type="search" id="ofcs-busca" class="input" placeholder="Buscar" aria-label="Buscar ofício por número, atividade ou destinatário" autocomplete="off">
+			</label>
+			{% endif %}
+		</header>
+
+		{% if dados.oficios %}
+		<div class="ofcs-tabela" role="table" aria-label="Ofícios gerados">
+			<div class="ofcs-linha ofcs-linha--cabeca" role="row">
+				<span role="columnheader">Número</span>
+				<span role="columnheader">Modelo</span>
+				<span role="columnheader">Atividade</span>
+				<span role="columnheader">Destinatário</span>
+				<span role="columnheader">Gerado</span>
+				<span role="columnheader"><span class="ofcs-sr">Ações</span></span>
+			</div>
+			{% for o in dados.oficios %}
+			<div class="ofcs-linha" role="row" data-busca="{{ (o.numero ~ ' ' ~ o.modelo ~ ' ' ~ o.atividade ~ ' ' ~ o.destinatario) | e }}">
+				<span role="cell" class="ofcs-num"><a href="{{ o.url }}">{{ o.numero | e }}</a></span>
+				<span role="cell" class="ofcs-modelo-nome">{{ o.modelo | e }}</span>
+				<span role="cell" class="ofcs-atv">{{ o.atividade | e }}</span>
+				<span role="cell" class="ofcs-dest">{{ (o.destinatario or "—") | e }}</span>
+				<span role="cell" class="ofcs-gerado">{{ o.gerado | e }}</span>
+				<span role="cell" class="ofcs-acoes">
+					{% if o.tem_pdf %}<a class="btn-icon-ghost" href="{{ o.baixar }}" data-tooltip="Baixar PDF" aria-label="Baixar o PDF do ofício {{ o.numero | e }}">{{ lucide_icon("download", size="sm") }}</a>{% endif %}
+					{% if o.google_doc_url %}<a class="btn-icon-ghost" href="{{ o.google_doc_url | e }}" target="_blank" rel="noopener" data-tooltip="Abrir no Google Docs" aria-label="Abrir o ofício {{ o.numero | e }} no Google Docs">{{ lucide_icon("external-link", size="sm") }}</a>{% endif %}
+					<a class="btn-icon-ghost" href="{{ o.duplicar }}" data-tooltip="Duplicar" aria-label="Duplicar o ofício {{ o.numero | e }}">{{ lucide_icon("copy", size="sm") }}</a>
+				</span>
+			</div>
+			{% endfor %}
+		</div>
+		<section class="empty ofcs-vazio" id="ofcs-sem-resultado" hidden>
+			<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-search.png" alt="" class="empty-image empty-image--md"></div>
+			<h2>Nenhum ofício encontrado</h2>
+			<p>Nada com essa busca.</p>
+		</section>
+		{% else %}
+		<section class="empty ofcs-vazio">
+			<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
+			<h2>Nenhum ofício gerado ainda</h2>
+			<p>{% if dados.atividade %}Escolha um modelo acima para gerar o primeiro ofício desta atividade.{% else %}Escolha um modelo acima: os dados da atividade vêm preenchidos e você só confere.{% endif %}</p>
+		</section>
+		{% endif %}
+	</section>
+</div>
+{% endblock %}

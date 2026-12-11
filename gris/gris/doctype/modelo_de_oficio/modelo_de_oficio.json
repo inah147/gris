@@ -1,0 +1,135 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 20:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "titulo",
+  "ativo",
+  "column_break_topo",
+  "icone",
+  "ordem",
+  "descricao_section",
+  "descricao",
+  "destinatario_padrao",
+  "corpo_section",
+  "corpo"
+ ],
+ "fields": [
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Título",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "ativo",
+   "fieldtype": "Check",
+   "label": "Ativo",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_topo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "icone",
+   "fieldtype": "Data",
+   "label": "Ícone",
+   "default": "file-text",
+   "description": "Nome de um ícone Lucide (ex.: tent, bus, trees, shield-check)."
+  },
+  {
+   "fieldname": "ordem",
+   "fieldtype": "Int",
+   "label": "Ordem",
+   "default": "0",
+   "description": "Ordem do cartão em /calendario/oficios (menor primeiro)."
+  },
+  {
+   "fieldname": "descricao_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "descricao",
+   "fieldtype": "Small Text",
+   "label": "Descrição",
+   "description": "Uma frase sobre quando usar o modelo. Aparece no cartão."
+  },
+  {
+   "fieldname": "destinatario_padrao",
+   "fieldtype": "Data",
+   "label": "Órgão destinatário padrão",
+   "length": 140,
+   "description": "Vem preenchido no campo Órgão do ofício. Pode ficar vazio."
+  },
+  {
+   "fieldname": "corpo_section",
+   "fieldtype": "Section Break",
+   "label": "Corpo"
+  },
+  {
+   "fieldname": "corpo",
+   "fieldtype": "Long Text",
+   "label": "Corpo",
+   "reqd": 1,
+   "description": "Markdown restrito: parágrafos separados por linha em branco, **negrito**, _itálico_ e listas. Variáveis entre chaves, como {atividade} e {periodo}. O cabeçalho da UEL e a assinatura vêm do layout: não os repita aqui."
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Modelo de Oficio",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Visualizador Calendario",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:titulo",
+ "naming_rule": "By fieldname",
+ "title_field": "titulo"
+}

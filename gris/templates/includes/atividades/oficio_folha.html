@@ -1,0 +1,26 @@
+{#- Folha do ofício: a mesma na prévia de /calendario/oficios e no PDF (WeasyPrint).
+    Montada por gris.api.atividades.oficios.html_da_folha. `corpo_html` já chega escapado
+    (oficios.markdown_para_html); o resto passa por `| e`: o Jinja do Frappe não escapa sozinho. -#}
+<div class="ofc-folha">
+	<header class="ofc-cabeca">
+		{% if logo %}<img class="ofc-logo" src="{{ logo | e }}" alt="">{% endif %}
+		<div class="ofc-uel">
+			<p class="ofc-uel__nome">{{ uel.nome | e }}{% if uel.numeral %} — {{ uel.numeral | e }}{% endif %}</p>
+			<p class="ofc-uel__dados">
+				{%- set partes = [] -%}
+				{%- if uel.cnpj %}{% set _ = partes.append("CNPJ " ~ uel.cnpj) %}{% endif -%}
+				{%- if uel.endereco %}{% set _ = partes.append(uel.endereco) %}{% endif -%}
+				{%- if uel.cidade_uf %}{% set _ = partes.append(uel.cidade_uf) %}{% endif -%}
+				{{ partes | join(" · ") | e }}
+			</p>
+		</div>
+	</header>
+	<div class="ofc-corpo">
+		{{ corpo_html }}
+	</div>
+	<div class="ofc-assina">
+		<p class="ofc-assina__linha" aria-hidden="true"></p>
+		<p class="ofc-assina__nome">{% if assinante.mudou %}<mark class="ofc-mudou">{% endif %}{{ (assinante.nome or "Quem assina") | e }}{% if assinante.mudou %}</mark>{% endif %}</p>
+		{% if assinante.cargo %}<p class="ofc-assina__cargo">{{ assinante.cargo | e }}</p>{% endif %}
+	</div>
+</div>

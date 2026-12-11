@@ -62,10 +62,10 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 	{
 		"label": "Calendário",
 		"path": "/calendario",
-		# Ofícios (/calendario/oficios) entram na fase 5.
 		"children": [
 			{"label": "Calendário", "path": "/calendario"},
 			{"label": "Atividades", "path": "/calendario/atividades"},
+			{"label": "Ofícios", "path": "/calendario/oficios"},
 			{"label": "Locais", "path": "/calendario/locais"},
 		],
 	},
@@ -196,6 +196,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/recepcao/fila_espera": "clock-3",
 	"/recepcao/pesquisa_novos_respostas": "clipboard-list",
 	"/calendario/atividades": "tent",
+	"/calendario/oficios": "file-text",
 	"/financeiro/dashboard": "layout-dashboard",
 	"/financeiro/contribuicoes": "wallet-cards",
 	"/financeiro/contas": "landmark",
@@ -342,6 +343,9 @@ PAGE_ROLES: dict[str, list[str]] = {
 	# Locais e visitas técnicas: papéis do calendário. Quem coordena atividade por vir também
 	# abre e edita (a página e os endpoints conferem: gris.api.atividades.permissoes).
 	"/calendario/locais": ["Visualizador Calendario", "Gestor Calendario", "Editor Calendario"],
+	# Ofícios: quem edita o calendário. O coordenador sem papel também abre, pelos links da
+	# atividade dele (a página e os endpoints conferem: gris.api.atividades.oficios).
+	"/calendario/oficios": ["Gestor Calendario", "Editor Calendario"],
 	# O organograma é a estrutura do grupo, aberta a qualquer pessoa logada. O índice
 	# do módulo acompanha porque o breadcrumb da página aponta para ele — e filtra os
 	# próprios cards por acesso (ver www/gestao_adultos/index.py).

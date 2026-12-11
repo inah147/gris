@@ -1,0 +1,136 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/select.html.jinja" import select %}
+
+{% block title %}{{ titulo | e }}{% endblock %}
+
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/gris/css/oficio_folha.css">
+{% endblock %}
+
+{# oficio.js e oficio.css são injetados pelo Frappe (assets co-localizados): não referenciar
+   manualmente. Jinja do Frappe não escapa sozinho: todo texto vindo do banco passa por `| e`.
+   Os campos automáticos são desenhados pelo oficio.js a partir de `estado.campos`. #}
+
+{% set e_ = estado %}
+{% set existente = e_ and e_.oficio %}
+
+{% block page_header %}
+<header class="ofc-cabeca-pagina">
+	<div>
+		<h1 id="ofc-titulo">{{ titulo | e }}</h1>
+		<p id="ofc-subtitulo">{% if e_ %}{{ e_.modelo.titulo | e }} · {{ e_.titulo_atividade | e }}{% else %}Escolha o modelo e a atividade.{% endif %}</p>
+	</div>
+	<div class="ofc-acoes" id="ofc-acoes-topo" {% if not e_ %}hidden{% endif %}>
+		<button type="button" class="btn-outline" data-exportar="docs">{{ lucide_icon("external-link", size="sm") }} <span>Abrir no Google Docs</span></button>
+		<button type="button" class="btn-primary" data-exportar="pdf">{{ lucide_icon("download", size="sm") }} <span>Baixar PDF</span></button>
+	</div>
+</header>
+{% endblock %}
+
+{% block main %}
+<script type="application/json" id="ofc-dados">{{ {"estado": estado, "modelos": dados.modelos} | tojson }}</script>
+
+<div class="ofc-pagina" data-vista="preencher">
+	<div class="ofc-segmento" role="group" aria-label="Mostrar">
+		<button type="button" data-vista="preencher" aria-pressed="true">Preencher</button>
+		<button type="button" data-vista="previa" aria-pressed="false">Prévia</button>
+	</div>
+
+	<div class="ofc-colunas">
+		<section class="card ofc-form" aria-labelledby="ofc-form-titulo">
+			<div class="ofc-card__cabeca">
+				<span class="ofc-card__icone" aria-hidden="true">{{ lucide_icon("pencil", size="sm") }}</span>
+				<h2 id="ofc-form-titulo">Preencher</h2>
+			</div>
+
+			<div class="ofc-grade">
+				<div class="ofc-campo">
+					<span class="label" id="ofc-modelo-rotulo">Modelo</span>
+					{{ select(id="ofc-modelo", items=modelo_items, selected=modelo_escolhido, trigger_attrs=trigger_modelo) }}
+				</div>
+				<div class="ofc-campo">
+					<span class="label" id="ofc-atividade-rotulo">Atividade</span>
+					{{ select(id="ofc-atividade", items=atividade_items, selected=atividade_escolhida, is_combobox=(atividade_items | length) > 8, search_placeholder="Buscar atividade…", trigger_attrs=trigger_atividade) }}
+				</div>
+			</div>
+			{% if existente %}
+			<p class="ofc-dica">Modelo e atividade ficam fixos depois do número. Para outro, <a class="ofc-link" href="/calendario/oficios/novo?de={{ e_.oficio | urlencode }}">duplique este ofício</a>.</p>
+			{% endif %}
+
+			{% if not dados.atividades %}
+			<section class="empty ofc-vazio">
+				<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
+				<h2>Nenhuma atividade por vir</h2>
+				<p>Ofícios são gerados para atividades que ainda não aconteceram e que você coordena ou edita.</p>
+			</section>
+			{% endif %}
+
+			<div id="ofc-corpo-form" {% if not e_ %}hidden{% endif %}>
+				<div class="ofc-sep"></div>
+				<h3 class="ofc-grupo">Destinatário</h3>
+				<div class="ofc-grade">
+					<div class="ofc-campo">
+						<label class="label" for="ofc-l-destinatario_nome">Nome</label>
+						<input type="text" class="input" id="ofc-l-destinatario_nome" data-livre="destinatario_nome" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_nome if e_ else '') | e }}">
+					</div>
+					<div class="ofc-campo">
+						<label class="label" for="ofc-l-destinatario_cargo">Cargo</label>
+						<input type="text" class="input" id="ofc-l-destinatario_cargo" data-livre="destinatario_cargo" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_cargo if e_ else '') | e }}">
+					</div>
+					<div class="ofc-campo ofc-campo--inteira">
+						<label class="label" for="ofc-l-destinatario_orgao">Órgão</label>
+						<input type="text" class="input" id="ofc-l-destinatario_orgao" data-livre="destinatario_orgao" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_orgao if e_ else '') | e }}">
+					</div>
+				</div>
+
+				<div class="ofc-sep"></div>
+				<h3 class="ofc-grupo">Dados da atividade</h3>
+				<p class="ofc-dica" id="ofc-contagem">{{ (e_.contagem.texto if e_ else "") | e }}</p>
+				<div class="ofc-grade" id="ofc-automaticos" aria-live="off"></div>
+
+				<div class="ofc-sep"></div>
+				<div class="ofc-campo">
+					<label class="label" for="ofc-l-texto_adicional">Texto adicional</label>
+					<textarea class="textarea" id="ofc-l-texto_adicional" data-livre="texto_adicional" rows="3" maxlength="2000" aria-describedby="ofc-texto-ajuda">{{ (e_.livres.texto_adicional if e_ else '') | e }}</textarea>
+					<p class="ofc-dica" id="ofc-texto-ajuda">Entra antes da despedida. Deixe em branco se não precisar.</p>
+				</div>
+			</div>
+		</section>
+
+		<aside class="ofc-lado" aria-label="Prévia do ofício">
+			<div class="tabs ofc-abas" id="ofc-abas">
+				<nav role="tablist" aria-orientation="horizontal" aria-label="Prévia ou texto do modelo">
+					<button type="button" role="tab" id="ofc-aba-previa" aria-controls="ofc-painel-previa" aria-selected="true" tabindex="0">Prévia</button>
+					<button type="button" role="tab" id="ofc-aba-modelo" aria-controls="ofc-painel-modelo" aria-selected="false" tabindex="0">Texto do modelo</button>
+				</nav>
+				<div role="tabpanel" id="ofc-painel-previa" aria-labelledby="ofc-aba-previa" tabindex="-1" aria-selected="true">
+					<div class="ofc-previa" id="ofc-previa" aria-live="polite">
+						{% if e_ %}{{ e_.previa }}{% else %}
+						<section class="empty ofc-previa__vazia">
+							<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-idea.png" alt="" class="empty-image empty-image--md"></div>
+							<h2>Escolha a atividade</h2>
+							<p>Os dados dela entram sozinhos no ofício. Você só confere.</p>
+						</section>
+						{% endif %}
+					</div>
+				</div>
+				<div role="tabpanel" id="ofc-painel-modelo" aria-labelledby="ofc-aba-modelo" tabindex="-1" aria-selected="false" hidden>
+					<pre class="ofc-modelo-texto" id="ofc-modelo-texto">{{ (e_.modelo.corpo if e_ else "") | e }}</pre>
+					<p class="ofc-dica">Os trechos entre chaves são trocados pelos dados do formulário.{% if pode_editar_modelo and e_ %} <a class="ofc-link" href="/app/modelo-de-oficio/{{ e_.modelo.name | urlencode }}" target="_blank" rel="noopener">Editar o modelo no Desk</a>.{% endif %}</p>
+				</div>
+			</div>
+			<p class="ofc-nota" id="ofc-nota" {% if not e_ %}hidden{% endif %}>
+				{{ lucide_icon("info", size="sm") }}
+				<span id="ofc-nota-texto">{% if e_ and e_.numero_provisorio %}O número {{ e_.numero }} é reservado quando você exportar pela primeira vez.{% elif e_ %}Este ofício mantém o número {{ e_.numero }} em todas as exportações.{% endif %}</span>
+			</p>
+		</aside>
+	</div>
+
+	<div class="ofc-barra" {% if not e_ %}hidden{% endif %} id="ofc-acoes-baixo">
+		<button type="button" class="btn-outline" data-exportar="docs">{{ lucide_icon("external-link", size="sm") }} <span>Google Docs</span></button>
+		<button type="button" class="btn-primary" data-exportar="pdf">{{ lucide_icon("download", size="sm") }} <span>Baixar PDF</span></button>
+	</div>
+</div>
+{% endblock %}

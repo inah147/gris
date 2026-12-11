@@ -1,0 +1,255 @@
+/* Carrossel das fotos de visita técnica (public/js/atividades/fotos.js), em tela cheia.
+   Palco escuro de propósito: a foto é o assunto e as bordas somem. */
+
+html.gfv-aberto {
+	overflow: hidden;
+}
+
+.gfv:not([open]) {
+	display: none;
+}
+.gfv[open] {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+	background: #0d1114;
+	color: #fff;
+}
+.gfv::backdrop {
+	background: #0d1114;
+}
+
+.gfv__topo {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1rem 1rem 0.5rem 1.75rem;
+}
+.gfv__titulo {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+	color: #fff;
+}
+.gfv__conta {
+	margin: 0.125rem 0 0;
+	font-size: 0.8125rem;
+	color: #c9d2d9;
+	font-variant-numeric: tabular-nums;
+}
+.gfv__acoes {
+	display: flex;
+	gap: 0.25rem;
+}
+.gfv__botao {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	border-radius: 0.625rem;
+	color: #fff;
+	transition: background-color 150ms var(--ease-out, ease-out);
+}
+.gfv__botao:hover {
+	background: #ffffff1a;
+}
+
+.gfv__palco {
+	position: relative;
+	min-height: 0;
+	padding: 0 6rem;
+}
+.gfv__trilho {
+	display: flex;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+	outline: none;
+}
+.gfv__trilho::-webkit-scrollbar {
+	display: none;
+}
+.gfv__slide {
+	flex: 0 0 100%;
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	scroll-snap-align: center;
+	scroll-snap-stop: always;
+}
+.gfv__slide img {
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+	border-radius: 0.75rem;
+	user-select: none;
+	-webkit-user-drag: none;
+}
+.gfv__seta {
+	position: absolute;
+	top: 50%;
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	border-radius: 0.625rem;
+	color: #151a1e;
+	background: #ffffffe6;
+	box-shadow: 0 4px 14px -6px #0008;
+	transform: translateY(-50%);
+	transition: opacity 150ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out);
+}
+.gfv__seta:active:not(:disabled) {
+	transform: translateY(-50%) scale(0.96);
+}
+.gfv__seta:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+.gfv__seta--ant {
+	left: 1.5rem;
+}
+.gfv__seta--prox {
+	right: 1.5rem;
+}
+
+.gfv__legenda {
+	width: 100%;
+	max-width: 44rem;
+	margin: 0 auto;
+	padding: 1rem 1.75rem 0.5rem;
+	box-sizing: border-box;
+	text-align: center;
+}
+.gfv__texto {
+	margin: 0;
+	font-size: 1.0625rem;
+	line-height: 1.4;
+	color: #fff;
+}
+.gfv__meta {
+	margin: 0.25rem 0 0;
+	font-size: 0.8125rem;
+	color: #c9d2d9;
+}
+
+.gfv__pontos {
+	display: none;
+	justify-content: center;
+	gap: 0.375rem;
+	padding: 0.25rem 0 0.625rem;
+}
+.gfv__pontos span {
+	width: 0.375rem;
+	height: 0.375rem;
+	border-radius: 9999px;
+	background: #ffffff66;
+	transition: width 200ms var(--ease-out, ease-out), background-color 200ms var(--ease-out, ease-out);
+}
+.gfv__pontos span.on {
+	width: 1.125rem;
+	background: #fff;
+}
+
+.gfv__miniaturas {
+	display: flex;
+	gap: 0.5rem;
+	justify-content: safe center;
+	padding: 0.875rem 1rem 1.625rem;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.gfv__miniaturas[hidden],
+.gfv__pontos[hidden],
+.gfv__seta[hidden] {
+	display: none;
+}
+.gfv__mini {
+	flex: none;
+	width: 4rem;
+	height: 4rem;
+	padding: 0;
+	border-radius: 0.5rem;
+	overflow: hidden;
+	opacity: 0.55;
+	transition: opacity 150ms var(--ease-out, ease-out);
+}
+.gfv__mini img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.gfv__mini[aria-current="true"] {
+	opacity: 1;
+	box-shadow: 0 0 0 2px #fff;
+}
+.gfv__mini:hover {
+	opacity: 0.9;
+}
+
+.gfv :focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+	.gfv__topo {
+		padding: 0.75rem 0.75rem 0.5rem 1rem;
+	}
+	.gfv__palco {
+		padding: 0;
+	}
+	.gfv__slide img {
+		border-radius: 0;
+	}
+	.gfv__seta {
+		width: 2.5rem;
+		height: 2.5rem;
+	}
+	.gfv__seta--ant {
+		left: 0.75rem;
+	}
+	.gfv__seta--prox {
+		right: 0.75rem;
+	}
+	.gfv__legenda {
+		padding: 1rem 1rem 0.5rem;
+		text-align: left;
+	}
+	.gfv__texto {
+		font-size: 1rem;
+	}
+	.gfv__pontos:not([hidden]) {
+		display: flex;
+	}
+	.gfv__mini {
+		width: 3.25rem;
+		height: 3.25rem;
+	}
+	.gfv__miniaturas {
+		padding: 0.5rem 1rem 1.75rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gfv__pontos span,
+	.gfv__seta,
+	.gfv__mini {
+		transition: none;
+	}
+}

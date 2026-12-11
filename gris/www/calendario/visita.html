@@ -24,10 +24,16 @@
 </div>
 {%- endmacro %}
 
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/gris/css/atividades_fotos.css">
+{% endblock %}
+
 {% block page_header %}{% endblock %}
 
 {% block main %}
 <script type="application/json" id="vst-dados">{{ dados | tojson }}</script>
+<script src="/assets/gris/js/atividades/fotos.js"></script>
 
 {% if dados.pode_editar %}
 <div class="vst" id="vst">
@@ -162,7 +168,7 @@
 		{% if v.fotos %}
 		<div class="vst-galeria">
 			{% for f in v.fotos %}
-			<a class="vst-galeria__foto" href="{{ f.url | e }}" target="_blank" rel="noopener">
+			<a class="vst-galeria__foto" href="{{ f.url | e }}" target="_blank" rel="noopener" data-galeria="visita" data-titulo="Visita de {{ v.data_br }}" data-legenda="{{ f.legenda | e }}" data-item="{{ f.item | e }}" data-data="{{ v.data_br }}" data-quem="{{ v.quem | e }}">
 				<img src="{{ f.url | e }}" alt="{{ (f.legenda or f.item or 'Foto da visita') | e }}" loading="lazy">
 				{% if f.legenda or f.item %}<span>{{ (f.legenda or f.item) | e }}</span>{% endif %}
 			</a>

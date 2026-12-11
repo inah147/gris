@@ -118,6 +118,25 @@ class TestChecklist(unittest.TestCase):
 		self.assertFalse(any(m["texto"] == "Acesso" for m in mudou))
 		self.assertEqual(checklist.diferencas(None, depois), [])
 
+	def test_fotos_agrupadas_na_ordem_do_checklist_com_geral_no_fim(self):
+		fotos = [
+			{"name": "f1", "item": "Banheiros", "atual": True},
+			{"name": "f2", "item": "Geral", "atual": True},
+			{"name": "f3", "item": "Acesso", "atual": False},
+			{"name": "f4", "item": "", "atual": False},
+			{"name": "f5", "item": "Item que saiu do checklist", "atual": True},
+			{"name": "f6", "item": "Banheiros", "atual": False},
+		]
+
+		grupos = visitas.agrupar_fotos_por_item(fotos)
+
+		self.assertEqual([g["item"] for g in grupos], ["Acesso", "Banheiros", "Geral"])
+		self.assertEqual([f["name"] for f in grupos[1]["fotos"]], ["f1", "f6"])
+		# Sem item ou com item desconhecido cai em Geral.
+		self.assertEqual([f["name"] for f in grupos[2]["fotos"]], ["f2", "f4", "f5"])
+		self.assertEqual([g["da_ultima"] for g in grupos], [0, 1, 2])
+		self.assertEqual(len({g["chave"] for g in grupos}), 3)
+
 	def test_campos_do_checklist_existem_no_doctype(self):
 		meta = frappe.get_meta("Visita Tecnica")
 		for campo in checklist.CAMPOS:
@@ -224,8 +243,8 @@ class TestLocaisEVisitas(FrappeTestCase):
 			.name
 		)
 
-	def _foto(self, visita: str, legenda="Banheiros") -> dict:
-		frappe.form_dict = frappe._dict(visita=visita, legenda=legenda, item="Banheiros")
+	def _foto(self, visita: str, legenda="Banheiros", item="Banheiros") -> dict:
+		frappe.form_dict = frappe._dict(visita=visita, legenda=legenda, item=item)
 		frappe.local.uploaded_file = _png()
 		frappe.local.uploaded_filename = "foto.png"
 		r = visitas.receber_foto()
@@ -398,6 +417,43 @@ class TestLocaisEVisitas(FrappeTestCase):
 		self.assertIn("Estacionamento: Sim → Não", historico[0]["resumo_mudancas"])
 
 	# ---------------------------------------------------------------- fotos
+
+	def test_aba_fotos_junta_as_visitas_concluidas_por_item(self):
+		nome = self._local()
+		antiga = visitas.iniciar_visita(nome)["visita"]
+		frappe.db.set_value("Visita Tecnica", antiga, "data", "2025-03-08")
+		self._foto(antiga, legenda="Banheiro antigo")
+		self._foto(antiga, legenda="Entrada", item="Acesso")
+		self._concluir(antiga)
+		nova = visitas.iniciar_visita(nome)["visita"]
+		frappe.db.set_value("Visita Tecnica", nova, "data", "2027-01-12")
+		self._foto(nova, legenda="Banheiro reformado")
+		self._concluir(nova)
+		# Rascunho não entra na aba.
+		rascunho = visitas.iniciar_visita(nome)["visita"]
+		self._foto(rascunho, legenda="Ainda não concluída")
+
+		fotos = visitas.fotos_do_local(nome)
+
+		self.assertEqual((fotos["total"], fotos["da_ultima"], fotos["visitas"]), (3, 1, 2))
+		self.assertEqual([g["item"] for g in fotos["grupos"]], ["Acesso", "Banheiros"])
+		banheiros = fotos["grupos"][1]["fotos"]
+		# Mais recente primeiro, com a data e a marca da última visita.
+		self.assertEqual(
+			[(f["legenda"], f["data_br"], f["atual"]) for f in banheiros],
+			[("Banheiro reformado", "12/01/2027", True), ("Banheiro antigo", "08/03/2025", False)],
+		)
+		self.assertTrue(all("gris.api.atividades.visitas.foto?nome=" in f["url"] for f in banheiros))
+		self.assertEqual(locais.contexto_do_local(nome)["fotos"]["total"], 3)
+
+	def test_local_sem_visita_concluida_nao_tem_fotos(self):
+		nome = self._local()
+		visita = visitas.iniciar_visita(nome)["visita"]
+		self._foto(visita)
+
+		self.assertEqual(
+			visitas.fotos_do_local(nome), {"grupos": [], "total": 0, "da_ultima": 0, "visitas": 0}
+		)
 
 	def test_fotos_privadas_so_para_quem_ve_locais(self):
 		nome = self._local()

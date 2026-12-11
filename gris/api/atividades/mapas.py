@@ -89,13 +89,19 @@ def geocodificar_sede(forcar: bool = False) -> dict:
 	return {"ok": True, "lugar": lugar}
 
 
-def calcular_rota_da_sede(atividade: str) -> dict:
-	"""Distância e tempo de carro da sede até a atividade, gravados nela (job em fila).
+# DocTypes com endereço e o cache da rota da sede (mesmos nomes de campo).
+COM_ROTA_DA_SEDE = ("Calendario", "Local de Atividade")
+
+
+def calcular_rota_da_sede(atividade: str, doctype: str = "Calendario") -> dict:
+	"""Distância e tempo de carro da sede até a atividade (ou o local), gravados nela (job em fila).
 
 	Grava com ``update_modified=False``: o cache da rota não é uma edição, e mudar o
 	``modified`` faria quem está com o formulário aberto cair no conflito de versão.
 	"""
-	dados = frappe.db.get_value("Calendario", atividade, ["latitude", "longitude"], as_dict=True)
+	if doctype not in COM_ROTA_DA_SEDE:
+		return {"ok": False, "codigo": "doctype"}
+	dados = frappe.db.get_value(doctype, atividade, ["latitude", "longitude"], as_dict=True)
 	if not dados or not tem_coordenadas(dados.latitude, dados.longitude):
 		return {"ok": False, "codigo": "sem_endereco"}
 	origem = origem_da_sede()
@@ -105,7 +111,7 @@ def calcular_rota_da_sede(atividade: str) -> dict:
 	if not r["ok"]:
 		return r
 	frappe.db.set_value(
-		"Calendario",
+		doctype,
 		atividade,
 		{
 			"distancia_sede_km": r["distancia_km"],
@@ -127,6 +133,13 @@ def recalcular_rotas_das_atividades() -> int:
 	feitas = 0
 	for nome in nomes:
 		feitas += 1 if calcular_rota_da_sede(nome).get("ok") else 0
+	# Locais salvos sem distância (a sede acabou de ser localizada).
+	for nome in frappe.get_all(
+		"Local de Atividade",
+		filters={"latitude": ["!=", 0], "rota_calculada_em": ["is", "not set"]},
+		pluck="name",
+	):
+		feitas += 1 if calcular_rota_da_sede(nome, "Local de Atividade").get("ok") else 0
 	return feitas
 
 
@@ -140,14 +153,15 @@ def enfileirar_rotas_das_atividades() -> None:
 	)
 
 
-def enfileirar_rota_da_sede(atividade: str) -> None:
+def enfileirar_rota_da_sede(atividade: str, doctype: str = "Calendario") -> None:
 	frappe.enqueue(
 		"gris.api.atividades.mapas.calcular_rota_da_sede",
 		queue="short",
 		atividade=atividade,
+		doctype=doctype,
 		enqueue_after_commit=True,
 		deduplicate=True,
-		job_id=f"rota-da-sede:{atividade}",
+		job_id=f"rota-da-sede:{doctype}:{atividade}",
 	)
 
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, today
 
 from gris.api.acessos.permissoes import associado_do_usuario
 
@@ -116,6 +116,34 @@ def pode_usar_mapas(user: str | None = None) -> bool:
 	return eh_gestor_do_calendario(user) or bool(atividades_que_coordena(user))
 
 
+def coordena_atividade_futura(user: str | None = None) -> bool:
+	"""Coordenador de alguma atividade que ainda não terminou (término ≥ hoje)."""
+	associado = associado_coordenador(user)
+	if not associado:
+		return False
+	return bool(
+		frappe.get_all(
+			"Calendario",
+			filters=[
+				["Calendario Coordenador", "associado", "=", associado],
+				["termino", ">=", f"{today()} 00:00:00"],
+			],
+			limit=1,
+			pluck="name",
+		)
+	)
+
+
+def pode_ver_locais(user: str | None = None) -> bool:
+	"""Locais e visitas técnicas: papéis do calendário e quem coordena atividade por vir."""
+	return bool(papeis_do_usuario(user) & PAPEIS_QUE_VEEM) or coordena_atividade_futura(user)
+
+
+def pode_editar_locais(user: str | None = None) -> bool:
+	"""Criar e editar locais e visitas: quem edita o calendário ou coordena atividade por vir."""
+	return eh_gestor_do_calendario(user) or coordena_atividade_futura(user)
+
+
 def _negar(texto: str):
 	frappe.throw(texto, frappe.PermissionError)
 
@@ -161,3 +189,17 @@ def exigir_mapas():
 	_exigir_login()
 	if not pode_usar_mapas():
 		_negar(_("Você não pode buscar endereços."))
+
+
+def exigir_ver_locais():
+	_exigir_login()
+	if not pode_ver_locais():
+		_negar(_("Você não tem acesso aos locais de atividade."))
+
+
+def exigir_editar_locais():
+	_exigir_login()
+	if not pode_editar_locais():
+		_negar(
+			_("Só quem edita o calendário ou coordena uma atividade por vir pode alterar locais e visitas.")
+		)

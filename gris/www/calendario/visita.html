@@ -1,0 +1,179 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/composed/file-upload.html.jinja" import file_upload %}
+
+{% block title %}Visita técnica · {{ local.nome | e }}{% endblock %}
+
+{# visita.js e visita.css são injetados pelo Frappe (assets co-localizados). Jinja do Frappe
+   não escapa sozinho: todo texto digitado passa por `| e`. #}
+
+{% set v = visita %}
+{% set r = v.respostas %}
+
+{% macro marca(situacao) -%}
+{% if situacao == "ok" %}<span class="vst-marca vst-marca--ok">{{ lucide_icon("circle-check-big", size="sm") }}<span class="vst-oculto">Ok:</span></span>
+{% elif situacao == "atencao" %}<span class="vst-marca vst-marca--atencao">{{ lucide_icon("circle-x", size="sm") }}<span class="vst-oculto">Atenção:</span></span>
+{% else %}<span class="vst-marca vst-marca--vazio">{{ lucide_icon("circle-dashed", size="sm") }}<span class="vst-oculto">Sem resposta:</span></span>{% endif %}
+{%- endmacro %}
+
+{% macro obs_campo(campo, valor, rotulo) -%}
+<button type="button" class="vst-obs-abrir" data-obs-abrir="{{ campo }}" {% if valor %}hidden{% endif %}>{{ lucide_icon("plus", size="sm") }} Observação</button>
+<div class="vst-obs" data-obs="{{ campo }}" {% if not valor %}hidden{% endif %}>
+	<label class="vst-oculto" for="vst-{{ campo }}">Observação sobre {{ rotulo }}</label>
+	<textarea id="vst-{{ campo }}" class="textarea" rows="2" maxlength="2000" data-campo="{{ campo }}" placeholder="Observação (opcional)">{{ valor | e }}</textarea>
+</div>
+{%- endmacro %}
+
+{% block page_header %}{% endblock %}
+
+{% block main %}
+<script type="application/json" id="vst-dados">{{ dados | tojson }}</script>
+
+{% if dados.pode_editar %}
+<div class="vst" id="vst">
+	<div class="vst-topo">
+		<a class="vst-sair" href="{{ local.url | e }}?aba=visita">{{ lucide_icon("x", size="sm") }} Sair</a>
+		<span class="vst-salvo" id="vst-salvo" role="status" aria-live="polite">{{ lucide_icon("cloud-check", size="sm") }}<span>Tudo salvo</span></span>
+	</div>
+	<div class="vst-progresso" aria-hidden="true">{% for i in range(5) %}<span{% if i < dados.passo %} class="on"{% endif %}></span>{% endfor %}</div>
+	<p class="vst-meta">Visita técnica · {{ local.nome | e }} · <span id="vst-passo-n">passo {{ dados.passo }} de 5</span></p>
+	{% if v.copiada_de %}<p class="vst-copiada" id="vst-copiada">{{ lucide_icon("copy", size="sm") }}<span>Começou com as respostas da visita anterior. Confira cada uma no local.</span></p>{% endif %}
+
+	<div class="vst-passos" id="vst-passos">
+		{% for etapa in dados.etapas %}
+		{% set n = loop.index %}
+		<section class="vst-passo" data-passo="{{ n }}" aria-labelledby="vst-t{{ n }}" {% if n != dados.passo %}hidden{% endif %}>
+			<h1 id="vst-t{{ n }}" tabindex="-1">{{ etapa.titulo }}</h1>
+			{% set numeros = etapa.perguntas | selectattr("tipo", "equalto", "numero") | list %}
+			{% if numeros %}
+			<div class="vst-nums">
+				{% for p in numeros %}
+				<div class="vst-num">
+					<label class="label" for="vst-{{ p.campo }}">{{ p.texto }}</label>
+					<div class="vst-num__caixa">
+						<button type="button" class="btn-icon-outline" data-num="-1" data-alvo="{{ p.campo }}" aria-label="Menos {{ p.texto | lower }}">{{ lucide_icon("minus", size="sm") }}</button>
+						<input type="number" id="vst-{{ p.campo }}" class="input" inputmode="numeric" min="0" max="999" step="1" data-campo="{{ p.campo }}" value="{{ r[p.campo] }}">
+						<button type="button" class="btn-icon-outline" data-num="1" data-alvo="{{ p.campo }}" aria-label="Mais {{ p.texto | lower }}">{{ lucide_icon("plus", size="sm") }}</button>
+					</div>
+				</div>
+				{% endfor %}
+			</div>
+			{% endif %}
+			{% for p in etapa.perguntas if p.tipo != "numero" %}
+			{% if p.tipo == "texto" %}
+			<div class="vst-q">
+				<label class="vst-q__t" for="vst-{{ p.campo }}">{{ p.texto }}</label>
+				<textarea id="vst-{{ p.campo }}" class="textarea" rows="3" maxlength="2000" data-campo="{{ p.campo }}" placeholder="{{ p.dica or '' }}">{{ r[p.campo] | e }}</textarea>
+			</div>
+			{% elif p.tipo == "sim_nao" %}
+			<fieldset class="vst-q" data-pergunta="{{ p.campo }}">
+				<legend class="vst-q__t">{{ p.texto }}</legend>
+				<div class="vst-yn" role="group" data-campo-sn="{{ p.campo }}">
+					<button type="button" class="vst-yn__sim" data-resposta="Sim" aria-pressed="{{ 'true' if r[p.campo] == 'Sim' else 'false' }}">{{ lucide_icon("check", size="sm") }} Sim</button>
+					<button type="button" class="vst-yn__nao" data-resposta="Não" aria-pressed="{{ 'true' if r[p.campo] == 'Não' else 'false' }}">{{ lucide_icon("x", size="sm") }} Não</button>
+				</div>
+				{{ obs_campo(p.obs_campo, r[p.obs_campo], p.curto | lower) }}
+			</fieldset>
+			{% elif p.tipo == "sinal" %}
+			<fieldset class="vst-q">
+				<legend class="vst-q__t">{{ p.texto }}</legend>
+				{% for op in dados.operadoras %}
+				<div class="vst-op">
+					<span id="vst-op-{{ op.campo }}">{{ op.nome }}</span>
+					<div class="vst-seg" role="group" aria-labelledby="vst-op-{{ op.campo }}" data-campo-sn="{{ op.campo }}">
+						{% for s in dados.sinais %}<button type="button" data-resposta="{{ s }}" aria-pressed="{{ 'true' if r[op.campo] == s else 'false' }}">{{ s }}</button>{% endfor %}
+					</div>
+				</div>
+				{% endfor %}
+				{{ obs_campo(p.obs_campo, r[p.obs_campo], "o sinal") }}
+			</fieldset>
+			{% endif %}
+			{% endfor %}
+		</section>
+		{% endfor %}
+
+		<section class="vst-passo" data-passo="4" aria-labelledby="vst-t4" {% if dados.passo != 4 %}hidden{% endif %}>
+			<h1 id="vst-t4" tabindex="-1">Fotos</h1>
+			<p class="vst-ajuda">Fotos ajudam quem não foi. Tire na hora ou escolha da galeria; elas ficam privadas, só para quem vê os locais.</p>
+			{{ file_upload(
+				id="vst-upload",
+				label="Adicionar fotos",
+				description="Banheiros, área de acampamento, riscos, acesso.",
+				trigger_label="Tirar ou escolher",
+				dialog_title="Fotos da visita",
+				dialog_description="Tire uma foto agora ou escolha da galeria.",
+				accept="image/*",
+				allowed_extensions=["jpg", "jpeg", "png", "webp"],
+				sources=["camera", "local"],
+				allow_multiple=true,
+				max_files=10,
+				is_private=true,
+				allow_take_photo=true,
+				method="gris.api.atividades.visitas.receber_foto",
+				extra_params={"visita": v.name}
+			) }}
+			<ul class="vst-fotos" id="vst-fotos" aria-live="polite"></ul>
+		</section>
+
+		<section class="vst-passo" data-passo="5" aria-labelledby="vst-t5" {% if dados.passo != 5 %}hidden{% endif %}>
+			<h1 id="vst-t5" tabindex="-1">Revisar e concluir</h1>
+			<div id="vst-revisao" class="vst-revisao"></div>
+			<div class="vst-q">
+				<label class="vst-q__t" for="vst-comentarios">Comentários finais</label>
+				<textarea id="vst-comentarios" class="textarea" rows="4" maxlength="2000" data-campo="comentarios" placeholder="Impressão geral, o que combinar com o responsável pelo local">{{ r.comentarios | e }}</textarea>
+			</div>
+			<p class="vst-ajuda">Ao concluir, a visita não pode mais ser editada e a data aparece no local. Para mudar depois, “Atualizar visita técnica” cria outra, já preenchida.</p>
+		</section>
+	</div>
+
+	<nav class="vst-nav" aria-label="Passos da visita">
+		<button type="button" class="btn-outline" data-acao="voltar" {% if dados.passo == 1 %}disabled{% endif %}>{{ lucide_icon("arrow-left", size="sm") }} Voltar</button>
+		<button type="button" class="btn-primary" data-acao="proximo" {% if dados.passo == 5 %}hidden{% endif %}>Próximo {{ lucide_icon("arrow-right", size="sm") }}</button>
+		<button type="button" class="btn-primary" data-acao="concluir" {% if dados.passo != 5 %}hidden{% endif %}>{{ lucide_icon("check", size="sm") }} Concluir visita</button>
+	</nav>
+</div>
+{% else %}
+{# ------------------------------------------------------------ só leitura #}
+<div class="vst-leitura">
+	<section class="card vst-card">
+		<header class="vst-card__cabeca">
+			<div>
+				<p class="vst-meta">Visita técnica · <a href="{{ local.url | e }}?aba=visita">{{ local.nome | e }}</a></p>
+				<h1>Visita de {{ v.data_br }}</h1>
+				<p class="vst-meta">{{ v.quem | e }}{% if v.quem %} · {% endif %}{% if v.status == "Concluída" %}Concluída{% else %}Em andamento{% endif %}{% if v.pontos %} · {{ v.pontos | length }} {{ "ponto" if (v.pontos | length) == 1 else "pontos" }} de atenção{% endif %}</p>
+			</div>
+		</header>
+		<div class="vst-checklist">
+			{% for etapa in v.etapas %}
+			<div>
+				<h2>{{ etapa.titulo }}</h2>
+				<ul>
+					{% for item in etapa.itens %}
+					<li class="vst-checklist__item vst-checklist__item--{{ item.situacao }}">{{ marca("ok" if item.tipo == "numero" else item.situacao) }}<span>
+						<span>{{ item.texto }}{% if item.resposta and item.tipo != "texto" %}: <b>{{ item.resposta | e }}</b>{% endif %}</span>
+						{% if item.tipo == "texto" and item.resposta %}<small>{{ item.resposta | e }}</small>{% endif %}
+						{% if item.obs %}<small>{{ item.obs | e }}</small>{% endif %}
+					</span></li>
+					{% endfor %}
+				</ul>
+			</div>
+			{% endfor %}
+		</div>
+		{% if v.fotos %}
+		<div class="vst-galeria">
+			{% for f in v.fotos %}
+			<a class="vst-galeria__foto" href="{{ f.url | e }}" target="_blank" rel="noopener">
+				<img src="{{ f.url | e }}" alt="{{ (f.legenda or f.item or 'Foto da visita') | e }}" loading="lazy">
+				{% if f.legenda or f.item %}<span>{{ (f.legenda or f.item) | e }}</span>{% endif %}
+			</a>
+			{% endfor %}
+		</div>
+		{% endif %}
+		{% if r.comentarios %}
+		<div class="vst-comentarios"><h2>Comentários finais</h2><p>{{ r.comentarios | e }}</p></div>
+		{% endif %}
+	</section>
+	<a class="btn-outline vst-voltar" href="{{ local.url | e }}?aba=visita">{{ lucide_icon("arrow-left", size="sm") }} Voltar ao local</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -106,6 +106,9 @@ website_route_rules = [
 	{"from_route": "/convite/<token>", "to_route": "festas/meu_convite"},
 	# Página da atividade do calendário (/calendario/atividades é a lista, em www).
 	{"from_route": "/calendario/atividades/<id>", "to_route": "calendario/atividade"},
+	# Locais de atividade (/calendario/locais é a lista, em www). A visita vem antes do detalhe.
+	{"from_route": "/calendario/locais/<nome>/visita", "to_route": "calendario/visita"},
+	{"from_route": "/calendario/locais/<nome>", "to_route": "calendario/local"},
 ]
 
 # Generators

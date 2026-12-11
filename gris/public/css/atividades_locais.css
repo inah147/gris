@@ -1,0 +1,220 @@
+/* Locais de atividade: o que a lista e o detalhe compartilham (diálogo do cadastro, selo
+   da visita técnica, segmento). Tokens em theme-gris.css. */
+
+/* ------------------------------------------------------------- selo da visita */
+.lcl-selo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 1.625rem;
+	padding: 0 0.625rem;
+	border-radius: 9999px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.lcl-selo .ds-lucide {
+	width: 0.875rem;
+	height: 0.875rem;
+}
+.lcl-selo--ok {
+	background: var(--teal-bg);
+	color: var(--teal-ink);
+}
+.lcl-selo--vencida {
+	background: var(--warning-bg);
+	color: var(--warning-ink);
+}
+.lcl-selo--sem {
+	background: var(--destructive-bg);
+	color: var(--destructive-ink);
+}
+.lcl-selo--neutro {
+	background: var(--soft);
+	color: var(--muted-foreground);
+}
+
+.lcl-tile {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 0.75rem;
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
+
+/* ------------------------------------------------------------- segmento */
+.lcl-segmento {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	padding: 0.1875rem;
+	gap: 0.125rem;
+	border-radius: 0.625rem;
+	background: var(--soft);
+}
+.lcl-segmento button {
+	min-height: 2.125rem;
+	padding: 0 0.75rem;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.lcl-segmento button[aria-pressed="true"] {
+	background: var(--card);
+	color: var(--foreground);
+	box-shadow: 0 1px 2px #0f172a1f;
+}
+
+/* ------------------------------------------------------------- diálogo do cadastro */
+/* A caixa é o `> div` do Basecoat (travada em 512px): a largura vai nela. */
+.lcl-dlg > div {
+	max-width: min(48rem, calc(100% - 2rem));
+	padding: 0;
+	gap: 0;
+	display: flex;
+	flex-direction: column;
+}
+.lcl-dlg > div > header {
+	padding: 1.375rem 3.5rem 0.75rem 1.5rem;
+}
+.lcl-dlg > div > header p {
+	margin: 0.25rem 0 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.lcl-dlg > div > section {
+	/* O Basecoat põe margem negativa na section (conta com o padding da caixa, zerado aqui). */
+	margin-inline: 0;
+	padding: 0.25rem 1.5rem 1.25rem;
+	overflow-y: auto;
+	min-height: 0;
+}
+.lcl-dlg > div > footer {
+	padding: 0.875rem 1.5rem 1.125rem;
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	border-top: 1px solid var(--border);
+}
+.lcl-dlg__fechar {
+	position: absolute;
+	top: 0.875rem;
+	right: 0.875rem;
+}
+.lcl-form {
+	display: flex;
+	flex-direction: column;
+	gap: 1.125rem;
+}
+.lcl-form__linha {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 15rem;
+	gap: 1rem;
+	align-items: end;
+}
+.lcl-form__bloco {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	padding: 1rem 0 0;
+	border-top: 1px solid var(--card-line);
+}
+.lcl-form__titulo {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.5rem;
+}
+.lcl-contatos {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+}
+.lcl-contato {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+	gap: 0.5rem;
+	align-items: end;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.lcl-contato .label {
+	font-size: 0.8125rem;
+}
+.lcl-contato--erro [data-c="telefone"],
+.lcl-contato--erro [data-c="email"] {
+	border-color: var(--destructive);
+}
+.lcl-oculto {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+/* Mesmo visual do formulário da atividade (atividade.css não é carregado aqui). */
+.lcl-dlg .atv-ajuda {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+	margin: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.lcl-segmento button:hover:not([aria-pressed="true"]) {
+		color: var(--foreground);
+	}
+}
+
+@media (max-width: 40rem) {
+	.lcl-dlg > div {
+		max-width: 100%;
+	}
+	.lcl-dlg > div > header {
+		padding: 1.125rem 3.25rem 0.5rem 1rem;
+	}
+	.lcl-dlg > div > section {
+		padding: 0.25rem 1rem 1rem;
+	}
+	.lcl-dlg > div > footer {
+		padding: 0.75rem 1rem 1.375rem;
+	}
+	.lcl-dlg > div > footer > * {
+		flex: 1;
+		min-height: 2.75rem;
+	}
+	.lcl-form__linha {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	/* Contato em cartão: pessoa e função lado a lado, telefone e e-mail embaixo. */
+	.lcl-contato {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		padding: 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		position: relative;
+		padding-right: 3rem;
+	}
+	.lcl-contato__remover {
+		position: absolute;
+		top: 0.375rem;
+		right: 0.375rem;
+	}
+	.lcl-contato .input,
+	.lcl-segmento button {
+		min-height: 2.75rem;
+	}
+}

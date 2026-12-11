@@ -1,0 +1,44 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+{% block title %}Locais de atividade{% endblock %}
+
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_locais.css">
+{% endblock %}
+
+{# index.js e index.css são injetados pelo Frappe (assets co-localizados). #}
+
+{% block page_header %}
+<header class="lcls-cabeca">
+	<div>
+		<h1>Locais de atividade</h1>
+		<p>Lugares que o grupo já usou, com contatos e visitas técnicas.</p>
+	</div>
+	{% if dados.pode_editar %}
+	<div class="lcls-cabeca__acoes">
+		<button type="button" class="btn-primary" data-acao="novo">{{ lucide_icon("plus", size="sm") }} Novo local</button>
+	</div>
+	{% endif %}
+</header>
+{% endblock %}
+
+{% block main %}
+<script type="application/json" id="lcls-dados">{{ dados | tojson }}</script>
+<script src="/assets/gris/js/atividades/endereco.js"></script>
+<script src="/assets/gris/js/atividades/form_local.js"></script>
+
+<div class="lcls-pagina">
+	<div class="lcls-filtros">
+		<div class="lcls-chips" role="group" aria-label="Filtro rápido" id="lcls-chips"></div>
+		<label class="lcls-busca">
+			{{ lucide_icon("search", size="sm") }}
+			<input type="search" id="lcls-busca" class="input" placeholder="Buscar local ou cidade" aria-label="Buscar local pelo nome ou cidade" autocomplete="off">
+		</label>
+	</div>
+
+	<section class="card lcls-lista" aria-label="Locais de atividade" aria-live="polite" id="lcls-lista"></section>
+</div>
+{% endblock %}

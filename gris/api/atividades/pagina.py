@@ -297,6 +297,25 @@ def carregar(nome: str) -> dict:
 	return serializar(linhas[0])
 
 
+def local_vinculado(nome: str | None) -> dict | None:
+	"""Resumo do Local de Atividade ligado à atividade: nome, link e a última visita técnica."""
+	if not nome:
+		return None
+	from gris.api.atividades.locais import data_br, situacao_da_visita, url_do_local
+
+	local = frappe.db.get_value("Local de Atividade", nome, ["name", "nome", "ultima_visita"], as_dict=True)
+	if not local:
+		return None
+	return {
+		"name": local.name,
+		"nome": local.nome,
+		"ultima_visita": str(local.ultima_visita) if local.ultima_visita else "",
+		"ultima_visita_br": data_br(local.ultima_visita),
+		"visita": situacao_da_visita(local.ultima_visita),
+		"url": url_do_local(local.name),
+	}
+
+
 def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = None) -> dict:
 	permissoes.exigir_ver(nome)
 	atividade = carregar(nome)
@@ -322,8 +341,14 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		if pode_gerir and "participantes" in abas and contagem["total"]
 		else 0
 	)
+	ve_locais = permissoes.pode_ver_locais(user)
+	edita_locais = pode_gerir and permissoes.pode_editar_locais(user)
 	return {
 		"atividade": atividade,
+		"local_salvo": local_vinculado(atividade["local_atividade"]) if ve_locais else None,
+		"ve_locais": ve_locais,
+		"locais_no_endereco": pode_gerir and ve_locais,
+		"pode_salvar_como_local": edita_locais and not atividade["local_atividade"],
 		"hoje": today(),
 		"abas": [{"chave": a, "rotulo": ABAS[a]} for a in abas],
 		"aba": aba if aba in abas else "dados",

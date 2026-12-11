@@ -1,0 +1,48 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "arquivo",
+  "legenda",
+  "item"
+ ],
+ "fields": [
+  {
+   "fieldname": "arquivo",
+   "fieldtype": "Attach Image",
+   "label": "Foto",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "legenda",
+   "fieldtype": "Data",
+   "label": "Legenda",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Select",
+   "label": "Item do checklist",
+   "in_list_view": 1,
+   "options": "\nGeral\nAcesso\nEstacionamento\nEmbarque e desembarque\nBanheiros\nChuveiros\nChuveiros em boas condições\nÁgua potável\nAbrigo para chuva\nSinal de telefone\nÁreas de risco\nSinalização de áreas perigosas\nAnimais ou insetos perigosos\nSocorro próximo\nRegras do local\nAutorização do responsável\nCuidados ambientais\nAlternativa para imprevistos"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Foto da Visita",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

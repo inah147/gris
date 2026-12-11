@@ -1,0 +1,254 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/composed/simple_icons.html.jinja" import simple_icon %}
+
+{% block title %}{{ local.nome | e }}{% endblock %}
+
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_locais.css">
+{% endblock %}
+
+{# local.js e local.css são injetados pelo Frappe (assets co-localizados). Jinja do Frappe não
+   escapa sozinho: todo texto do local passa por `| e`. #}
+
+{% set l = local %}
+{% set ultima = dados.ultima %}
+{% set rascunho = dados.rascunho %}
+
+{% macro selo_visita(v) -%}
+<span class="lcl-selo lcl-selo--{{ v.estado }}">{{ lucide_icon("clipboard-check" if v.estado == "ok" else "clipboard-x" if v.estado == "sem" else "clipboard-clock", size="sm") }}{{ v.texto | e }}</span>
+{%- endmacro %}
+
+{% macro marca(situacao) -%}
+{% if situacao == "ok" %}<span class="lcl-marca lcl-marca--ok">{{ lucide_icon("circle-check-big", size="sm") }}<span class="lcl-oculto">Ok:</span></span>
+{% elif situacao == "atencao" %}<span class="lcl-marca lcl-marca--atencao">{{ lucide_icon("circle-x", size="sm") }}<span class="lcl-oculto">Atenção:</span></span>
+{% else %}<span class="lcl-marca lcl-marca--vazio">{{ lucide_icon("circle-dashed", size="sm") }}<span class="lcl-oculto">Sem resposta:</span></span>{% endif %}
+{%- endmacro %}
+
+{% block page_header %}{% endblock %}
+
+{% block main %}
+<script type="application/json" id="lcl-dados">{{ dados | tojson }}</script>
+<script src="/assets/gris/js/atividades/endereco.js"></script>
+<script src="/assets/gris/js/atividades/form_local.js"></script>
+
+<div class="lcl-pagina">
+	<section class="card lcl-cabeca" aria-labelledby="lcl-titulo">
+		<span class="lcl-tile lcl-tile--grande" aria-hidden="true">{{ lucide_icon("trees" if l.tipo == "Público" else "tent") }}</span>
+		<div class="lcl-cabeca__texto">
+			<div class="lcl-selos">
+				{% if l.tipo %}<span class="badge lcl-badge">{{ l.tipo | e }}</span>{% endif %}
+				{% if l.visita.estado == "sem" %}{{ selo_visita(l.visita) }}{% else %}<span class="lcl-selo lcl-selo--{{ l.visita.estado }}">{{ lucide_icon("clipboard-check" if l.visita.estado == "ok" else "clipboard-clock", size="sm") }}Visita técnica em {{ l.ultima_visita_br }}{% if l.visita.estado == "vencida" %} · mais de 1 ano{% endif %}</span>{% endif %}
+			</div>
+			<h1 id="lcl-titulo">{{ l.nome | e }}</h1>
+			{% if l.endereco.texto %}<p class="lcl-meta">{{ lucide_icon("map-pin", size="sm") }}<span>{{ l.endereco.texto | e }}</span></p>{% endif %}
+		</div>
+		{% if dados.pode_editar %}
+		<div class="lcl-cabeca__acoes">
+			<button type="button" class="btn-outline" data-acao="editar">{{ lucide_icon("pencil", size="sm") }} Editar</button>
+			<button type="button" class="btn-primary" data-acao="visita">{{ lucide_icon("clipboard-check", size="sm") }} {% if rascunho %}Continuar visita técnica{% elif ultima %}Atualizar visita técnica{% else %}Fazer visita técnica{% endif %}</button>
+		</div>
+		{% endif %}
+	</section>
+
+	<div class="tabs lcl-abas" id="lcl-abas">
+		<nav role="tablist" aria-orientation="horizontal" aria-label="Partes do local">
+			{% for aba in dados.abas %}
+			<button type="button" role="tab" id="lcl-aba-{{ aba.chave }}" aria-controls="lcl-painel-{{ aba.chave }}" aria-selected="{{ 'true' if aba.chave == dados.aba else 'false' }}" tabindex="0" data-aba="{{ aba.chave }}">
+				{{ aba.rotulo }}
+				{% if aba.chave == "visita" and dados.concluidas %}<span class="lcl-aba__n">{{ dados.concluidas }}</span>{% endif %}
+				{% if aba.chave == "atividades" and dados.atividades %}<span class="lcl-aba__n">{{ dados.atividades | length }}</span>{% endif %}
+			</button>
+			{% endfor %}
+		</nav>
+
+		{# ------------------------------------------------------------ Dados #}
+		<div role="tabpanel" id="lcl-painel-dados" aria-labelledby="lcl-aba-dados" tabindex="-1" {% if dados.aba != "dados" %}hidden{% endif %} class="lcl-painel">
+			<div class="lcl-colunas">
+				<div class="lcl-pilha">
+					<section class="card lcl-card" aria-labelledby="lcl-endereco-titulo">
+						<header class="lcl-card__cabeca">
+							<span class="lcl-card__icone" aria-hidden="true">{{ lucide_icon("map-pin", size="sm") }}</span>
+							<div><h2 id="lcl-endereco-titulo">Endereço</h2></div>
+						</header>
+						{% if l.endereco.texto %}
+							{% if dados.mapa %}
+							<div class="lcl-mapa">
+								<iframe title="Mapa de {{ l.nome | e }}" src="{{ dados.mapa.lugar | e }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+							</div>
+							{% endif %}
+							<p class="lcl-endereco">{{ l.endereco.texto | e }}</p>
+							{% if dados.rota_texto %}<p class="lcl-rota">{{ lucide_icon("route", size="sm") }}<span><b>{{ dados.rota_texto }}</b> de carro a partir da sede</span></p>{% endif %}
+							<div class="lcl-links">
+								{% if l.links.google_maps %}
+								<a class="btn-sm-outline" href="{{ l.links.google_maps | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("map", size="sm") }} Abrir no Google Maps</a>
+								<a class="btn-sm-outline" href="{{ l.links.waze | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("navigation", size="sm") }} Abrir no Waze</a>
+								{% endif %}
+								<button type="button" class="btn-sm-ghost" data-acao="copiar-endereco">{{ lucide_icon("copy", size="sm") }} Copiar endereço</button>
+							</div>
+						{% else %}
+							<p class="lcl-vazio-texto">Sem endereço.{% if dados.pode_editar %} Adicione em <button type="button" class="lcl-link" data-acao="editar">Editar</button> para ver o mapa e a distância da sede.{% endif %}</p>
+						{% endif %}
+					</section>
+
+					<section class="card lcl-card" aria-labelledby="lcl-info-titulo">
+						<header class="lcl-card__cabeca">
+							<span class="lcl-card__icone" aria-hidden="true">{{ lucide_icon("info", size="sm") }}</span>
+							<div><h2 id="lcl-info-titulo">Informações adicionais</h2></div>
+						</header>
+						{% if l.informacoes %}
+						<p class="lcl-texto">{{ l.informacoes | e }}</p>
+						{% else %}
+						<p class="lcl-vazio-texto">Nada anotado. Horários, regras do local, o que levar e como reservar ajudam quem vier depois.</p>
+						{% endif %}
+					</section>
+				</div>
+
+				<div class="lcl-pilha">
+					<section class="card lcl-card" aria-labelledby="lcl-contatos-titulo">
+						<header class="lcl-card__cabeca">
+							<span class="lcl-card__icone" aria-hidden="true">{{ lucide_icon("phone", size="sm") }}</span>
+							<div><h2 id="lcl-contatos-titulo">Contatos</h2></div>
+						</header>
+						{% if l.contatos %}
+						<ul class="lcl-contatos-lista">
+							{% for c in l.contatos %}
+							<li>
+								<span class="lcl-contatos-lista__texto">
+									<b>{{ (c.pessoa or c.funcao or "Contato") | e }}</b>
+									<small>{{ ([c.funcao if c.pessoa else "", c.telefone, c.email] | select | join(" · ")) | e }}</small>
+								</span>
+								<span class="lcl-contatos-lista__acoes">
+									{% if c.whatsapp %}<a class="btn-icon-ghost lcl-whatsapp" href="https://wa.me/{{ c.whatsapp | e }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de {{ (c.pessoa or c.funcao or 'contato') | e }}">{{ simple_icon("whatsapp", size="sm") }}</a>{% endif %}
+									{% if c.tel %}<a class="btn-icon-ghost" href="tel:{{ c.tel | e }}" aria-label="Ligar para {{ (c.pessoa or c.funcao or 'contato') | e }}">{{ lucide_icon("phone", size="sm") }}</a>{% endif %}
+									{% if c.email %}<a class="btn-icon-ghost" href="mailto:{{ c.email | e }}" aria-label="E-mail para {{ (c.pessoa or c.funcao or 'contato') | e }}">{{ lucide_icon("mail", size="sm") }}</a>{% endif %}
+								</span>
+							</li>
+							{% endfor %}
+						</ul>
+						{% else %}
+						<p class="lcl-vazio-texto">Nenhum contato. Caseiro, proprietário ou a recepção do lugar: cada um com telefone ou e-mail.</p>
+						{% endif %}
+					</section>
+				</div>
+			</div>
+		</div>
+
+		{# ------------------------------------------------------------ Visita técnica #}
+		<div role="tabpanel" id="lcl-painel-visita" aria-labelledby="lcl-aba-visita" tabindex="-1" {% if dados.aba != "visita" %}hidden{% endif %} class="lcl-painel">
+			{% if rascunho %}
+			<div class="lcl-aviso lcl-aviso--info">
+				{{ lucide_icon("clipboard-pen", size="sm") }}
+				<div><b>Visita em andamento</b> desde {{ rascunho.data_br }}{% if rascunho.quem %}, por {{ rascunho.quem | e }}{% endif %}. Ela fica em rascunho até ser concluída.</div>
+				<a class="btn-sm-outline" href="{{ rascunho.url | e }}">{{ "Continuar" if dados.pode_editar else "Ver" }}</a>
+			</div>
+			{% endif %}
+			{% if ultima %}
+			<div class="lcl-colunas">
+				<div class="lcl-pilha">
+					<section class="card lcl-card" aria-labelledby="lcl-ultima-titulo">
+						<header class="lcl-card__cabeca">
+							<span class="lcl-card__icone" aria-hidden="true">{{ lucide_icon("clipboard-check", size="sm") }}</span>
+							<div>
+								<h2 id="lcl-ultima-titulo">Visita de {{ ultima.data_br }}</h2>
+								<p>{{ ultima.quem | e }}{% if ultima.quem %} · {% endif %}{% if ultima.pontos %}{{ ultima.pontos | length }} {{ "ponto" if (ultima.pontos | length) == 1 else "pontos" }} de atenção{% else %}nenhum ponto de atenção{% endif %}</p>
+							</div>
+						</header>
+						<div class="lcl-checklist">
+							{% for etapa in ultima.etapas %}
+							<div class="lcl-checklist__etapa">
+								<h3>{{ etapa.titulo }}</h3>
+								<ul>
+									{% for item in etapa.itens %}
+									{% if item.tipo == "numero" %}
+									<li class="lcl-checklist__item">{{ marca("ok") }}<span><span>{{ item.texto }}: <b>{{ item.resposta }}</b></span></span></li>
+									{% else %}
+									<li class="lcl-checklist__item lcl-checklist__item--{{ item.situacao }}">{{ marca(item.situacao) }}<span>
+										<span>{{ item.texto }}{% if item.resposta and item.tipo != "texto" %}: <b>{{ item.resposta | e }}</b>{% endif %}</span>
+										{% if item.tipo == "texto" and item.resposta %}<small>{{ item.resposta | e }}</small>{% endif %}
+										{% if item.obs %}<small>{{ item.obs | e }}</small>{% endif %}
+									</span></li>
+									{% endif %}
+									{% endfor %}
+								</ul>
+							</div>
+							{% endfor %}
+						</div>
+						{% if ultima.fotos %}
+						<div class="lcl-fotos" aria-label="Fotos da visita">
+							{% for f in ultima.fotos %}
+							<a class="lcl-foto" href="{{ f.url | e }}" target="_blank" rel="noopener">
+								<img src="{{ f.url | e }}" alt="{{ (f.legenda or f.item or 'Foto da visita') | e }}" loading="lazy">
+								{% if f.legenda or f.item %}<span>{{ (f.legenda or f.item) | e }}</span>{% endif %}
+							</a>
+							{% endfor %}
+						</div>
+						{% endif %}
+						{% if ultima.respostas.comentarios %}
+						<div class="lcl-comentarios"><h3>Comentários finais</h3><p class="lcl-texto">{{ ultima.respostas.comentarios | e }}</p></div>
+						{% endif %}
+					</section>
+				</div>
+				<div class="lcl-pilha">
+					<section class="card lcl-card" aria-labelledby="lcl-historico-titulo">
+						<header class="lcl-card__cabeca">
+							<span class="lcl-card__icone" aria-hidden="true">{{ lucide_icon("history", size="sm") }}</span>
+							<div><h2 id="lcl-historico-titulo">Histórico</h2></div>
+						</header>
+						<ol class="lcl-historico">
+							{% for v in dados.visitas if v.status == "Concluída" %}
+							<li>
+								<span class="lcl-historico__texto">
+									<b>{{ v.data_br }}</b>
+									<small>{{ ([v.quem, (v.fotos ~ (" foto" if v.fotos == 1 else " fotos")) if v.fotos else ""] | select | join(" · ")) | e }}</small>
+									{% if v.resumo_mudancas %}<small class="lcl-historico__mudou">Mudou: {{ v.resumo_mudancas | e }}</small>{% elif not loop.last %}<small class="lcl-historico__mudou">Sem mudança nas respostas</small>{% endif %}
+								</span>
+								{% if v.atual %}<span class="badge lcl-badge lcl-badge--atual">Atual</span>{% else %}<a class="btn-sm-ghost" href="{{ v.url | e }}">{{ lucide_icon("eye", size="sm") }} Ver</a>{% endif %}
+							</li>
+							{% endfor %}
+						</ol>
+					</section>
+					<div class="lcl-aviso lcl-aviso--neutro">{{ lucide_icon("info", size="sm") }}<div>Atualizar cria uma visita nova, já preenchida com as respostas desta. As anteriores ficam guardadas.</div></div>
+				</div>
+			</div>
+			{% elif not rascunho %}
+			<section class="card lcl-card">
+				<section class="empty lcl-vazio">
+					<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-idea.png" alt="" class="empty-image empty-image--md"></div>
+					<h2>Ainda sem visita técnica</h2>
+					<p>Acesso, estrutura, sinal de celular, riscos e fotos: o checklist é feito no celular, no próprio local, e salva sozinho.</p>
+					{% if dados.pode_editar %}<div class="empty-actions"><button type="button" class="btn-primary" data-acao="visita">{{ lucide_icon("clipboard-check", size="sm") }} Fazer visita técnica</button></div>{% endif %}
+				</section>
+			</section>
+			{% endif %}
+		</div>
+
+		{# ------------------------------------------------------------ Atividades #}
+		<div role="tabpanel" id="lcl-painel-atividades" aria-labelledby="lcl-aba-atividades" tabindex="-1" {% if dados.aba != "atividades" %}hidden{% endif %} class="lcl-painel">
+			<section class="card lcl-card lcl-card--lista">
+				{% if dados.atividades %}
+				<ul class="lcl-atividades">
+					{% for a in dados.atividades %}
+					<li>
+						{% if a.url %}<a href="{{ a.url | e }}">{% else %}<div>{% endif %}
+							<span class="lcl-atividades__texto"><b>{{ a.titulo | e }}</b><small>{{ a.quando | e }}</small></span>
+							{% if a.ja_aconteceu %}<span class="badge lcl-badge">Já aconteceu</span>{% else %}<span class="badge lcl-badge lcl-badge--atual">Por vir</span>{% endif %}
+							{% if a.url %}<span class="lcl-ir" aria-hidden="true">{{ lucide_icon("chevron-right", size="sm") }}</span>{% endif %}
+						{% if a.url %}</a>{% else %}</div>{% endif %}
+					</li>
+					{% endfor %}
+				</ul>
+				{% else %}
+				<section class="empty lcl-vazio">
+					<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
+					<h2>Nenhuma atividade aqui ainda</h2>
+					<p>Ao escolher este local no endereço de uma atividade, ela aparece nesta lista.</p>
+				</section>
+				{% endif %}
+			</section>
+		</div>
+	</div>
+</div>
+{% endblock %}

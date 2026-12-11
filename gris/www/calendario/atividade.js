@@ -254,6 +254,7 @@
 		place_id: "",
 		lat: null,
 		lng: null,
+		local_atividade: "",
 	});
 	// Texto mudado depois da escolha = só texto (o lugar do Google não vale mais). Se a pessoa
 	// apaga o que digitou a mais e volta ao texto do lugar, o lugar volta junto.
@@ -298,7 +299,15 @@
 		if (!dlg) return;
 		aplicarModo(modo);
 		const e = atv.endereco || {};
-		estado.lugar = e.place_id ? { ...e } : null;
+		const salvo = dados.local_salvo;
+		estado.lugar =
+			e.place_id || atv.local_atividade
+				? {
+						...e,
+						local_atividade: atv.local_atividade || "",
+						local_nome: salvo && salvo.name === atv.local_atividade ? salvo.nome : "",
+				  }
+				: null;
 		estado.rascunho = {
 			endereco: estado.lugar ? { ...estado.lugar } : enderecoVazio(e.texto || ""),
 		};
@@ -475,186 +484,74 @@
 		window.location.reload();
 	}
 
-	/* ---- endereço: sugestões do Google pelo proxy do servidor ---- */
+	/* ---- endereço: locais salvos e sugestões do Google (módulo compartilhado) ---- */
 
 	const campoEndereco = $("#atv-f-endereco");
 	const listaEnderecos = $("#atv-f-endereco-lista");
-	const novaSessao = () =>
-		window.crypto && crypto.randomUUID
-			? crypto.randomUUID()
-			: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-	let sessaoMaps = novaSessao(),
-		esperaEndereco,
-		pedidoEndereco = 0;
 
 	function mostrarEnderecoEscolhido() {
 		const alvo = $("#atv-f-endereco-escolhido");
 		if (!alvo) return;
 		const e = estado.rascunho && estado.rascunho.endereco;
-		const noMapa = e && e.place_id && e.lat !== null && e.lat !== undefined;
-		alvo.hidden = !noMapa;
-		alvo.innerHTML = noMapa
-			? `${icone("map-pin-check")}<span>No mapa${
-					e.cidade ? ` · ${esc([e.cidade, e.uf].filter(Boolean).join(" – "))}` : ""
-			  }. A distância da sede é calculada ao salvar.</span>`
-			: "";
+		const noMapa = !!(e && e.place_id && e.lat !== null && e.lat !== undefined);
+		const local = e && e.local_atividade;
+		alvo.hidden = !noMapa && !local;
+		if (local)
+			alvo.innerHTML = `${icone("bookmark")}<span>Local salvo: <b>${esc(
+				e.local_nome || "local de atividade"
+			)}</b>${
+				noMapa ? " · no mapa" : ""
+			}. A distância da sede é calculada ao salvar.</span>`;
+		else
+			alvo.innerHTML = noMapa
+				? `${icone("map-pin-check")}<span>No mapa${
+						e.cidade ? ` · ${esc([e.cidade, e.uf].filter(Boolean).join(" – "))}` : ""
+				  }. A distância da sede é calculada ao salvar.</span>`
+				: "";
 	}
 
-	// Abre embaixo do campo; sem espaço embaixo e com mais em cima, abre em cima.
-	function posicionarSugestoes() {
-		const r = campoEndereco.getBoundingClientRect();
-		const abaixo = window.innerHeight - r.bottom - 12;
-		const acima = r.top - 12;
-		const emCima = abaixo < 200 && acima > abaixo;
-		const altura = Math.min(288, emCima ? acima : abaixo);
-		Object.assign(listaEnderecos.style, {
-			top: emCima ? "auto" : `${r.bottom + 4}px`,
-			bottom: emCima ? `${window.innerHeight - r.top + 4}px` : "auto",
-			left: `${r.left}px`,
-			width: `${r.width}px`,
-			maxHeight: `${Math.max(altura, 120)}px`,
-		});
-	}
-
-	function abrirSugestoes(html) {
-		listaEnderecos.innerHTML = html;
-		posicionarSugestoes();
-		if (!listaEnderecos.matches(":popover-open")) listaEnderecos.showPopover();
-		campoEndereco.setAttribute("aria-expanded", "true");
-	}
-
-	function fecharSugestoes() {
-		if (listaEnderecos && listaEnderecos.matches(":popover-open"))
-			listaEnderecos.hidePopover();
-		if (campoEndereco) campoEndereco.setAttribute("aria-expanded", "false");
-	}
-
-	async function sugerirEnderecos(texto) {
-		const meu = ++pedidoEndereco;
-		abrirSugestoes(`<p class="atv-nada">Buscando…</p>`);
-		const r = await consultar("gris.api.atividades.mapas.sugerir_enderecos", {
-			texto,
-			sessao: sessaoMaps,
-		});
-		if (meu !== pedidoEndereco) return;
-		const d = r.ok ? r.dados : null;
-		if (!d || !d.ok) {
-			const erro = (d && d.erro) || r.erro || "Não foi possível buscar agora.";
-			return abrirSugestoes(
-				`<p class="atv-nada">${esc(erro)} O texto digitado fica como endereço.</p>`
-			);
-		}
-		if (!d.sugestoes.length)
-			return abrirSugestoes(
-				`<p class="atv-nada">Nada encontrado. O texto digitado fica como endereço.</p>`
-			);
-		abrirSugestoes(
-			d.sugestoes
-				.map(
-					(s) =>
-						`<button type="button" class="atv-sugestao" role="option" data-lugar="${esc(
-							s.place_id
-						)}">${icone("map-pin")}<span><b>${esc(s.titulo)}</b><small>${esc(
-							s.detalhe
-						)}</small></span></button>`
-				)
-				.join("") + `<p class="atv-sugestoes__google">powered by Google</p>`
-		);
-	}
-
-	async function escolherLugar(placeId) {
-		fecharSugestoes();
-		campoEndereco.disabled = true;
-		const r = await consultar("gris.api.atividades.mapas.detalhar_endereco", {
-			place_id: placeId,
-			sessao: sessaoMaps,
-		});
-		campoEndereco.disabled = false;
-		sessaoMaps = novaSessao(); // a sessão do Google termina no detalhe
-		const d = r.ok ? r.dados : null;
-		if (!d || !d.ok) {
-			campoEndereco.focus();
-			return aviso("error", (d && d.erro) || r.erro);
-		}
-		const l = d.lugar;
-		estado.lugar = {
-			texto: l.endereco,
-			cidade: l.cidade,
-			uf: l.uf,
-			place_id: l.place_id,
-			lat: l.latitude,
-			lng: l.longitude,
-		};
-		estado.rascunho.endereco = { ...estado.lugar };
-		campoEndereco.value = l.endereco;
-		const local = $("#atv-f-local");
-		if (local && !local.value.trim() && l.nome) local.value = l.nome.slice(0, 140);
-		mostrarEnderecoEscolhido();
-		campoEndereco.focus();
-	}
-
-	if (listaEnderecos) {
-		campoEndereco.addEventListener("input", () => {
-			clearTimeout(esperaEndereco);
-			if (estado.rascunho) {
-				estado.rascunho.endereco = enderecoDoTexto(campoEndereco.value.trim());
-				mostrarEnderecoEscolhido();
-			}
-			const texto = campoEndereco.value.trim();
-			if (texto.length < 3) {
-				pedidoEndereco++;
-				return fecharSugestoes();
-			}
-			esperaEndereco = setTimeout(() => sugerirEnderecos(texto), 300);
-		});
-		campoEndereco.addEventListener("keydown", (ev) => {
-			if (ev.key === "ArrowDown" && listaEnderecos.matches(":popover-open")) {
-				const primeiro = $(".atv-sugestao", listaEnderecos);
-				if (primeiro) {
-					ev.preventDefault();
-					primeiro.focus();
-				}
-			}
-		});
-		listaEnderecos.addEventListener("keydown", (ev) => {
-			const itens = $$(".atv-sugestao", listaEnderecos);
-			const i = itens.indexOf(document.activeElement);
-			if (ev.key === "ArrowDown" && i < itens.length - 1) {
-				ev.preventDefault();
-				itens[i + 1].focus();
-			} else if (ev.key === "ArrowUp") {
-				ev.preventDefault();
-				(i > 0 ? itens[i - 1] : campoEndereco).focus();
-			}
-		});
-		listaEnderecos.addEventListener("click", (ev) => {
-			const item = ev.target.closest("[data-lugar]");
-			if (item) escolherLugar(item.dataset.lugar);
-		});
-		document.addEventListener("pointerdown", (ev) => {
-			if (!ev.target.closest("#atv-f-endereco-lista, #atv-f-endereco")) fecharSugestoes();
-		});
-		// Rolar o diálogo leva a lista junto com o campo; fora da área visível, ela fecha.
-		dlg.addEventListener(
-			"scroll",
-			() => {
-				if (!listaEnderecos.matches(":popover-open")) return;
-				// O <dialog> mede 0 de altura: a área visível é a da caixa.
-				const caixa = $(".atv-dlg__caixa", dlg).getBoundingClientRect();
-				const campo = campoEndereco.getBoundingClientRect();
-				if (campo.bottom < caixa.top || campo.top > caixa.bottom) fecharSugestoes();
-				else posicionarSugestoes();
-			},
-			true
-		);
-		window.addEventListener("resize", fecharSugestoes);
-	}
+	const endereco =
+		listaEnderecos && window.GrisEndereco
+			? window.GrisEndereco.montar({
+					campo: campoEndereco,
+					lista: listaEnderecos,
+					rolavel: dlg,
+					caixa: dlg && $(".atv-dlg__caixa", dlg),
+					google: !!dados.busca_de_endereco,
+					locais: !!dados.locais_no_endereco,
+					aviso,
+					aoDigitar(texto) {
+						if (!estado.rascunho) return;
+						estado.rascunho.endereco = enderecoDoTexto(texto);
+						mostrarEnderecoEscolhido();
+					},
+					aoEscolher(l) {
+						estado.lugar = {
+							texto: l.texto,
+							cidade: l.cidade,
+							uf: l.uf,
+							place_id: l.place_id,
+							lat: l.lat,
+							lng: l.lng,
+							local_atividade: l.local_atividade || "",
+							local_nome: l.local_atividade ? l.nome : "",
+						};
+						estado.rascunho.endereco = { ...estado.lugar };
+						// Local salvo dá nome ao lugar; do Google, só se o campo estiver vazio.
+						const local = $("#atv-f-local");
+						if (local && l.nome && (l.local_atividade || !local.value.trim()))
+							local.value = l.nome.slice(0, 140);
+						mostrarEnderecoEscolhido();
+					},
+			  })
+			: null;
+	const fecharSugestoes = () => endereco && endereco.fechar();
 
 	if (dlg) {
 		dlg.addEventListener("close", fecharSugestoes);
 		// Esc com a lista de sugestões ou um select aberto fecha só ela, não o diálogo.
 		dlg.addEventListener("cancel", (ev) => {
-			if (listaEnderecos && listaEnderecos.matches(":popover-open")) {
+			if (endereco && endereco.aberta()) {
 				ev.preventDefault();
 				fecharSugestoes();
 				campoEndereco.focus();
@@ -664,6 +561,76 @@
 			if (ev.target.closest("#atv-f-participantes")) atualizarSwitches();
 		});
 	}
+
+	/* ---- "Salvar como local": o endereço da atividade vira um Local de Atividade ---- */
+
+	function abrirSalvarComoLocal() {
+		const sugestao = atv.local || atv.titulo || "";
+		passoDinamico.innerHTML = `
+			${cabecalho(
+				"Salvar como local",
+				"O endereço desta atividade vira um local de atividade, com contatos e visitas técnicas."
+			)}
+			<section>
+				<div class="grid gap-2">
+					<label class="label" for="atv-l-nome">Nome do local</label>
+					<input type="text" id="atv-l-nome" class="input" maxlength="140" value="${esc(
+						sugestao
+					)}" data-foco>
+				</div>
+				<div class="grid gap-2">
+					<span class="label" id="atv-l-tipo-rotulo">Tipo</span>
+					<div class="atv-segmento atv-segmento--cheio" role="group" aria-labelledby="atv-l-tipo-rotulo">
+						<button type="button" data-tipo-local="Particular" aria-pressed="false">Particular</button>
+						<button type="button" data-tipo-local="Público" aria-pressed="false">Público</button>
+					</div>
+				</div>
+				<p class="atv-ajuda">${icone("map-pin")}<span>${esc(atv.endereco.texto)}</span></p>
+			</section>
+			<footer>
+				<button type="button" class="btn-outline" data-acao="fechar">Cancelar</button>
+				<button type="button" class="btn-primary" data-acao="confirmar-salvar-local">${icone(
+					"bookmark-plus"
+				)} Salvar local</button>
+			</footer>`;
+		abrirPasso("dinamico");
+	}
+
+	async function salvarComoLocal(botao) {
+		const nome = $("#atv-l-nome").value.trim();
+		if (!nome) {
+			$("#atv-l-nome").focus();
+			return aviso("error", "Dê um nome ao local.");
+		}
+		const tipo = $("[data-tipo-local][aria-pressed=true]", passoDinamico);
+		botao.disabled = true;
+		const resp = await chamar("gris.api.atividades.locais.salvar_como_local", {
+			atividade: atv.name,
+			nome,
+			tipo: tipo ? tipo.dataset.tipoLocal : "",
+		});
+		botao.disabled = false;
+		if (!resp.ok) return aviso("error", resp.erro);
+		if (!resp.dados.ok) return aviso("error", resp.dados.mensagem);
+		try {
+			sessionStorage.setItem("atv-local-salvo", "1");
+		} catch (_) {
+			/* sem sessionStorage: só não mostra o aviso */
+		}
+		window.location.reload();
+	}
+
+	if (passoDinamico)
+		passoDinamico.addEventListener("click", (ev) => {
+			const b = ev.target.closest("[data-tipo-local]");
+			if (!b) return;
+			$$("[data-tipo-local]", passoDinamico).forEach((x) =>
+				x.setAttribute(
+					"aria-pressed",
+					String(x === b && x.getAttribute("aria-pressed") !== "true")
+				)
+			);
+		});
 
 	/* ---------------------------------------------------------------- participantes */
 
@@ -1469,6 +1436,10 @@
 				return abrirForm({ foco: "cobranca", cobranca: true });
 			case "copiar-endereco":
 				return copiarEndereco();
+			case "salvar-como-local":
+				return abrirSalvarComoLocal();
+			case "confirmar-salvar-local":
+				return salvarComoLocal(el);
 			case "fechar":
 				return dlg && dlg.close();
 			case "revisar":
@@ -1506,6 +1477,10 @@
 		if (sessionStorage.getItem("atv-salvo")) {
 			sessionStorage.removeItem("atv-salvo");
 			aviso("success", "Alteração salva.");
+		}
+		if (sessionStorage.getItem("atv-local-salvo")) {
+			sessionStorage.removeItem("atv-local-salvo");
+			aviso("success", "Local salvo e ligado a esta atividade.");
 		}
 	} catch (_) {
 		/* sem sessionStorage: sem aviso */

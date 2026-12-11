@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "nome",
+  "telefone",
+  "funcao"
+ ],
+ "fields": [
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "funcao",
+   "fieldtype": "Data",
+   "label": "Função",
+   "in_list_view": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Contato do Plano de Seguranca",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

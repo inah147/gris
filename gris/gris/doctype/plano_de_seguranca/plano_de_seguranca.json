@@ -1,0 +1,233 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "atividade",
+  "column_break_topo",
+  "buscado_em",
+  "servicos_section",
+  "servicos",
+  "hospital_section",
+  "hospital_referencia",
+  "veiculo_apoio",
+  "column_break_hospital",
+  "condutor_apoio",
+  "telefone_condutor",
+  "riscos_section",
+  "riscos",
+  "checklist_section",
+  "checklist",
+  "pessoas_section",
+  "escotistas",
+  "apoio",
+  "transporte_section",
+  "transporte_contratado",
+  "transporte_descricao",
+  "empresa_nome",
+  "empresa_cnpj",
+  "column_break_transporte",
+  "contato_nome",
+  "contato_telefone"
+ ],
+ "fields": [
+  {
+   "fieldname": "atividade",
+   "fieldtype": "Link",
+   "label": "Atividade",
+   "options": "Calendario",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_topo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "buscado_em",
+   "fieldtype": "Datetime",
+   "label": "Serviços buscados em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "servicos_section",
+   "fieldtype": "Section Break",
+   "label": "Serviços de emergência próximos"
+  },
+  {
+   "fieldname": "servicos",
+   "fieldtype": "Table",
+   "label": "Serviços",
+   "options": "Servico Proximo"
+  },
+  {
+   "fieldname": "hospital_section",
+   "fieldtype": "Section Break",
+   "label": "Transporte até o hospital"
+  },
+  {
+   "fieldname": "hospital_referencia",
+   "fieldtype": "Data",
+   "label": "Hospital de referência",
+   "description": "Linha da tabela de serviços (name). Vazio: o mais próximo."
+  },
+  {
+   "fieldname": "veiculo_apoio",
+   "fieldtype": "Data",
+   "label": "Veículo de apoio"
+  },
+  {
+   "fieldname": "column_break_hospital",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "condutor_apoio",
+   "fieldtype": "Data",
+   "label": "Condutor"
+  },
+  {
+   "fieldname": "telefone_condutor",
+   "fieldtype": "Data",
+   "label": "Telefone do condutor"
+  },
+  {
+   "fieldname": "riscos_section",
+   "fieldtype": "Section Break",
+   "label": "Riscos e ações"
+  },
+  {
+   "fieldname": "riscos",
+   "fieldtype": "Table",
+   "label": "Riscos",
+   "options": "Risco da Atividade"
+  },
+  {
+   "fieldname": "checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Checklist de segurança"
+  },
+  {
+   "fieldname": "checklist",
+   "fieldtype": "Table",
+   "label": "Checklist",
+   "options": "Item Checklist Seguranca"
+  },
+  {
+   "fieldname": "pessoas_section",
+   "fieldtype": "Section Break",
+   "label": "Pessoas"
+  },
+  {
+   "fieldname": "escotistas",
+   "fieldtype": "Table",
+   "label": "Escotistas que acompanham (sem lista de participantes)",
+   "options": "Contato do Plano de Seguranca",
+   "description": "Só em atividade sem lista de participantes; com a lista, os escotistas saem dela."
+  },
+  {
+   "fieldname": "apoio",
+   "fieldtype": "Table",
+   "label": "Apoio adicional",
+   "options": "Contato do Plano de Seguranca"
+  },
+  {
+   "fieldname": "transporte_section",
+   "fieldtype": "Section Break",
+   "label": "Transporte"
+  },
+  {
+   "fieldname": "transporte_contratado",
+   "fieldtype": "Check",
+   "label": "Transporte contratado",
+   "default": "0"
+  },
+  {
+   "fieldname": "transporte_descricao",
+   "fieldtype": "Small Text",
+   "label": "Como o grupo vai",
+   "depends_on": "eval:!doc.transporte_contratado"
+  },
+  {
+   "fieldname": "empresa_nome",
+   "fieldtype": "Data",
+   "label": "Empresa",
+   "depends_on": "transporte_contratado"
+  },
+  {
+   "fieldname": "empresa_cnpj",
+   "fieldtype": "Data",
+   "label": "CNPJ",
+   "depends_on": "transporte_contratado"
+  },
+  {
+   "fieldname": "column_break_transporte",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contato_nome",
+   "fieldtype": "Data",
+   "label": "Contato",
+   "depends_on": "transporte_contratado"
+  },
+  {
+   "fieldname": "contato_telefone",
+   "fieldtype": "Data",
+   "label": "Telefone do contato",
+   "depends_on": "transporte_contratado"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Plano de Seguranca",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Gestor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Editor Calendario",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Visualizador Calendario",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:atividade",
+ "naming_rule": "By fieldname",
+ "track_changes": 1
+}

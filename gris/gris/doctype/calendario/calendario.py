@@ -234,6 +234,9 @@ class Calendario(Document):
 
 	def on_trash(self):
 		self._apagar_participantes()
+		# O plano de segurança é da atividade (autoname = atividade): sai junto, com as filhas.
+		if frappe.db.exists("Plano de Seguranca", self.name):
+			frappe.delete_doc("Plano de Seguranca", self.name, ignore_permissions=True, force=True)
 		try:
 			from gris.api.calendario_notificacoes import notificar_alteracao_calendario
 

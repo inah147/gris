@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tipo",
+  "nome",
+  "endereco",
+  "telefone",
+  "distancia_km",
+  "duracao_min",
+  "column_break_google",
+  "place_id",
+  "latitude",
+  "longitude",
+  "conferido",
+  "conferido_em",
+  "conferido_por",
+  "manual"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "\nHospital\nUPA\nUBS\nBombeiros\nDelegacia\nOutro",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "endereco",
+   "fieldtype": "Small Text",
+   "label": "Endereço"
+  },
+  {
+   "fieldname": "telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "distancia_km",
+   "fieldtype": "Float",
+   "label": "Distância (km)",
+   "in_list_view": 1,
+   "precision": "1"
+  },
+  {
+   "fieldname": "duracao_min",
+   "fieldtype": "Int",
+   "label": "Tempo de carro (min)"
+  },
+  {
+   "fieldname": "column_break_google",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "place_id",
+   "fieldtype": "Small Text",
+   "label": "Place ID (Google)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "conferido",
+   "fieldtype": "Check",
+   "label": "Conferido",
+   "in_list_view": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "conferido_em",
+   "fieldtype": "Datetime",
+   "label": "Conferido em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "conferido_por",
+   "fieldtype": "Link",
+   "label": "Conferido por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "manual",
+   "fieldtype": "Check",
+   "label": "Incluído ou editado à mão",
+   "default": "0",
+   "description": "Não é trocado quando o plano busca os serviços de novo."
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Servico Proximo",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

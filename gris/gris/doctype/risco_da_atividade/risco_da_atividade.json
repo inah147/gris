@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "risco",
+  "tipo",
+  "probabilidade",
+  "impacto",
+  "acao",
+  "responsavel",
+  "aplica",
+  "chave"
+ ],
+ "fields": [
+  {
+   "fieldname": "risco",
+   "fieldtype": "Data",
+   "label": "Risco",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "\nFísico\nLegal\nInstitucional\nNatural\nSocial e relacional",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "probabilidade",
+   "fieldtype": "Select",
+   "label": "Probabilidade",
+   "options": "\nBaixa\nMédia\nAlta",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "impacto",
+   "fieldtype": "Select",
+   "label": "Impacto",
+   "options": "\nBaixa\nMédia\nAlta",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "acao",
+   "fieldtype": "Small Text",
+   "label": "Ação de prevenção"
+  },
+  {
+   "fieldname": "responsavel",
+   "fieldtype": "Data",
+   "label": "Responsável"
+  },
+  {
+   "fieldname": "aplica",
+   "fieldtype": "Check",
+   "label": "Existe nesta atividade",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "chave",
+   "fieldtype": "Data",
+   "label": "Chave do modelo",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "Risco do Anexo 3 (vazio em risco incluído pela coordenação)."
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Risco da Atividade",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

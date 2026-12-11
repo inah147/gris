@@ -260,6 +260,15 @@
 				URGENTE.has(tipo) ? " seg-tile--urgente" : ""
 			}" aria-hidden="true">${icone(iconeDoTipo(tipo))}</span>`;
 
+		// Público, privado ou filantrópico (CNES ou escolha da coordenação). Sem natureza, nada:
+		// um selo "Não sei" em cada linha seria ruído.
+		const seloNatureza = (s) =>
+			s.natureza
+				? ` <span class="badge-outline seg-natureza seg-natureza--${esc(
+						s.natureza === "Público" ? "publico" : "outro"
+				  )}">${esc(s.natureza)}</span>`
+				: "";
+
 		// Num grupo de um tipo só (Bombeiros, Polícia), repetir o tipo em cada linha é ruído.
 		const subServico = (s, comRota, comTipo = true) =>
 			[comTipo ? s.rotulo || s.tipo : "", comRota ? s.rota_texto : s.endereco]
@@ -269,9 +278,9 @@
 
 		function linhaServico(s, comTipo = true) {
 			return `<tr>
-				<td><span class="seg-servico">${tile(s.tipo)}<span><b>${esc(s.nome)}</b><small>${esc(
-				subServico(s, false, comTipo)
-			)}</small></span></span></td>
+				<td><span class="seg-servico">${tile(s.tipo)}<span><b>${esc(s.nome)}${seloNatureza(
+				s
+			)}</b><small>${esc(subServico(s, false, comTipo))}</small></span></span></td>
 				<td>${s.telefone ? linkTel(s.tel, s.telefone) : `<span class="atv-mudo">Sem telefone</span>`}</td>
 				<td class="seg-num">${s.rota_texto ? esc(s.rota_texto) : `<span class="atv-mudo">—</span>`}</td>
 				<td>${celConferido(s)}</td>
@@ -283,7 +292,7 @@
 			return `<li class="seg-linha">
 				<div class="seg-linha__topo">
 					${tile(s.tipo)}
-					<span class="seg-linha__texto"><b>${esc(s.nome)}</b><small>${esc(
+					<span class="seg-linha__texto"><b>${esc(s.nome)}${seloNatureza(s)}</b><small>${esc(
 				subServico(s, true, comTipo)
 			)}</small>${
 				s.telefone ? `<small class="seg-num">${esc(s.telefone)}</small>` : ""
@@ -293,6 +302,12 @@
 				${podeGerir ? `<div class="seg-linha__acoes">${celConferido(s)}${acoesDoServico(s)}</div>` : ""}
 			</li>`;
 		}
+
+		// Quem lê o selo precisa saber de onde ele vem e que, na urgência, ele não decide nada.
+		const notaDaNatureza = (servicos) =>
+			servicos.some((s) => s.natureza)
+				? `<p class="seg-nota-natureza">Público, privado ou filantrópico conforme o CNES, cadastro do Ministério da Saúde. Na emergência, vá ao mais próximo: hospital privado não pode exigir garantia de pagamento para o primeiro atendimento.</p>`
+				: "";
 
 		const buscando = () => Boolean(st.busca && st.busca.estado === "buscando");
 
@@ -407,7 +422,8 @@
 						<thead><tr><th>Serviço</th><th>Telefone</th><th>Distância do local</th><th><span class="seg-oculto">Conferido</span></th><th><span class="seg-oculto">Ações</span></th></tr></thead>
 						${corpos}
 					</table></div>
-					<div class="seg-lista-grupos">${listas}</div>`;
+					<div class="seg-lista-grupos">${listas}</div>
+					${notaDaNatureza(servicos)}`;
 			}
 			return bloco(
 				"servicos",
@@ -439,7 +455,7 @@
 					}
 					<div class="seg-hospital__texto">
 						${tile(h.tipo)}
-						<span><b>${esc(h.nome)}</b><small>${esc(
+						<span><b>${esc(h.nome)}${seloNatureza(h)}</b><small>${esc(
 						[
 							h.automatico ? "O mais próximo" : "Escolhido pela coordenação",
 							h.rota_texto,
@@ -483,7 +499,10 @@
 						label: maisPerto ? `O mais próximo (${maisPerto.nome})` : "O mais próximo",
 					},
 				].concat(
-					hospitais.map((s) => ({ value: s.name, label: `${s.nome} · ${s.tipo}` }))
+					hospitais.map((s) => ({
+						value: s.name,
+						label: [s.nome, s.tipo, s.natureza].filter(Boolean).join(" · "),
+					}))
 				);
 				const escolhido = h && !h.automatico ? h.name : "";
 				lado = `<div class="seg-form" data-bloco-campos="hospital">
@@ -1073,6 +1092,8 @@
 				<button type="button" class="btn-primary" data-seg="${acao}">${icone(nomeIcone)} ${rotulo}</button>
 			</footer>`;
 
+		const ehSaude = (tipo) => (p().tipos_de_saude || []).includes(tipo);
+
 		function abrirServico(nome) {
 			const s = nome ? achar("servicos", nome) : { tipo: "Hospital" };
 			if (!s) return;
@@ -1091,6 +1112,16 @@
 						{ classe: "seg-select", rotulo: "Tipo do serviço" }
 					)}</div>
 					${campo("seg-s-nome", "Nome", s.nome || "", { extra: "data-foco required" })}
+					<div class="grid gap-2" id="seg-s-natureza-campo"${
+						ehSaude(s.tipo) ? "" : " hidden"
+					}><span class="label" id="seg-s-natureza-rotulo">Natureza</span>${selectBasecoat(
+				"seg-s-natureza",
+				[{ value: "", label: "Não informada" }].concat(
+					p().naturezas.map((n) => ({ value: n, label: n }))
+				),
+				s.natureza || "",
+				{ classe: "seg-select", rotulo: "Natureza do serviço de saúde" }
+			)}</div>
 					${campo("seg-s-telefone", "Telefone", s.telefone || "", {
 						tipo: "tel",
 						max: 40,
@@ -1106,6 +1137,7 @@
 			const servico = {
 				name: st.editando.name,
 				tipo: valorSelect("seg-s-tipo"),
+				natureza: valorSelect("seg-s-natureza"),
 				nome: $("#seg-s-nome").value,
 				telefone: $("#seg-s-telefone").value,
 				endereco: $("#seg-s-endereco").value,
@@ -1499,6 +1531,11 @@
 		if (passoDinamico)
 			passoDinamico.addEventListener("change", (ev) => {
 				if (ev.target.dataset.segAcompanha) marcarAcompanha(ev.target);
+				// Natureza só existe para hospital, UPA e UBS.
+				if (ev.target.closest && ev.target.closest("#seg-s-tipo")) {
+					const natureza = $("#seg-s-natureza-campo");
+					if (natureza) natureza.hidden = !ehSaude((ev.detail && ev.detail.value) || "");
+				}
 			});
 		if (dlg)
 			dlg.addEventListener("close", () => {

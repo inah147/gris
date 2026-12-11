@@ -78,6 +78,10 @@
 	.tel { font-weight: 600; font-size: 9.5pt; white-space: nowrap; }
 	.pequeno { font-size: 7.8pt; color: #5d6873; }
 	.nw { white-space: nowrap; }
+	.natureza { display: inline-block; margin-left: 1mm; padding: 0 1.4mm; border: 0.6pt solid #cfd5db; border-radius: 4pt;
+		font-size: 6.8pt; font-weight: 500; line-height: 1.5; color: #3e4a56; vertical-align: 0.4pt; white-space: nowrap; }
+	.natureza--publico { border-color: #a9c6de; background: #edf4fa; color: #1f6aa5; }
+	.nota-natureza { margin-top: 1.5mm; }
 	.sim { color: #15803d; font-weight: 600; }
 	.nao { color: #be123c; font-weight: 600; }
 	.colunas { width: 100%; border-collapse: collapse; }
@@ -115,7 +119,7 @@
 		<div class="hosp">
 			{% if p.hospital %}
 			<p class="pequeno">Hospital de referência</p>
-			<p class="hosp__nome">{{ p.hospital.nome | e }}</p>
+			<p class="hosp__nome">{{ p.hospital.nome | e }}{% if p.hospital.natureza %} <span class="natureza{% if p.hospital.natureza == 'Público' %} natureza--publico{% endif %}">{{ p.hospital.natureza | e }}</span>{% endif %}</p>
 			{% if p.hospital.telefone %}<p class="hosp__tel">{{ p.hospital.telefone | e }}</p>{% endif %}
 			<p class="pequeno">{{ p.hospital.endereco | e }}{% if p.hospital.rota_texto %} · {{ p.hospital.rota_texto }} de carro{% endif %}</p>
 			{% else %}
@@ -141,7 +145,7 @@
 	<tr class="grupo"><td colspan="4">{{ g.titulo | e }}{% if g.nota %} <span class="pequeno">{{ g.nota | e }}</span>{% endif %}</td></tr>
 	{% for s in g["itens"] %}
 	<tr>
-		<td><b style="font-weight:600">{{ s.nome | e }}</b><br><span class="pequeno">{% if mistura %}{{ s.rotulo | e }}{% if s.endereco %} · {% endif %}{% endif %}{{ s.endereco | e }}</span></td>
+		<td><b style="font-weight:600">{{ s.nome | e }}</b>{% if s.natureza %} <span class="natureza{% if s.natureza == 'Público' %} natureza--publico{% endif %}">{{ s.natureza | e }}</span>{% endif %}<br><span class="pequeno">{% if mistura %}{{ s.rotulo | e }}{% if s.endereco %} · {% endif %}{% endif %}{{ s.endereco | e }}</span></td>
 		<td>{{ tel(s.telefone) }}</td>
 		<td class="nw">{{ s.rota_texto or "—" }}</td>
 		<td class="pequeno">{% if s.conferido %}<span class="sim">Sim</span>{% if s.conferido_em %}<br>{{ s.conferido_em }}{% endif %}{% else %}Não conferido{% endif %}</td>
@@ -150,6 +154,9 @@
 	</tbody>
 	{% endfor %}
 </table>
+{% if p.servicos | selectattr("natureza") | list %}
+<p class="pequeno nota-natureza">Público, privado ou filantrópico conforme o CNES, cadastro do Ministério da Saúde. Na emergência, vá ao mais próximo: hospital privado não pode exigir garantia de pagamento para o primeiro atendimento.</p>
+{% endif %}
 {% else %}
 <p class="muted">Nenhum serviço no plano ainda.</p>
 {% endif %}

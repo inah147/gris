@@ -276,12 +276,25 @@ def _rotas(origem, destinos):
 	}
 
 
+def _naturezas(lugares):
+	"""CNES simulado: hospital 0 público, hospital 1 privado; o resto sem natureza."""
+	por_nome = {"Hospital 0": ("Público", "100"), "Hospital 1": ("Privado", "101")}
+	return [
+		dict(zip(("natureza", "cnes"), por_nome.get(lugar["nome"], ("", "")), strict=True))
+		for lugar in lugares
+	], False
+
+
 class TestPlanoNoBanco(FrappeTestCase):
 	def setUp(self):
 		for alvo in ("gris.api.calendario_notificacoes.notificar_alteracao_calendario", "frappe.db.commit"):
 			patcher = patch(alvo)
 			self.addCleanup(patcher.stop)
 			patcher.start()
+		# Nenhum teste fala com o IBGE nem com o CNES de verdade.
+		cnes = patch("gris.utils.cnes.classificar", side_effect=_naturezas)
+		self.addCleanup(cnes.stop)
+		self.cnes = cnes.start()
 		frappe.set_user("Administrator")
 		_usuario(COORDENADORA)
 		_usuario(SEM_PAPEL)
@@ -569,3 +582,91 @@ class TestPlanoNoBanco(FrappeTestCase):
 			seguranca._url_fetcher("https://exemplo.com/rastreador.png")
 		with self.assertRaises(ValueError):
 			seguranca._url_fetcher("file:///etc/passwd")
+
+	def test_busca_grava_a_natureza_dos_servicos_de_saude(self):
+		r, _ = self._buscar()
+
+		por_nome = {s["nome"]: s for s in r["plano"]["servicos"]}
+		self.assertEqual(
+			(por_nome["Hospital 0"]["natureza"], por_nome["Hospital 0"]["cnes"]), ("Público", "100")
+		)
+		self.assertEqual(por_nome["Hospital 1"]["natureza"], "Privado")
+		self.assertEqual(por_nome["Hospital 2"]["natureza"], "")
+		self.assertNotIn("Ministério da Saúde", r["aviso"])
+		self.assertIn("Público", seguranca._render(seguranca.contexto_do_pdf(self.atividade)))
+
+	def test_cnes_fora_do_ar_avisa_sem_derrubar_a_busca(self):
+		self.cnes.side_effect = lambda lugares: ([{"natureza": "", "cnes": ""} for _x in lugares], True)
+
+		r, _ = self._buscar()
+
+		self.assertTrue(r["ok"])
+		self.assertIn("Ministério da Saúde", r["aviso"])
+		self.assertTrue(all(not s["natureza"] for s in r["plano"]["servicos"]))
+
+	def test_erro_inesperado_no_cnes_nao_derruba_a_busca(self):
+		self.cnes.side_effect = RuntimeError("bug")
+
+		with patch("frappe.log_error") as log:
+			r, _ = self._buscar()
+
+		self.assertTrue(r["ok"])
+		self.assertIn("Ministério da Saúde", r["aviso"])
+		log.assert_called_once()
+
+	def test_conferido_sem_natureza_ganha_a_do_cnes_e_manual_fica_como_esta(self):
+		self.cnes.side_effect = lambda lugares: ([{"natureza": "", "cnes": ""} for _x in lugares], False)
+		r, _ = self._buscar()
+		por_nome = {s["nome"]: s for s in r["plano"]["servicos"]}
+		seguranca.conferir_servico(self.atividade, por_nome["Hospital 0"]["name"], 1)
+		seguranca.salvar_servico(
+			self.atividade,
+			{
+				"name": por_nome["Hospital 1"]["name"],
+				"tipo": "Hospital",
+				"nome": "Hospital 1",
+				"endereco": "Rua Teste, 1",
+				"natureza": "Filantrópico",
+			},
+		)
+		self.cnes.side_effect = _naturezas
+
+		r, _ = self._buscar()
+
+		por_nome = {s["nome"]: s for s in r["plano"]["servicos"]}
+		self.assertEqual(por_nome["Hospital 0"]["natureza"], "Público")
+		self.assertEqual(por_nome["Hospital 1"]["natureza"], "Filantrópico", "a escolha à mão vale")
+
+	def test_natureza_a_mao_so_em_saude_e_so_valores_conhecidos(self):
+		seguranca.abrir_plano(self.atividade)
+		casos = [
+			("Hospital", "Privado", "Privado"),
+			("UBS", "Público", "Público"),
+			("Bombeiros", "Público", ""),
+			("Hospital", "Militar", ""),
+		]
+		for tipo, natureza, esperado in casos:
+			with self.subTest(tipo=tipo, natureza=natureza):
+				r = seguranca.salvar_servico(
+					self.atividade, {"tipo": tipo, "nome": f"ZZ {tipo} {natureza}", "natureza": natureza}
+				)
+				linha = next(s for s in r["plano"]["servicos"] if s["nome"] == f"ZZ {tipo} {natureza}")
+				self.assertEqual(linha["natureza"], esperado)
+
+	def test_corrigir_a_natureza_tira_o_codigo_do_cnes(self):
+		r, _ = self._buscar()
+		h0 = next(s for s in r["plano"]["servicos"] if s["nome"] == "Hospital 0")
+
+		r = seguranca.salvar_servico(
+			self.atividade,
+			{
+				"name": h0["name"],
+				"tipo": "Hospital",
+				"nome": "Hospital 0",
+				"endereco": "Rua Teste, 1",
+				"natureza": "Privado",
+			},
+		)
+
+		h0 = next(s for s in r["plano"]["servicos"] if s["nome"] == "Hospital 0")
+		self.assertEqual((h0["natureza"], h0["cnes"]), ("Privado", ""))

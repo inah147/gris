@@ -23,6 +23,7 @@ import base64
 import io
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote, urlencode, urlparse
 
 import frappe
@@ -35,7 +36,7 @@ from gris.api.atividades import seguranca_padrao as padrao
 from gris.api.atividades.mapas import links_externos, tem_coordenadas
 from gris.gris.doctype.configuracoes_de_atividades.configuracoes_de_atividades import raio_de_busca_km
 from gris.gris.doctype.plano_de_seguranca.plano_de_seguranca import cnpj_valido, formatar_cnpj
-from gris.utils import google_maps
+from gris.utils import cnes, google_maps
 from gris.utils.contato import format_phone, partes_telefone
 
 DOCTYPE = "Plano de Seguranca"
@@ -140,6 +141,11 @@ def mesclar_servicos(atuais: list[dict], encontrados: list[dict], por_tipo: int 
 		if s.get("place_id"):
 			lugares.add(s["place_id"])
 	return ordenar_servicos(saida)
+
+
+def natureza_informada(tipo: str, natureza) -> str:
+	"""Natureza escolhida à mão: só vale em serviço de saúde e só um dos três valores."""
+	return natureza if tipo in cnes.TIPOS_DE_SAUDE and natureza in cnes.NATUREZAS else ""
 
 
 def agrupar_servicos(servicos: list[dict]) -> list[dict]:
@@ -471,6 +477,8 @@ def _servico(linha, origem) -> dict:
 		"name": linha.name,
 		"tipo": linha.tipo or "Outro",
 		"rotulo": padrao.ROTULO_DO_TIPO.get(linha.tipo, linha.tipo or "Outro"),
+		"natureza": (linha.natureza or "") if linha.tipo in cnes.TIPOS_DE_SAUDE else "",
+		"cnes": linha.cnes or "",
 		"nome": linha.nome or "",
 		"endereco": linha.endereco or "",
 		"telefone": cstr(linha.telefone).strip(),
@@ -542,6 +550,8 @@ def serializar(nome: str, doc=None, user: str | None = None) -> dict:
 		"tipos_de_risco": list(padrao.TIPOS_DE_RISCO),
 		"niveis": list(padrao.NIVEIS),
 		"tipos_de_servico": list(padrao.TIPOS_DE_SERVICO_COM_OUTRO),
+		"tipos_de_saude": list(cnes.TIPOS_DE_SAUDE),
+		"naturezas": list(cnes.NATUREZAS),
 		"visita": resumo_da_visita(atividade.local_atividade) if ve_locais else None,
 		"pdf_url": "/api/method/gris.api.atividades.seguranca.exportar_plano?"
 		+ urlencode({"atividade": nome}),
@@ -722,6 +732,27 @@ def salvar_campos(atividade: str, campos: str | dict) -> dict:
 	return _resposta(doc, erros=erros)
 
 
+def _naturezas(pedido, quantos: int) -> tuple[list[dict], bool]:
+	"""Resultado do CNES. Erro inesperado não derruba a busca: fica sem natureza e avisa."""
+	try:
+		return pedido.result()
+	except Exception:
+		frappe.log_error(title="Plano de segurança: consulta ao CNES")
+		return [{"natureza": "", "cnes": ""} for _linha in range(quantos)], True
+
+
+def _completar_naturezas(doc, encontrados: list[dict]) -> None:
+	"""Linha conferida que ficou e ainda não tem natureza ganha a do mesmo lugar encontrado agora.
+
+	Linha manual não muda: a natureza dela é a que a coordenação escolheu.
+	"""
+	por_lugar = {s["place_id"]: s for s in encontrados if s.get("place_id") and s.get("natureza")}
+	for linha in doc.servicos:
+		achado = por_lugar.get(linha.place_id) if linha.place_id else None
+		if achado and not linha.natureza and not cint(linha.manual):
+			linha.natureza, linha.cnes = achado["natureza"], achado["cnes"]
+
+
 def _encontrados(lat: float, lng: float, raio: int) -> tuple[list[dict], list[str], str]:
 	"""Lugares de cada tipo (até 5), os tipos que falharam e o motivo da última falha."""
 	lugares, falhas, motivo = [], [], ""
@@ -754,17 +785,23 @@ def buscar_servicos(atividade: str) -> dict:
 			"ok": False,
 			"erro": motivo or _("Não foi possível buscar agora. Tente de novo em alguns minutos."),
 		}
-	rotas = google_maps.rotas_para_varios(
-		origem, [(lugar["latitude"], lugar["longitude"]) for lugar in lugares]
-	)
+	# O CNES não usa o banco: roda numa thread enquanto as rotas (que contam chamadas) saem daqui.
+	with ThreadPoolExecutor(max_workers=1) as executor:
+		pedido_cnes = executor.submit(cnes.classificar, lugares)
+		rotas = google_maps.rotas_para_varios(
+			origem, [(lugar["latitude"], lugar["longitude"]) for lugar in lugares]
+		)
+		naturezas, cnes_falhou = _naturezas(pedido_cnes, len(lugares))
 	# Sem a matriz de rotas, a busca segue com a distância em linha reta (e avisa).
 	sem_rotas = bool(lugares) and not rotas.get("ok")
 	rotas = rotas.get("rotas") if rotas.get("ok") else [None] * len(lugares)
 	encontrados = []
-	for lugar, rota in zip(lugares, rotas, strict=False):
+	for lugar, rota, natureza in zip(lugares, rotas, naturezas, strict=False):
 		encontrados.append(
 			{
 				"tipo": lugar["tipo"],
+				"natureza": natureza["natureza"],
+				"cnes": natureza["cnes"],
 				"nome": _texto(lugar.get("nome")),
 				"endereco": _texto(lugar.get("endereco"), 500),
 				"telefone": _texto(lugar.get("telefone"), 40),
@@ -781,6 +818,7 @@ def buscar_servicos(atividade: str) -> dict:
 	atuais = [linha.as_dict() for linha in doc.servicos]
 	hospital_antes = next((s for s in atuais if s.name == doc.hospital_referencia), None)
 	novas = mesclar_servicos(atuais, encontrados)
+	_completar_naturezas(doc, encontrados)
 	ficam = {s["name"] for s in novas if s.get("name")}
 	for linha in list(doc.servicos):
 		if linha.name not in ficam:
@@ -811,6 +849,13 @@ def buscar_servicos(atividade: str) -> dict:
 				frase_das_pendencias([{"texto": t} for t in falhas])
 			)
 		)
+	if cnes_falhou:
+		avisos.append(
+			_(
+				"O cadastro do Ministério da Saúde não respondeu: parte dos serviços de saúde ficou "
+				"sem a indicação de público ou privado."
+			)
+		)
 	if sem_rotas:
 		avisos.append(
 			_("O Google não calculou as rotas de carro: as distâncias estão em linha reta e sem tempo.")
@@ -821,6 +866,8 @@ def buscar_servicos(atividade: str) -> dict:
 _CAMPOS_DO_SERVICO = (
 	"tipo",
 	"nome",
+	"natureza",
+	"cnes",
 	"endereco",
 	"telefone",
 	"distancia_km",
@@ -849,10 +896,14 @@ def salvar_servico(atividade: str, servico: str | dict) -> dict:
 		"nome": nome,
 		"endereco": _texto(dados.get("endereco"), 500),
 		"telefone": _texto(dados.get("telefone"), 40),
+		"natureza": natureza_informada(tipo, dados.get("natureza")),
 		"manual": 1,
 	}
 	if dados.get("name"):
 		linha = _linha(doc, "servicos", dados["name"])
+		if cstr(linha.natureza) != valores["natureza"]:
+			# A coordenação corrigiu: o código do CNES não sustenta mais a natureza.
+			valores["cnes"] = ""
 		if cstr(linha.endereco) != valores["endereco"]:
 			# Endereço mudou: a distância e o lugar do Google não valem mais.
 			valores.update({"place_id": "", "latitude": None, "longitude": None})

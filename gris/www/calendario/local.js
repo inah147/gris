@@ -71,6 +71,78 @@
 		})
 	);
 
+	// "Ver todas as N fotos" troca de aba sem recarregar.
+	document.addEventListener("click", (ev) => {
+		const link = ev.target.closest("[data-ir-aba]");
+		if (!link) return;
+		const tab = $(`#lcl-aba-${CSS.escape(link.dataset.irAba)}`);
+		if (!tab) return;
+		ev.preventDefault();
+		tab.click();
+		tab.focus();
+		tab.scrollIntoView({ block: "nearest" });
+	});
+
+	/* ---------------------------------------------------------------- aba Fotos */
+
+	// Filtros só escondem: o carrossel pega as fotos visíveis do grupo tocado.
+	const painelFotos = $("#lcl-fotos");
+	if (painelFotos) {
+		const filtro = { item: "", soUltima: false };
+		const plural = (n) => `${n} ${n === 1 ? "foto" : "fotos"}`;
+
+		const aplicarFiltros = () => {
+			let total = 0;
+			let gruposVisiveis = 0;
+			$$("[data-grupo]", painelFotos).forEach((grupo) => {
+				let n = 0;
+				$$("li[data-atual]", grupo).forEach((li) => {
+					const mostra = !filtro.soUltima || li.dataset.atual === "1";
+					li.hidden = !mostra;
+					if (mostra) n += 1;
+				});
+				total += n;
+				const chave = grupo.dataset.grupo;
+				const conta = $(`[data-conta-item="${CSS.escape(chave)}"]`, painelFotos);
+				if (conta) conta.textContent = `· ${n}`;
+				const chip = conta && conta.closest("[data-filtro-item]");
+				if (chip) chip.hidden = n === 0;
+				$("[data-conta-grupo]", grupo).textContent = plural(n);
+				grupo.hidden = n === 0 || (filtro.item !== "" && filtro.item !== chave);
+				if (!grupo.hidden) gruposVisiveis += 1;
+			});
+			const todas = $('[data-conta-item=""]', painelFotos);
+			if (todas) todas.textContent = `· ${total}`;
+			const nota = $("[data-sem-fotos-na-ultima]", painelFotos);
+			if (nota) nota.hidden = gruposVisiveis > 0;
+		};
+
+		painelFotos.addEventListener("click", (ev) => {
+			const chip = ev.target.closest("[data-filtro-item]");
+			if (chip) {
+				filtro.item = chip.dataset.filtroItem;
+				$$("[data-filtro-item]", painelFotos).forEach((c) =>
+					c.setAttribute("aria-pressed", String(c === chip))
+				);
+				return aplicarFiltros();
+			}
+			const visitas = ev.target.closest("[data-filtro-visitas]");
+			if (visitas) {
+				filtro.soUltima = visitas.dataset.filtroVisitas === "ultima";
+				$$("[data-filtro-visitas]", painelFotos).forEach((b) =>
+					b.setAttribute("aria-pressed", String(b === visitas))
+				);
+				// O item escolhido pode ficar sem foto: volta para Todas.
+				const chipAtual = $(
+					`[data-filtro-item="${CSS.escape(filtro.item)}"]`,
+					painelFotos
+				);
+				aplicarFiltros();
+				if (chipAtual && chipAtual.hidden) $('[data-filtro-item=""]', painelFotos).click();
+			}
+		});
+	}
+
 	/* ---------------------------------------------------------------- ações */
 
 	async function iniciarVisita(botao) {

@@ -8,6 +8,7 @@
 {{ super() }}
 <link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
 <link rel="stylesheet" href="/assets/gris/css/atividades_locais.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_fotos.css">
 {% endblock %}
 
 {# local.js e local.css são injetados pelo Frappe (assets co-localizados). Jinja do Frappe não
@@ -16,9 +17,15 @@
 {% set l = local %}
 {% set ultima = dados.ultima %}
 {% set rascunho = dados.rascunho %}
+{% set fotos = dados.fotos %}
 
 {% macro selo_visita(v) -%}
 <span class="lcl-selo lcl-selo--{{ v.estado }}">{{ lucide_icon("clipboard-check" if v.estado == "ok" else "clipboard-x" if v.estado == "sem" else "clipboard-clock", size="sm") }}{{ v.texto | e }}</span>
+{%- endmacro %}
+
+{# Link que abre o carrossel (fotos.js); sem JS, abre a foto. #}
+{% macro link_foto(f, grupo, titulo, classe, data_br="", quem="") -%}
+<a class="{{ classe }}" href="{{ f.url | e }}" target="_blank" rel="noopener" data-galeria="{{ grupo }}" data-titulo="{{ titulo | e }}" data-legenda="{{ f.legenda | e }}" data-item="{{ f.item | e }}" data-data="{{ (f.data_br or data_br) | e }}" data-quem="{{ (f.quem or quem) | e }}">{{ caller() }}</a>
 {%- endmacro %}
 
 {% macro marca(situacao) -%}
@@ -33,6 +40,7 @@
 <script type="application/json" id="lcl-dados">{{ dados | tojson }}</script>
 <script src="/assets/gris/js/atividades/endereco.js"></script>
 <script src="/assets/gris/js/atividades/form_local.js"></script>
+<script src="/assets/gris/js/atividades/fotos.js"></script>
 
 <div class="lcl-pagina">
 	<section class="card lcl-cabeca" aria-labelledby="lcl-titulo">
@@ -59,6 +67,7 @@
 			<button type="button" role="tab" id="lcl-aba-{{ aba.chave }}" aria-controls="lcl-painel-{{ aba.chave }}" aria-selected="{{ 'true' if aba.chave == dados.aba else 'false' }}" tabindex="0" data-aba="{{ aba.chave }}">
 				{{ aba.rotulo }}
 				{% if aba.chave == "visita" and dados.concluidas %}<span class="lcl-aba__n">{{ dados.concluidas }}</span>{% endif %}
+				{% if aba.chave == "fotos" and fotos.total %}<span class="lcl-aba__n">{{ fotos.total }}</span>{% endif %}
 				{% if aba.chave == "atividades" and dados.atividades %}<span class="lcl-aba__n">{{ dados.atividades | length }}</span>{% endif %}
 			</button>
 			{% endfor %}
@@ -177,13 +186,16 @@
 							{% endfor %}
 						</div>
 						{% if ultima.fotos %}
-						<div class="lcl-fotos" aria-label="Fotos da visita">
-							{% for f in ultima.fotos %}
-							<a class="lcl-foto" href="{{ f.url | e }}" target="_blank" rel="noopener">
-								<img src="{{ f.url | e }}" alt="{{ (f.legenda or f.item or 'Foto da visita') | e }}" loading="lazy">
-								{% if f.legenda or f.item %}<span>{{ (f.legenda or f.item) | e }}</span>{% endif %}
-							</a>
-							{% endfor %}
+						<div class="lcl-faixa-fotos">
+							<div class="lcl-faixa-fotos__cabeca">
+								<h3>Fotos desta visita</h3>
+								{% if fotos.total > ultima.fotos | length or fotos.grupos | length > 1 %}<a class="lcl-link" href="?aba=fotos" data-ir-aba="fotos">Ver todas as {{ fotos.total }} fotos</a>{% endif %}
+							</div>
+							<ul class="lcl-faixa" aria-label="Fotos da visita de {{ ultima.data_br }}">
+								{% for f in ultima.fotos %}
+								<li>{% call link_foto(f, "ultima", "Visita de " ~ ultima.data_br, "lcl-faixa__foto", ultima.data_br, ultima.quem) %}<img src="{{ f.url | e }}" alt="{{ (f.legenda or f.item or 'Foto da visita') | e }}" loading="lazy">{% endcall %}</li>
+								{% endfor %}
+							</ul>
 						</div>
 						{% endif %}
 						{% if ultima.respostas.comentarios %}
@@ -223,6 +235,52 @@
 				</section>
 			</section>
 			{% endif %}
+		</div>
+
+		{# ------------------------------------------------------------ Fotos #}
+		<div role="tabpanel" id="lcl-painel-fotos" aria-labelledby="lcl-aba-fotos" tabindex="-1" {% if dados.aba != "fotos" %}hidden{% endif %} class="lcl-painel">
+			<section class="card lcl-card lcl-fotos-aba" id="lcl-fotos">
+				{% if fotos.total %}
+				<div class="lcl-fotos-filtros">
+					<div class="lcl-chips" role="group" aria-label="Item do checklist">
+						<button type="button" class="lcl-chip" data-filtro-item="" aria-pressed="true">Todas <span class="lcl-chip__n" data-conta-item="">· {{ fotos.total }}</span></button>
+						{% for g in fotos.grupos %}
+						<button type="button" class="lcl-chip" data-filtro-item="{{ g.chave }}" aria-pressed="false">{{ g.item }} <span class="lcl-chip__n" data-conta-item="{{ g.chave }}">· {{ g.fotos | length }}</span></button>
+						{% endfor %}
+					</div>
+					{% if fotos.visitas > 1 %}
+					<div class="lcl-segmento lcl-segmento--visitas" role="group" aria-label="De quais visitas">
+						<button type="button" data-filtro-visitas="ultima" aria-pressed="false">Última visita</button>
+						<button type="button" data-filtro-visitas="todas" aria-pressed="true">Todas as visitas</button>
+					</div>
+					{% endif %}
+				</div>
+				{% for g in fotos.grupos %}
+				<section class="lcl-grupo" data-grupo="{{ g.chave }}" aria-labelledby="lcl-grupo-{{ g.chave }}">
+					<header class="lcl-grupo__cabeca">
+						<h2 id="lcl-grupo-{{ g.chave }}">{{ g.item }}</h2>
+						<span class="lcl-grupo__n" data-conta-grupo>{{ g.fotos | length }} {{ "foto" if (g.fotos | length) == 1 else "fotos" }}</span>
+					</header>
+					<ul class="lcl-grade">
+						{% for f in g.fotos %}
+						<li data-atual="{{ 1 if f.atual else 0 }}">
+							{% call link_foto(f, g.chave, g.item, "lcl-miniatura") %}<img src="{{ f.url | e }}" alt="{{ (f.legenda or g.item) | e }}" loading="lazy">{% if not f.atual %}<span class="lcl-miniatura__data">{{ f.data_br[3:] }}</span>{% endif %}{% endcall %}
+							{% if f.legenda %}<span class="lcl-miniatura__legenda">{{ f.legenda | e }}</span>{% endif %}
+						</li>
+						{% endfor %}
+					</ul>
+				</section>
+				{% endfor %}
+				{% if fotos.visitas > 1 %}<p class="lcl-fotos-nota" data-sem-fotos-na-ultima hidden>A última visita não tem fotos.</p>{% endif %}
+				{% else %}
+				<section class="empty lcl-vazio">
+					<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
+					<h2>Nenhuma foto ainda</h2>
+					<p>As fotos entram pela visita técnica, no passo Fotos, e aparecem aqui agrupadas pelo item do checklist.</p>
+					{% if dados.pode_editar %}<div class="empty-actions"><button type="button" class="btn-primary" data-acao="visita">{{ lucide_icon("clipboard-check", size="sm") }} {% if rascunho %}Continuar visita técnica{% elif ultima %}Atualizar visita técnica{% else %}Fazer visita técnica{% endif %}</button></div>{% endif %}
+				</section>
+				{% endif %}
+			</section>
 		</div>
 
 		{# ------------------------------------------------------------ Atividades #}

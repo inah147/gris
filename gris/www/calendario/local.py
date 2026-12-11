@@ -10,7 +10,7 @@ from gris.api.portal_access import enrich_context
 
 no_cache = 1
 
-ABAS = (("dados", "Dados"), ("visita", "Visita técnica"), ("atividades", "Atividades"))
+ABAS = (("dados", "Dados"), ("visita", "Visita técnica"), ("fotos", "Fotos"), ("atividades", "Atividades"))
 
 
 def get_context(context):

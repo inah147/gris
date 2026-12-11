@@ -240,6 +240,7 @@ def contexto_do_local(name: str) -> dict:
 		"visitas": historico,
 		"ultima": visitas.ultima_concluida(name),
 		"rascunho": next((v for v in historico if v["status"] == "Rascunho"), None),
+		"fotos": visitas.fotos_do_local(name),
 		"atividades": _atividades_do_local(name),
 	}
 

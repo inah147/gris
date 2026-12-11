@@ -170,6 +170,65 @@ def historico_do_local(local: str) -> list[dict]:
 	return saida
 
 
+ITEM_GERAL = "Geral"
+
+
+def agrupar_fotos_por_item(fotos: list[dict]) -> list[dict]:
+	"""Fotos em grupos pelo item do checklist, na ordem do checklist; sem item vai para Geral (no fim).
+
+	``fotos`` já vem da visita mais nova para a mais antiga, e cada grupo mantém essa ordem.
+	"""
+	ordem = [i for i in checklist.ITENS_DE_FOTO if i != ITEM_GERAL] + [ITEM_GERAL]
+	grupos: dict[str, list[dict]] = {}
+	for f in fotos:
+		item = f.get("item") if f.get("item") in ordem else ITEM_GERAL
+		grupos.setdefault(item, []).append(f)
+	return [
+		{
+			"item": item,
+			"chave": f"item-{n}",
+			"fotos": grupos[item],
+			"da_ultima": sum(1 for f in grupos[item] if f.get("atual")),
+		}
+		for n, item in enumerate(ordem)
+		if item in grupos
+	]
+
+
+def fotos_do_local(local: str) -> dict:
+	"""Fotos de todas as visitas concluídas do local, agrupadas por item (aba Fotos)."""
+	visitas = frappe.get_all(
+		DOCTYPE,
+		filters={"local": local, "status": CONCLUIDA},
+		fields=["name", "data", "responsavel_nome", "feita_por"],
+		order_by="data desc, creation desc",
+	)
+	if not visitas:
+		return {"grupos": [], "total": 0, "da_ultima": 0, "visitas": 0}
+	usuarios = _nomes_de_usuarios({v.feita_por for v in visitas if v.feita_por})
+	por_visita = _fotos_por_visita([v.name for v in visitas])
+	ultima = visitas[0].name
+	fotos = []
+	for v in visitas:
+		for f in por_visita.get(v.name, []):
+			fotos.append(
+				{
+					**f,
+					"visita": v.name,
+					"data_br": data_br(v.data),
+					"quem": _quem_fez(v, usuarios),
+					"atual": v.name == ultima,
+				}
+			)
+	grupos = agrupar_fotos_por_item(fotos)
+	return {
+		"grupos": grupos,
+		"total": len(fotos),
+		"da_ultima": sum(1 for f in fotos if f["atual"]),
+		"visitas": sum(1 for v in visitas if por_visita.get(v.name)),
+	}
+
+
 def ultima_concluida(local: str) -> dict | None:
 	linhas = frappe.get_all(
 		DOCTYPE,

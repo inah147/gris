@@ -12,6 +12,8 @@
 {% block head_include %}
 {{ super() }}
 <link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_seguranca.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_fotos.css">
 {% endblock %}
 
 {# atividade.js e atividade.css são injetados pelo Frappe (assets co-localizados):
@@ -30,6 +32,9 @@
 {# Campo Endereço (Google e locais salvos), compartilhado com /calendario/locais. Carrega antes
    do atividade.js, que o Frappe injeta no fim da página. #}
 <script src="/assets/gris/js/atividades/endereco.js"></script>
+{# Aba Segurança (montada pelo atividade.js) e o carrossel das fotos da visita técnica. #}
+<script src="/assets/gris/js/atividades/seguranca.js"></script>
+<script src="/assets/gris/js/atividades/fotos.js"></script>
 
 <div class="atv-pagina">
 	<section class="card atv-cabeca" aria-labelledby="atv-titulo">
@@ -285,13 +290,9 @@
 				<section class="card atv-card atv-carregando"><p class="atv-vazio-texto">Carregando a lista…</p></section>
 			</div>
 			{% elif aba.chave == "seguranca" %}
-			<section class="card atv-card">
-				<section class="empty atv-vazio">
-					<div class="empty-icon">{{ lucide_icon("shield-check", size="lg") }}</div>
-					<h2>Plano de segurança</h2>
-					<p>Serviços de emergência próximos, riscos, checklist e contatos vão ficar aqui, com exportação em PDF. Esta parte chega numa próxima etapa.</p>
-				</section>
-			</section>
+			<div id="atv-seguranca" class="atv-pilha seg">
+				<section class="card atv-card atv-carregando"><p class="atv-vazio-texto">Carregando o plano de segurança…</p></section>
+			</div>
 			{% elif aba.chave == "pagamentos" %}
 			<section class="card atv-card">
 				<section class="empty atv-vazio">

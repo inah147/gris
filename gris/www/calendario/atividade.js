@@ -187,6 +187,7 @@
 			else url.searchParams.set("aba", tab.dataset.aba);
 			window.history.replaceState(null, "", url);
 			if (tab.dataset.aba === "participantes") participantes.carregar();
+			if (tab.dataset.aba === "seguranca" && seguranca) seguranca.carregar();
 		})
 	);
 
@@ -1658,6 +1659,32 @@
 		};
 	})();
 
+	/* ---------------------------------------------------------------- segurança */
+
+	// A aba mora em /assets/gris/js/atividades/seguranca.js; aqui só as utilidades da página.
+	// `seguranca` é lido nos cliques das abas, que só acontecem depois desta linha.
+	const seguranca =
+		window.GrisSeguranca && $("#atv-seguranca")
+			? window.GrisSeguranca.criar({
+					esc,
+					icone,
+					$,
+					$$,
+					chamar,
+					consultar,
+					aviso,
+					caixaAviso,
+					cabecalho,
+					selectBasecoat,
+					abrirPasso,
+					dlg,
+					passoDinamico,
+					irParaAba,
+					dados,
+					atv,
+			  })
+			: null;
+
 	/* ---------------------------------------------------------------- eventos */
 
 	document.addEventListener("click", (ev) => {
@@ -1709,6 +1736,7 @@
 	});
 
 	if (abaAtual() === "participantes") participantes.carregar();
+	if (abaAtual() === "seguranca" && seguranca) seguranca.carregar();
 
 	try {
 		if (sessionStorage.getItem("atv-salvo")) {

@@ -111,6 +111,16 @@ DOCUMENTOS_A_ANEXAR = (
 # Serviços buscados no Google, na ordem do plano (a de uso numa emergência). "Outro" é só à mão.
 TIPOS_DE_SERVICO = ("Hospital", "UPA", "UBS", "Bombeiros", "Delegacia")
 TIPOS_DE_SERVICO_COM_OUTRO = (*TIPOS_DE_SERVICO, "Outro")
+
+# Como a lista de serviços se divide na aba e no PDF: (título, tipos, o que entra).
+GRUPOS_DE_SERVICO = (
+	("Saúde", ("Hospital", "UPA", "UBS"), "Hospital, pronto-socorro, UPA e UBS"),
+	("Bombeiros", ("Bombeiros",), ""),
+	("Polícia", ("Delegacia",), "Delegacias e batalhões"),
+	("Outros", ("Outro",), "Incluídos à mão"),
+)
+# Nome do tipo na linha do serviço: a busca de UPA também traz pronto-socorro.
+ROTULO_DO_TIPO = {"UPA": "UPA ou pronto-socorro"}
 SERVICOS_POR_TIPO = 3
 
 # Números de emergência: sempre visíveis, para qualquer pessoa (RF-50).

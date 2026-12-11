@@ -260,13 +260,17 @@
 				URGENTE.has(tipo) ? " seg-tile--urgente" : ""
 			}" aria-hidden="true">${icone(iconeDoTipo(tipo))}</span>`;
 
-		const subServico = (s, comRota) =>
-			[s.tipo, comRota ? s.rota_texto : s.endereco].filter(Boolean).join(" · ");
+		// Num grupo de um tipo só (Bombeiros, Polícia), repetir o tipo em cada linha é ruído.
+		const subServico = (s, comRota, comTipo = true) =>
+			[comTipo ? s.rotulo || s.tipo : "", comRota ? s.rota_texto : s.endereco]
+				.filter(Boolean)
+				.join(" · ");
+		const misturaTipos = (g) => new Set(g.itens.map((s) => s.tipo)).size > 1;
 
-		function linhaServico(s) {
+		function linhaServico(s, comTipo = true) {
 			return `<tr>
 				<td><span class="seg-servico">${tile(s.tipo)}<span><b>${esc(s.nome)}</b><small>${esc(
-				subServico(s, false)
+				subServico(s, false, comTipo)
 			)}</small></span></span></td>
 				<td>${s.telefone ? linkTel(s.tel, s.telefone) : `<span class="atv-mudo">Sem telefone</span>`}</td>
 				<td class="seg-num">${s.rota_texto ? esc(s.rota_texto) : `<span class="atv-mudo">—</span>`}</td>
@@ -275,11 +279,13 @@
 			</tr>`;
 		}
 
-		function itemServico(s) {
+		function itemServico(s, comTipo = true) {
 			return `<li class="seg-linha">
 				<div class="seg-linha__topo">
 					${tile(s.tipo)}
-					<span class="seg-linha__texto"><b>${esc(s.nome)}</b><small>${esc(subServico(s, true))}</small>${
+					<span class="seg-linha__texto"><b>${esc(s.nome)}</b><small>${esc(
+				subServico(s, true, comTipo)
+			)}</small>${
 				s.telefone ? `<small class="seg-num">${esc(s.telefone)}</small>` : ""
 			}</span>
 					${botaoLigar(s.tel, s.nome)}
@@ -377,12 +383,31 @@
 								)}. <b>Ligue e confira</b> antes de imprimir: telefones de serviços públicos mudam.`
 						  )
 						: "";
+				const grupos = plano.servicos_por_grupo || [
+					{ titulo: "", nota: "", itens: servicos },
+				];
+				const tituloDoGrupo = (g) =>
+					`${esc(g.titulo)}${g.nota ? ` <small>${esc(g.nota)}</small>` : ""}`;
+				const corpos = grupos
+					.map(
+						(g) => `<tbody>
+							<tr class="seg-grupo"><th colspan="5" scope="rowgroup">${tituloDoGrupo(g)}</th></tr>
+							${g.itens.map((x) => linhaServico(x, misturaTipos(g))).join("")}
+						</tbody>`
+					)
+					.join("");
+				const listas = grupos
+					.map(
+						(g) => `<h3 class="seg-grupo-titulo">${tituloDoGrupo(g)}</h3>
+						<ul class="seg-lista">${g.itens.map((x) => itemServico(x, misturaTipos(g))).join("")}</ul>`
+					)
+					.join("");
 				corpo = `${resultado || nota}
-					<div class="atv-tabela-caixa"><table class="table atv-tabela seg-tabela">
+					<div class="atv-tabela-caixa"><table class="table atv-tabela seg-tabela seg-tabela--servicos">
 						<thead><tr><th>Serviço</th><th>Telefone</th><th>Distância do local</th><th><span class="seg-oculto">Conferido</span></th><th><span class="seg-oculto">Ações</span></th></tr></thead>
-						<tbody>${servicos.map(linhaServico).join("")}</tbody>
+						${corpos}
 					</table></div>
-					<ul class="seg-lista">${servicos.map(itemServico).join("")}</ul>`;
+					<div class="seg-lista-grupos">${listas}</div>`;
 			}
 			return bloco(
 				"servicos",

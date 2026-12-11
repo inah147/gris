@@ -6,6 +6,7 @@
 Nenhum teste fala com o Google: `requests` é sempre substituído.
 """
 
+from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -36,6 +37,108 @@ LUGAR = {
 		{"longText": "Paraná", "shortText": "PR", "types": ["administrative_area_level_1"]},
 	],
 }
+
+
+class TestServeComo(TestCase):
+	"""Casos tirados de buscas reais (dez/2026): a etiqueta do Google é escolhida pelo próprio lugar."""
+
+	def _serve(self, servico, nome, primario, tipos):
+		return google_maps.serve_como(
+			servico, {"displayName": {"text": nome}, "primaryType": primario, "types": tipos}
+		)
+
+	def test_bombeiros(self):
+		gov = ["government_office", "point_of_interest", "service", "establishment"]
+		self.assertTrue(
+			self._serve("Bombeiros", "Estação de Bombeiros Exemplo", "fire_station", ["fire_station", *gov])
+		)
+		self.assertFalse(
+			self._serve(
+				"Bombeiros", "Laudo de Ar Condicionado", "service", ["corporate_office", "fire_station", *gov]
+			)
+		)
+		self.assertFalse(
+			self._serve(
+				"Bombeiros", "Exemplo Serviços Empresariais", "consultant", ["fire_station", "consultant"]
+			)
+		)
+		self.assertFalse(
+			self._serve(
+				"Bombeiros", "Assessoria Contra Incêndio", "fire_station", ["fire_station", "supplier"]
+			)
+		)
+		self.assertFalse(
+			self._serve(
+				"Bombeiros", "Grupo Exemplo", "fire_station", ["fire_station", "medical_clinic", "health"]
+			)
+		)
+
+	def test_policia(self):
+		self.assertTrue(
+			self._serve(
+				"Delegacia",
+				"17º Distrito Policial",
+				"local_government_office",
+				["local_government_office", "police"],
+			)
+		)
+		self.assertTrue(
+			self._serve("Delegacia", "Guarda Civil Metropolitana", "police", ["police", "establishment"])
+		)
+		self.assertFalse(self._serve("Delegacia", "Segurança Privada Exemplo", "police", ["police"]))
+		self.assertFalse(
+			self._serve("Delegacia", "Prefeitura Exemplo", "city_hall", ["city_hall", "government_office"])
+		)
+
+	def test_hospital(self):
+		self.assertTrue(
+			self._serve("Hospital", "Instituto Exemplo", "general_hospital", ["general_hospital", "hospital"])
+		)
+		self.assertTrue(
+			self._serve("Hospital", "Hospital Dia Exemplo", "hospital", ["hospital", "medical_clinic"])
+		)
+		self.assertTrue(self._serve("Hospital", "Santa Casa de Exemplo", "hospital", ["hospital", "health"]))
+		self.assertFalse(self._serve("Hospital", "Neurologista", "hospital", ["hospital", "health"]))
+		self.assertFalse(
+			self._serve(
+				"Hospital",
+				"Exemplo Diagnósticos Medicina do Trabalho",
+				"medical_center",
+				["medical_center", "hospital"],
+			)
+		)
+		self.assertFalse(
+			self._serve(
+				"Hospital",
+				"Pneumologia Infantil",
+				"educational_institution",
+				["educational_institution", "hospital"],
+			)
+		)
+		self.assertFalse(
+			self._serve(
+				"Hospital", "Hospital Veterinário Exemplo", "veterinary_care", ["veterinary_care", "hospital"]
+			)
+		)
+
+	def test_upa_e_ubs(self):
+		self.assertTrue(self._serve("UPA", "UPA Vila Exemplo", "service", ["health", "establishment"]))
+		self.assertTrue(
+			self._serve(
+				"UPA", "Pronto Socorro do Hospital Exemplo", "service", ["general_hospital", "hospital"]
+			)
+		)
+		self.assertFalse(self._serve("UPA", "Pronto Socorro 24 horas", "dentist", ["dentist", "health"]))
+		self.assertTrue(
+			self._serve("UBS", "Posto Municipal da Saúde", "government_office", ["government_office"])
+		)
+		self.assertTrue(
+			self._serve("UBS", "AMA UBS Integrada Exemplo", "medical_clinic", ["medical_clinic", "health"])
+		)
+		self.assertFalse(self._serve("UBS", "Farmácia UBS Exemplo", "pharmacy", ["pharmacy", "health"]))
+		self.assertFalse(
+			self._serve("UBS", "Clínica Exemplo", "medical_clinic", ["medical_clinic", "health"])
+		)
 
 
 class TestGoogleMaps(FrappeTestCase):
@@ -167,7 +270,14 @@ class TestGoogleMaps(FrappeTestCase):
 
 	@patch("gris.utils.google_maps.requests.post")
 	def test_proximos_por_tipo_restringe_ao_raio(self, post):
-		post.return_value = _resposta({"places": [dict(LUGAR, nationalPhoneNumber="(41) 3333-0000")]})
+		hospital = dict(
+			LUGAR,
+			displayName={"text": "Hospital Exemplo"},
+			primaryType="general_hospital",
+			types=["general_hospital", "hospital", "health"],
+			nationalPhoneNumber="(41) 3333-0000",
+		)
+		post.return_value = _resposta({"places": [hospital]})
 
 		r = google_maps.proximos(-25.4, -49.5, "Hospital", raio_km=10)
 
@@ -180,14 +290,59 @@ class TestGoogleMaps(FrappeTestCase):
 
 	@patch("gris.utils.google_maps.requests.post")
 	def test_proximos_por_texto_filtra_quem_fica_fora_do_raio(self, post):
-		longe = dict(LUGAR, id="ChIJ-longe-0123456789", location={"latitude": -23.5, "longitude": -46.6})
-		post.return_value = _resposta({"places": [longe, LUGAR]})
+		upa = dict(
+			LUGAR,
+			displayName={"text": "UPA Exemplo"},
+			primaryType="medical_clinic",
+			types=["medical_clinic", "health"],
+		)
+		longe = dict(upa, id="ChIJ-longe-0123456789", location={"latitude": -23.5, "longitude": -46.6})
+		post.return_value = _resposta({"places": [longe, upa]})
 
 		r = google_maps.proximos(-25.4, -49.5, "UPA", raio_km=15)
 
 		self.assertEqual(post.call_args.args[0], google_maps.URL_BUSCA_TEXTO)
 		self.assertEqual(post.call_args.kwargs["json"]["textQuery"], "UPA 24h")
 		self.assertEqual([lugar["place_id"] for lugar in r["lugares"]], [PLACE_ID])
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_proximos_tira_o_que_nao_e_servico_e_o_cadastro_repetido(self, post):
+		def lugar(i, nome, primario, tipos):
+			return dict(
+				LUGAR,
+				id=f"ChIJ-{i}-0123456789",
+				displayName={"text": nome},
+				primaryType=primario,
+				types=tipos,
+				formattedAddress="Rua Exemplo, 1",
+			)
+
+		gov = ["government_office", "point_of_interest", "service", "establishment"]
+		post.return_value = _resposta(
+			{
+				"places": [
+					lugar(1, "Posto de Bombeiros Exemplo", "fire_station", ["fire_station", *gov]),
+					lugar(
+						2,
+						"Laudo do Ar Condicionado Exemplo",
+						"service",
+						["corporate_office", "fire_station", *gov],
+					),
+					lugar(
+						3,
+						"Laudo do Ar Condicionado Exemplo",
+						"service",
+						["corporate_office", "fire_station", *gov],
+					),
+					lugar(4, "Posto de Bombeiros Exemplo", "fire_station", ["fire_station", *gov]),
+				]
+			}
+		)
+
+		r = google_maps.proximos(-25.4, -49.5, "Bombeiros", raio_km=15)
+
+		self.assertEqual(post.call_args.kwargs["json"]["maxResultCount"], 20)
+		self.assertEqual([lugar["nome"] for lugar in r["lugares"]], ["Posto de Bombeiros Exemplo"])
 
 	def test_proximos_recusa_tipo_desconhecido(self):
 		self.assertEqual(google_maps.proximos(0.1, 0.1, "Pizzaria", 15)["codigo"], "parametro")

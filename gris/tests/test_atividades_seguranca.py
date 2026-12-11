@@ -103,6 +103,22 @@ class TestServicos(TestCase):
 			[s["nome"] for s in saida if s["tipo"] == "Hospital"], ["Novo 1", "Novo 2", "Conferido"]
 		)
 
+	def test_grupos_saude_bombeiros_policia(self):
+		grupos = seguranca.agrupar_servicos(
+			[
+				_servico("Hospital", "H", 5),
+				_servico("UBS", "B", 6),
+				_servico("Bombeiros", "F", 3),
+				_servico("Delegacia", "D", 4),
+				_servico("Inventado", "X", 1),
+			]
+		)
+
+		self.assertEqual([g["titulo"] for g in grupos], ["Saúde", "Bombeiros", "Polícia", "Outros"])
+		self.assertEqual([s["nome"] for s in grupos[0]["itens"]], ["H", "B"])
+		self.assertEqual([s["nome"] for s in grupos[3]["itens"]], ["X"])
+		self.assertEqual(seguranca.agrupar_servicos([]), [])
+
 	def test_hospital_mais_proximo_cai_para_upa(self):
 		self.assertEqual(
 			seguranca.hospital_mais_proximo([_servico("UPA", "U", 5), _servico("UBS", "B", 2)])["nome"], "U"

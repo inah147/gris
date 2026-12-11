@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 import frappe
 import requests
@@ -48,7 +49,16 @@ CAMPOS_AUTOCOMPLETE = ",".join(
 CAMPOS_LUGAR = "id,formattedAddress,location,addressComponents,displayName"
 CAMPOS_BUSCA = ",".join(
 	f"places.{c}"
-	for c in ("id", "displayName", "formattedAddress", "nationalPhoneNumber", "location", "addressComponents")
+	for c in (
+		"id",
+		"displayName",
+		"formattedAddress",
+		"nationalPhoneNumber",
+		"location",
+		"addressComponents",
+		"primaryType",
+		"types",
+	)
 )
 CAMPOS_ROTA = "routes.distanceMeters,routes.duration"
 CAMPOS_MATRIZ = "originIndex,destinationIndex,distanceMeters,duration,condition"
@@ -61,6 +71,92 @@ TIPOS_DE_SERVICO = {
 	"UBS": {"texto": "UBS Unidade Básica de Saúde"},
 	"UPA": {"texto": "UPA 24h"},
 }
+
+# Filtro dos serviços de emergência. O tipo no Google é a etiqueta que o próprio estabelecimento
+# escolhe: empresa de laudo se marca como "fire_station", consultório de especialista como
+# "hospital". Estas regras saíram de buscas reais (2026-12): unidade pública de bombeiros e de
+# polícia só traz tipos de governo; hospital e pronto atendimento têm tipo de saúde e nome
+# reconhecível. Na dúvida o lugar fica de fora: a coordenação pode incluir à mão.
+_TIPOS_COMERCIAIS = frozenset(
+	{
+		"consultant",
+		"supplier",
+		"manufacturer",
+		"corporate_office",
+		"store",
+		"wholesaler",
+		"lawyer",
+		"insurance_agency",
+		"real_estate_agency",
+		"school",
+		"educational_institution",
+	}
+)
+_TIPOS_FORA_DA_URGENCIA = frozenset(
+	{
+		"dentist",
+		"dental_clinic",
+		"veterinary_care",
+		"pharmacy",
+		"drugstore",
+		"medical_lab",
+		"physiotherapist",
+		"psychologist",
+		"chiropractor",
+		"spa",
+		"beauty_salon",
+	}
+)
+_TIPOS_DE_SAUDE = frozenset(
+	{"hospital", "general_hospital", "medical_center", "medical_clinic", "doctor", "health"}
+)
+_TIPOS_DE_GOVERNO = frozenset({"government_office", "local_government_office"})
+_NOME_DO_SERVICO = {
+	"Hospital": re.compile(
+		r"\b(hospital|hosp|santa casa|maternidade|beneficencia|pronto[ -]?socorro|pronto[ -]?atendimento)\b"
+	),
+	"UPA": re.compile(r"\b(upa|ama|ps|pronto[ -]?socorro|pronto[ -]?atendimento)\b"),
+	"UBS": re.compile(
+		r"\b(ubs|ama|usf|esf|unidade basica|unidade de saude|centro de saude|posto( municipal)? d[ae] saude)\b"
+	),
+	"Bombeiros": re.compile(r"\bbombeir"),
+	"Delegacia": re.compile(
+		r"\b(delegacia|policia|policial|batalhao|distrito policial|guarda (civil|municipal)|base comunitaria)\b"
+	),
+}
+_NOME_RECUSADO = re.compile(
+	r"veterin|odonto|dental|dentist|\bpet\b|laborat|diagnost|estetic|medicina do trabalho|ocupacional"
+	r"|laudo|assessoria|consultoria|extintor|engenharia|treinamento|brigada|vigilancia|seguranca privada"
+	r"|despachante|\bcurso"
+)
+# Busca do Google antes do filtro: o que sobra é cortado no limite pedido.
+_RESULTADOS_ANTES_DO_FILTRO = 20
+
+
+def _sem_acento(texto: str) -> str:
+	return unicodedata.normalize("NFKD", cstr(texto)).encode("ascii", "ignore").decode().lower()
+
+
+def serve_como(servico: str, lugar: dict) -> bool:
+	"""O lugar bruto do Places (com ``primaryType`` e ``types``) é mesmo esse serviço?"""
+	nome = _sem_acento((lugar.get("displayName") or {}).get("text"))
+	primario = cstr(lugar.get("primaryType"))
+	tipos = set(lugar.get("types") or [])
+	if not nome or _NOME_RECUSADO.search(nome) or tipos & _TIPOS_COMERCIAIS:
+		return False
+	nome_confere = bool(_NOME_DO_SERVICO[servico].search(nome)) if servico in _NOME_DO_SERVICO else False
+	if servico in ("Bombeiros", "Delegacia"):
+		alvo = "fire_station" if servico == "Bombeiros" else "police"
+		if alvo not in tipos or tipos & (_TIPOS_DE_SAUDE | _TIPOS_FORA_DA_URGENCIA):
+			return False
+		return primario == alvo or nome_confere
+	if tipos & _TIPOS_FORA_DA_URGENCIA or primario in _TIPOS_FORA_DA_URGENCIA:
+		return False
+	if servico == "Hospital":
+		return primario == "general_hospital" or ("hospital" in tipos and nome_confere)
+	# UPA e UBS vêm da busca textual: o nome diz o que é, o tipo confirma que é saúde ou governo.
+	return nome_confere and bool(tipos & (_TIPOS_DE_SAUDE | _TIPOS_DE_GOVERNO))
+
 
 _SESSAO_VALIDA = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 # O Google não fixa tamanho para o place_id: o de um endereço (começa com "Ek…") carrega o
@@ -386,7 +482,7 @@ def proximos(lat, lng, servico: str, raio_km: int, limite: int = 5) -> dict:
 	if "tipo" in regra:
 		corpo = {
 			"includedTypes": [regra["tipo"]],
-			"maxResultCount": limite,
+			"maxResultCount": _RESULTADOS_ANTES_DO_FILTRO,
 			"locationRestriction": circulo,
 			"rankPreference": "DISTANCE",
 			"languageCode": IDIOMA,
@@ -396,7 +492,7 @@ def proximos(lat, lng, servico: str, raio_km: int, limite: int = 5) -> dict:
 	else:
 		corpo = {
 			"textQuery": regra["texto"],
-			"pageSize": limite,
+			"pageSize": _RESULTADOS_ANTES_DO_FILTRO,
 			"locationBias": circulo,
 			"rankPreference": "DISTANCE",
 			"languageCode": IDIOMA,
@@ -408,6 +504,8 @@ def proximos(lat, lng, servico: str, raio_km: int, limite: int = 5) -> dict:
 
 	lugares = []
 	for bruto in r["dados"].get("places") or []:
+		if not serve_como(servico, bruto):
+			continue
 		lugar = lugar_do_google(bruto)
 		if lugar["latitude"] is None or lugar["longitude"] is None:
 			continue
@@ -419,4 +517,11 @@ def proximos(lat, lng, servico: str, raio_km: int, limite: int = 5) -> dict:
 		lugar["tipo"] = servico
 		lugares.append(lugar)
 	lugares.sort(key=lambda x: x["linha_reta_km"])
-	return {"ok": True, "lugares": lugares[:limite]}
+	# O mesmo estabelecimento às vezes tem dois cadastros (dois place_id): fica o mais perto.
+	unicos, vistos = [], set()
+	for lugar in lugares:
+		chave = (_sem_acento(lugar["nome"]), _sem_acento(lugar["endereco"]))
+		if chave not in vistos:
+			vistos.add(chave)
+			unicos.append(lugar)
+	return {"ok": True, "lugares": unicos[:limite]}

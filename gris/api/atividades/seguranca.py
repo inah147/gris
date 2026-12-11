@@ -142,6 +142,25 @@ def mesclar_servicos(atuais: list[dict], encontrados: list[dict], por_tipo: int 
 	return ordenar_servicos(saida)
 
 
+def agrupar_servicos(servicos: list[dict]) -> list[dict]:
+	"""Saúde, Bombeiros, Polícia e Outros, só os que têm serviço, cada um na ordem do plano."""
+	grupos = []
+	for titulo, tipos, nota in padrao.GRUPOS_DE_SERVICO:
+		itens = [s for s in servicos if s.get("tipo") in tipos]
+		if itens:
+			grupos.append({"titulo": titulo, "nota": nota, "itens": itens})
+	# Tipo fora da lista (dado antigo): vai para Outros, para não sumir da tela.
+	conhecidos = {t for _, tipos, _ in padrao.GRUPOS_DE_SERVICO for t in tipos}
+	soltos = [s for s in servicos if s.get("tipo") not in conhecidos]
+	if soltos:
+		outros = next((g for g in grupos if g["titulo"] == "Outros"), None)
+		if outros:
+			outros["itens"].extend(soltos)
+		else:
+			grupos.append({"titulo": "Outros", "nota": "", "itens": soltos})
+	return grupos
+
+
 def hospital_mais_proximo(servicos: list[dict]) -> dict | None:
 	"""Hospital mais rápido; sem hospital, a UPA mais rápida."""
 	for tipo in ("Hospital", "UPA"):
@@ -451,6 +470,7 @@ def _servico(linha, origem) -> dict:
 	s = {
 		"name": linha.name,
 		"tipo": linha.tipo or "Outro",
+		"rotulo": padrao.ROTULO_DO_TIPO.get(linha.tipo, linha.tipo or "Outro"),
 		"nome": linha.nome or "",
 		"endereco": linha.endereco or "",
 		"telefone": cstr(linha.telefone).strip(),
@@ -562,6 +582,7 @@ def serializar(nome: str, doc=None, user: str | None = None) -> dict:
 		"modified": cstr(doc.modified),
 		"buscado_em": _quando(doc.buscado_em),
 		"servicos": servicos,
+		"servicos_por_grupo": agrupar_servicos(servicos),
 		"hospital": hospital,
 		"veiculo_apoio": doc.veiculo_apoio or "",
 		"condutor_apoio": doc.condutor_apoio or "",

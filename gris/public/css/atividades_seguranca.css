@@ -273,6 +273,33 @@
 	padding-top: 0.5rem;
 }
 .seg-grupo small,
+/* Público, privado ou filantrópico, ao lado do nome. Público ganha a tinta azul (é o SUS de
+   referência); os outros ficam no contorno neutro: nenhum dos três é "alerta". */
+.seg-natureza {
+	margin-left: 0.375rem;
+	padding-block: 0;
+	font-size: 0.6875rem;
+	font-weight: 500;
+	line-height: 1.125rem;
+	vertical-align: 0.0625rem;
+	white-space: nowrap;
+}
+.seg-natureza--publico {
+	color: var(--info);
+	background: color-mix(in srgb, var(--info) 9%, transparent);
+	border-color: color-mix(in srgb, var(--info) 28%, transparent);
+}
+.seg-nota-natureza {
+	margin-top: 0.75rem;
+	max-width: 72ch;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+	text-wrap: pretty;
+}
+#seg-s-natureza-campo[hidden] {
+	display: none;
+}
 .seg-grupo-titulo small {
 	margin-left: 0.375rem;
 	font-size: 0.8125rem;

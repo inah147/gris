@@ -179,6 +179,7 @@ LUGARES = {
 	"Hospital": [
 		("Hospital Regional Exemplo", "(41) 3000-0101", -25.43, -49.50),
 		("Hospital São Exemplo", "(41) 3000-0111", -25.47, -49.56),
+		("Hospital Particular Exemplo", "(41) 3000-0121", -25.48, -49.57),
 	],
 	"UPA": [("UPA 24h Exemplo", "(41) 3000-0102", -25.44, -49.51)],
 	"UBS": [("UBS Vila Exemplo", "(41) 3000-0103", -25.452, -49.52)],
@@ -204,6 +205,20 @@ def _proximos(lat, lng, tipo, raio, limite=5):
 			for i, (nome, tel, la, lo) in enumerate(LUGARES[tipo])
 		],
 	}
+
+
+# CNES simulado: um hospital de cada natureza; UPA e UBS são públicas pela sigla.
+NATUREZAS = {
+	"Hospital Regional Exemplo": "Público",
+	"Hospital São Exemplo": "Filantrópico",
+	"Hospital Particular Exemplo": "Privado",
+	"UPA 24h Exemplo": "Público",
+	"UBS Vila Exemplo": "Público",
+}
+
+
+def _naturezas(lugares):
+	return [{"natureza": NATUREZAS.get(lugar["nome"], ""), "cnes": ""} for lugar in lugares], False
 
 
 def _rotas(origem, destinos):
@@ -307,6 +322,7 @@ def semear():
 		patch("gris.utils.google_maps.disponivel", return_value=True),
 		patch("gris.utils.google_maps.proximos", side_effect=_proximos),
 		patch("gris.utils.google_maps.rotas_para_varios", side_effect=_rotas),
+		patch("gris.utils.cnes.classificar", side_effect=_naturezas),
 	):
 		r = seguranca.buscar_servicos(acampamento)
 	assert r["ok"], r
@@ -482,7 +498,21 @@ def coordenadora(t, ctx):
 	checa("riscos que valem", page.locator("#seg-riscos .seg-lista > li").count(), 15)
 	checa("itens do checklist", page.locator("#seg-checklist .seg-checklist > li").count(), 13)
 	servicos = page.locator("#seg-servicos .seg-lista > li")
-	checa("serviços encontrados", servicos.count(), 6)
+	checa("serviços encontrados", servicos.count(), 7)
+	selos = page.locator("#seg-servicos .seg-lista .seg-natureza")
+	checa("selos de natureza", selos.count(), 5)
+	checa(
+		"naturezas dos hospitais",
+		sorted(page.locator("#seg-servicos .seg-lista .seg-natureza", has_text="o").all_inner_texts()),
+		["Filantrópico", "Privado", "Público", "Público", "Público"],
+	)
+	verdade("nota do CNES visível", page.locator("#seg-servicos .seg-nota-natureza").is_visible())
+	t.foto("servicos", "#seg-servicos")
+	verdade(
+		"bombeiros sem selo",
+		page.locator("#seg-servicos .seg-lista li", has_text="Bombeiros").locator(".seg-natureza").count()
+		== 0,
+	)
 	checa(
 		"primeiro serviço tem Ligar",
 		servicos.first.locator("a.seg-ligar").get_attribute("href"),
@@ -493,6 +523,25 @@ def coordenadora(t, ctx):
 		"() => document.getElementById('atv-prep-titulo').closest('section, .card').scrollIntoView({ block: 'start' })"
 	)
 	t.foto("plano", "tela")
+
+	# Natureza no diálogo: só aparece para hospital, UPA e UBS.
+	page.locator("#seg-servicos [data-seg=incluir-servico]").first.click()
+	page.wait_for_selector("#seg-s-nome", state="visible")
+	verdade("natureza aparece para hospital", page.locator("#seg-s-natureza-campo").is_visible())
+	_escolher(page, "seg-s-tipo", "Bombeiros")
+	page.wait_for_function("() => document.getElementById('seg-s-natureza-campo').hidden")
+	verdade("natureza some para bombeiros", not page.locator("#seg-s-natureza-campo").is_visible())
+	_escolher(page, "seg-s-tipo", "UBS")
+	page.wait_for_function("() => !document.getElementById('seg-s-natureza-campo').hidden")
+	page.locator("#seg-s-nome").fill("UBS Incluída Exemplo")
+	_escolher(page, "seg-s-natureza", "Público")
+	t.foto("servico-natureza", "#atv-dlg > div")
+	_resposta(page, "salvar_servico", lambda: page.locator("[data-seg=salvar-servico]").click())
+	_esperar_dialogo_fechar(page)
+	incluida = next(
+		(s for s in _plano(ctx["acampamento"]).servicos if s.nome == "UBS Incluída Exemplo"), None
+	)
+	checa("natureza escolhida à mão", incluida.natureza if incluida else None, "Público")
 
 	# Conferir o hospital mais próximo.
 	_resposta(page, "conferir_servico", lambda: servicos.first.locator("[data-seg=conferir]").click())

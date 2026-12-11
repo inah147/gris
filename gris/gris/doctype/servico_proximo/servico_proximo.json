@@ -6,12 +6,14 @@
  "field_order": [
   "tipo",
   "nome",
+  "natureza",
   "endereco",
   "telefone",
   "distancia_km",
   "duracao_min",
   "column_break_google",
   "place_id",
+  "cnes",
   "latitude",
   "longitude",
   "conferido",
@@ -34,6 +36,13 @@
    "label": "Nome",
    "in_list_view": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "natureza",
+   "fieldtype": "Select",
+   "label": "Natureza",
+   "options": "\nPúblico\nPrivado\nFilantrópico",
+   "description": "Só para serviços de saúde. Vem do CNES quando o lugar é encontrado lá; vazio quando não se sabe."
   },
   {
    "fieldname": "endereco",
@@ -66,6 +75,12 @@
    "fieldname": "place_id",
    "fieldtype": "Small Text",
    "label": "Place ID (Google)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cnes",
+   "fieldtype": "Data",
+   "label": "Código CNES",
    "read_only": 1
   },
   {
@@ -113,7 +128,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 18:00:00.000000",
+ "modified": "2026-12-11 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Servico Proximo",

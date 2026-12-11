@@ -285,7 +285,9 @@ def cenario_lista(t, ctx):
 	ficticias = ("Acampamento de Outono", "Excursão ao Parque Exemplo", "Abertura Geral")
 	nossos = [x for x in titulos if any(x.startswith(f) for f in ficticias)]
 	checa("acampamento de duas seções aparece uma vez", sum("Acampamento de Outono" in x for x in titulos), 1)
-	verdade("três atividades fictícias na lista", len(nossos) >= 3)
+	# Abertura geral não entra na lista de atividades (#214).
+	verdade("duas atividades fictícias na lista", len(nossos) >= 2)
+	checa("abertura geral fora da lista", sum("Abertura Geral" in x for x in titulos), 0)
 	if len(titulos) != len(nossos):
 		# Há atividades reais no site: saem do DOM antes do print (o repositório é público).
 		t.page.evaluate(

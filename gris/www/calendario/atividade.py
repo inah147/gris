@@ -6,6 +6,7 @@ from frappe.utils import cstr
 
 from gris.api.atividades import permissoes
 from gris.api.atividades.pagina import adultos_para_coordenar, contexto_da_atividade
+from gris.api.calendario.atividades import NIVEIS
 from gris.api.portal_access import enrich_context
 
 no_cache = 1
@@ -54,4 +55,8 @@ def get_context(context):
 			if c["associado"] not in ja_listados
 		]
 		context.coordenador_items = itens
+	if dados["pode_editar_tudo"]:
+		context.nivel_items = [{"value": "", "label": "Sem nível"}] + [
+			{"value": n, "label": n} for n in NIVEIS
+		]
 	return context

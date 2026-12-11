@@ -357,6 +357,11 @@ def sid_de(usuario):
 
 	frappe.local.request = frappe.app.Request(EnvironBuilder(path="/", headers={"Host": SITE}).get_environ())
 	sessao = Session(user=usuario, resume=False, full_name=usuario, user_type="System User")
+	# Como no login de verdade: com token CSRF na sessão, POST sem o cabeçalho volta 400.
+	frappe.local.session_obj = sessao
+	from frappe.sessions import generate_csrf_token
+
+	generate_csrf_token()
 	frappe.db.commit()
 	frappe.set_user("Administrator")
 	return sessao.sid
@@ -666,6 +671,89 @@ def coordenadora(t, ctx):
 	verdade("PDF sem quem não acompanha", "Sara Exemplo" not in texto.split("Riscos")[0])
 
 
+def falha_na_busca(t, ctx):
+	"""A busca que falha avisa no bloco, sem texto de exceção, e oferece tentar de novo."""
+	print("\n[busca no Google que falha — 390 px]")
+	page = t.page
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
+	t.esperar_plano()
+	botao = page.locator("#seg-servicos [data-seg=buscar]")
+	if not botao.count():
+		print("  (Google Maps desligado no site: sem botão de buscar, cenário pulado)")
+		return
+	antes = page.locator("#seg-servicos .seg-lista > li").count()
+	estado = {"resposta": "500"}
+
+	def responder(rota):
+		page.wait_for_timeout(600)  # dá tempo de ver o "Buscando…"
+		if estado["resposta"] == "500":
+			rota.fulfill(
+				status=500,
+				content_type="application/json",
+				body='{"exc_type": "AttributeError", "exception": "AttributeError: \'list\' object has no attribute \'get\'"}',
+			)
+		else:
+			rota.fulfill(
+				status=200,
+				content_type="application/json",
+				body='{"message": {"ok": false, "erro": "A chave do Google Maps não tem acesso a este serviço. Avise quem administra o Gris."}}',
+			)
+
+	page.route("**/gris.api.atividades.seguranca.buscar_servicos", responder)
+	botao.first.click()
+	ocupado = page.locator("#seg-servicos .seg-girando")
+	verdade("botão mostra que está buscando", ocupado.count() == 1 and "Buscando" in ocupado.inner_text())
+	falha = page.locator("#seg-busca-falha")
+	falha.wait_for(timeout=10000)
+	texto = falha.inner_text()
+	verdade("falha avisada no bloco", "Não foi possível buscar os serviços" in texto)
+	verdade("sem texto de exceção", "AttributeError" not in texto and "has no attribute" not in texto)
+	checa(
+		"foco no aviso",
+		page.evaluate("() => document.activeElement && document.activeElement.id"),
+		"seg-busca-falha",
+	)
+	checa("lista anterior continua", page.locator("#seg-servicos .seg-lista > li").count(), antes)
+	t.foto("busca-falhou", "#seg-servicos")
+
+	estado["resposta"] = "recusada"
+	falha.locator("[data-seg=buscar]").click()
+	page.wait_for_function(
+		"() => (document.querySelector('#seg-busca-falha') || {}).textContent?.includes('não tem acesso')",
+		timeout=10000,
+	)
+	verdade(
+		"motivo do servidor aparece",
+		"Avise quem administra o Gris" in page.locator("#seg-busca-falha").inner_text(),
+	)
+	page.unroute("**/gris.api.atividades.seguranca.buscar_servicos")
+
+
+def falha_ao_abrir(t, ctx):
+	"""A aba que não abre explica e deixa tentar de novo (a segunda tentativa abre)."""
+	print("\n[aba que não abre — 390 px]")
+	page = t.page
+	vezes = {"n": 0}
+
+	def responder(rota):
+		vezes["n"] += 1
+		if vezes["n"] == 1:
+			rota.fulfill(status=500, content_type="application/json", body='{"exc_type": "OperationalError"}')
+		else:
+			rota.continue_()
+
+	page.route("**/gris.api.atividades.seguranca.abrir_plano", responder)
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=seguranca")
+	carga = page.locator("#atv-seguranca .seg-falha-carga")
+	carga.wait_for(timeout=10000)
+	verdade("título da falha", "Não foi possível abrir o plano de segurança" in carga.inner_text())
+	t.foto("aba-falhou", "#atv-seguranca")
+	carga.locator("[data-seg=recarregar]").click()
+	t.esperar_plano()
+	verdade("segunda tentativa abre", page.locator("#seg-servicos").count() == 1)
+	page.unroute("**/gris.api.atividades.seguranca.abrir_plano")
+
+
 def visualizador(t, ctx):
 	print("\n[visualizador — 390 px]")
 	page = t.page
@@ -754,6 +842,8 @@ def cenarios(ctx, prints):
 		browser = _navegador(pw)
 		roteiro = (
 			("coord", CELULAR, coordenadora),
+			("coord", CELULAR, falha_na_busca),
+			("coord", CELULAR, falha_ao_abrir),
 			("visu", CELULAR, visualizador),
 			("admin", CELULAR, adultos),
 			("admin", CELULAR, abertura),

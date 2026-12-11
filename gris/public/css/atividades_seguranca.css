@@ -745,3 +745,61 @@
 		transition: none;
 	}
 }
+
+/* ---------------------------------------------------------------- busca e falhas */
+
+/* Botão ocupado: o ícone gira e o texto diz o que está acontecendo. */
+.seg-girando {
+	cursor: progress;
+}
+.seg-girando:disabled {
+	opacity: 1;
+}
+.seg-girando > .ds-lucide {
+	animation: seg-girar 0.9s linear infinite;
+}
+@keyframes seg-girar {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.seg-girando > .ds-lucide {
+		animation: none;
+	}
+}
+
+/* Falha da busca: no lugar do resultado, com a saída à mão. */
+.seg-falha > div {
+	display: grid;
+	gap: 0.375rem;
+}
+.seg-falha small {
+	color: inherit;
+	opacity: 0.85;
+}
+.seg-falha__acoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}
+.seg-falha__acoes .btn-sm-outline {
+	background: var(--card);
+}
+.seg-falha:focus-visible {
+	outline: 2px solid var(--destructive-ink);
+	outline-offset: 2px;
+}
+.seg-falha:focus:not(:focus-visible) {
+	outline: none;
+}
+.seg-falha-carga p {
+	max-width: 36rem;
+}
+@media (max-width: 767px) {
+	.seg-falha__acoes > * {
+		flex: 1 1 auto;
+		min-height: 2.75rem;
+	}
+}

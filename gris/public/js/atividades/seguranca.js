@@ -38,6 +38,8 @@
 			notaAberta: null,
 			esperas: {},
 			pendentes: {},
+			// Última busca no Google: null | buscando | erro | aviso (com o texto).
+			busca: null,
 		};
 		const temOpcao = (lista, valor) => Object.prototype.hasOwnProperty.call(lista, valor);
 		const iconeDoTipo = (tipo) =>
@@ -70,13 +72,20 @@
 				: await consultar(`${M}ler_plano`, { atividade: atv.name });
 			st.carregando = false;
 			if (!r.ok) {
-				painel.innerHTML = `<section class="card atv-card">${caixaAviso(
-					"perigo",
-					"triangle-alert",
-					`${esc(
-						r.erro
-					)} <button type="button" class="atv-link" data-seg="recarregar">Tentar de novo</button>`
-				)}</section>`;
+				// Sessão vencida não volta tentando de novo: só recarregando a página.
+				const recarregarPagina = r.tipo === "CSRFTokenError";
+				painel.innerHTML = `<section class="card atv-card">
+					<section class="empty atv-vazio seg-falha-carga" role="alert">
+						<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--sm"></div>
+						<h3>Não foi possível abrir o plano de segurança</h3>
+						<p>${esc(r.erro)}</p>
+						<div class="empty-actions"><button type="button" class="btn-outline" data-seg="${
+							recarregarPagina ? "recarregar-pagina" : "recarregar"
+						}">${icone("rotate-ccw")} ${
+					recarregarPagina ? "Recarregar a página" : "Tentar de novo"
+				}</button></div>
+					</section>
+				</section>`;
 				return;
 			}
 			st.carregado = true;
@@ -279,6 +288,37 @@
 			</li>`;
 		}
 
+		const buscando = () => Boolean(st.busca && st.busca.estado === "buscando");
+
+		// O botão que buscou mostra o andamento (3 a 8 segundos de Google).
+		function botaoBuscar(classe, rotulo, nomeIcone) {
+			return buscando()
+				? `<button type="button" class="${classe} seg-girando" disabled aria-busy="true">${icone(
+						"loader-circle"
+				  )} Buscando no Google…</button>`
+				: `<button type="button" class="${classe}" data-seg="buscar">${icone(
+						nomeIcone
+				  )} ${rotulo}</button>`;
+		}
+
+		// Resultado da última busca que não deu certo por inteiro: fica no bloco até buscar de novo.
+		function resultadoDaBusca(temServicos) {
+			const b = st.busca;
+			if (!b || buscando()) return "";
+			if (b.estado === "aviso") return caixaAviso("atencao", "circle-alert", esc(b.texto));
+			return `<div class="atv-aviso atv-aviso--perigo seg-falha" id="seg-busca-falha" role="alert" tabindex="-1">${icone(
+				"triangle-alert"
+			)}<div>
+				<b>Não foi possível buscar os serviços.</b> ${esc(b.texto)}
+				${temServicos ? "<small>A lista abaixo continua a da última busca.</small>" : ""}
+				<div class="seg-falha__acoes">${botaoBuscar(
+					"btn-sm-outline",
+					"Tentar de novo",
+					"rotate-ccw"
+				)}</div>
+			</div></div>`;
+		}
+
 		function blocoServicos() {
 			const plano = p();
 			const servicos = plano.servicos || [];
@@ -286,24 +326,27 @@
 			const acoes = podeGerir
 				? `${
 						podeBuscar && servicos.length
-							? `<button type="button" class="btn-sm-ghost" data-seg="buscar">${icone(
-									"refresh-cw"
-							  )} Buscar de novo</button>`
+							? botaoBuscar("btn-sm-ghost", "Buscar de novo", "refresh-cw")
 							: ""
 				  }<button type="button" class="btn-sm-outline" data-seg="incluir-servico">${icone(
 						"plus"
 				  )} Incluir à mão</button>`
 				: "";
 			let corpo;
-			if (!servicos.length) {
+			const resultado = resultadoDaBusca(servicos.length > 0);
+			if (!servicos.length && resultado && st.busca.estado === "erro") {
+				corpo = resultado;
+			} else if (!servicos.length) {
 				if (podeBuscar)
 					corpo = `<section class="empty atv-vazio">
 						<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-search.png" alt="" class="empty-image empty-image--sm"></div>
 						<h3>Hospital, UPA, UBS, bombeiros e delegacia</h3>
 						<p>O Gris busca os mais próximos do local, com telefone e tempo de carro. Depois, ligue e confira cada um.</p>
-						<div class="empty-actions"><button type="button" class="btn-primary" data-seg="buscar">${icone(
+						<div class="empty-actions">${botaoBuscar(
+							"btn-primary",
+							"Buscar serviços próximos",
 							"search"
-						)} Buscar serviços próximos</button></div>
+						)}</div>
 					</section>`;
 				else if (podeGerir && !plano.tem_coordenadas)
 					corpo = caixaAviso(
@@ -334,7 +377,7 @@
 								)}. <b>Ligue e confira</b> antes de imprimir: telefones de serviços públicos mudam.`
 						  )
 						: "";
-				corpo = `${nota}
+				corpo = `${resultado || nota}
 					<div class="atv-tabela-caixa"><table class="table atv-tabela seg-tabela">
 						<thead><tr><th>Serviço</th><th>Telefone</th><th>Distância do local</th><th><span class="seg-oculto">Conferido</span></th><th><span class="seg-oculto">Ações</span></th></tr></thead>
 						<tbody>${servicos.map(linhaServico).join("")}</tbody>
@@ -963,20 +1006,25 @@
 			else st.esperas[nome] = setTimeout(enviar, ESPERA_DIGITACAO);
 		}
 
-		async function buscar(botao) {
-			if (botao) botao.disabled = true;
-			marcarSalvo("servicos", "Buscando no Google…");
+		async function buscar() {
+			if (buscando()) return;
+			st.busca = { estado: "buscando" };
+			redesenhar("servicos");
 			const r = await gravar(`${M}buscar_servicos`, { atividade: atv.name });
-			if (botao) botao.disabled = false;
-			marcarSalvo("servicos", "");
-			if (!r.ok) return aviso("error", r.erro);
-			if (!r.dados.ok) return aviso("error", r.dados.erro);
+			if (!r.ok || !r.dados.ok) {
+				st.busca = { estado: "erro", texto: r.ok ? r.dados.erro : r.erro };
+				redesenhar("servicos");
+				// O botão clicado sumiu: o foco vai para o aviso, que diz o que houve.
+				const caixa = $("#seg-busca-falha");
+				if (caixa) caixa.focus();
+				return;
+			}
 			st.plano = r.dados.plano;
+			st.busca = r.dados.aviso ? { estado: "aviso", texto: r.dados.aviso } : null;
 			redesenhar("servicos");
 			redesenhar("hospital");
 			desenharSituacao();
-			if (r.dados.aviso) aviso("warning", r.dados.aviso);
-			else aviso("success", "Serviços atualizados. Ligue e confira cada um.");
+			if (!r.dados.aviso) aviso("success", "Serviços atualizados. Ligue e confira cada um.");
 		}
 
 		async function acaoDeLinha(metodo, corpo, blocos, botao) {
@@ -1252,7 +1300,13 @@
 		/* ------------------------------------------------------------ eventos */
 
 		const ACOES = {
-			recarregar: () => carregar(true),
+			recarregar: (el) => {
+				el.disabled = true;
+				el.classList.add("seg-girando");
+				el.innerHTML = `${icone("loader-circle")} Abrindo…`;
+				carregar(true);
+			},
+			"recarregar-pagina": () => window.location.reload(),
 			recolher: (el) => {
 				const nome = el.dataset.bloco;
 				if (st.recolhidos.has(nome)) st.recolhidos.delete(nome);
@@ -1274,7 +1328,7 @@
 					setTimeout(() => foco.focus({ preventScroll: true }), 350);
 				}
 			},
-			buscar: (el) => buscar(el),
+			buscar: () => buscar(),
 			conferir: (el) =>
 				acaoDeLinha(
 					"conferir_servico",

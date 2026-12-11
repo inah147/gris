@@ -46,6 +46,11 @@
 	const atv = dados.atividade;
 
 	function mensagemDoErro(corpo, status) {
+		if (corpo && corpo.exc_type === "CSRFTokenError")
+			return "A página ficou desatualizada. Recarregue para continuar.";
+		// Erro inesperado do servidor: o texto da exceção não diz nada a quem usa.
+		if (status >= 500)
+			return "O Gris não conseguiu terminar agora. Tente de novo; se continuar, avise quem administra o Gris.";
 		try {
 			if (corpo && corpo._server_messages) {
 				const msgs = JSON.parse(corpo._server_messages).map((m) => JSON.parse(m).message);
@@ -85,13 +90,24 @@
 				ok: false,
 				erro: mensagemDoErro(json, resposta.status),
 				tipo: json && json.exc_type,
+				status: resposta.status,
 			};
 		return { ok: true, dados: json ? json.message : null };
 	}
 
+	// Este script roda inline antes do <script> em que o Frappe põe `frappe.csrf_token`
+	// (fim do <body>): um POST feito na carga da página sairia sem o token e voltaria 400.
+	const paginaPronta = () =>
+		document.readyState === "loading"
+			? new Promise((ok) =>
+					document.addEventListener("DOMContentLoaded", ok, { once: true })
+			  )
+			: Promise.resolve();
+
 	// `frappe.call` do portal nunca chama `error`; com fetch dá para tratar cada falha.
-	const chamar = (metodo, corpo) =>
-		responder(
+	const chamar = async (metodo, corpo) => {
+		await paginaPronta();
+		return responder(
 			fetch(API + metodo, {
 				method: "POST",
 				headers: {
@@ -103,6 +119,7 @@
 				body: JSON.stringify(corpo || {}),
 			})
 		);
+	};
 
 	// GET para leituras e para os proxies do Maps (a whitelist deles só aceita GET).
 	const consultar = (metodo, params) =>

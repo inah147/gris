@@ -235,11 +235,15 @@ def _detalhe_do_erro(resposta) -> str:
 	erro = corpo.get("error") if isinstance(corpo, dict) else None
 	if not isinstance(erro, dict):
 		return ""
-	servico = ""
+	servico = motivo = ""
 	for detalhe in erro.get("details") or []:
-		if isinstance(detalhe, dict) and isinstance(detalhe.get("metadata"), dict):
+		if not isinstance(detalhe, dict):
+			continue
+		motivo = cstr(detalhe.get("reason")) or motivo
+		if isinstance(detalhe.get("metadata"), dict):
 			servico = detalhe["metadata"].get("service") or servico
-	return " ".join(t for t in (cstr(erro.get("message")), f"({servico})" if servico else "") if t)
+	extra = ", ".join(t for t in (servico, motivo) if t)
+	return " ".join(t for t in (cstr(erro.get("message")), f"({extra})" if extra else "") if t)
 
 
 def _post_ou_get(metodo: str, url: str, campos: str, corpo: dict | None = None, params=None) -> dict:
@@ -452,6 +456,11 @@ def rotas_para_varios(origem: tuple, destinos: list[tuple]) -> dict:
 	}
 	r = _post_ou_get("POST", URL_MATRIZ, CAMPOS_MATRIZ, corpo)
 	if not r["ok"]:
+		# Há projeto em que o Google libera a Routes API mas nega só a matriz (403
+		# ACCESS_DENIED em computeRouteMatrix, com computeRoutes funcionando). O preço por
+		# destino é o mesmo; só demora mais.
+		if r.get("codigo") in ("permissao", "http"):
+			return _rotas_uma_a_uma(origem, destinos[:25], r)
 		return r
 	rotas: list[dict | None] = [None] * len(corpo["destinations"])
 	for item in r["dados"] if isinstance(r["dados"], list) else []:
@@ -461,6 +470,23 @@ def rotas_para_varios(origem: tuple, destinos: list[tuple]) -> dict:
 				"distancia_km": round(cint(item.get("distanceMeters")) / 1000, 1),
 				"duracao_min": math.ceil(_segundos(item.get("duration")) / 60),
 			}
+	return {"ok": True, "rotas": rotas}
+
+
+def _rotas_uma_a_uma(origem: tuple, destinos: list[tuple], falha_da_matriz: dict) -> dict:
+	"""Uma chamada de rota por destino. Para na primeira falha que não seja "sem caminho"."""
+	rotas: list[dict | None] = []
+	for destino in destinos:
+		r = rota(origem, destino)
+		if r["ok"]:
+			rotas.append({"distancia_km": r["distancia_km"], "duracao_min": r["duracao_min"]})
+		elif r.get("codigo") == "vazio":
+			rotas.append(None)
+		elif not any(rotas):
+			return falha_da_matriz
+		else:
+			break
+	rotas += [None] * (len(destinos) - len(rotas))
 	return {"ok": True, "rotas": rotas}
 
 

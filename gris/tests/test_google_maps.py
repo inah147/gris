@@ -269,6 +269,55 @@ class TestGoogleMaps(FrappeTestCase):
 		self.assertEqual(len(post.call_args.kwargs["json"]["destinations"]), 2)
 
 	@patch("gris.utils.google_maps.requests.post")
+	def test_matriz_negada_calcula_rota_por_rota(self, post):
+		# Caso real do dev.gris: Routes API liberada, mas computeRouteMatrix volta 403.
+		negada = _resposta(
+			[
+				{
+					"error": {
+						"message": "Permission denied on the service.",
+						"details": [
+							{"reason": "ACCESS_DENIED", "metadata": {"service": "routes.googleapis.com"}}
+						],
+					}
+				}
+			],
+			status=403,
+		)
+		post.side_effect = [
+			negada,
+			_resposta({"routes": [{"distanceMeters": 4700, "duration": "840s"}]}),
+			_resposta({}),
+			_resposta({"routes": [{"distanceMeters": 12200, "duration": "1860s"}]}),
+		]
+
+		r = google_maps.rotas_para_varios((0.1, 0.1), [(0.2, 0.2), (0.3, 0.3), (0.4, 0.4)])
+
+		self.assertEqual(
+			r,
+			{
+				"ok": True,
+				"rotas": [
+					{"distancia_km": 4.7, "duracao_min": 14},
+					None,
+					{"distancia_km": 12.2, "duracao_min": 31},
+				],
+			},
+		)
+		self.assertEqual([c.args[0] for c in post.call_args_list[1:]], [google_maps.URL_ROTA] * 3)
+		self.assertIn("ACCESS_DENIED", frappe.db.get_single_value(google_maps.DOCTYPE, "ultimo_erro") or "")
+
+	@patch("gris.utils.google_maps.requests.post")
+	def test_sem_nenhuma_rota_devolve_a_falha_da_matriz(self, post):
+		post.return_value = _resposta({"error": {"message": "Permission denied"}}, status=403)
+
+		r = google_maps.rotas_para_varios((0.1, 0.1), [(0.2, 0.2), (0.3, 0.3)])
+
+		self.assertEqual(r["codigo"], "permissao")
+		# Matriz e a primeira rota: na primeira recusa da rota avulsa já desiste.
+		self.assertEqual(post.call_count, 2)
+
+	@patch("gris.utils.google_maps.requests.post")
 	def test_proximos_por_tipo_restringe_ao_raio(self, post):
 		hospital = dict(
 			LUGAR,

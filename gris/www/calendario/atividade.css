@@ -617,6 +617,9 @@
 .atv-segmento--cheio button {
 	min-height: 2.5rem;
 }
+.atv-segmento--publico {
+	max-width: 20rem;
+}
 .atv-busca {
 	position: relative;
 	display: flex;

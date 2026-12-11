@@ -194,6 +194,11 @@
 
 	const dlg = $("#atv-dlg");
 	const passoForm = dlg && $('[data-passo="form"]', dlg);
+	if (passoForm)
+		passoForm.addEventListener("click", (ev) => {
+			const b = ev.target.closest("[data-publico]");
+			if (b) marcarPublico(b.dataset.publico);
+		});
 	const passoDinamico = dlg && $('[data-passo="dinamico"]', dlg);
 
 	function abrirPasso(qual, direcao = "entra") {
@@ -295,6 +300,12 @@
 		passoForm.classList.toggle("atv-passo--endereco", soEndereco);
 	}
 
+	function marcarPublico(valor) {
+		$$("#atv-f-publico [data-publico]").forEach((b) =>
+			b.setAttribute("aria-pressed", String(b.dataset.publico === (valor || "Jovens")))
+		);
+	}
+
 	function abrirForm({ foco, cobranca, modo } = {}) {
 		if (!dlg) return;
 		aplicarModo(modo);
@@ -320,6 +331,7 @@
 		$("#atv-f-descricao").value = atv.descricao || "";
 		const coord = $("#atv-f-coord");
 		if (coord && "value" in coord) coord.value = atv.coordenadores.map((c) => c.associado);
+		marcarPublico(atv.publico);
 		setSwitch("atv-f-participantes", atv.tem_participantes || cobranca);
 		setSwitch("atv-f-cobranca", atv.tem_cobranca || cobranca);
 		atualizarSwitches();
@@ -348,6 +360,8 @@
 			const v = coord && "value" in coord ? coord.value : [];
 			dadosForm.coordenadores = Array.isArray(v) ? v : v ? [v] : [];
 		}
+		const publico = $("#atv-f-publico [aria-pressed=true]");
+		if (publico) dadosForm.publico = publico.dataset.publico;
 		if ($("#atv-f-participantes")) {
 			dadosForm.tem_participantes = lerSwitch("atv-f-participantes");
 			dadosForm.tem_cobranca = lerSwitch("atv-f-cobranca");
@@ -369,6 +383,7 @@
 			hf: atv.hf || "23:59",
 			local: atv.local,
 			nivel: atv.nivel,
+			publico: atv.publico,
 			todo_o_grupo: atv.todo_o_grupo,
 			todo_visita: atv.todo_visita,
 			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
@@ -724,13 +739,16 @@
 			const onde = atv.todo_o_grupo
 				? "em todo o grupo"
 				: `em ${atv.secoes.map((s) => s.secao).join(", ")}`;
-			const quantos = previa
-				? `<b>${plural(previa.jovens, "jovem", "jovens")}</b> e <b>${plural(
+			const paraAdultos = atv.publico === "Adultos";
+			const quantos = !previa
+				? esc(onde)
+				: paraAdultos
+				? `<b>${plural(previa.adultos, "adulto", "adultos")}</b> ${esc(onde)}`
+				: `<b>${plural(previa.jovens, "jovem", "jovens")}</b> e <b>${plural(
 						previa.adultos,
 						"adulto",
 						"adultos"
-				  )}</b> ${esc(onde)}`
-				: esc(onde);
+				  )}</b> ${esc(onde)}`;
 			const zeradas = previa ? previa.secoes.filter((s) => !s.membros) : [];
 			painel.innerHTML = `<section class="card atv-card">
 				<section class="empty atv-vazio">
@@ -738,9 +756,20 @@
 					<h2>Montar a lista de participantes</h2>
 					<p>${
 						podeGerir
-							? `O Gris busca os associados ativos das seções da atividade: ${quantos}. Depois você remove quem não vai e inclui quem faltar.`
+							? `O Gris busca os ${
+									paraAdultos ? "adultos" : "associados"
+							  } ativos das seções da atividade: ${quantos}. Depois você remove quem não vai e inclui quem faltar.`
 							: "A coordenação ainda não montou a lista desta atividade."
 					}</p>
+					${
+						paraAdultos && podeGerir
+							? caixaAviso(
+									"info",
+									"users-round",
+									"Atividade para adultos: jovens não entram na lista, nem os responsáveis deles. Se precisar de alguém, use Adicionar pessoa."
+							  )
+							: ""
+					}
 					${
 						zeradas.length
 							? caixaAviso(
@@ -1063,11 +1092,15 @@
 									p.novos,
 									"pessoa entra",
 									"pessoas entram"
-							  )} na lista</b><small>${plural(
-									p.jovens,
-									"jovem",
-									"jovens"
-							  )} · ${plural(p.adultos, "adulto", "adultos")}</small></div>`
+							  )} na lista</b><small>${
+									atv.publico === "Adultos"
+										? "Atividade para adultos: sem jovens e sem responsáveis"
+										: `${plural(p.jovens, "jovem", "jovens")} · ${plural(
+												p.adultos,
+												"adulto",
+												"adultos"
+										  )}`
+							  }</small></div>`
 							: caixaAviso(
 									"info",
 									"circle-check-big",

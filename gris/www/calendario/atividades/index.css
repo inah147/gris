@@ -242,10 +242,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3125rem;
-}
-.atvs-selo--abr {
-	background: var(--teal-bg);
-	color: var(--teal-ink);
+	background: var(--soft-2);
+	color: var(--muted-foreground);
 }
 .atvs-selo--cobranca {
 	background: var(--tint);

@@ -674,6 +674,29 @@ button.cal-linha:hover {
 .cal-tipos button[aria-pressed="true"] small {
 	color: var(--tint-foreground);
 }
+.cal-segmento {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	max-width: 20rem;
+	padding: 0.1875rem;
+	gap: 0.125rem;
+	border-radius: 0.625rem;
+	background: var(--soft);
+}
+.cal-segmento button {
+	min-height: 2.5rem;
+	padding: 0 0.75rem;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.cal-segmento button[aria-pressed="true"] {
+	background: var(--tint);
+	color: var(--tint-foreground);
+}
 .cal-marca {
 	width: 1.75rem;
 	height: 1.75rem;

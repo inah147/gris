@@ -7,7 +7,9 @@ A geração parte das **seções elegíveis** (por padrão, as seções da ativi
 - a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
 - "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria;
 - com "responsáveis participam" (configurado na cobrança, fase 6), entra também o primeiro
-  responsável de cada beneficiário participante, na categoria "Responsável".
+  responsável de cada beneficiário participante, na categoria "Responsável";
+- atividade "Para adultos" (``publico = "Adultos"``) gera só os adultos: beneficiário não
+  entra, e o responsável dele também não. Incluir um jovem à mão continua possível.
 
 O registro escoteiro não é gravado na linha: ``listar_participantes`` lê a validade atual do
 Associado (a importação do Paxtu muda a data) e diz se ela cobre a atividade até o último dia.
@@ -38,6 +40,7 @@ DOCTYPE = "Participante da Atividade"
 DIRETORIA = "Diretoria"
 CATEGORIA_BENEFICIARIO = "Beneficiário"
 CATEGORIA_ESCOTISTA = "Escotista"
+PUBLICO_ADULTOS = "Adultos"
 CATEGORIA_RESPONSAVEL = "Responsável"
 CATEGORIAS_PADRAO = (CATEGORIA_BENEFICIARIO, CATEGORIA_ESCOTISTA, CATEGORIA_RESPONSAVEL)
 CATEGORIA_DIRIGENTE = "Dirigente"
@@ -101,12 +104,14 @@ def participantes_esperados(
 	``associados``: dicts com name, nome_completo, secao, categoria, status_no_grupo,
 	data_de_nascimento e telefone. ``vinculos``: beneficiário → lista de vínculos com
 	responsavel, nome, telefone, primeiro_responsavel e é_guardiao_legal. ``config``:
-	``data_inicio`` (idade na data da atividade), ``todo_o_grupo`` e ``responsaveis_participam``.
+	``data_inicio`` (idade na data da atividade), ``todo_o_grupo``, ``responsaveis_participam``
+	e ``so_adultos`` (atividade para adultos: sem beneficiários e sem responsáveis).
 	"""
 	config = config or {}
 	vinculos = vinculos or {}
 	inicio = getdate(config.get("data_inicio")) if config.get("data_inicio") else getdate()
 	todo = bool(cint(config.get("todo_o_grupo")))
+	so_adultos = bool(cint(config.get("so_adultos")))
 	elegiveis = _secoes_normalizadas(secoes)
 	com_diretoria = todo or normalizar_texto(DIRETORIA) in elegiveis
 
@@ -130,6 +135,8 @@ def participantes_esperados(
 		if not (pela_secao or pela_diretoria):
 			continue
 		categoria = _categoria_do_associado(a)
+		if so_adultos and categoria == CATEGORIA_BENEFICIARIO:
+			continue
 		incluir(
 			{
 				"tipo_pessoa": "Associado",
@@ -145,7 +152,7 @@ def participantes_esperados(
 		if categoria == CATEGORIA_BENEFICIARIO:
 			beneficiarios.append(a)
 
-	if cint(config.get("responsaveis_participam")):
+	if cint(config.get("responsaveis_participam")) and not so_adultos:
 		for a in beneficiarios:
 			v = _primeiro_responsavel(vinculos.get(a["name"]) or [])
 			if not v or not v.get("responsavel"):
@@ -272,6 +279,7 @@ def _atividade(nome: str) -> frappe._dict:
 			"abertura_geral",
 			"sem_atividade",
 			"tem_participantes",
+			"publico",
 		],
 		as_dict=True,
 	)
@@ -353,6 +361,7 @@ def _config_da_geracao(atividade: frappe._dict) -> dict:
 		"data_inicio": getdate(atividade.inicio) if atividade.inicio else None,
 		"todo_o_grupo": cint(atividade.todo_o_grupo or atividade.abertura_geral),
 		"responsaveis_participam": 0,
+		"so_adultos": 1 if atividade.get("publico") == PUBLICO_ADULTOS else 0,
 	}
 
 
@@ -361,7 +370,7 @@ def _esperados(atividade: frappe._dict) -> tuple[list[str], list[dict]]:
 	config = _config_da_geracao(atividade)
 	associados = _associados_ativos()
 	vinculos = {}
-	if config["responsaveis_participam"]:
+	if config["responsaveis_participam"] and not config["so_adultos"]:
 		vinculos = _vinculos_dos([a.name for a in associados if a.categoria == CATEGORIA_BENEFICIARIO])
 	return secoes, participantes_esperados(secoes, associados, vinculos, config)
 

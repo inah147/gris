@@ -105,6 +105,41 @@ class TestCalendarioAtividades(FrappeTestCase):
 		self.assertEqual((str(doc.inicio), str(doc.termino)), (f"{DIA} 00:00:00", f"{DIA} 23:59:59"))
 		self.assertIsNone(criada["hi"])
 
+	def test_nivel_distrital_e_atividade_para_adultos(self):
+		criada = self._criar(nivel="Distrital", publico="Adultos")
+
+		doc = frappe.get_doc("Calendario", criada["name"])
+		self.assertEqual((doc.nivel, doc.publico), ("Distrital", "Adultos"))
+		self.assertEqual((criada["nivel"], criada["publico"]), ("Distrital", "Adultos"))
+
+	def test_publico_padrao_e_jovens_e_valor_estranho_vira_jovens(self):
+		self.assertEqual(self._criar()["publico"], "Jovens")
+		self.assertEqual(self._criar(titulo="ZZ Outra", publico="Crianças")["publico"], "Jovens")
+
+	def test_publico_ausente_mantem_o_gravado_e_so_atividade_tem_publico(self):
+		criada = self._criar(publico="Adultos")
+		dados = _dados(name=criada["name"], local="Outro lugar")
+		dados.pop("publico", None)
+
+		alterada = atividades.salvar_atividade(dados, previa=0)["atividade"]
+		self.assertEqual(alterada["publico"], "Adultos")
+
+		sem = atividades.salvar_atividade(
+			_dados(name=criada["name"], tipo="sem", publico="Adultos"), previa=0
+		)["atividade"]
+		self.assertEqual(sem["publico"], "Jovens")
+
+	def test_previa_mostra_mudanca_de_publico_sem_avisar_metodos(self):
+		criada = self._criar()
+
+		plano = atividades.salvar_atividade(_dados(name=criada["name"], publico="Adultos"), previa=1)["plano"]
+
+		self.assertEqual(
+			[(m["rotulo"], m["antes"], m["depois"]) for m in plano["mudancas"]],
+			[("Para quem", "Para jovens", "Para adultos")],
+		)
+		self.assertFalse(plano["avisa_metodos"])
+
 	def test_alterar_inclui_e_remove_secoes_e_mantem_a_visita_de_quem_ficou(self):
 		criada = self._criar()
 		novos = _dados(

@@ -30,7 +30,7 @@ Regras para todas as fases:
 |---|---|---|---|
 | 1 | [Fundação e mapas](fase-01-fundacao-e-mapas.md) | 0 | concluída (#211) |
 | 2 | [Página e participantes](fase-02-pagina-e-participantes.md) | 1 | concluída (#212) |
-| 3 | [Locais e visitas](fase-03-locais-e-visitas.md) | 1 | pendente |
+| 3 | [Locais e visitas](fase-03-locais-e-visitas.md) | 1 | concluída (#213) |
 | 4 | [Plano de segurança](fase-04-plano-de-seguranca.md) | 2 (3 opcional) | pendente |
 | 5 | [Ofícios](fase-05-oficios.md) | 2 | pendente |
 | 6 | [Cobrança](fase-06-cobranca.md) | 2 | pendente |

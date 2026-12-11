@@ -55,7 +55,6 @@ def get_context(context):
 			if c["associado"] not in ja_listados
 		]
 		context.coordenador_items = itens
-	if dados["pode_editar_tudo"]:
 		context.nivel_items = [{"value": "", "label": "Sem nível"}] + [
 			{"value": n, "label": n} for n in NIVEIS
 		]

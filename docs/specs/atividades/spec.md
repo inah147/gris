@@ -139,6 +139,9 @@ O formulário do `/calendario` continua simples: tipo, nome, datas, seções, vi
 retorno, descrição, coordenação e os switches são editados só no formulário da página da atividade ("Editar dados
 gerais"). Os dois usam o mesmo `salvar_atividade` com prévia, e o do `/calendario` não apaga os campos da página.
 Decisão do usuário em 10/12/2026: o modal do calendário estava pesado.
+Em 11/12/2026 o formulário da página passou a editar **tudo**, inclusive nome, datas, horário, seções, visitas e
+nível, para quem gere a atividade (papel do calendário ou coordenação). Só o tipo do dia (Atividade, Sem
+atividade, Abertura geral) continua apenas no `/calendario`.
 
 ### RF-04a — Lista de participantes e cobrança
 O formulário da página da atividade, no tipo "Atividade", tem os switches "Lista de participantes" (padrão ligado) e "Cobrança

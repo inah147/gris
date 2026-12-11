@@ -322,7 +322,6 @@
 				<p>{{ a.titulo | e }} · {{ a.quando | e }}</p>
 			</header>
 			<section class="atv-form" id="atv-form">
-				{% if dados.pode_editar_tudo %}
 				<div class="atv-campos" data-grupo="geral">
 					{% if tipo != "abr" %}
 					<div class="grid gap-2">
@@ -368,7 +367,6 @@
 					</div>
 					{% endif %}
 				</div>
-				{% endif %}
 				{% endif %}
 
 				{% if tipo != "sem" %}
@@ -426,7 +424,7 @@
 					</div>
 				</div>
 
-				{% set com_nivel = dados.pode_editar_tudo and tipo != "sem" %}
+				{% set com_nivel = tipo != "sem" %}
 				{% if com_nivel or tipo == "atv" %}
 				<div class="atv-campos" data-grupo="geral">
 					{% if com_nivel %}

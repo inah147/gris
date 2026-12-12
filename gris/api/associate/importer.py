@@ -7,8 +7,10 @@ import uuid
 import frappe
 import pandas as pd
 import pdfplumber
+from frappe import _
 from frappe.utils import get_datetime, get_fullname
 
+from gris.api.portal_access import user_has_access
 from gris.api.users.roles import add_user_roles
 from gris.utils.documento import id_por_cpf, ids_possiveis_por_cpf, localizar_associado_por_cpf
 
@@ -662,7 +664,10 @@ def _upsert_portal_user(
 		)
 		if responsavel_name:
 			user.append("roles", {"role": "Responsavel"})
-		user.insert()
+		# Quem importa é o Gestor de Associados, que não pode criar User pelo Desk (só o
+		# System Manager pode). A conta do portal é consequência da importação, e quem pode
+		# importar já foi conferido em `parse_associates_report`.
+		user.insert(ignore_permissions=True)
 		action = "created"
 	else:
 		# Usuário já existe — apenas concede (de forma aditiva) o papel
@@ -745,6 +750,11 @@ def parse_associates_report(path_pdf: str) -> dict:
 	Parse PDF report and insert/update Associado records.
 	Returns a summary of the import operation.
 	"""
+	# A importação cria contas de usuário sem checar permissão de User; só quem pode abrir
+	# a página de importação chega até aqui.
+	if not user_has_access("/associados/importar"):
+		frappe.throw(_("Sem permissão para importar associados."), frappe.PermissionError)
+
 	# Converter o file_url para o caminho físico do arquivo
 	site_path = frappe.get_site_path()
 	file_path = None

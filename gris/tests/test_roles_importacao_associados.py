@@ -210,3 +210,58 @@ class TestCriacaoUsuarioAssociadoSemPermissao(FrappeTestCase):
 		frappe.set_user("Administrator")
 
 		self.assertTrue(frappe.db.exists("User", self.EMAIL))
+
+
+class TestImportacaoPeloGestorDeAssociados(FrappeTestCase):
+	"""Quem importa é o Gestor de Associados, que não tem permissão de criar User.
+
+	A importação falhava com PermissionError ao criar a conta do portal de um email novo.
+	"""
+
+	GESTOR = "teste.gestor.importacao@example.com"
+	SEM_PAPEL = "teste.sem.papel.importacao@example.com"
+	NOVO = "teste.novo.usuario.importacao@example.com"
+
+	def setUp(self):
+		self._cleanup()
+		for email, papeis in ((self.GESTOR, ["Gestor de Associados"]), (self.SEM_PAPEL, [])):
+			user = frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": "Teste",
+					"send_welcome_email": 0,
+					"enabled": 1,
+					"roles": [{"role": papel} for papel in papeis],
+				}
+			)
+			user.insert(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		self._cleanup()
+
+	def _cleanup(self):
+		for email in (self.GESTOR, self.SEM_PAPEL, self.NOVO):
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, ignore_permissions=True, force=True)
+		frappe.db.commit()
+
+	def test_gestor_cria_usuario_do_portal_sem_permissao_de_criar_user(self):
+		frappe.set_user(self.GESTOR)
+		self.assertFalse(frappe.has_permission("User", "create"))
+
+		acao = _upsert_portal_user(
+			self.NOVO, "Teste Novo Usuario", _AssociadoFake("ASSOC-TESTE"), responsavel_name=None
+		)
+
+		frappe.set_user("Administrator")
+		self.assertEqual(acao, "created")
+		self.assertTrue(frappe.db.exists("User", self.NOVO))
+
+	def test_quem_nao_pode_abrir_a_pagina_nao_importa(self):
+		from gris.api.associate.importer import parse_associates_report
+
+		frappe.set_user(self.SEM_PAPEL)
+		with self.assertRaises(frappe.PermissionError):
+			parse_associates_report("/private/files/inexistente.pdf")

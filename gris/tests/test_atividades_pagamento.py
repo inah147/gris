@@ -21,12 +21,15 @@ from frappe.utils import now_datetime
 from gris.api.atividades import cobranca as cob
 from gris.api.atividades import mensagens, pagamento_publico, participantes
 from gris.tests.test_atividades_cobranca import (
+	CHEFE_USER,
 	COORDENADORA,
+	DOMINIO,
 	RESPONSAVEL_USER,
 	SEM_PAPEL,
 	_associado,
 	_Base,
 	_responsavel,
+	_usuario,
 	_webhook,
 )
 
@@ -514,3 +517,102 @@ class TestPaginasComLogin(_BaseMensagens):
 		cartoes = pagamento_publico.contexto_do_responsavel(self.responsavel)
 		self.assertTrue(all(p["estado"] == "nao_liberado" for p in cartoes[0]["pessoas"]))
 		self.assertTrue(all(not p["pode_pagar"] for p in cartoes[0]["pessoas"]))
+
+
+class TestMesmaPessoa(_BaseMensagens):
+	"""O chefe (adulto) também é responsável do jovem sem vínculo: os dois cadastros têm a mesma
+	chave de CPF. Ele paga tudo junto, como responsável."""
+
+	def setUp(self):
+		super().setUp()
+		self.chefe_responsavel = _responsavel("ZZ Chefe Exemplo", [self.sem_vinculo])
+		frappe.db.set_value("Associado", self.chefe, "cpf", self.chefe_responsavel, update_modified=False)
+		self._abrir_recebendo()
+
+	def test_destinatario_e_o_cadastro_de_responsavel(self):
+		linhas = mensagens._participantes_da_atividade(self.atividade)
+		vinculos = cob._vinculos(linhas)
+		chefe = next(p for p in linhas if p.pessoa == self.chefe)
+		filho = next(p for p in linhas if p.pessoa == self.sem_vinculo)
+		esperado = ("Responsavel", self.chefe_responsavel)
+		self.assertEqual(cob.destinatario_do_participante(chefe, vinculos), esperado)
+		self.assertEqual(cob.destinatario_do_participante(filho, vinculos), esperado)
+
+	def test_uma_mensagem_com_ele_e_o_filho(self):
+		mensagens.processar_atividade(self.atividade)
+		logs = self._logs(mensagens.ASSUNTO[mensagens.ABERTURA])
+		self.assertEqual(len(logs), self._destinatarios_esperados())
+		do_chefe = [log for log in logs if "Chefe" in log.destinatario_nome]
+		self.assertEqual(len(do_chefe), 1)
+		self.assertIn("Chefe Exemplo", do_chefe[0].conteudo)
+		self.assertIn("Jovem Sem Vinculo", do_chefe[0].conteudo)
+		self.assertEqual(do_chefe[0].destinatario_tipo, mensagens.TIPO_RESPONSAVEL_DO_ASSOCIADO)
+		self.assertIn(
+			pagamento_publico.url_publica("Responsavel", self.chefe_responsavel), do_chefe[0].conteudo
+		)
+
+	def test_um_codigo_e_uma_tela_para_os_dois(self):
+		token = pagamento_publico.obter_token("Responsavel", self.chefe_responsavel)
+		_dono, linhas = pagamento_publico.linhas_do_token(token)
+		self.assertEqual({p.pessoa for p in linhas}, {self.chefe, self.sem_vinculo})
+		cartoes = pagamento_publico.contexto_do_responsavel(self.chefe_responsavel)
+		pessoas = [p for c in cartoes for p in c["pessoas"]]
+		self.assertEqual(len(pessoas), 2)
+		self.assertTrue(all(p["pode_pagar"] for p in pessoas))
+		# No Meu Painel ele continua vendo (e pagando) a própria inscrição.
+		meu = [p for c in pagamento_publico.contexto_do_associado(self.chefe) for p in c["pessoas"]]
+		self.assertEqual(
+			[(p["participante"], p["pode_pagar"]) for p in meu], [(self._participante(self.chefe), True)]
+		)
+
+	def test_inscrito_como_responsavel_aparece_em_minhas_atividades(self):
+		frappe.set_user(COORDENADORA)
+		participantes.remover_participante(self._participante(self.chefe), "Vai como responsável")
+		participantes.adicionar_participante(self.atividade, "Responsavel", self.chefe_responsavel)
+		frappe.set_user("Administrator")
+		inscricao = frappe.db.get_value(
+			"Participante da Atividade",
+			{"atividade": self.atividade, "tipo_pessoa": "Responsavel", "pessoa": self.chefe_responsavel},
+		)
+		self.assertTrue(inscricao)
+		meu = [p for c in pagamento_publico.contexto_do_associado(self.chefe) for p in c["pessoas"]]
+		self.assertEqual([(p["participante"], p["pode_pagar"]) for p in meu], [(inscricao, True)])
+		frappe.set_user(CHEFE_USER)
+		try:
+			self.assertEqual(pagamento_publico.status_do_pagamento(inscricao)["estado"], "aguardando")
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_login_de_associado_paga_por_ele_e_pelo_filho(self):
+		self.assertTrue(self._link(self.chefe, como=CHEFE_USER)["ok"])
+		self.assertTrue(self._link(self.sem_vinculo, como=CHEFE_USER)["ok"])
+		with self.assertRaises(frappe.PermissionError):
+			self._link(self.irmao1, como=CHEFE_USER)
+
+	def test_quem_e_so_adulto_continua_pagando_como_associado(self):
+		linhas = mensagens._participantes_da_atividade(self.atividade)
+		coordenadora = [p for p in linhas if p.pessoa == self.coordenadora]
+		if coordenadora:
+			self.assertEqual(
+				cob.destinatario_do_participante(coordenadora[0], cob._vinculos(linhas)),
+				("Associado", self.coordenadora),
+			)
+		self.assertEqual(cob.responsaveis_da_mesma_pessoa([self.coordenadora, self.irmao1]), {})
+
+
+class TestSegundoResponsavel(_BaseMensagens):
+	def test_responsavel_nao_principal_tambem_paga(self):
+		pai = _usuario(f"zz-cob-pai@{DOMINIO}")
+		segundo = _responsavel("ZZ Pai Exemplo", [], usuario=pai)
+		frappe.get_doc(
+			{
+				"doctype": "Responsavel Vinculo",
+				"responsavel": segundo,
+				"beneficiario_associado": self.irmao1,
+				"primeiro_responsavel": 0,
+			}
+		).insert(ignore_permissions=True)
+		self._abrir_recebendo()
+		self.assertTrue(self._link(self.irmao1, como=pai)["ok"])
+		with self.assertRaises(frappe.PermissionError):
+			self._link(self.irmao2, como=pai)

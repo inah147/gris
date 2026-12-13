@@ -393,20 +393,33 @@ def _vinculos_de(responsavel: str) -> list[str]:
 
 
 def linhas_do_responsavel(responsavel: str) -> list[frappe._dict]:
-	"""Os jovens vinculados ao responsável (só os jovens: o adulto paga por si) e ele mesmo."""
+	"""O que o responsável paga: os jovens vinculados, ele mesmo como responsável e, se ele
+	também é associado adulto (escotista, dirigente…), as inscrições dele como associado."""
 	jovens = _vinculos_de(responsavel)
-	linhas = _linhas_das_pessoas(jovens, responsavel)
-	return [p for p in linhas if p.tipo_pessoa == "Responsavel" or not cint(p.adulto)]
+	proprios = set(cobranca.associados_da_mesma_pessoa(responsavel))
+	linhas = _linhas_das_pessoas(sorted(set(jovens) | proprios), responsavel)
+	return [
+		p
+		for p in linhas
+		if p.tipo_pessoa == "Responsavel"
+		or (p.pessoa in proprios and cint(p.adulto))
+		or (p.pessoa not in proprios and not cint(p.adulto))
+	]
 
 
 def _paga_por_si(p, vinculos: dict) -> bool:
 	"""O associado é quem paga por esta participação (adulto, ou jovem sem responsável)."""
-	tipo, nome = cobranca.destinatario_do_participante(p, vinculos)
-	return tipo == "Associado" and nome == p.pessoa
+	if cint(p.adulto):
+		return True
+	return cobranca.destinatario_do_participante(p, vinculos) == ("Associado", p.pessoa)
 
 
 def linhas_do_associado(associado: str) -> list[frappe._dict]:
-	return _linhas_das_pessoas([associado], None)
+	"""As inscrições do associado, inclusive a feita pelo cadastro de Responsável da mesma
+	pessoa (o escotista que entrou na lista como responsável continua vendo em "Minhas
+	atividades")."""
+	responsavel = cobranca.responsaveis_da_mesma_pessoa([associado]).get(associado)
+	return _linhas_das_pessoas([associado], responsavel)
 
 
 def linhas_do_token(token: str | None) -> tuple[tuple[str, str] | None, list[frappe._dict]]:

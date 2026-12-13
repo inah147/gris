@@ -245,11 +245,52 @@ def destinatario_do_participante(p, vinculos: dict) -> tuple[str, str]:
 	if p.get("tipo_pessoa") == "Responsavel":
 		return ("Responsavel", cstr(p.get("pessoa")))
 	if cint(p.get("adulto")):
-		return ("Associado", cstr(p.get("pessoa")))
+		# O adulto que também é responsável de jovens (mesma pessoa, mesma chave de CPF) paga
+		# tudo junto, como responsável: uma mensagem, um link e uma tela para a família toda.
+		mesmo = vinculos.get((MESMA_PESSOA, cstr(p.get("pessoa"))))
+		return ("Responsavel", cstr(mesmo)) if mesmo else ("Associado", cstr(p.get("pessoa")))
 	vinculo = _primeiro_vinculo(vinculos.get(cstr(p.get("pessoa"))) or [])
 	if vinculo and vinculo.get("responsavel"):
 		return ("Responsavel", cstr(vinculo["responsavel"]))
 	return ("Associado", cstr(p.get("pessoa")))
+
+
+MESMA_PESSOA = "mesma_pessoa"
+
+
+def responsaveis_da_mesma_pessoa(associados: list[str]) -> dict[str, str]:
+	"""Associado → o `Responsavel` da mesma pessoa, quando ela tem os dois cadastros.
+
+	Os dois cadastros compartilham a chave do CPF: o hash em ``Associado.cpf`` (como em
+	``get_responsavel_do_usuario``) ou, no cadastro antigo, o próprio ``name``. Duas consultas.
+	"""
+	nomes = sorted({cstr(a) for a in associados if a})
+	if not nomes:
+		return {}
+	candidatos = {
+		a.name: [c for c in (cstr(a.cpf), a.name) if c]
+		for a in frappe.get_all("Associado", filters={"name": ["in", nomes]}, fields=["name", "cpf"])
+	}
+	chaves = sorted({c for lista in candidatos.values() for c in lista})
+	if not chaves:
+		return {}
+	existentes = set(frappe.get_all("Responsavel", filters={"name": ["in", chaves]}, pluck="name"))
+	saida = {}
+	for associado, lista in candidatos.items():
+		achado = next((c for c in lista if c in existentes), None)
+		if achado:
+			saida[associado] = achado
+	return saida
+
+
+def associados_da_mesma_pessoa(responsavel: str) -> list[str]:
+	"""O caminho de volta: os cadastros de Associado da pessoa deste `Responsavel`."""
+	if not responsavel:
+		return []
+	nomes = set(frappe.get_all("Associado", filters={"cpf": responsavel}, pluck="name"))
+	if frappe.db.exists("Associado", responsavel):
+		nomes.add(responsavel)
+	return sorted(nomes)
 
 
 def eh_jovem(p) -> bool:
@@ -561,20 +602,22 @@ def _participantes(atividade: str) -> list[frappe._dict]:
 	)
 
 
-def _vinculos(participantes) -> dict[str, list]:
-	"""Vínculos dos jovens da lista com seus responsáveis, numa consulta."""
-	jovens = sorted(
-		{p.pessoa for p in participantes if p.tipo_pessoa == "Associado" and not cint(p.adulto) and p.pessoa}
-	)
-	if not jovens:
-		return {}
-	saida: dict[str, list] = {}
-	for v in frappe.get_all(
-		"Responsavel Vinculo",
-		filters={"beneficiario_associado": ["in", jovens], "responsavel": ["is", "set"]},
-		fields=["beneficiario_associado", "responsavel", "primeiro_responsavel", "é_guardiao_legal"],
-	):
-		saida.setdefault(v.beneficiario_associado, []).append(v)
+def _vinculos(participantes) -> dict:
+	"""Vínculos dos jovens com seus responsáveis e, sob a chave ``(MESMA_PESSOA, adulto)``, o
+	`Responsavel` do adulto que também é responsável. Até três consultas, nunca por linha."""
+	associados = [p for p in participantes if p.tipo_pessoa == "Associado" and p.pessoa]
+	jovens = sorted({p.pessoa for p in associados if not cint(p.adulto)})
+	adultos = sorted({p.pessoa for p in associados if cint(p.adulto)})
+	saida: dict = {}
+	if jovens:
+		for v in frappe.get_all(
+			"Responsavel Vinculo",
+			filters={"beneficiario_associado": ["in", jovens], "responsavel": ["is", "set"]},
+			fields=["beneficiario_associado", "responsavel", "primeiro_responsavel", "é_guardiao_legal"],
+		):
+			saida.setdefault(v.beneficiario_associado, []).append(v)
+	for adulto, responsavel in responsaveis_da_mesma_pessoa(adultos).items():
+		saida[(MESMA_PESSOA, adulto)] = responsavel
 	return saida
 
 
@@ -923,18 +966,26 @@ def eh_destinatario(p: frappe._dict, user: str | None = None) -> bool:
 	user = cstr(user or frappe.session.user)
 	if not user or user == "Guest":
 		return False
+	linha = frappe._dict(p)
+	if p.tipo_pessoa == "Associado" and "adulto" not in linha:
+		linha.adulto = frappe.db.get_value(PARTICIPANTE, p.name, "adulto")
 	if p.tipo_pessoa == "Associado":
 		associado = associado_do_usuario(user)
 		if associado and associado.name == p.pessoa:
-			linha = frappe._dict(p)
-			if "adulto" not in linha:
-				linha.adulto = frappe.db.get_value(PARTICIPANTE, p.name, "adulto")
+			# O adulto paga por si (também quando a cobrança vai para o cadastro de
+			# responsável dele); o jovem, só quando não tem responsável vinculado.
+			if cint(linha.adulto):
+				return True
 			return destinatario_do_participante(linha, _vinculos([linha])) == ("Associado", p.pessoa)
 	responsavel = get_responsavel_do_usuario(user, incluir_vinculo_do_beneficiario=False)
 	if not responsavel:
 		return False
 	if p.tipo_pessoa == "Responsavel":
 		return responsavel == p.pessoa
+	if cint(linha.adulto):
+		# O próprio responsável, inscrito como associado adulto (mesma pessoa).
+		return responsaveis_da_mesma_pessoa([p.pessoa]).get(p.pessoa) == responsavel
+	# Qualquer responsável vinculado ao jovem pode pagar, não só o principal.
 	return bool(
 		frappe.db.exists(
 			"Responsavel Vinculo", {"responsavel": responsavel, "beneficiario_associado": p.pessoa}

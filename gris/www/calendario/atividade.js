@@ -1121,10 +1121,22 @@
 				  )}" title="Isenção ou valor reduzido">${icone("badge-percent")}</button>`
 				: "";
 
+		// RF-48: reenviar o link só faz sentido com a janela aberta e a pessoa aguardando.
+		const podeReenviar = (p) =>
+			!!(st.cobranca && st.cobranca.pode_reenviar) && p.status_pagamento === "Aguardando";
+		const botaoReenviar = (p) =>
+			podeReenviar(p)
+				? `<button type="button" class="btn-icon-ghost" data-part-reenviar="${esc(
+						p.name
+				  )}" aria-label="${esc(
+						`Reenviar o link de pagamento de ${p.nome}`
+				  )}" title="Reenviar link de pagamento">${icone("send")}</button>`
+				: "";
+
 		function acoes(p) {
 			if (!podeGerir) return "";
 			const pago = p.status_pagamento === "Pago";
-			return `${botaoAjustar(
+			return `${botaoReenviar(p)}${botaoAjustar(
 				p
 			)}<button type="button" class="btn-icon-ghost" data-remover="${esc(p.name)}" ${
 				pago ? 'aria-disabled="true"' : ""
@@ -1609,6 +1621,17 @@
 			await carregar(true);
 		}
 
+		async function reenviarLink(nome, botao) {
+			botao.disabled = true;
+			const r = await chamar("gris.api.atividades.mensagens.reenviar_link", {
+				participante: nome,
+			});
+			botao.disabled = false;
+			if (!r.ok) return aviso("error", r.erro);
+			const d = r.dados || {};
+			aviso(d.ok ? "success" : "warning", d.mensagem || "");
+		}
+
 		// O diálogo é da aba Pagamentos; ao salvar, a lista vem de novo do servidor.
 		function abrirAjuste(nome) {
 			const p = achar(nome);
@@ -1665,6 +1688,13 @@
 							: ""
 					}
 					${
+						podeReenviar(p)
+							? `<button type="button" class="btn-outline atv-folha__acao" data-part-reenviar="${esc(
+									p.name
+							  )}">${icone("send")} Reenviar link de pagamento</button>`
+							: ""
+					}
+					${
 						podeAjustar(p)
 							? `<button type="button" class="btn-outline atv-folha__acao" data-pg-ajustar="${esc(
 									p.name
@@ -1682,9 +1712,10 @@
 		if (painel) {
 			painel.addEventListener("click", (ev) => {
 				const el = ev.target.closest(
-					"[data-categoria],[data-remover],[data-reincluir],[data-folha],[data-pg-ajustar]"
+					"[data-categoria],[data-remover],[data-reincluir],[data-folha],[data-pg-ajustar],[data-part-reenviar]"
 				);
 				if (!el) return;
+				if (el.dataset.partReenviar) return reenviarLink(el.dataset.partReenviar, el);
 				if (el.dataset.pgAjustar) return abrirAjuste(el.dataset.pgAjustar);
 				if (el.dataset.categoria !== undefined) {
 					st.filtroCategoria = el.dataset.categoria;
@@ -1724,9 +1755,10 @@
 			});
 			dlg.addEventListener("click", (ev) => {
 				const el = ev.target.closest(
-					"[data-resultado],[data-cat],[data-remover],[data-pg-ajustar]"
+					"[data-resultado],[data-cat],[data-remover],[data-pg-ajustar],[data-part-reenviar]"
 				);
 				if (!el || !passoDinamico.contains(el)) return;
+				if (el.dataset.partReenviar) return reenviarLink(el.dataset.partReenviar, el);
 				if (el.dataset.pgAjustar) return abrirAjuste(el.dataset.pgAjustar);
 				if (el.dataset.resultado !== undefined)
 					return escolherPessoa(Number(el.dataset.resultado));

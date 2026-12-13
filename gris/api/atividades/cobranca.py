@@ -234,16 +234,17 @@ def _primeiro_vinculo(vinculos: list) -> dict | None:
 	)[0]
 
 
-def destinatario_do_participante(p, vinculos: dict, so_adultos) -> tuple[str, str]:
+def destinatario_do_participante(p, vinculos: dict) -> tuple[str, str]:
 	"""Quem recebe o link e paga: ("Responsavel", name) ou ("Associado", name).
 
-	Menor de idade → o responsável; adulto → ele mesmo. Atividade para adultos: sempre a
-	própria pessoa, nunca um responsável. Menor sem responsável vinculado fica com o próprio
-	cadastro (que guarda o contato do responsável).
+	Adulto (todo associado que não é da categoria Beneficiário, qualquer que seja a idade) paga
+	por si; jovem paga pelo responsável, também quando foi incluído numa atividade "Para
+	adultos". Jovem sem responsável vinculado fica com o próprio cadastro (que guarda o
+	contato do responsável).
 	"""
 	if p.get("tipo_pessoa") == "Responsavel":
 		return ("Responsavel", cstr(p.get("pessoa")))
-	if cint(so_adultos) or cint(p.get("adulto")):
+	if cint(p.get("adulto")):
 		return ("Associado", cstr(p.get("pessoa")))
 	vinculo = _primeiro_vinculo(vinculos.get(cstr(p.get("pessoa"))) or [])
 	if vinculo and vinculo.get("responsavel"):
@@ -251,7 +252,11 @@ def destinatario_do_participante(p, vinculos: dict, so_adultos) -> tuple[str, st
 	return ("Associado", cstr(p.get("pessoa")))
 
 
-def contar_destinatarios(participantes, vinculos: dict, so_adultos) -> dict:
+def eh_jovem(p) -> bool:
+	return p.get("tipo_pessoa") == "Associado" and not cint(p.get("adulto"))
+
+
+def contar_destinatarios(participantes, vinculos: dict) -> dict:
 	"""Quantas mensagens a abertura manda: uma por destinatário, irmãos juntos."""
 	quem_paga = [
 		p
@@ -262,9 +267,8 @@ def contar_destinatarios(participantes, vinculos: dict, so_adultos) -> dict:
 	]
 	por_destino: dict[tuple, bool] = {}
 	for p in quem_paga:
-		chave = destinatario_do_participante(p, vinculos, so_adultos)
-		de_menor = not cint(so_adultos) and p.get("tipo_pessoa") == "Associado" and not cint(p.get("adulto"))
-		por_destino[chave] = por_destino.get(chave, False) or de_menor
+		chave = destinatario_do_participante(p, vinculos)
+		por_destino[chave] = por_destino.get(chave, False) or eh_jovem(p)
 	familias = sum(1 for de_menor in por_destino.values() if de_menor)
 	return {"total": len(por_destino), "familias": familias, "adultos": len(por_destino) - familias}
 
@@ -475,6 +479,8 @@ def financeiro(atividade: str, for_update: bool = False) -> frappe._dict | None:
 			"enviar_mensagens",
 			"responsaveis_participam",
 			"agendado_em",
+			"abertura_avisada_em",
+			"encerramento_avisado_em",
 			"finalizado_em",
 			"total_previsto",
 			"total_arrecadado",
@@ -694,7 +700,10 @@ def cancelar_cobrancas_pendentes(atividade: str, participante: str | None = None
 	return len(pendentes)
 
 
-def _mudar_status(atividade: str, anterior: str, novo: str) -> None:
+def _mudar_status(atividade: str, anterior: str, novo: str, avisar: bool = True) -> None:
+	"""Grava o status novo. Abrir ou fechar a janela põe as mensagens na fila logo depois do
+	commit (``mensagens.agendar_processamento``); o job de hora em hora é a rede de segurança.
+	``avisar=False`` é de quem já está mandando as mensagens (o próprio job)."""
 	valores: dict = {"status": novo}
 	if anterior == ENCERRADO and novo in (AGENDADO, RECEBENDO):
 		# Prazo estendido: o aviso de encerramento vale de novo quando fechar.
@@ -702,9 +711,13 @@ def _mudar_status(atividade: str, anterior: str, novo: str) -> None:
 	frappe.db.set_value(DOCTYPE, atividade, valores)
 	if novo in (ENCERRADO, RASCUNHO):
 		cancelar_cobrancas_pendentes(atividade)
+	if avisar and novo in (RECEBENDO, ENCERRADO):
+		from gris.api.atividades.mensagens import agendar_processamento
+
+		agendar_processamento(atividade)
 
 
-def atualizar_pelo_relogio(atividade: str, agora=None) -> str | None:
+def atualizar_pelo_relogio(atividade: str, agora=None, avisar: bool = True) -> str | None:
 	"""Vira Agendado → Recebendo → Encerrado conforme a janela. Devolve o status novo, se mudou."""
 	fin = financeiro(atividade, for_update=True)
 	if not fin:
@@ -712,7 +725,7 @@ def atualizar_pelo_relogio(atividade: str, agora=None) -> str | None:
 	novo = status_pelo_relogio(fin.status, fin.inicio_pagamento, fin.limite_vendas, agora or now_datetime())
 	if novo == fin.status:
 		return None
-	_mudar_status(atividade, fin.status, novo)
+	_mudar_status(atividade, fin.status, novo, avisar=avisar)
 	recalcular(atividade)
 	return novo
 
@@ -745,9 +758,9 @@ def apagar_da_atividade(atividade: str) -> None:
 # ------------------------------------------------------------------ cobrança e pagamento
 
 
-def _cliente(p: frappe._dict, so_adultos: int) -> dict:
+def _cliente(p: frappe._dict) -> dict:
 	"""Nome, e-mail e telefone de quem paga, para o checkout."""
-	tipo, nome = destinatario_do_participante(p, _vinculos([p]), so_adultos)
+	tipo, nome = destinatario_do_participante(p, _vinculos([p]))
 	if tipo == "Responsavel":
 		dados = (
 			frappe.db.get_value(
@@ -781,8 +794,8 @@ def _cliente(p: frappe._dict, so_adultos: int) -> dict:
 		)
 		or frappe._dict()
 	)
-	if not cint(so_adultos) and p.tipo_pessoa == "Associado" and not cint(p.adulto):
-		# Menor sem responsável vinculado: o contato do responsável que o cadastro guarda.
+	if eh_jovem(p):
+		# Jovem sem responsável vinculado: o contato do responsável que o cadastro guarda.
 		return {
 			"customer_name": cstr(dados.nome_responsavel_1 or dados.nome_completo),
 			"customer_email": cstr(dados.email_responsavel_1 or dados.email_cobranca).strip(),
@@ -883,7 +896,7 @@ def emitir_para_participante(participante: str, origem: str | None = None) -> di
 			"associado": p.pessoa if p.tipo_pessoa == "Associado" else None,
 			"redirect_url": get_url(retorno),
 			"itens": [{"descricao": descricao, "quantidade": 1, "preco": valor}],
-			**_cliente(p, _so_adultos(atv)),
+			**_cliente(p),
 		}
 	)
 	# Quem chama já passou pela permissão de quem gere ou do destinatário; a InfinitePay é
@@ -899,7 +912,11 @@ def emitir_para_participante(participante: str, origem: str | None = None) -> di
 
 
 def eh_destinatario(p: frappe._dict, user: str | None = None) -> bool:
-	"""O usuário é quem paga por este participante: ele mesmo ou o responsável do jovem."""
+	"""O usuário paga por este participante: o adulto por si, o responsável pelo jovem.
+
+	O jovem logado não paga a própria atividade quando tem responsável vinculado (quem paga é
+	o responsável); sem vínculo, o próprio cadastro é o destinatário.
+	"""
 	from gris.api.acessos.permissoes import associado_do_usuario
 	from gris.api.responsavel_acesso import get_responsavel_do_usuario
 
@@ -909,7 +926,10 @@ def eh_destinatario(p: frappe._dict, user: str | None = None) -> bool:
 	if p.tipo_pessoa == "Associado":
 		associado = associado_do_usuario(user)
 		if associado and associado.name == p.pessoa:
-			return True
+			linha = frappe._dict(p)
+			if "adulto" not in linha:
+				linha.adulto = frappe.db.get_value(PARTICIPANTE, p.name, "adulto")
+			return destinatario_do_participante(linha, _vinculos([linha])) == ("Associado", p.pessoa)
 	responsavel = get_responsavel_do_usuario(user, incluir_vinculo_do_beneficiario=False)
 	if not responsavel:
 		return False
@@ -1362,8 +1382,9 @@ def abrir_cobranca(atividade: str) -> dict:
 			fin.status, fin.inicio_pagamento, fin.limite_vendas, fin.agendado_em, fin.finalizado_em
 		),
 		"resumo": resumo_financeiro(linhas),
-		"destinatarios": contar_destinatarios(linhas, _vinculos(linhas), so_adultos),
+		"destinatarios": contar_destinatarios(linhas, _vinculos(linhas)),
 		"pendentes": _pendentes(linhas) if pode_gerir or permissoes.eh_do_financeiro() else [],
+		"pode_reenviar": pode_gerir and mensagens_ligadas(fin),
 		"quando": {"inicio": quando(fin.inicio_pagamento), "limite": quando(fin.limite_vendas)},
 	}
 
@@ -1450,7 +1471,7 @@ def salvar_cobranca(
 	todos = linhas + [_linha_nova(n) for n in novos]
 	# No rascunho, o resumo mostra como fica depois de agendar.
 	simulados = _simular(todos, novo, status if status != RASCUNHO else AGENDADO)
-	destinatarios = contar_destinatarios(simulados, _vinculos(todos), so_adultos)
+	destinatarios = contar_destinatarios(simulados, _vinculos(todos))
 	plano = {
 		"ok": True,
 		"status_atual": fin.status,
@@ -1554,6 +1575,15 @@ def ajustar_valor(
 		as_dict=True,
 	)
 	return {"ok": True, "participante": linha, "resumo": resumo}
+
+
+def mensagens_ligadas(fin: frappe._dict | None) -> bool:
+	"""Recebendo, com "Enviar mensagens" na atividade e a abertura ligada para todas."""
+	if not fin or fin.status != RECEBENDO or not cint(fin.enviar_mensagens):
+		return False
+	from gris.api.atividades.mensagens import ABERTURA, configuracoes, ligada
+
+	return ligada(configuracoes(), ABERTURA)
 
 
 def situacao_para_preparacao(atividade: str) -> dict:

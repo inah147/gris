@@ -111,6 +111,8 @@ website_route_rules = [
 	{"from_route": "/calendario/locais/<nome>", "to_route": "calendario/local"},
 	# Ofícios (/calendario/oficios é a lista, em www); "novo" é o formulário em branco.
 	{"from_route": "/calendario/oficios/<oficio>", "to_route": "calendario/oficio"},
+	# Pagamento de atividades sem login: o link que o WhatsApp leva, um código por família.
+	{"from_route": "/atividade/pagar/<token>", "to_route": "atividade_pagar"},
 ]
 
 # Generators
@@ -380,9 +382,11 @@ scheduler_events = {
 		# Tokens curtos que o Gris emite para o Axon usar o MCP com a identidade de cada pessoa.
 		"gris.api.mcp.delegacao.limpar_tokens_vencidos",
 	],
-	# "hourly": [
-	# 	"gris.tasks.hourly"
-	# ],
+	"hourly": [
+		# Cobrança de atividades: abre e fecha a janela de pagamento e manda as mensagens
+		# (abertura às famílias, encerramento ao financeiro), uma vez só por atividade.
+		"gris.api.atividades.mensagens.processar_janelas",
+	],
 	# "weekly": [
 	# 	"gris.tasks.weekly"
 	# ],
@@ -432,6 +436,7 @@ after_request = [
 	"gris.api.mcp.oauth.anunciar_recurso_protegido",
 	"gris.api.financeiro.contribuicao_publica.proteger_resposta",
 	"gris.api.festas.convite_publico.proteger_resposta",
+	"gris.api.atividades.pagamento_publico.proteger_resposta",
 ]
 
 # Job Events

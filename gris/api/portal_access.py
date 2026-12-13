@@ -22,6 +22,7 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 		"children": [
 			{"label": "Minha ficha", "path": "/meu_painel/minha_ficha"},
 			{"label": "Contribuição Mensal", "path": "/meu_painel/contribuicao"},
+			{"label": "Minhas atividades", "path": "/meu_painel/atividades"},
 		],
 	},
 	{
@@ -139,6 +140,7 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 			{"label": "Meus dados", "path": "/responsavel/meus_dados"},
 			{"label": "Beneficiários", "path": "/responsavel/beneficiarios"},
 			{"label": "Contribuições", "path": "/responsavel/contribuicoes"},
+			{"label": "Atividades", "path": "/responsavel/atividades"},
 			{"label": "Pesquisa de Novos Associados", "path": "/responsavel/pesquisa_novos"},
 		],
 	},
@@ -187,6 +189,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	**PORTAL_MODULE_ICON_MAP,
 	"/meu_painel/minha_ficha": "id-card",
 	"/meu_painel/contribuicao": "wallet-cards",
+	"/meu_painel/atividades": "tent",
 	"/associados/dashboard": "layout-dashboard",
 	"/associados/lista": "list",
 	"/associados/importar": "upload",
@@ -229,6 +232,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/responsavel/meus_dados": "shield-user",
 	"/responsavel/beneficiarios": "users",
 	"/responsavel/contribuicoes": "wallet-cards",
+	"/responsavel/atividades": "tent",
 	"/responsavel/pesquisa_novos": "search",
 	"/festas/nova_festa": "calendar-plus",
 	"/festas/todas_festas": "list",
@@ -250,6 +254,7 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/meu_painel": ["All"],
 	"/meu_painel/minha_ficha": ["All"],
 	"/meu_painel/contribuicao": ["All"],
+	"/meu_painel/atividades": ["All"],
 	# Administração é aberta para leitura: a estrutura da UEL é informação de todo
 	# mundo. Só editar é restrito, e isso é checado nos endpoints ("Gestor da UEL").
 	"/administracao": ["All"],
@@ -279,6 +284,7 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/responsavel/meus_dados": ["Responsavel"],
 	"/responsavel/beneficiarios": ["Responsavel"],
 	"/responsavel/contribuicoes": ["Responsavel"],
+	"/responsavel/atividades": ["Responsavel"],
 	"/responsavel/pesquisa_novos": ["Responsavel"],
 	"/associados": [
 		"Gestor de Associados",
@@ -411,6 +417,7 @@ STRICT_PORTAL_PAGES = {
 	"/responsavel",
 	"/responsavel/meus_dados",
 	"/responsavel/beneficiarios",
+	"/responsavel/atividades",
 	"/responsavel/pesquisa_novos",
 	# Só o Gestor da UEL mexe na transparência, e o System Manager não é exceção.
 	"/administracao/transparencia",

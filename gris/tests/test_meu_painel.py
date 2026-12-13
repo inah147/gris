@@ -83,14 +83,17 @@ class TestMeuPainel(FrappeTestCase):
 
 	def test_beneficiario_ve_ficha_e_contribuicao_logo_abaixo_do_inicio(self):
 		self.assertEqual(
-			_meu_painel_no_menu(EMAIL_PIONEIRO), ["/meu_painel/minha_ficha", "/meu_painel/contribuicao"]
+			_meu_painel_no_menu(EMAIL_PIONEIRO),
+			["/meu_painel/minha_ficha", "/meu_painel/contribuicao", "/meu_painel/atividades"],
 		)
 		with _como(EMAIL_PIONEIRO):
 			caminhos = [item["path"] for item in build_sidebar(EMAIL_PIONEIRO)]
 		self.assertEqual(caminhos[:2], ["/inicio", "/meu_painel"])
 
-	def test_escotista_ve_so_a_ficha(self):
-		self.assertEqual(_meu_painel_no_menu(EMAIL_ESCOTISTA), ["/meu_painel/minha_ficha"])
+	def test_escotista_ve_a_ficha_e_as_atividades_sem_contribuicao(self):
+		self.assertEqual(
+			_meu_painel_no_menu(EMAIL_ESCOTISTA), ["/meu_painel/minha_ficha", "/meu_painel/atividades"]
+		)
 		self.assertFalse(user_has_access("/meu_painel/contribuicao", user=EMAIL_ESCOTISTA))
 
 	def test_sem_cadastro_de_associado_nao_ve_o_modulo(self):

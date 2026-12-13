@@ -5,7 +5,8 @@
 
 ## 1. Abertura do pagamento (`msg_abertura_pagamento`)
 
-Destinatário: o responsável (participante menor de idade) ou o próprio adulto. **Uma mensagem por destinatário**, com
+Destinatário: o responsável (participante da categoria Beneficiário, qualquer que seja a idade) ou o próprio adulto
+(todo associado que não é Beneficiário). **Uma mensagem por destinatário**, com
 todos os jovens dele na atividade.
 
 ```text

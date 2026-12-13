@@ -1,0 +1,32 @@
+{#
+  Corpo das páginas com login: "Suas atividades" e "Dos seus beneficiários" em seções
+  separadas. Uma seção vazia não aparece; tudo vazio mostra o mascote.
+#}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "templates/includes/atividades/cartao_pagamento.html" import cartao, paineis %}
+
+{% macro secoes(proprias, beneficiarios, confirmado, voltar, vazio_titulo, vazio_texto) %}
+<div class="ap-pagina" data-ap-pagina data-ap-modo="sessao">
+	{{ paineis(confirmado, voltar) }}
+	<div class="ap-cartoes" id="ap-cartoes"{% if confirmado %} hidden{% endif %}>
+	{% if proprias or beneficiarios %}
+		{% set duas = proprias and beneficiarios %}
+		{% for titulo, cartoes, chave in [("Suas atividades", proprias, "proprias"), ("Dos seus beneficiários", beneficiarios, "beneficiarios")] %}
+		{% if cartoes %}
+		<section class="ap-secao" aria-labelledby="ap-secao-{{ chave }}">
+			<h2 id="ap-secao-{{ chave }}" class="ap-secao__titulo{% if not duas %} sr-only ap-secao__titulo--oculto{% endif %}">{{ titulo }}</h2>
+			{% for c in cartoes %}{{ cartao(c) }}{% endfor %}
+		</section>
+		{% endif %}
+		{% endfor %}
+	{% else %}
+		{{ empty(
+			title=vazio_titulo,
+			description=vazio_texto,
+			image="/assets/gris/images/gris-character/gris-sad.png",
+			image_size="sm"
+		) }}
+	{% endif %}
+	</div>
+</div>
+{% endmacro %}

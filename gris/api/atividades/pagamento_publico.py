@@ -395,15 +395,23 @@ def _vinculos_de(responsavel: str) -> list[str]:
 def linhas_do_responsavel(responsavel: str) -> list[frappe._dict]:
 	"""O que o responsável paga: os jovens vinculados, ele mesmo como responsável e, se ele
 	também é associado adulto (escotista, dirigente…), as inscrições dele como associado."""
-	jovens = _vinculos_de(responsavel)
+	return linhas_dos_beneficiarios(responsavel) + linhas_proprias_do_responsavel(responsavel)
+
+
+def linhas_dos_beneficiarios(responsavel: str) -> list[frappe._dict]:
+	"""Só os jovens vinculados ao responsável (o adulto vinculado paga por si)."""
 	proprios = set(cobranca.associados_da_mesma_pessoa(responsavel))
-	linhas = _linhas_das_pessoas(sorted(set(jovens) | proprios), responsavel)
+	jovens = [j for j in _vinculos_de(responsavel) if j not in proprios]
+	return [p for p in _linhas_das_pessoas(jovens, None) if not cint(p.adulto)]
+
+
+def linhas_proprias_do_responsavel(responsavel: str) -> list[frappe._dict]:
+	"""As inscrições da própria pessoa: como responsável e como associado adulto."""
+	proprios = cobranca.associados_da_mesma_pessoa(responsavel)
 	return [
 		p
-		for p in linhas
-		if p.tipo_pessoa == "Responsavel"
-		or (p.pessoa in proprios and cint(p.adulto))
-		or (p.pessoa not in proprios and not cint(p.adulto))
+		for p in _linhas_das_pessoas(proprios, responsavel)
+		if p.tipo_pessoa == "Responsavel" or cint(p.adulto)
 	]
 
 
@@ -438,10 +446,27 @@ def linhas_do_token(token: str | None) -> tuple[tuple[str, str] | None, list[fra
 # ------------------------------------------------------------------ contexto das páginas
 
 
-def contexto_do_responsavel(responsavel: str | None) -> list[dict]:
+def contexto_do_responsavel(responsavel: str | None, com_as_proprias: bool = False) -> dict:
+	"""Painel do Responsável: os beneficiários e, para quem não tem Meu Painel (o responsável
+	que não é associado), também as inscrições dele, que não teriam outro lugar."""
 	if not responsavel:
-		return []
-	return cartoes_de(linhas_do_responsavel(responsavel), lambda p: True)
+		return {"proprias": [], "beneficiarios": []}
+	return {
+		"proprias": (
+			cartoes_de(linhas_proprias_do_responsavel(responsavel), lambda p: True) if com_as_proprias else []
+		),
+		"beneficiarios": cartoes_de(linhas_dos_beneficiarios(responsavel), lambda p: True),
+	}
+
+
+def contexto_do_painel(associado: str | None, responsavel: str | None) -> dict:
+	"""Meu Painel: as atividades da pessoa e, se ela também é responsável, as dos beneficiários."""
+	return {
+		"proprias": contexto_do_associado(associado),
+		"beneficiarios": (
+			cartoes_de(linhas_dos_beneficiarios(responsavel), lambda p: True) if responsavel else []
+		),
+	}
 
 
 def contexto_do_associado(associado: str | None) -> list[dict]:

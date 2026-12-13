@@ -1,6 +1,5 @@
 {% extends "templates/web_sidebar_base.html" %}
-{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
-{% from "templates/includes/atividades/cartao_pagamento.html" import cartao, paineis %}
+{% from "templates/includes/atividades/secoes_pagamento.html" import secoes %}
 
 {% block title %}Atividades{% endblock %}
 
@@ -8,31 +7,19 @@
 
 {% block head_include %}
 	{{ super() }}
-	<link rel="stylesheet" href="/assets/gris/css/atividades_pagar.css?v=20261213-2">
+	<link rel="stylesheet" href="/assets/gris/css/atividades_pagar.css?v=20261213-3">
 {% endblock %}
 
 {% block page_header %}
 <section class="ap-cabeca" aria-labelledby="ap-titulo">
 	<h1 id="ap-titulo">Atividades</h1>
-	<p>Acampamentos, passeios e eventos de quem você acompanha. Pague cada participação por aqui, com Pix ou cartão.</p>
+	<p>Acampamentos, passeios e eventos dos beneficiários vinculados a você. Pague cada participação por aqui, com Pix ou cartão.</p>
 </section>
 {% endblock %}
 
 {% block main %}
-<div class="ap-pagina" data-ap-pagina data-ap-modo="sessao">
-	{{ paineis(confirmado, voltar) }}
-	<div class="ap-cartoes" id="ap-cartoes"{% if confirmado %} hidden{% endif %}>
-	{% for c in cartoes %}
-		{{ cartao(c) }}
-	{% else %}
-		{{ empty(
-			title="Nenhuma atividade por enquanto",
-			description="Quando alguém da sua família for inscrito em uma atividade, ela aparece aqui com o valor e o botão de pagar.",
-			image="/assets/gris/images/gris-character/gris-sad.png",
-			image_size="sm"
-		) }}
-	{% endfor %}
-	</div>
-</div>
-<script src="/assets/gris/js/atividades/pagar.js?v=20261213-2"></script>
+{{ secoes(proprias, beneficiarios, confirmado, voltar,
+	vazio_titulo="Nenhuma atividade por enquanto",
+	vazio_texto="Quando um beneficiário seu for inscrito em uma atividade, ela aparece aqui com o valor e o botão de pagar.") }}
+<script src="/assets/gris/js/atividades/pagar.js?v=20261213-3"></script>
 {% endblock %}

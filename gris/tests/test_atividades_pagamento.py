@@ -484,7 +484,7 @@ class TestLinkSemLogin(_BaseMensagens):
 class TestPaginasComLogin(_BaseMensagens):
 	def test_responsavel_ve_e_paga_pelos_filhos(self):
 		self._abrir_recebendo()
-		cartoes = pagamento_publico.contexto_do_responsavel(self.responsavel)
+		cartoes = pagamento_publico.contexto_do_responsavel(self.responsavel)["beneficiarios"]
 		self.assertEqual(len(cartoes), 1)
 		pessoas = {p["participante"]: p for p in cartoes[0]["pessoas"]}
 		self.assertEqual(set(pessoas), {self._participante(self.irmao1), self._participante(self.irmao2)})
@@ -514,7 +514,7 @@ class TestPaginasComLogin(_BaseMensagens):
 	def test_antes_da_janela_mostra_nao_liberado(self):
 		agora = now_datetime()
 		self._salvar(inicio=agora + timedelta(days=2), limite=agora + timedelta(days=5))
-		cartoes = pagamento_publico.contexto_do_responsavel(self.responsavel)
+		cartoes = pagamento_publico.contexto_do_responsavel(self.responsavel)["beneficiarios"]
 		self.assertTrue(all(p["estado"] == "nao_liberado" for p in cartoes[0]["pessoas"]))
 		self.assertTrue(all(not p["pode_pagar"] for p in cartoes[0]["pessoas"]))
 
@@ -551,19 +551,29 @@ class TestMesmaPessoa(_BaseMensagens):
 			pagamento_publico.url_publica("Responsavel", self.chefe_responsavel), do_chefe[0].conteudo
 		)
 
-	def test_um_codigo_e_uma_tela_para_os_dois(self):
+	def test_um_codigo_para_os_dois_e_secoes_separadas_nas_telas(self):
 		token = pagamento_publico.obter_token("Responsavel", self.chefe_responsavel)
 		_dono, linhas = pagamento_publico.linhas_do_token(token)
 		self.assertEqual({p.pessoa for p in linhas}, {self.chefe, self.sem_vinculo})
-		cartoes = pagamento_publico.contexto_do_responsavel(self.chefe_responsavel)
-		pessoas = [p for c in cartoes for p in c["pessoas"]]
-		self.assertEqual(len(pessoas), 2)
-		self.assertTrue(all(p["pode_pagar"] for p in pessoas))
-		# No Meu Painel ele continua vendo (e pagando) a própria inscrição.
-		meu = [p for c in pagamento_publico.contexto_do_associado(self.chefe) for p in c["pessoas"]]
-		self.assertEqual(
-			[(p["participante"], p["pode_pagar"]) for p in meu], [(self._participante(self.chefe), True)]
-		)
+
+		def quem(cartoes):
+			return [(p["participante"], p["pode_pagar"]) for c in cartoes for p in c["pessoas"]]
+
+		dele, do_filho = (self._participante(self.chefe), True), (self._participante(self.sem_vinculo), True)
+		# Meu Painel: a dele e, à parte, a do filho.
+		painel = pagamento_publico.contexto_do_painel(self.chefe, self.chefe_responsavel)
+		self.assertEqual(quem(painel["proprias"]), [dele])
+		self.assertEqual(quem(painel["beneficiarios"]), [do_filho])
+		# Painel do Responsável: só o filho (ele tem Meu Painel)...
+		resp = pagamento_publico.contexto_do_responsavel(self.chefe_responsavel)
+		self.assertEqual((quem(resp["proprias"]), quem(resp["beneficiarios"])), ([], [do_filho]))
+		# ...a não ser para quem não tem Meu Painel, que vê a própria inscrição numa seção à parte.
+		resp = pagamento_publico.contexto_do_responsavel(self.chefe_responsavel, com_as_proprias=True)
+		self.assertEqual(quem(resp["proprias"]), [dele])
+
+	def test_associado_sem_responsavel_nao_tem_secao_de_beneficiarios(self):
+		painel = pagamento_publico.contexto_do_painel(self.coordenadora, None)
+		self.assertEqual(painel["beneficiarios"], [])
 
 	def test_inscrito_como_responsavel_aparece_em_minhas_atividades(self):
 		frappe.set_user(COORDENADORA)

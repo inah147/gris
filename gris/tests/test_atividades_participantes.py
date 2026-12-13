@@ -71,14 +71,16 @@ class TestParticipantesEsperados(TestCase):
 
 		self.assertEqual([e["pessoa"] for e in esperados], ["ativo"])
 
-	def test_idade_e_a_da_data_de_inicio(self):
-		jovem = _associado("j", data_de_nascimento="2009-03-20")
+	def test_adulto_e_quem_nao_e_beneficiario_qualquer_que_seja_a_idade(self):
+		pioneiro = _associado("pio", data_de_nascimento="2005-01-01")  # 22 anos em 2027
+		escotista = _associado("esc", categoria="Escotista", data_de_nascimento="2010-06-01")  # 16
+		sem_categoria = _associado("sem", categoria="", data_de_nascimento="2014-05-01")
 
-		antes = participantes.participantes_esperados([SECAO], [jovem], config={"data_inicio": "2027-03-13"})
-		depois = participantes.participantes_esperados([SECAO], [jovem], config={"data_inicio": "2027-03-21"})
+		esperados = participantes.participantes_esperados(
+			[SECAO], [pioneiro, escotista, sem_categoria], config={"data_inicio": "2027-03-13"}
+		)
 
-		self.assertEqual(antes[0]["adulto"], 0)
-		self.assertEqual(depois[0]["adulto"], 1)
+		self.assertEqual({e["pessoa"]: e["adulto"] for e in esperados}, {"pio": 0, "esc": 1, "sem": 1})
 
 	def test_escotista_entra_como_escotista_e_adulto(self):
 		esperados = participantes.participantes_esperados(
@@ -520,6 +522,57 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertTrue(r["voltou"])
 		self.assertEqual(r["participante"], nome)
 		self.assertEqual(frappe.db.get_value("Participante da Atividade", nome, "removido"), 0)
+
+	def test_adicionar_a_mao_segue_a_categoria_e_nao_a_idade(self):
+		pioneiro = self._associado("ZZ Pioneiro Maior", "Beneficiário", "2005-01-01", secao="")
+		escotista = self._associado("ZZ Escotista Novo", "Escotista", "2010-06-01", secao="")
+
+		for pessoa in (pioneiro, escotista):
+			participantes.adicionar_participante(self.atividade, "Associado", pessoa)
+		linhas = {
+			p.pessoa: (p.adulto, p.acompanha)
+			for p in frappe.get_all(
+				"Participante da Atividade",
+				filters={"atividade": self.atividade},
+				fields=["pessoa", "adulto", "acompanha"],
+			)
+		}
+
+		self.assertEqual(linhas[pioneiro], (0, 0))
+		self.assertEqual(linhas[escotista], (1, 1))
+		busca = {
+			p["pessoa"]: p["adulto"]
+			for p in participantes.buscar_pessoas(self.atividade, "ZZ")
+			if p["tipo_pessoa"] == "Associado"
+		}
+		self.assertEqual((busca[pioneiro], busca[escotista]), (0, 1))
+
+	def test_patch_corrige_a_marca_pela_categoria(self):
+		from gris.patches import participantes_adulto_pela_categoria
+
+		participantes.gerar_participantes(self.atividade, previa=0)
+
+		def linha(pessoa):
+			return frappe.db.get_value(
+				"Participante da Atividade",
+				{"atividade": self.atividade, "pessoa": pessoa},
+				["name", "adulto", "acompanha"],
+				as_dict=True,
+			)
+
+		# Como a regra antiga gravava: o jovem "maior de idade" adulto, o chefe "menor".
+		frappe.db.set_value(
+			"Participante da Atividade", linha(self.jovem).name, {"adulto": 1, "acompanha": 1}
+		)
+		frappe.db.set_value(
+			"Participante da Atividade", linha(self.chefe).name, {"adulto": 0, "acompanha": 0}
+		)
+
+		participantes_adulto_pela_categoria.execute()
+
+		self.assertEqual((linha(self.jovem).adulto, linha(self.jovem).acompanha), (0, 0))
+		self.assertEqual((linha(self.chefe).adulto, linha(self.chefe).acompanha), (1, 1))
+		self.assertEqual(linha(self.jovem2).adulto, 0)
 
 	def test_quem_nao_gere_nao_mexe_na_lista(self):
 		for usuario in (SEM_PAPEL, VISUALIZADOR, FINANCEIRO):

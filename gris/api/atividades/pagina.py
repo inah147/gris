@@ -14,6 +14,8 @@ from frappe import _
 from frappe.utils import cint, cstr, getdate, today
 
 from gris.api.atividades import permissoes
+from gris.api.atividades.cobranca import situacao_para_preparacao as situacao_dos_pagamentos
+from gris.api.atividades.cobranca import status_por_atividade
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
 from gris.api.atividades.oficios import quantos_da_atividade
 from gris.api.atividades.oficios import situacao_para_preparacao as situacao_dos_oficios
@@ -79,11 +81,13 @@ def preparacao(
 	nao_autorizados: int = 0,
 	seguranca: dict | None = None,
 	oficios: int | None = None,
+	pagamentos: dict | None = None,
 ) -> list[dict]:
 	"""O que falta para a atividade sair, só com os itens que se aplicam a ela.
 
 	``seguranca``: estado do plano (`seguranca.situacao_para_preparacao`); sem ele, pendente.
 	``oficios``: quantos ofícios a atividade já tem; None quando o item não se aplica.
+	``pagamentos``: estado da cobrança (`cobranca.situacao_para_preparacao`); sem ele, pendente.
 	"""
 	endereco = atividade.get("endereco") or {}
 	if endereco.get("lat") is not None:
@@ -138,8 +142,7 @@ def preparacao(
 				"rotulo": "Pagamentos",
 				"icone": "wallet",
 				"aba": "pagamentos",
-				"estado": "pendente",
-				"texto": "Cobrança ainda não configurada",
+				**(pagamentos or {"estado": "pendente", "texto": "Cobrança ainda não configurada"}),
 			}
 		)
 	return itens
@@ -224,6 +227,7 @@ def atividades_abertas(user: str | None = None) -> dict:
 		a for a in atividades if ve_tudo or a.name in coordeno or (financeiro and cint(a.get("tem_cobranca")))
 	]
 	contagens = contagens_por_atividade([a.name for a in visiveis])
+	cobrancas = status_por_atividade([a.name for a in visiveis if cint(a.get("tem_cobranca"))])
 	itens = []
 	for a in visiveis:
 		item = serializar(a)
@@ -234,6 +238,7 @@ def atividades_abertas(user: str | None = None) -> dict:
 			{
 				"coordeno": a.name in coordeno,
 				"pode_gerir": pode_gerir,
+				"cobranca_status": cobrancas.get(a.name, "Rascunho") if item["tem_cobranca"] else "",
 				"participantes": conta if ve_lista and item["tem_participantes"] else None,
 				"pendencias": pendencias_da_lista(item, conta["total"]) if pode_gerir else [],
 			}
@@ -381,6 +386,9 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"abas": [{"chave": a, "rotulo": ABAS[a]} for a in abas],
 		"aba": aba if aba in abas else "dados",
 		"pode_gerir": pode_gerir,
+		"cobranca_status": status_por_atividade([nome]).get(nome, "Rascunho")
+		if atividade["tem_cobranca"]
+		else "",
 		"pode_editar_tudo": permissoes.eh_gestor_do_calendario(user),
 		"ve_participantes": "participantes" in abas,
 		"participantes": contagem if "participantes" in abas else None,
@@ -391,6 +399,7 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 			sem_autorizacao,
 			situacao_da_atividade(nome) if pode_gerir and "seguranca" in abas else None,
 			quantos_da_atividade(nome) if pode_gerir and atividade["tipo"] == "atv" else None,
+			situacao_dos_pagamentos(nome) if pode_gerir and "pagamentos" in abas else None,
 		)
 		if pode_gerir
 		else [],

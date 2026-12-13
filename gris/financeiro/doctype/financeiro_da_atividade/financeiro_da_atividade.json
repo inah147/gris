@@ -1,0 +1,295 @@
+{
+ "actions": [],
+ "autoname": "field:atividade",
+ "creation": "2026-12-13 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "atividade",
+  "nome_atividade",
+  "status",
+  "cobrar",
+  "column_break_janela",
+  "inicio_pagamento",
+  "limite_vendas",
+  "section_quem",
+  "enviar_mensagens",
+  "responsaveis_participam",
+  "column_break_quem",
+  "secoes_elegiveis",
+  "section_categorias",
+  "categorias",
+  "section_totais",
+  "total_previsto",
+  "total_arrecadado",
+  "total_repassado",
+  "section_repasses",
+  "repasses",
+  "section_carimbos",
+  "agendado_em",
+  "agendado_por",
+  "abertura_avisada_em",
+  "encerramento_avisado_em",
+  "column_break_final",
+  "finalizado_em",
+  "finalizado_por",
+  "justificativa_finalizacao"
+ ],
+ "fields": [
+  {
+   "fieldname": "atividade",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Atividade",
+   "options": "Calendario",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fetch_from": "atividade.atividade",
+   "fieldname": "nome_atividade",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nome da atividade",
+   "read_only": 1
+  },
+  {
+   "default": "Rascunho",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "\nRascunho\nAgendado\nRecebendo\nEncerrado\nFinalizado",
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "description": "Espelho de 'Cobrança pelo Gris' na atividade.",
+   "fieldname": "cobrar",
+   "fieldtype": "Check",
+   "label": "Cobrar pelo Gris",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_janela",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "inicio_pagamento",
+   "fieldtype": "Datetime",
+   "label": "Início do pagamento"
+  },
+  {
+   "description": "Depois dela, os links pendentes deixam de valer.",
+   "fieldname": "limite_vendas",
+   "fieldtype": "Datetime",
+   "label": "Data-limite"
+  },
+  {
+   "fieldname": "section_quem",
+   "fieldtype": "Section Break",
+   "label": "Quem participa"
+  },
+  {
+   "default": "1",
+   "fieldname": "enviar_mensagens",
+   "fieldtype": "Check",
+   "label": "Enviar mensagens pelo WhatsApp"
+  },
+  {
+   "default": "0",
+   "description": "Inclui o primeiro responsável de cada jovem, na categoria Responsável. Ignorado em atividade para adultos.",
+   "fieldname": "responsaveis_participam",
+   "fieldtype": "Check",
+   "label": "Responsáveis também participam"
+  },
+  {
+   "fieldname": "column_break_quem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Vazio: as seções da atividade.",
+   "fieldname": "secoes_elegiveis",
+   "fieldtype": "Table",
+   "label": "Seções que participam",
+   "options": "Secao Elegivel da Atividade"
+  },
+  {
+   "fieldname": "section_categorias",
+   "fieldtype": "Section Break",
+   "label": "Valores por categoria"
+  },
+  {
+   "fieldname": "categorias",
+   "fieldtype": "Table",
+   "label": "Categorias",
+   "options": "Categoria de Participacao"
+  },
+  {
+   "fieldname": "section_totais",
+   "fieldtype": "Section Break",
+   "label": "Totais"
+  },
+  {
+   "fieldname": "total_previsto",
+   "fieldtype": "Currency",
+   "label": "Previsto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_arrecadado",
+   "fieldtype": "Currency",
+   "label": "Arrecadado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_repassado",
+   "fieldtype": "Currency",
+   "label": "Repassado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_repasses",
+   "fieldtype": "Section Break",
+   "label": "Repasses"
+  },
+  {
+   "fieldname": "repasses",
+   "fieldtype": "Table",
+   "label": "Repasses",
+   "options": "Repasse da Atividade"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_carimbos",
+   "fieldtype": "Section Break",
+   "label": "Andamento"
+  },
+  {
+   "fieldname": "agendado_em",
+   "fieldtype": "Datetime",
+   "label": "Agendado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "agendado_por",
+   "fieldtype": "Link",
+   "label": "Agendado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "abertura_avisada_em",
+   "fieldtype": "Datetime",
+   "label": "Abertura avisada em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "encerramento_avisado_em",
+   "fieldtype": "Datetime",
+   "label": "Encerramento avisado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_final",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "finalizado_em",
+   "fieldtype": "Datetime",
+   "label": "Finalizado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalizado_por",
+   "fieldtype": "Link",
+   "label": "Finalizado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "justificativa_finalizacao",
+   "fieldtype": "Small Text",
+   "label": "Justificativa da finalização",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financeiro",
+ "name": "Financeiro da Atividade",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Gestor Financeiro",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Visualizador Financeiro",
+   "share": 0,
+   "write": 0
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Gestor Calendario",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Editor Calendario",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "nome_atividade",
+ "track_changes": 1
+}

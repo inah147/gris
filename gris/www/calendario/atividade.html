@@ -6,6 +6,7 @@
 {% from "public/design_system/components/generated/dropdown-menu.html.jinja" import dropdown_menu %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
 {% from "public/design_system/components/generated/timepicker.html.jinja" import timepicker %}
+{% set TITULO_DA_COBRANCA = {"Rascunho": "Cobrança em rascunho", "Agendado": "Cobrança agendada", "Recebendo": "Cobrança aberta", "Encerrado": "Cobrança encerrada", "Finalizado": "Cobrança finalizada"} %}
 
 {% block title %}{{ atividade.titulo | e }}{% endblock %}
 
@@ -14,6 +15,7 @@
 <link rel="stylesheet" href="/assets/gris/css/atividades_endereco.css">
 <link rel="stylesheet" href="/assets/gris/css/atividades_seguranca.css">
 <link rel="stylesheet" href="/assets/gris/css/atividades_fotos.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_pagamentos.css">
 {% endblock %}
 
 {# atividade.js e atividade.css são injetados pelo Frappe (assets co-localizados):
@@ -35,6 +37,8 @@
 {# Aba Segurança (montada pelo atividade.js) e o carrossel das fotos da visita técnica. #}
 <script src="/assets/gris/js/atividades/seguranca.js"></script>
 <script src="/assets/gris/js/atividades/fotos.js"></script>
+{# Aba Pagamentos e o diálogo de isenção (montados pelo atividade.js). #}
+<script src="/assets/gris/js/atividades/pagamentos.js"></script>
 
 <div class="atv-pagina">
 	<section class="card atv-cabeca" aria-labelledby="atv-titulo">
@@ -45,7 +49,7 @@
 					<span class="badge atv-selo atv-selo--{{ tipo }}">{{ rotulo_tipo }}</span>
 					{% if tipo == "atv" and a.publico == "Adultos" %}<span class="badge atv-selo">Para adultos</span>{% endif %}
 					{% if a.nivel %}<span class="badge atv-selo">Nível {{ a.nivel | lower | e }}</span>{% endif %}
-					{% if a.tem_cobranca %}<span class="badge atv-selo atv-selo--cobranca">{{ lucide_icon("wallet", size="sm") }}Cobrança pelo Gris</span>{% endif %}
+					{% if a.tem_cobranca %}<span class="badge atv-selo atv-selo--cobranca" id="atv-selo-cobranca">{{ lucide_icon("wallet", size="sm") }}<span>{{ TITULO_DA_COBRANCA.get(dados.cobranca_status, "Cobrança pelo Gris") }}</span></span>{% endif %}
 					{% if dados.encerrada %}<span class="badge atv-selo atv-selo--encerrada">Já aconteceu</span>{% endif %}
 				</div>
 				<h1 id="atv-titulo">{{ a.titulo | e }}</h1>
@@ -304,13 +308,94 @@
 				<section class="card atv-card atv-carregando"><p class="atv-vazio-texto">Carregando o plano de segurança…</p></section>
 			</div>
 			{% elif aba.chave == "pagamentos" %}
-			<section class="card atv-card">
-				<section class="empty atv-vazio">
-					<div class="empty-icon">{{ lucide_icon("wallet", size="lg") }}</div>
-					<h2>Pagamentos</h2>
-					<p>Categorias, valores, prazo e o acompanhamento de quem pagou vão ficar aqui. Esta parte chega numa próxima etapa.</p>
-				</section>
-			</section>
+			<div id="atv-pagamentos" class="atv-pilha pg">
+				<section class="card atv-card atv-carregando" id="pg-carregando"><p class="atv-vazio-texto">Carregando a cobrança…</p></section>
+				{% if dados.pode_gerir %}
+				{# O formulário fica no HTML para datas, horários e switches nascerem inicializados. #}
+				<div id="pg-form" class="atv-pilha" hidden>
+					<section class="card atv-card" id="pg-tempo-form" aria-label="Etapas da cobrança"></section>
+					<div class="pg-colunas">
+						<div class="atv-pilha">
+							<section class="card atv-card">
+								<div class="pg-item">
+									{{ switch(name="pg-cobrar", label="Cobrar pelo Gris", checked=true, attrs={"id": "pg-cobrar", "aria-describedby": "pg-cobrar-ajuda"}) }}
+									<p class="atv-ajuda" id="pg-cobrar-ajuda">Famílias pagam por link da InfinitePay; o financeiro acompanha aqui.</p>
+								</div>
+							</section>
+							<section class="card atv-card" aria-labelledby="pg-cat-titulo">
+								<header class="atv-card__cabeca">
+									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("tag", size="sm") }}</span>
+									<div><h2 id="pg-cat-titulo">Valores por categoria</h2><p>Isenção e valor reduzido de cada pessoa ficam na aba Participantes.</p></div>
+								</header>
+								<div id="pg-categorias"></div>
+								<div><button type="button" class="btn-sm-ghost" data-pg-acao="nova-categoria">{{ lucide_icon("plus", size="sm") }} Nova categoria</button></div>
+							</section>
+							<section class="card atv-card" aria-labelledby="pg-janela-titulo">
+								<header class="atv-card__cabeca">
+									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("calendar-clock", size="sm") }}</span>
+									<div><h2 id="pg-janela-titulo">Período de pagamento</h2></div>
+								</header>
+								<div class="pg-janela">
+									<div class="grid gap-2">
+										<span class="label" id="pg-inicio-rotulo">Início do pagamento</span>
+										<div class="pg-data-hora">
+											{{ datepicker(id="pg-inicio-dia", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "pg-inicio-rotulo"}) }}
+											{{ timepicker(id="pg-inicio-hora", value="08:00", input_attrs={"aria-label": "Hora do início do pagamento"}) }}
+										</div>
+									</div>
+									<div class="grid gap-2">
+										<span class="label" id="pg-limite-rotulo">Data-limite</span>
+										<div class="pg-data-hora">
+											{{ datepicker(id="pg-limite-dia", placeholder="Escolha o dia", trigger_attrs={"aria-labelledby": "pg-limite-rotulo", "aria-describedby": "pg-limite-ajuda"}) }}
+											{{ timepicker(id="pg-limite-hora", value="23:59", input_attrs={"aria-label": "Hora da data-limite"}) }}
+										</div>
+										<p class="atv-ajuda" id="pg-limite-ajuda">Depois disso, links pendentes param de funcionar.</p>
+									</div>
+								</div>
+							</section>
+							<section class="card atv-card" aria-labelledby="pg-quem-titulo">
+								<header class="atv-card__cabeca">
+									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("users", size="sm") }}</span>
+									<div><h2 id="pg-quem-titulo">Quem participa</h2></div>
+								</header>
+								<div class="pg-item" id="pg-secoes-item">
+									<span class="label" id="pg-secoes-rotulo">Seções que participam</span>
+									<div class="atv-chips" id="pg-secoes" role="group" aria-labelledby="pg-secoes-rotulo" aria-describedby="pg-secoes-ajuda"></div>
+									<p class="atv-ajuda" id="pg-secoes-ajuda">Por padrão, as seções da atividade. Inclua Diretoria para cobrar a diretoria também. Quem é das seções escolhidas entra na lista ao salvar.</p>
+								</div>
+								<p class="atv-ajuda pg-item" id="pg-todo-nota" hidden>Atividade de todo o grupo: todas as seções e a diretoria.</p>
+								<div class="pg-item" id="pg-responsaveis-item">
+									{{ switch(name="pg-responsaveis", label="Responsáveis também participam", attrs={"id": "pg-responsaveis", "aria-describedby": "pg-responsaveis-ajuda"}) }}
+									<p class="atv-ajuda" id="pg-responsaveis-ajuda">Inclui o primeiro responsável de cada jovem, na categoria Responsável.</p>
+								</div>
+								<div class="pg-item" id="pg-adultos-nota" hidden>
+									<div class="atv-aviso atv-aviso--info">{{ lucide_icon("users-round", size="sm") }}<div>Atividade para adultos: o link e as mensagens vão para a própria pessoa, nunca para um responsável.</div></div>
+								</div>
+								<div class="pg-item">
+									{{ switch(name="pg-mensagens", label="Enviar mensagens pelo WhatsApp", attrs={"id": "pg-mensagens", "aria-describedby": "pg-mensagens-ajuda"}) }}
+									<p class="atv-ajuda" id="pg-mensagens-ajuda">Aviso de abertura para as famílias e resumo de encerramento para o financeiro.</p>
+								</div>
+							</section>
+						</div>
+						<div class="atv-pilha pg-lateral">
+							<section class="card atv-card" aria-labelledby="pg-resumo-titulo">
+								<header class="atv-card__cabeca">
+									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("calculator", size="sm") }}</span>
+									<div><h2 id="pg-resumo-titulo">Resumo</h2></div>
+								</header>
+								<div id="pg-resumo" aria-live="polite"><p class="atv-vazio-texto">Calculando…</p></div>
+								<div class="pg-acoes pg-acoes--coluna">
+									<button type="button" class="btn-primary" id="pg-revisar" data-pg-acao="revisar">{{ lucide_icon("calendar-check", size="sm") }} Revisar e agendar</button>
+									<button type="button" class="btn-ghost" id="pg-salvar-rascunho" data-pg-acao="salvar-rascunho">Salvar rascunho</button>
+									<button type="button" class="btn-ghost" id="pg-cancelar-edicao" data-pg-acao="cancelar-edicao" hidden>Cancelar edição</button>
+								</div>
+							</section>
+						</div>
+					</div>
+				</div>
+				{% endif %}
+				<div id="pg-vista" class="atv-pilha" hidden></div>
+			</div>
 			{% endif %}
 		</div>
 		{% endfor %}

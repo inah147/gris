@@ -202,6 +202,7 @@ doc_events = {
 		"on_update": [
 			"gris.festas.doctype.convite_festa.convite_festa.on_cobranca_atualizada",
 			"gris.api.financeiro.cobranca_contribuicao.on_cobranca_atualizada",
+			"gris.api.atividades.cobranca.on_cobranca_atualizada",
 		],
 	},
 	"User": {
@@ -360,6 +361,8 @@ scheduler_events = {
 		# A baixa do webhook pode chegar depois da importação que trouxe a mesma venda;
 		# sem uma nova passada, as duas ficam contando até a próxima importação.
 		"gris.api.financeiro.cobranca_contribuicao.conciliar_baixas_de_cobranca",
+		# Pagamento de atividade cujo crédito no extrato falhou na hora do webhook.
+		"gris.api.atividades.cobranca.lancar_creditos_pendentes",
 		"gris.api.financeiro.monthly_payments.update_status_monthly_payment",
 		# A partir do dia configurado (padrão 20) já cria as contribuições do mês seguinte.
 		"gris.api.financeiro.monthly_payments.gerar_contribuicoes_antecipadas",

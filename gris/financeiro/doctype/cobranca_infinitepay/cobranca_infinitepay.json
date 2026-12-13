@@ -13,6 +13,7 @@
   "section_contribuicao",
   "finalidade",
   "associado",
+  "participante_atividade",
   "column_break_contribuicao",
   "competencias",
   "transacao_extrato",
@@ -88,16 +89,16 @@
   {
    "fieldname": "section_contribuicao",
    "fieldtype": "Section Break",
-   "label": "Contribui\u00e7\u00e3o mensal"
+   "label": "Finalidade"
   },
   {
    "default": "Avulsa",
-   "description": "\"Contribui\u00e7\u00e3o Mensal\" faz o pagamento confirmado dar baixa autom\u00e1tica nas compet\u00eancias cobradas.",
+   "description": "\"Contribui\u00e7\u00e3o Mensal\" d\u00e1 baixa nas compet\u00eancias cobradas; \"Atividade\" marca o participante da atividade como pago e lan\u00e7a o cr\u00e9dito no extrato.",
    "fieldname": "finalidade",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Finalidade",
-   "options": "Avulsa\nContribui\u00e7\u00e3o Mensal"
+   "options": "Avulsa\nContribui\u00e7\u00e3o Mensal\nAtividade"
   },
   {
    "depends_on": "eval:doc.finalidade == \"Contribui\u00e7\u00e3o Mensal\"",
@@ -106,6 +107,15 @@
    "label": "Associado",
    "mandatory_depends_on": "eval:doc.finalidade == \"Contribui\u00e7\u00e3o Mensal\"",
    "options": "Associado"
+  },
+  {
+   "depends_on": "eval:doc.finalidade == \"Atividade\"",
+   "fieldname": "participante_atividade",
+   "fieldtype": "Link",
+   "label": "Participante da atividade",
+   "mandatory_depends_on": "eval:doc.finalidade == \"Atividade\"",
+   "options": "Participante da Atividade",
+   "search_index": 1
   },
   {
    "fieldname": "column_break_contribuicao",
@@ -119,8 +129,8 @@
    "label": "Compet\u00eancias cobradas"
   },
   {
-   "depends_on": "eval:doc.finalidade == \"Contribui\u00e7\u00e3o Mensal\"",
-   "description": "Lan\u00e7amento gerado no extrato quando o pagamento foi confirmado. Preenchido garante que a baixa n\u00e3o se repete.",
+   "depends_on": "eval:[\"Contribui\u00e7\u00e3o Mensal\", \"Atividade\"].includes(doc.finalidade)",
+   "description": "Lan\u00e7amento gerado no extrato quando o pagamento foi confirmado. Preenchido garante que o cr\u00e9dito n\u00e3o se repete.",
    "fieldname": "transacao_extrato",
    "fieldtype": "Link",
    "label": "Transa\u00e7\u00e3o lan\u00e7ada no extrato",
@@ -335,7 +345,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-21 10:00:00.000000",
+ "modified": "2026-12-13 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Cobranca Infinitepay",

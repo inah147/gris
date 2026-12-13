@@ -6,8 +6,10 @@ A geração parte das **seções elegíveis** (por padrão, as seções da ativi
   vai para a categoria "Beneficiário" e os demais (adultos) para "Escotista";
 - a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
 - "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria;
-- com "responsáveis participam" (configurado na cobrança, fase 6), entra também o primeiro
+- com "responsáveis participam" (configurado na cobrança), entra também o primeiro
   responsável de cada beneficiário participante, na categoria "Responsável";
+- com a cobrança ligada, as seções elegíveis, "responsáveis participam" e as categorias vêm do
+  ``Financeiro da Atividade`` (``cobranca.config_da_geracao``); sem ela, das seções da atividade;
 - atividade "Para adultos" (``publico = "Adultos"``) gera só os adultos: beneficiário não
   entra, e o responsável dele também não. Incluir um jovem à mão continua possível.
 
@@ -29,10 +31,10 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime, today
+from frappe.utils import cint, cstr, flt, get_datetime, getdate, now_datetime, today
 
 from gris.api.associados_vencimento_notificacoes import eh_menor
-from gris.api.atividades.permissoes import exigir_gerir, exigir_participantes
+from gris.api.atividades.permissoes import exigir_gerir, exigir_participantes, pode_gerir_atividade
 from gris.gris.doctype.participante_da_atividade.participante_da_atividade import chave_do_participante
 from gris.utils.chefes import normalizar_texto
 
@@ -59,7 +61,11 @@ CAMPOS_DA_LISTA = (
 	"origem",
 	"categoria",
 	"acompanha",
+	"valor_categoria",
 	"valor_final",
+	"ajuste",
+	"justificativa_ajuste",
+	"ajustado_em",
 	"status_pagamento",
 	"removido",
 	"motivo_remocao",
@@ -279,6 +285,7 @@ def _atividade(nome: str) -> frappe._dict:
 			"abertura_geral",
 			"sem_atividade",
 			"tem_participantes",
+			"tem_cobranca",
 			"publico",
 		],
 		as_dict=True,
@@ -295,14 +302,21 @@ def _exigir_lista_ligada(atividade: frappe._dict):
 		)
 
 
-def secoes_elegiveis(nome: str) -> list[str]:
-	"""Seções da atividade (a fase 6 permite escolher outras na cobrança)."""
+def _secoes_da_atividade(nome: str) -> list[str]:
 	return frappe.get_all(
 		"Calendario Secao",
 		filters={"parenttype": "Calendario", "parent": nome},
 		pluck="secao",
 		order_by="idx asc",
 	)
+
+
+def secoes_elegiveis(nome: str) -> list[str]:
+	"""Seções escolhidas na cobrança, quando a atividade cobra pelo Gris; senão, as da atividade."""
+	from gris.api.atividades.cobranca import config_da_geracao
+
+	config = config_da_geracao(nome)
+	return (config and config["secoes"]) or _secoes_da_atividade(nome)
 
 
 def _associados_ativos() -> list:
@@ -355,19 +369,30 @@ def _vinculos_dos(beneficiarios: list[str]) -> dict[str, list]:
 	return por_beneficiario
 
 
-def _config_da_geracao(atividade: frappe._dict) -> dict:
-	# "Responsáveis participam" e as seções elegíveis vêm da cobrança (fase 6).
+def _config_da_geracao(atividade: frappe._dict, responsaveis_participam=0) -> dict:
+	"""Atividade para adultos ignora "responsáveis participam": a lista sai só com adultos."""
+	so_adultos = 1 if atividade.get("publico") == PUBLICO_ADULTOS else 0
 	return {
 		"data_inicio": getdate(atividade.inicio) if atividade.inicio else None,
 		"todo_o_grupo": cint(atividade.todo_o_grupo or atividade.abertura_geral),
-		"responsaveis_participam": 0,
-		"so_adultos": 1 if atividade.get("publico") == PUBLICO_ADULTOS else 0,
+		"responsaveis_participam": 0 if so_adultos else cint(responsaveis_participam),
+		"so_adultos": so_adultos,
 	}
 
 
-def _esperados(atividade: frappe._dict) -> tuple[list[str], list[dict]]:
-	secoes = secoes_elegiveis(atividade.name)
-	config = _config_da_geracao(atividade)
+def _esperados(
+	atividade: frappe._dict, secoes: list[str] | None = None, responsaveis_participam=None
+) -> tuple[list[str], list[dict]]:
+	"""Quem a geração põe na lista. ``secoes`` e ``responsaveis_participam`` substituem os da
+	cobrança gravada (a prévia da aba Pagamentos simula a configuração que ainda vai salvar)."""
+	from gris.api.atividades.cobranca import config_da_geracao
+
+	cobranca = config_da_geracao(atividade.name) or {}
+	if responsaveis_participam is None:
+		responsaveis_participam = cobranca.get("responsaveis_participam", 0)
+	if not secoes:
+		secoes = cobranca.get("secoes") or _secoes_da_atividade(atividade.name)
+	config = _config_da_geracao(atividade, responsaveis_participam)
 	associados = _associados_ativos()
 	vinculos = {}
 	if config["responsaveis_participam"] and not config["so_adultos"]:
@@ -395,6 +420,28 @@ def contagens_por_atividade(nomes: list[str]) -> dict[str, dict]:
 		item["total"] += cint(linha.n)
 		item["adultos" if cint(linha.adulto) else "jovens"] += cint(linha.n)
 	return saida
+
+
+def novos_com_config(atividade: str, secoes: list[str], responsaveis_participam) -> list[dict]:
+	"""Quem entraria na lista com estas seções e este "responsáveis participam"."""
+	dados = _atividade(atividade)
+	if not cint(dados.tem_participantes):
+		return []
+	_secoes, esperados = _esperados(dados, secoes, responsaveis_participam)
+	return aplicar(_existentes(atividade), esperados)
+
+
+def inserir_novos(atividade: str, novos: list[dict]) -> None:
+	for item in novos:
+		_inserir(atividade, item)
+
+
+def _refazer_valores(atividade: str) -> None:
+	"""Com cobrança, a lista mudou: valores, status e totais de novo."""
+	if cint(frappe.db.get_value("Calendario", atividade, "tem_cobranca")):
+		from gris.api.atividades.cobranca import recalcular
+
+		recalcular(atividade)
 
 
 def _inserir(nome_atividade: str, item: dict) -> str:
@@ -435,8 +482,9 @@ def gerar_participantes(atividade: str, previa: int | str = 1) -> dict:
 	}
 	if cint(previa):
 		return saida
-	for item in novos:
-		_inserir(atividade, item)
+	inserir_novos(atividade, novos)
+	if novos:
+		_refazer_valores(atividade)
 	return saida
 
 
@@ -462,8 +510,10 @@ def _pessoa(tipo_pessoa: str, pessoa: str) -> frappe._dict:
 
 
 def categorias_da_atividade(atividade: str) -> list[str]:
-	"""Categorias que a pessoa pode receber. A fase 6 acrescenta as da cobrança."""
-	return list(CATEGORIAS_PADRAO)
+	"""Categorias que a pessoa pode receber: as da cobrança, ou as padrão sem cobrança."""
+	from gris.api.atividades.cobranca import nomes_das_categorias
+
+	return nomes_das_categorias(atividade) or list(CATEGORIAS_PADRAO)
 
 
 def categoria_sugerida(tipo_pessoa: str, pessoa) -> str:
@@ -485,9 +535,14 @@ def adicionar_participante(
 	dados = _pessoa(tipo_pessoa, cstr(pessoa).strip())
 	if not dados:
 		frappe.throw(_("Pessoa não encontrada."))
-	categoria = cstr(categoria).strip() or categoria_sugerida(tipo_pessoa, dados)
-	if categoria not in categorias_da_atividade(atividade):
-		frappe.throw(_("Categoria inválida para esta atividade."))
+	pedida = cstr(categoria).strip()
+	categoria = pedida or categoria_sugerida(tipo_pessoa, dados)
+	categorias = categorias_da_atividade(atividade)
+	if categoria not in categorias:
+		if pedida:
+			frappe.throw(_("Categoria inválida para esta atividade."))
+		# A sugerida (ex.: Responsável) não existe nesta cobrança: fica a primeira.
+		categoria = categorias[0]
 
 	inicio = getdate(dados_atividade.inicio)
 	adulto = 1 if tipo_pessoa == "Responsavel" or not eh_menor(dados, inicio) else 0
@@ -510,6 +565,7 @@ def adicionar_participante(
 			}
 		)
 		doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
+		_refazer_valores(atividade)
 		return {"ok": True, "participante": doc.name, "voltou": True}
 
 	nome = _inserir(
@@ -525,6 +581,7 @@ def adicionar_participante(
 			"origem": ORIGEM_MANUAL,
 		},
 	)
+	_refazer_valores(atividade)
 	return {"ok": True, "participante": nome, "voltou": False}
 
 
@@ -558,6 +615,12 @@ def remover_participante(participante: str, motivo: str) -> dict:
 		}
 	)
 	doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
+	if cint(frappe.db.get_value("Calendario", doc.atividade, "tem_cobranca")):
+		from gris.api.atividades.cobranca import cancelar_cobrancas_pendentes
+
+		# O link de quem saiu deixa de valer (se for pago mesmo assim, o pagamento é aceito).
+		cancelar_cobrancas_pendentes(doc.atividade, doc.name)
+	_refazer_valores(doc.atividade)
 	return {"ok": True}
 
 
@@ -616,7 +679,11 @@ def _linha(p) -> dict:
 		"origem": p.origem or "",
 		"categoria": p.categoria or "",
 		"acompanha": cint(p.acompanha),
-		"valor_final": p.valor_final,
+		"valor_categoria": flt(p.valor_categoria),
+		"valor_final": flt(p.valor_final),
+		"ajuste": p.ajuste or "Integral",
+		"justificativa_ajuste": p.justificativa_ajuste or "",
+		"ajustado_em": str(get_datetime(p.ajustado_em).date()) if p.ajustado_em else "",
 		"status_pagamento": p.status_pagamento or "Não liberado",
 		"removido": cint(p.removido),
 		"motivo_remocao": p.motivo_remocao or "",
@@ -643,12 +710,25 @@ def listar_participantes(atividade: str) -> dict:
 	for p in linhas:
 		p.registro = situacao_do_registro(p.tipo_pessoa, validades.get(p.pessoa), ultimo_dia, hoje)
 		p.autorizado = p.registro["autorizado"]
-	return {
+	saida = {
 		"participantes": [_linha(p) for p in linhas],
 		"ultimo_dia": str(ultimo_dia),
 		"resumo": resumo(linhas),
 		"categorias": categorias_da_atividade(atividade),
+		"cobranca": None,
 	}
+	if cint(dados.tem_cobranca):
+		from gris.api.atividades import cobranca
+
+		status = frappe.db.get_value(cobranca.DOCTYPE, atividade, "status") or cobranca.RASCUNHO
+		saida["cobranca"] = {
+			"status": status,
+			"resumo": cobranca.resumo_financeiro(linhas),
+			# Isenção e redução: quem gere, até o financeiro finalizar.
+			"pode_ajustar": status != cobranca.FINALIZADO and pode_gerir_atividade(atividade),
+			"precos": {c.nome: flt(c.valor) for c in cobranca.categorias(atividade)},
+		}
+	return saida
 
 
 def _jovens_dos_responsaveis(responsaveis: list[str]) -> dict[str, list[str]]:

@@ -1,7 +1,8 @@
-"""Atividades com pagamento, na visão do responsável.
+"""Atividades com pagamento dos beneficiários, na visão do responsável.
 
-Um cartão por atividade em andamento ou por vir com alguém da família inscrito: os
-beneficiários vinculados ao responsável e ele mesmo, se participa. Cada pessoa traz a
+Um cartão por atividade em andamento ou por vir com um beneficiário vinculado inscrito.
+As inscrições do próprio responsável ficam no Meu Painel; só quem não tem Meu Painel (o
+responsável que não é associado) as vê aqui, numa seção à parte. Cada pessoa traz a
 própria ação (Pagar, Abrir comprovante ou o motivo de não poder). Os dados vêm de
 `gris.api.atividades.pagamento_publico`, os mesmos da página sem login
 (`/atividade/pagar/<código>`); o pagamento é o `gerar_link_pagamento` da cobrança, que
@@ -39,9 +40,13 @@ def get_context(context):
 	# Só o próprio responsável: um beneficiário logado não chega, pelo vínculo dele, às
 	# atividades dos irmãos. As dele ficam em /meu_painel/atividades.
 	responsavel = get_responsavel_do_usuario(frappe.session.user, incluir_vinculo_do_beneficiario=False)
-	context.cartoes = pagamento_publico.contexto_do_responsavel(responsavel)
+	secoes = pagamento_publico.contexto_do_responsavel(
+		responsavel, com_as_proprias=not user_has_access("/meu_painel")
+	)
+	context.proprias = secoes["proprias"]
+	context.beneficiarios = secoes["beneficiarios"]
 	context.confirmado = pagamento_publico.confirmado_entre(
-		context.cartoes, frappe.form_dict.get("confirmado")
+		context.proprias + context.beneficiarios, frappe.form_dict.get("confirmado")
 	)
 	context.voltar = ROTA
 	return context

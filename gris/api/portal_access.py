@@ -22,7 +22,7 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 		"children": [
 			{"label": "Minha ficha", "path": "/meu_painel/minha_ficha"},
 			{"label": "Contribuição Mensal", "path": "/meu_painel/contribuicao"},
-			{"label": "Minhas atividades", "path": "/meu_painel/atividades"},
+			{"label": "Atividades", "path": "/meu_painel/atividades"},
 		],
 	},
 	{

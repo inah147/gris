@@ -104,6 +104,33 @@ def semear():
 		update_modified=False,
 	)
 	responsavel = base._responsavel("Joana Exemplo", [ana, bruno])
+	# Sara é escotista e também responsável da Carla: os dois cadastros com a mesma chave.
+	sara_responsavel = (
+		frappe.get_doc(
+			{
+				"doctype": "Responsavel",
+				"nome_completo": "Sara Exemplo",
+				"cpf": f"{base.MARCA}{frappe.generate_hash(length=20)}",
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+	frappe.db.set_value(
+		"Responsavel",
+		sara_responsavel,
+		{"email": sara_user, "celular": "41 90000-0066"},
+		update_modified=False,
+	)
+	frappe.db.set_value("Associado", sara, "cpf", sara_responsavel, update_modified=False)
+	frappe.get_doc(
+		{
+			"doctype": "Responsavel Vinculo",
+			"responsavel": sara_responsavel,
+			"beneficiario_associado": carla,
+			"primeiro_responsavel": 1,
+		}
+	).insert(ignore_permissions=True)
 
 	with patch("gris.api.calendario_notificacoes.notificar_alteracao_calendario"):
 		atividade = (
@@ -281,13 +308,18 @@ def aceite_das_mensagens(ctx):
 
 			mensagens.processar_atividade(atividade)
 			abertura = logs(mensagens.ASSUNTO[mensagens.ABERTURA])
-			# Joana (Bruno; Ana já pagou), o responsável do cadastro da Carla e os dois adultos.
-			checa("aceite: famílias com pagamento a fazer", familias, 4)
+			# Joana (Bruno; Ana já pagou), Sara (ela e a Carla, numa mensagem só) e Marina.
+			checa("aceite: famílias com pagamento a fazer", familias, 3)
 			checa("aceite: uma mensagem de abertura por família", len(abertura), familias)
 			checa(
 				"aceite: quem recebe",
 				sorted(x.destinatario_nome for x in abertura),
-				["Joana Exemplo", "Marina Exemplo", "Paulo Exemplo", "Sara Exemplo"],
+				["Joana Exemplo", "Marina Exemplo", "Sara Exemplo"],
+			)
+			da_sara = next(x.conteudo for x in abertura if x.destinatario_nome == "Sara Exemplo")
+			verdade(
+				"aceite: Sara e Carla na mesma mensagem",
+				"Carla Exemplo" in da_sara and "Sara Exemplo" in da_sara,
 			)
 			checa("aceite: todas na fila", {x.status for x in abertura}, {"Na fila"})
 			da_joana = [x for x in abertura if x.destinatario_nome == "Joana Exemplo"]
@@ -490,10 +522,14 @@ def meu_painel(browser, sid, ctx, prints):
 	try:
 		resposta = t.abrir("/meu_painel/atividades")
 		checa("meu painel: 200", resposta.status, 200)
-		sara = t.page.locator(f'.ap-pessoa[data-participante="{ctx["sara"]}"]')
+		propria = t.page.locator("#ap-secao-proprias").locator("..")
+		beneficiarios = t.page.locator("#ap-secao-beneficiarios").locator("..")
+		sara = propria.locator(f'.ap-pessoa[data-participante="{ctx["sara"]}"]')
 		checa("meu painel: Sara aguardando", sara.get_attribute("data-estado"), "aguardando")
 		verdade("meu painel: adulto paga por si", sara.locator("[data-ap-pagar]").count() == 1)
-		verdade("meu painel: só ela", t.page.locator(".ap-pessoa").count() == 1)
+		carla = beneficiarios.locator(f'.ap-pessoa[data-participante="{ctx["carla"]}"]')
+		verdade("meu painel: Carla em Dos seus beneficiários", carla.locator("[data-ap-pagar]").count() == 1)
+		checa("meu painel: título", base._texto(t.page, "#ap-titulo"), "Atividades")
 		t.foto("10-meu-painel")
 	finally:
 		t.fechar()

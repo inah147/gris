@@ -31,9 +31,9 @@ aparece com URL segura.
 
 ## Critérios de aceite
 
-- [ ] No dev.gris, com `enqueue` bloqueado e a Evolution falsa, a abertura gera N logs para N famílias e o encerramento
+- [x] No dev.gris, com `enqueue` bloqueado e a Evolution falsa, a abertura gera N logs para N famílias e o encerramento
       gera 1 log para o grupo.
-- [ ] O fluxo pelo celular (390 px) no token: Pagar → (checkout simulado) → volta → "Confirmando…" → Pago → Abrir
+- [x] O fluxo pelo celular (390 px) no token: Pagar → (checkout simulado) → volta → "Confirmando…" → Pago → Abrir
       comprovante.
 
 ## Prompt de abertura

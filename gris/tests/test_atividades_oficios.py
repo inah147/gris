@@ -185,7 +185,7 @@ class _Base(FrappeTestCase):
 		frappe.db.set_value(
 			"Associado", self.outra, "id_escoteiros", OUTRA_COORDENADORA, update_modified=False
 		)
-		# Início em 13/03/2027: 17 anos nessa data é criança; 18, adulto.
+		# Adulto é quem não é Beneficiário: "Dezoito" segue jovem, mesmo com 18 anos no início.
 		self._associado("ZZ Jovem Pequeno", "Beneficiário", "2014-01-01")
 		self._associado("ZZ Jovem Dezessete", "Beneficiário", "2009-03-20")
 		self._associado("ZZ Jovem Dezoito", "Beneficiário", "2009-03-01")
@@ -263,11 +263,11 @@ class _Base(FrappeTestCase):
 
 
 class TestContagem(_Base):
-	def test_criancas_pela_idade_na_data_de_inicio(self):
+	def test_criancas_sao_os_beneficiarios_qualquer_que_seja_a_idade(self):
 		valores = oficios.valores_automaticos(self.atividade)
-		# As duas coordenadoras e "Dezoito" são adultos; "Pequeno" e "Dezessete", crianças.
+		# Só as duas coordenadoras são adultas; os três beneficiários, crianças e jovens.
 		self.assertEqual(
-			(valores["qtd_criancas"], valores["qtd_adultos"], valores["qtd_total"]), ("2", "3", "5")
+			(valores["qtd_criancas"], valores["qtd_adultos"], valores["qtd_total"]), ("3", "2", "5")
 		)
 		self.assertEqual(valores["periodo"], "13 a 15 de março de 2027")
 		self.assertEqual((valores["horario_inicio"], valores["horario_fim"]), ("7h30", "16h"))
@@ -284,13 +284,13 @@ class TestContagem(_Base):
 		)[0]
 		frappe.db.set_value("Participante da Atividade", jovem, "removido", 1)
 		valores = oficios.valores_automaticos(self.atividade)
-		self.assertEqual((valores["qtd_criancas"], valores["qtd_total"]), ("1", "4"))
+		self.assertEqual((valores["qtd_criancas"], valores["qtd_total"]), ("2", "4"))
 
 	def test_sem_lista_conta_pelas_secoes(self):
 		estado = oficios.montar_estado({"modelo": self.modelo, "atividade": self.outra_atividade})
 		valores = {c["chave"]: c["valor"] for c in estado["campos"]}
-		# Dois escotistas (as duas coordenadoras) e três jovens da seção: dois menores na data.
-		self.assertEqual((valores["qtd_criancas"], valores["qtd_adultos"]), ("2", "3"))
+		# Dois escotistas (as duas coordenadoras) e três beneficiários da seção.
+		self.assertEqual((valores["qtd_criancas"], valores["qtd_adultos"]), ("3", "2"))
 		self.assertEqual(estado["contagem"]["fonte"], "secoes")
 
 
@@ -317,7 +317,7 @@ class TestExportar(_Base):
 		self.assertEqual(self._participantes(), antes)
 		doc = frappe.get_doc("Oficio", r["oficio"])
 		self.assertEqual(json.loads(doc.valores)["qtd_adultos"], "9")
-		self.assertEqual(json.loads(doc.valores)["qtd_total"], "11")
+		self.assertEqual(json.loads(doc.valores)["qtd_total"], "12")  # 3 crianças + 9 adultos digitados
 		self.assertEqual(json.loads(doc.alterados), ["qtd_adultos", "qtd_total"])
 		self.assertEqual(doc.destinatario_orgao, "Prefeitura")
 		self.assertEqual(doc.gerado_por, COORDENADORA)

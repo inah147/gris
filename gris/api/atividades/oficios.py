@@ -7,8 +7,8 @@
 - **Valores.** `valores_automaticos` lê a atividade, a UEL e quem preside. Quem preenche
   pode trocar qualquer valor automático: o campo fica "alterado" e guarda o automático para
   "voltar ao automático". A troca nunca mexe nos participantes.
-- **Contagem.** Crianças e adultos saem dos participantes não removidos, pela idade na data
-  de início (menor de 18 é criança), numa consulta agregada. Sem participantes, saem das
+- **Contagem.** Crianças e adultos saem dos participantes não removidos, pela marca
+  ``adulto`` da lista (adulto é quem não é Beneficiário), numa consulta agregada. Sem participantes, saem das
   seções (os mesmos associados que a geração da lista poria).
 - **Número.** `NNN/AAAA`, sequencial por ano, atribuído na primeira exportação e nunca
   mais trocado (`reservar_numero`). O contador do ano fica em ``tabSeries`` e é lido com
@@ -397,28 +397,18 @@ def _atividade(nome: str) -> frappe._dict:
 	return dados
 
 
-def contar_pela_lista(nome: str, referencia) -> dict:
-	"""Crianças (menores de 18 na data de início) e total dos participantes não removidos.
+def contar_pela_lista(nome: str) -> dict:
+	"""Crianças e jovens (marca `adulto` = 0) e total dos participantes não removidos.
 
-	Uma consulta agregada. Associado sem data de nascimento e Responsável seguem a marca
-	`adulto` da lista.
+	Uma consulta agregada. A marca segue a da lista: adulto é quem não é Beneficiário.
 	"""
 	linha = frappe.db.sql(
 		"""
-		SELECT
-			COUNT(*) AS total,
-			COALESCE(SUM(
-				CASE
-					WHEN p.tipo_pessoa = 'Associado' AND a.data_de_nascimento IS NOT NULL
-						THEN TIMESTAMPDIFF(YEAR, a.data_de_nascimento, %(referencia)s) < 18
-					ELSE p.adulto = 0
-				END
-			), 0) AS criancas
-		FROM `tabParticipante da Atividade` p
-		LEFT JOIN `tabAssociado` a ON p.tipo_pessoa = 'Associado' AND a.name = p.pessoa
-		WHERE p.atividade = %(atividade)s AND p.removido = 0
+		SELECT COUNT(*) AS total, COALESCE(SUM(adulto = 0), 0) AS criancas
+		FROM `tabParticipante da Atividade`
+		WHERE atividade = %(atividade)s AND removido = 0
 		""",
-		{"atividade": nome, "referencia": getdate(referencia)},
+		{"atividade": nome},
 		as_dict=True,
 	)[0]
 	total, criancas = cint(linha.total), cint(linha.criancas)
@@ -426,7 +416,7 @@ def contar_pela_lista(nome: str, referencia) -> dict:
 
 
 def contar_pelas_secoes(atividade: frappe._dict) -> dict:
-	"""Os associados que a geração da lista poria, sem gravar nada (idade na data de início)."""
+	"""Os associados que a geração da lista poria, sem gravar nada."""
 	from gris.api.atividades.participantes import _esperados
 
 	_secoes, esperados = _esperados(atividade)
@@ -438,9 +428,8 @@ def contagem(atividade: frappe._dict) -> dict:
 	"""Pela lista de participantes, se houver alguém nela; senão, pelas seções."""
 	from gris.api.atividades.seguranca import usa_lista
 
-	referencia = atividade.inicio or today()
 	if usa_lista(atividade):
-		pela_lista = contar_pela_lista(atividade.name, referencia)
+		pela_lista = contar_pela_lista(atividade.name)
 		if pela_lista["total"]:
 			return {**pela_lista, "fonte": "participantes"}
 	return {**contar_pelas_secoes(atividade), "fonte": "secoes"}
@@ -532,7 +521,7 @@ def _automaticos(nome: str) -> tuple[dict, dict]:
 
 def texto_da_contagem(conta: dict) -> str:
 	if conta.get("fonte") == "participantes":
-		return "Crianças e adultos contados pela lista de participantes, pela idade na data de início."
+		return "Crianças e adultos contados pela lista de participantes: adulto é quem não é beneficiário."
 	return "Sem lista de participantes: contados pelos associados ativos das seções da atividade."
 
 

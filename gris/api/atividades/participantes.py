@@ -3,7 +3,9 @@
 A geração parte das **seções elegíveis** (por padrão, as seções da atividade):
 
 - entram os Associados ativos cuja ``secao`` normalizada está nas elegíveis; beneficiário
-  vai para a categoria "Beneficiário" e os demais (adultos) para "Escotista";
+  vai para a categoria "Beneficiário" e os demais para "Escotista";
+- **adulto** é todo associado que não é da categoria Beneficiário, qualquer que seja a idade
+  (pioneiro de 19 anos é jovem; escotista de 17 é adulto); responsável é sempre adulto;
 - a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
 - "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria;
 - com "responsáveis participam" (configurado na cobrança), entra também o primeiro
@@ -33,7 +35,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime, getdate, now_datetime, today
 
-from gris.api.associados_vencimento_notificacoes import eh_menor
 from gris.api.atividades.permissoes import exigir_gerir, exigir_participantes, pode_gerir_atividade
 from gris.gris.doctype.participante_da_atividade.participante_da_atividade import chave_do_participante
 from gris.utils.chefes import normalizar_texto
@@ -87,6 +88,11 @@ def _categoria_do_associado(associado) -> str:
 	return CATEGORIA_BENEFICIARIO if categoria == CATEGORIA_BENEFICIARIO else CATEGORIA_ESCOTISTA
 
 
+def eh_adulto(associado) -> int:
+	"""Adulto é todo associado que não é da categoria Beneficiário (idade não entra)."""
+	return 0 if _categoria_do_associado(associado) == CATEGORIA_BENEFICIARIO else 1
+
+
 def _primeiro_responsavel(vinculos: list) -> dict | None:
 	"""Primeiro responsável marcado; sem marca, o guardião legal; senão o primeiro da lista."""
 	if not vinculos:
@@ -110,12 +116,11 @@ def participantes_esperados(
 	``associados``: dicts com name, nome_completo, secao, categoria, status_no_grupo,
 	data_de_nascimento e telefone. ``vinculos``: beneficiário → lista de vínculos com
 	responsavel, nome, telefone, primeiro_responsavel e é_guardiao_legal. ``config``:
-	``data_inicio`` (idade na data da atividade), ``todo_o_grupo``, ``responsaveis_participam``
+	``todo_o_grupo``, ``responsaveis_participam``
 	e ``so_adultos`` (atividade para adultos: sem beneficiários e sem responsáveis).
 	"""
 	config = config or {}
 	vinculos = vinculos or {}
-	inicio = getdate(config.get("data_inicio")) if config.get("data_inicio") else getdate()
 	todo = bool(cint(config.get("todo_o_grupo")))
 	so_adultos = bool(cint(config.get("so_adultos")))
 	elegiveis = _secoes_normalizadas(secoes)
@@ -150,7 +155,7 @@ def participantes_esperados(
 				"nome": cstr(a.get("nome_completo")).strip(),
 				"secao": secao if pela_secao else DIRETORIA,
 				"telefone": cstr(a.get("telefone")).strip(),
-				"adulto": 0 if eh_menor(a, inicio) else 1,
+				"adulto": 0 if categoria == CATEGORIA_BENEFICIARIO else 1,
 				"categoria": categoria,
 				"origem": ORIGEM_SECAO,
 			}
@@ -373,7 +378,6 @@ def _config_da_geracao(atividade: frappe._dict, responsaveis_participam=0) -> di
 	"""Atividade para adultos ignora "responsáveis participam": a lista sai só com adultos."""
 	so_adultos = 1 if atividade.get("publico") == PUBLICO_ADULTOS else 0
 	return {
-		"data_inicio": getdate(atividade.inicio) if atividade.inicio else None,
 		"todo_o_grupo": cint(atividade.todo_o_grupo or atividade.abertura_geral),
 		"responsaveis_participam": 0 if so_adultos else cint(responsaveis_participam),
 		"so_adultos": so_adultos,
@@ -544,8 +548,7 @@ def adicionar_participante(
 		# A sugerida (ex.: Responsável) não existe nesta cobrança: fica a primeira.
 		categoria = categorias[0]
 
-	inicio = getdate(dados_atividade.inicio)
-	adulto = 1 if tipo_pessoa == "Responsavel" or not eh_menor(dados, inicio) else 0
+	adulto = 1 if tipo_pessoa == "Responsavel" else eh_adulto(dados)
 	chave = chave_do_participante(atividade, tipo_pessoa, dados.name)
 	existente = frappe.db.get_value(DOCTYPE, {"chave": chave}, ["name", "removido"], as_dict=True)
 	if existente and not cint(existente.removido):
@@ -763,7 +766,6 @@ def buscar_pessoas(atividade: str, termo: str) -> list[dict]:
 	termo = cstr(termo).strip()
 	if len(termo) < 2:
 		return []
-	inicio = getdate(_atividade(atividade).inicio)
 	na_lista = {
 		(p.tipo_pessoa, p.pessoa): cint(p.removido)
 		for p in _existentes(atividade, ("tipo_pessoa", "pessoa", "removido"))
@@ -799,7 +801,7 @@ def buscar_pessoas(atividade: str, termo: str) -> list[dict]:
 				"nome": a.nome_completo,
 				"detalhe": " · ".join(detalhe),
 				"categoria": _categoria_do_associado(a),
-				"adulto": 0 if eh_menor(a, inicio) else 1,
+				"adulto": eh_adulto(a),
 				"na_lista": ("Associado", a.name) in na_lista and not na_lista[("Associado", a.name)],
 			}
 		)

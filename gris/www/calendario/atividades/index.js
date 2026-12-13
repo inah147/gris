@@ -57,9 +57,20 @@
 			: "var(--muted-foreground)";
 	};
 
+	const TITULO_DA_COBRANCA = {
+		Rascunho: "Cobrança em rascunho",
+		Agendado: "Cobrança agendada",
+		Recebendo: "Cobrança aberta",
+		Encerrado: "Cobrança encerrada",
+		Finalizado: "Cobrança finalizada",
+	};
 	const RAPIDOS = [
 		{ chave: "todas", rotulo: "Todas", teste: () => true },
-		{ chave: "cobranca", rotulo: "Com cobrança", teste: (a) => !!a.tem_cobranca },
+		{
+			chave: "cobranca",
+			rotulo: "Cobrança aberta",
+			teste: (a) => a.cobranca_status === "Recebendo",
+		},
 		{ chave: "pendentes", rotulo: "Com pendências", teste: (a) => a.pendencias.length > 0 },
 		{ chave: "minhas", rotulo: "Que eu coordeno", teste: (a) => a.coordeno },
 	];
@@ -123,9 +134,11 @@
 			itens.push(`<span class="badge atvs-selo">${esc(a.nivel)}</span>`);
 		if (a.tem_cobranca)
 			itens.push(
-				`<span class="badge atvs-selo atvs-selo--cobranca">${icone(
-					"wallet"
-				)}Cobrança pelo Gris</span>`
+				`<span class="badge atvs-selo atvs-selo--cobranca">${icone("wallet")}${esc(
+					Object.prototype.hasOwnProperty.call(TITULO_DA_COBRANCA, a.cobranca_status)
+						? TITULO_DA_COBRANCA[a.cobranca_status]
+						: "Cobrança pelo Gris"
+				)}</span>`
 			);
 		const info = [];
 		if (a.participantes && a.participantes.total)

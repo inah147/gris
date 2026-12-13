@@ -153,6 +153,10 @@ def _exigir_login():
 		_negar(_("Entre no Gris para continuar."))
 
 
+def exigir_login():
+	_exigir_login()
+
+
 def exigir_ver(atividade):
 	_exigir_login()
 	if not frappe.db.exists("Calendario", _nome_da_atividade(atividade)):

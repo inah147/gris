@@ -58,6 +58,8 @@ from gris.api.financeiro.pagamentos_contribuicao import (
 
 # Valor de `finalidade` que liga a cobrança ao fluxo da contribuição mensal.
 FINALIDADE_CONTRIBUICAO = "Contribuição Mensal"
+# Finalidades cujo pagamento lança um crédito `COBIP-…` no extrato, conciliado com a venda importada.
+FINALIDADES_COM_BAIXA = (FINALIDADE_CONTRIBUICAO, "Atividade")
 
 # Situações da `Cobranca Infinitepay` que este fluxo lê ou escreve.
 STATUS_COBRANCA_PENDENTE = "Pendente"
@@ -1156,7 +1158,8 @@ def conciliar_baixas_de_cobranca(hoje: datetime.date | None = None) -> dict:
 	cobrancas = frappe.get_all(
 		"Cobranca Infinitepay",
 		filters={
-			"finalidade": FINALIDADE_CONTRIBUICAO,
+			# O crédito do pagamento de atividade (`COBIP-…`) é uma baixa como a da contribuição.
+			"finalidade": ["in", FINALIDADES_COM_BAIXA],
 			"status": STATUS_COBRANCA_PAGA,
 			"transacao_extrato": ["is", "set"],
 			"modified": [">=", add_days(hoje, -DIAS_BUSCA_CONCILIACAO)],

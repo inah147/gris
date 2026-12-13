@@ -174,6 +174,12 @@ class Calendario(Document):
 			return
 		enfileirar_rota_da_sede(self.name)
 
+	def _sincronizar_cobranca(self):
+		# Ligar a cobrança cria o Financeiro da Atividade; desligar volta-o ao rascunho.
+		from gris.api.atividades.cobranca import sincronizar_com_atividade
+
+		sincronizar_com_atividade(self)
+
 	def _dados_para_aviso(self) -> dict:
 		return {
 			"evento_name": self.name,
@@ -195,6 +201,7 @@ class Calendario(Document):
 
 	def on_update(self):
 		self._agendar_rota_da_sede()
+		self._sincronizar_cobranca()
 
 		# O insert também chama on_update: o aviso de "criado" já saiu no after_insert.
 		# Limpa a marca para um save seguinte no mesmo objeto voltar a avisar.
@@ -233,6 +240,10 @@ class Calendario(Document):
 			frappe.log_error(frappe.get_traceback(), f"Notificacao on_update Calendario {self.name}")
 
 	def on_trash(self):
+		from gris.api.atividades.cobranca import apagar_da_atividade
+
+		# A cobrança sai antes dos participantes (as pendentes deixam de valer).
+		apagar_da_atividade(self.name)
 		self._apagar_participantes()
 		# O plano de segurança é da atividade (autoname = atividade): sai junto, com as filhas.
 		if frappe.db.exists("Plano de Seguranca", self.name):

@@ -1,0 +1,126 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "destino_tipo",
+  "destino",
+  "transacao_saida",
+  "transacao_chegada",
+  "column_break_valor",
+  "valor",
+  "diferenca",
+  "data",
+  "status",
+  "section_registro",
+  "vinculado_por",
+  "registrado_por",
+  "estado_anterior",
+  "observacao"
+ ],
+ "fields": [
+  {
+   "fieldname": "destino_tipo",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Tipo do destino",
+   "options": "\nCarteira\nInstituicao Financeira"
+  },
+  {
+   "fieldname": "destino",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Destino",
+   "options": "destino_tipo"
+  },
+  {
+   "fieldname": "transacao_saida",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Transação de saída",
+   "options": "Transacao Extrato Geral"
+  },
+  {
+   "fieldname": "transacao_chegada",
+   "fieldtype": "Link",
+   "label": "Transação de chegada",
+   "options": "Transacao Extrato Geral"
+  },
+  {
+   "fieldname": "column_break_valor",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Valor da transação de saída.",
+   "fieldname": "valor",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Valor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "diferenca",
+   "fieldtype": "Currency",
+   "label": "Diferença na chegada",
+   "read_only": 1
+  },
+  {
+   "fieldname": "data",
+   "fieldtype": "Date",
+   "label": "Data da saída",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "\nVinculado\nAguardando chegada"
+  },
+  {
+   "fieldname": "section_registro",
+   "fieldtype": "Section Break",
+   "label": "Registro"
+  },
+  {
+   "description": "Usuário ou Sistema (job diário).",
+   "fieldname": "vinculado_por",
+   "fieldtype": "Data",
+   "label": "Vinculado por",
+   "read_only": 1
+  },
+  {
+   "fieldname": "registrado_por",
+   "fieldtype": "Link",
+   "label": "Registrado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Valores de repasse_entre_contas, nome_atividade e transacao_revisada antes do vínculo, para desfazer.",
+   "fieldname": "estado_anterior",
+   "fieldtype": "JSON",
+   "label": "Estado anterior das transações",
+   "read_only": 1
+  },
+  {
+   "fieldname": "observacao",
+   "fieldtype": "Small Text",
+   "label": "Observação"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-13 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financeiro",
+ "name": "Repasse da Atividade",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

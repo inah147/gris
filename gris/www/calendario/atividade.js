@@ -36,6 +36,11 @@
 			.normalize("NFD")
 			.replace(/[̀-ͯ]/g, "");
 	const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+	const moeda = (v) =>
+		`R$ ${Number(v || 0)
+			.toFixed(2)
+			.replace(".", ",")
+			.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 	// "2027-03-15" → "15/03/2027", sem passar por Date (fuso não mexe no dia).
 	const dataCurta = (iso) => {
 		const [a, m, d] = String(iso || "").split("-");
@@ -205,6 +210,7 @@
 			window.history.replaceState(null, "", url);
 			if (tab.dataset.aba === "participantes") participantes.carregar();
 			if (tab.dataset.aba === "seguranca" && seguranca) seguranca.carregar();
+			if (tab.dataset.aba === "pagamentos" && pagamentos) pagamentos.carregar();
 		})
 	);
 
@@ -929,6 +935,7 @@
 			st.resumo = r.dados.resumo;
 			st.ultimoDia = r.dados.ultimo_dia;
 			st.categorias = r.dados.categorias;
+			st.cobranca = r.dados.cobranca || null;
 			atualizarContagens();
 			if (!st.lista.length) return desenharVazio();
 			desenhar();
@@ -1088,10 +1095,38 @@
 				? `<span class="atv-autorizado">${icone("check")}Sim</span>`
 				: `<span class="atv-status atv-status--perigo">${icone("ban")}Não</span>`;
 
+		// Valor que a pessoa paga; o ajuste (isento, reduzido) aparece embaixo.
+		function celValor(p) {
+			if (!st.cobranca) return `<span class="atv-mudo">—</span>`;
+			const nota =
+				p.ajuste === "Isento"
+					? "isento"
+					: p.ajuste === "Reduzido"
+					? `reduzido, de ${moeda(p.valor_categoria)}`
+					: "";
+			return `<span class="pg-valor">${esc(moeda(p.valor_final))}${
+				nota ? `<small>${esc(nota)}</small>` : ""
+			}</span>`;
+		}
+		const podeAjustar = (p) =>
+			!!(st.cobranca && st.cobranca.pode_ajustar) &&
+			p.status_pagamento !== "Pago" &&
+			!p.removido;
+		const botaoAjustar = (p) =>
+			podeAjustar(p)
+				? `<button type="button" class="btn-icon-ghost" data-pg-ajustar="${esc(
+						p.name
+				  )}" aria-label="${esc(
+						`Isenção ou valor reduzido de ${p.nome}`
+				  )}" title="Isenção ou valor reduzido">${icone("badge-percent")}</button>`
+				: "";
+
 		function acoes(p) {
 			if (!podeGerir) return "";
 			const pago = p.status_pagamento === "Pago";
-			return `<button type="button" class="btn-icon-ghost" data-remover="${esc(p.name)}" ${
+			return `${botaoAjustar(
+				p
+			)}<button type="button" class="btn-icon-ghost" data-remover="${esc(p.name)}" ${
 				pago ? 'aria-disabled="true"' : ""
 			} aria-label="${esc(
 				pago
@@ -1115,9 +1150,9 @@
 				<td>${celEquipe(p)}</td>
 				${
 					comCobranca
-						? `<td><span class="atv-status atv-status--${statusSeguro(
+						? `<td><span class="pg-pagamento"><span class="atv-status atv-status--${statusSeguro(
 								p.status_pagamento
-						  )}">${esc(p.status_pagamento)}</span></td>`
+						  )}">${esc(p.status_pagamento)}</span>${celValor(p)}</span></td>`
 						: ""
 				}
 				<td class="atv-tabela__acoes">${acoes(p)}</td>
@@ -1167,6 +1202,33 @@
 						: ""
 				}
 			</li>`;
+		}
+
+		function linhaDeDinheiro() {
+			const c = st.cobranca;
+			if (!c || !c.resumo) return "";
+			const r = c.resumo;
+			// Antes da abertura ainda não há o que receber: só o previsto.
+			const aberta = !["Rascunho", "Agendado"].includes(c.status);
+			const partes = [
+				aberta
+					? `<b>${esc(moeda(r.arrecadado))}</b> recebidos de ${esc(
+							moeda(r.previsto)
+					  )} previstos`
+					: `<b>${esc(moeda(r.previsto))}</b> previstos (cobrança ${
+							c.status === "Agendado" ? "agendada" : "em rascunho"
+					  })`,
+				aberta ? plural(r.pagos, "pago", "pagos") : "",
+				r.isentos ? plural(r.isentos, "isento", "isentos") : "",
+				r.reduzidos ? plural(r.reduzidos, "reduzido", "reduzidos") : "",
+			].filter(Boolean);
+			return `<p class="atv-ajuda atv-ajuda--bloco">${icone("wallet")}<span>${partes.join(
+				" · "
+			)}${
+				$("#atv-aba-pagamentos")
+					? ` · <button type="button" class="atv-link" data-ir-aba="pagamentos">Ver pagamentos</button>`
+					: ""
+			}</span></p>`;
 		}
 
 		function desenhar() {
@@ -1227,6 +1289,7 @@
 						<div><dt>Adultos</dt><dd>${r.adultos}</dd></div>
 						<div><dt>Equipe responsável</dt><dd>${acompanham}</dd></div>
 					</dl>
+					${linhaDeDinheiro()}
 				</section>
 				<section class="card atv-card" aria-labelledby="atv-part-titulo">
 					<header class="atv-card__cabeca">
@@ -1546,6 +1609,15 @@
 			await carregar(true);
 		}
 
+		// O diálogo é da aba Pagamentos; ao salvar, a lista vem de novo do servidor.
+		function abrirAjuste(nome) {
+			const p = achar(nome);
+			if (!p || !pagamentos) return;
+			pagamentos.abrirAjuste(p, st.cobranca, () => {
+				carregar(true);
+			});
+		}
+
 		async function marcarAcompanha(caixa) {
 			const p = achar(caixa.dataset.acompanha);
 			caixa.disabled = true;
@@ -1574,6 +1646,7 @@
 					<dl class="atv-folha__dados">
 						<div><dt>Registro</dt><dd>${celRegistro(p)}</dd></div>
 						<div><dt>Autorizado a participar</dt><dd>${celAutorizado(p)}</dd></div>
+						${comCobranca ? `<div><dt>Valor</dt><dd>${celValor(p)}</dd></div>` : ""}
 					</dl>
 					${
 						p.adulto
@@ -1591,6 +1664,13 @@
 							  )}">${icone("phone")} Ligar</a>`
 							: ""
 					}
+					${
+						podeAjustar(p)
+							? `<button type="button" class="btn-outline atv-folha__acao" data-pg-ajustar="${esc(
+									p.name
+							  )}">${icone("badge-percent")} Isenção ou valor reduzido</button>`
+							: ""
+					}
 					<button type="button" class="btn-destructive atv-folha__acao" data-remover="${esc(p.name)}" ${
 				pago ? 'aria-disabled="true"' : ""
 			}>${icone("user-minus")} Remover da atividade</button>
@@ -1602,9 +1682,10 @@
 		if (painel) {
 			painel.addEventListener("click", (ev) => {
 				const el = ev.target.closest(
-					"[data-categoria],[data-remover],[data-reincluir],[data-folha]"
+					"[data-categoria],[data-remover],[data-reincluir],[data-folha],[data-pg-ajustar]"
 				);
 				if (!el) return;
+				if (el.dataset.pgAjustar) return abrirAjuste(el.dataset.pgAjustar);
 				if (el.dataset.categoria !== undefined) {
 					st.filtroCategoria = el.dataset.categoria;
 					return desenhar();
@@ -1642,8 +1723,11 @@
 				esperaBusca = setTimeout(() => buscarPessoas(termo), 250);
 			});
 			dlg.addEventListener("click", (ev) => {
-				const el = ev.target.closest("[data-resultado],[data-cat],[data-remover]");
+				const el = ev.target.closest(
+					"[data-resultado],[data-cat],[data-remover],[data-pg-ajustar]"
+				);
 				if (!el || !passoDinamico.contains(el)) return;
+				if (el.dataset.pgAjustar) return abrirAjuste(el.dataset.pgAjustar);
 				if (el.dataset.resultado !== undefined)
 					return escolherPessoa(Number(el.dataset.resultado));
 				if (el.dataset.cat !== undefined) {
@@ -1660,6 +1744,9 @@
 
 		return {
 			carregar,
+			invalidar() {
+				st.carregado = false;
+			},
 			previaGerar,
 			gerar,
 			abrirAdicionar,
@@ -1701,6 +1788,30 @@
 					atv,
 			  })
 			: null;
+
+	/* ---------------------------------------------------------------- pagamentos */
+
+	// A aba e o diálogo de isenção moram em /assets/gris/js/atividades/pagamentos.js.
+	const pagamentos = window.GrisPagamentos
+		? window.GrisPagamentos.criar({
+				esc,
+				icone,
+				$,
+				$$,
+				chamar,
+				aviso,
+				caixaAviso,
+				cabecalho,
+				abrirPasso,
+				dlg,
+				passoDinamico,
+				irParaAba,
+				dados,
+				atv,
+				// Configuração gravada: a lista refaz valores e status na próxima abertura.
+				aoMudarCobranca: () => participantes.invalidar(),
+		  })
+		: null;
 
 	/* ---------------------------------------------------------------- eventos */
 
@@ -1754,6 +1865,7 @@
 
 	if (abaAtual() === "participantes") participantes.carregar();
 	if (abaAtual() === "seguranca" && seguranca) seguranca.carregar();
+	if (abaAtual() === "pagamentos" && pagamentos) pagamentos.carregar();
 
 	try {
 		if (sessionStorage.getItem("atv-salvo")) {

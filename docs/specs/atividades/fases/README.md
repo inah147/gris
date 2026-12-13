@@ -34,6 +34,6 @@ Regras para todas as fases:
 | 4 | [Plano de segurança](fase-04-plano-de-seguranca.md) | 2 (3 opcional) | concluída (#215) |
 | 5 | [Ofícios](fase-05-oficios.md) | 2 | concluída (#216) |
 | 6 | [Cobrança](fase-06-cobranca.md) | 2 | concluída (#218) |
-| 7 | [Pagamento e mensagens](fase-07-pagamento-e-mensagens.md) | 6 | concluída (#PR_F07) |
+| 7 | [Pagamento e mensagens](fase-07-pagamento-e-mensagens.md) | 6 | concluída (#219) |
 | 8 | [Financeiro](fase-08-financeiro.md) | 6, 7 | pendente |
 | 9 | [Fechamento](fase-09-fechamento.md) | 1–8 | pendente |

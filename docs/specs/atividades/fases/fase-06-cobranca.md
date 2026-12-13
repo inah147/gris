@@ -28,7 +28,7 @@
    - `conciliar_baixas_de_cobranca` estendido (ou um irmão) para `finalidade="Atividade"`.
 5. **Testes de mesa** com o webhook simulado: `payment_check` mockado, idempotência e crédito único.
 6. **Atividade para adultos** (`Calendario.publico = "Adultos"`, campo "Para quem", desde 2026-12-11): a cobrança
-   vai para a própria pessoa, nunca para um responsável. **Revisto na fase 7 (#PR_F07):** quem paga é decidido pela
+   vai para a própria pessoa, nunca para um responsável. **Revisto na fase 7 (#219):** quem paga é decidido pela
    categoria, não pelo público da atividade — adulto (todo associado que não é Beneficiário) paga por si; jovem
    incluído à mão numa atividade para adultos continua pagando pelo responsável. A geração da lista já sai só com adultos (sem
    beneficiários e sem responsáveis); o switch "Responsáveis também participam" fica escondido nesse caso, e

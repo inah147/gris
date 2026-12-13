@@ -592,9 +592,17 @@
 									p.nome
 								)}</b><small>${esc(
 									p.detalhe
-								)}</small></span><span class="badge-outline">${esc(
+								)}</small></span><span class="pg-pendente__fim"><span class="badge-outline">${esc(
 									moeda(p.valor)
-								)}</span></li>`
+								)}</span>${
+									a.pode_reenviar
+										? `<button type="button" class="btn-sm-ghost" data-pg-acao="reenviar" data-pg-participante="${esc(
+												p.name
+										  )}" data-pg-nome="${esc(p.nome)}">${icone(
+												"send"
+										  )} Reenviar link</button>`
+										: ""
+								}</span></li>`
 						)
 						.join("")}</ul>${
 						r.aguardando > a.pendentes.length
@@ -672,14 +680,32 @@
 						</div>
 						${
 							a.pode_configurar
-								? `<div class="pg-acoes"><button type="button" class="btn-sm-outline" data-pg-acao="editar">${icone(
-										"pencil"
-								  )} Editar</button></div>`
+								? `<div class="pg-acoes">${
+										a.status === "Encerrado"
+											? `<button type="button" class="btn-sm-outline" data-pg-acao="editar">${icone(
+													"calendar-clock"
+											  )} Estender prazo</button>`
+											: `<button type="button" class="btn-sm-outline" data-pg-acao="editar">${icone(
+													"pencil"
+											  )} Editar</button>`
+								  }</div>`
 								: ""
 						}
 					</section>
 				</div>`;
 			mostrar("vista");
+		}
+
+		// RF-48: a mesma mensagem de abertura, só para quem paga por esta pessoa (1 a cada 12 h).
+		async function reenviar(botao) {
+			botao.disabled = true;
+			const r = await chamar("gris.api.atividades.mensagens.reenviar_link", {
+				participante: botao.dataset.pgParticipante,
+			});
+			botao.disabled = false;
+			if (!r.ok) return aviso("error", r.erro);
+			const d = r.dados || {};
+			aviso(d.ok ? "success" : "warning", d.mensagem || "");
 		}
 
 		/* ------------------------------------------------------------ isenção e categoria */
@@ -871,6 +897,8 @@
 						return abrirFormulario();
 					case "ver-participantes":
 						return irParaAba("participantes");
+					case "reenviar":
+						return reenviar(el);
 				}
 			});
 		}

@@ -382,26 +382,29 @@ class TestDestinatarios(TestCase):
 
 	def test_jovem_vai_para_o_responsavel_e_adulto_para_ele_mesmo(self):
 		self.assertEqual(
-			cob.destinatario_do_participante(self._p("j3"), self.VINCULOS, 0), ("Responsavel", "r-pai")
+			cob.destinatario_do_participante(self._p("j3"), self.VINCULOS), ("Responsavel", "r-pai")
 		)
 		self.assertEqual(
-			cob.destinatario_do_participante(self._p("e1", 1), self.VINCULOS, 0), ("Associado", "e1")
+			cob.destinatario_do_participante(self._p("e1", 1), self.VINCULOS), ("Associado", "e1")
 		)
-		self.assertEqual(
-			cob.destinatario_do_participante(self._p("j9"), self.VINCULOS, 0), ("Associado", "j9")
-		)
+		self.assertEqual(cob.destinatario_do_participante(self._p("j9"), self.VINCULOS), ("Associado", "j9"))
 
-	def test_atividade_para_adultos_vai_para_a_propria_pessoa(self):
+	def test_jovem_em_atividade_para_adultos_continua_com_o_responsavel(self):
+		# Regra do Gris: quem paga é decidido pela categoria da pessoa (Beneficiário = jovem),
+		# não pelo público da atividade.
 		self.assertEqual(
-			cob.destinatario_do_participante(self._p("j1"), self.VINCULOS, 1), ("Associado", "j1")
+			cob.destinatario_do_participante(self._p("j1"), self.VINCULOS), ("Responsavel", "r-mae")
+		)
+		self.assertEqual(
+			cob.destinatario_do_participante(self._p("r-mae", tipo="Responsavel"), self.VINCULOS),
+			("Responsavel", "r-mae"),
 		)
 
 	def test_irmaos_numa_mensagem_e_isentos_fora(self):
 		linhas = [self._p("j1"), self._p("j2"), self._p("j3"), self._p("e1", 1), self._p("e2", 1, valor=0)]
 		self.assertEqual(
-			cob.contar_destinatarios(linhas, self.VINCULOS, 0), {"total": 3, "familias": 2, "adultos": 1}
+			cob.contar_destinatarios(linhas, self.VINCULOS), {"total": 3, "familias": 2, "adultos": 1}
 		)
-		self.assertEqual(cob.contar_destinatarios(linhas, self.VINCULOS, 1)["familias"], 0)
 
 
 class TestNormalizarConfiguracao(TestCase):
@@ -908,11 +911,13 @@ class TestLinkDePagamento(_Base):
 		self._link(self.sem_vinculo)
 		self.assertEqual(self.infinitepay.checkouts[-1]["customer"]["name"], "Mae Exemplo")
 
-	def test_atividade_para_adultos_cobra_a_propria_pessoa(self):
+	def test_atividade_para_adultos_cobra_o_adulto_e_o_responsavel_do_jovem(self):
 		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
 		self._abrir_recebendo()
 		self._link(self.chefe)
 		self.assertEqual(self.infinitepay.checkouts[-1]["customer"]["name"], "Zz Chefe Exemplo")
+		self._link(self.irmao1)
+		self.assertEqual(self.infinitepay.checkouts[-1]["customer"]["name"], "ZZ Responsavel Exemplo")
 
 	def test_quem_pode_pedir_o_link(self):
 		self._abrir_recebendo()

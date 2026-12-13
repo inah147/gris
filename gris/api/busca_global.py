@@ -58,6 +58,7 @@ PALAVRAS_CHAVE: dict[str, str] = {
 	"/meu_painel": "meus dados perfil conta",
 	"/meu_painel/minha_ficha": "meus dados cadastro registro perfil",
 	"/meu_painel/contribuicao": "mensalidade pagar pagamento pix boleto",
+	"/meu_painel/atividades": "acampamento passeio evento pagar pagamento pix comprovante",
 	"/associados": "pessoas usuários membros escoteiros jovens adultos",
 	"/associados/lista": "pessoas usuários membros cadastro",
 	"/associados/dashboard": "indicadores métricas gráficos",

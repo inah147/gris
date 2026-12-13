@@ -1,0 +1,38 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "templates/includes/atividades/cartao_pagamento.html" import cartao, paineis %}
+
+{% block title %}Minhas atividades{% endblock %}
+
+{% set active_link = '/meu_painel/atividades' %}
+
+{% block head_include %}
+	{{ super() }}
+	<link rel="stylesheet" href="/assets/gris/css/atividades_pagar.css?v=20261213-2">
+{% endblock %}
+
+{% block page_header %}
+<section class="ap-cabeca" aria-labelledby="ap-titulo">
+	<h1 id="ap-titulo">Minhas atividades</h1>
+	<p>As atividades em que você está inscrito, com o valor e o comprovante de cada uma.</p>
+</section>
+{% endblock %}
+
+{% block main %}
+<div class="ap-pagina" data-ap-pagina data-ap-modo="sessao">
+	{{ paineis(confirmado, voltar) }}
+	<div class="ap-cartoes" id="ap-cartoes"{% if confirmado %} hidden{% endif %}>
+	{% for c in cartoes %}
+		{{ cartao(c) }}
+	{% else %}
+		{{ empty(
+			title="Nenhuma atividade por enquanto",
+			description="Quando você for inscrito em uma atividade, ela aparece aqui.",
+			image="/assets/gris/images/gris-character/gris-sad.png",
+			image_size="sm"
+		) }}
+	{% endfor %}
+	</div>
+</div>
+<script src="/assets/gris/js/atividades/pagar.js?v=20261213-2"></script>
+{% endblock %}

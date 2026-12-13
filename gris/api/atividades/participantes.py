@@ -578,6 +578,7 @@ def adicionar_participante(
 		)
 		doc.save(ignore_permissions=True)  # acesso conferido em `exigir_gerir`
 		_refazer_valores(atividade)
+		_avisar_inclusao(doc.name)
 		return {"ok": True, "participante": doc.name, "voltou": True}
 
 	nome = _inserir(
@@ -594,7 +595,26 @@ def adicionar_participante(
 		},
 	)
 	_refazer_valores(atividade)
+	_avisar_inclusao(nome)
 	return {"ok": True, "participante": nome, "voltou": False}
+
+
+def _avisar_inclusao(participante: str) -> None:
+	"""Com o pagamento aberto e as mensagens ligadas, quem paga recebe o aviso (RF-36).
+
+	Uma falha da mensagem não desfaz a inclusão.
+	"""
+	from gris.api.atividades.mensagens import avisar_inclusao
+
+	frappe.db.savepoint("aviso_inclusao")
+	try:
+		avisar_inclusao(participante)
+	except Exception:
+		frappe.db.rollback(save_point="aviso_inclusao")
+		frappe.log_error(
+			title="Aviso de inclusão na atividade não enviado",
+			message=f"participante={participante}\n{frappe.get_traceback()}",
+		)
 
 
 def _participante(nome: str):
@@ -739,6 +759,9 @@ def listar_participantes(atividade: str) -> dict:
 			# Isenção e redução: quem gere, até o financeiro finalizar.
 			"pode_ajustar": status != cobranca.FINALIZADO and pode_gerir_atividade(atividade),
 			"precos": {c.nome: flt(c.valor) for c in cobranca.categorias(atividade)},
+			# "Reenviar link pelo WhatsApp" na linha de quem ainda não pagou (RF-48).
+			"pode_reenviar": pode_gerir_atividade(atividade)
+			and cobranca.mensagens_ligadas(cobranca.financeiro(atividade)),
 		}
 	return saida
 

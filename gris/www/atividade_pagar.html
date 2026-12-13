@@ -1,0 +1,60 @@
+{% extends "gris/templates/portal_clean.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "templates/includes/atividades/cartao_pagamento.html" import cartao, paineis %}
+
+{% block title %}Pagamento de atividades{% endblock %}
+
+{% block head_include %}
+	{{ super() }}
+	<link rel="stylesheet" href="/assets/gris/css/atividades_pagar.css?v=20261213-2">
+{% endblock %}
+
+{% block page_content %}
+<div class="ap-publica">
+	<header class="ap-publica__topo">
+		{% if portal_logo %}
+		<img class="ap-publica__logo" src="{{ portal_logo | e }}" alt="Logo da Unidade Escoteira Local">
+		{% else %}
+		<img class="ap-publica__logo" src="/assets/gris/images/gris-character/gris-logo.png" alt="GRIS">
+		{% endif %}
+	</header>
+
+	<main class="ap-publica__corpo">
+	{% if invalido %}
+		{{ empty(
+			title="Este link não está mais valendo",
+			description="Confira se copiou o endereço inteiro da mensagem do WhatsApp. Se o problema continuar, fale com o administrativo do grupo.",
+			image="/assets/gris/images/gris-character/gris-sad.png",
+			image_size="sm"
+		) }}
+		{% if contato and (contato.nome or contato.telefone) %}
+		<p class="ap-contato">{{ lucide_icon("info", size="sm") }}
+			{{ (contato.nome or "Administrativo") | e }}{% if contato.telefone %} · {{ contato.telefone | e }}{% endif %}</p>
+		{% endif %}
+	{% else %}
+		<section class="ap-cabeca" aria-labelledby="ap-titulo">
+			<h1 id="ap-titulo">{% if primeiro_nome %}Olá, {{ primeiro_nome | e }}!{% else %}Atividades{% endif %}</h1>
+			<p>Estas são as atividades com pagamento da sua família. Pague cada participação por aqui, com Pix ou cartão.</p>
+		</section>
+		<div class="ap-pagina" data-ap-pagina data-ap-modo="token" data-ap-token="{{ token | e }}">
+			{{ paineis(confirmado, voltar) }}
+			<div class="ap-cartoes" id="ap-cartoes"{% if confirmado %} hidden{% endif %}>
+			{% for c in cartoes %}
+				{{ cartao(c) }}
+			{% else %}
+				{{ empty(
+					title="Nada a pagar agora",
+					description="As atividades com pagamento da sua família aparecem aqui assim que forem abertas.",
+					image="/assets/gris/images/gris-character/gris-sad.png",
+					image_size="sm"
+				) }}
+			{% endfor %}
+			</div>
+		</div>
+		<p class="ap-rodape">{{ lucide_icon("lock", size="xs") }} Link pessoal da sua família. Não encaminhe.</p>
+	{% endif %}
+	</main>
+</div>
+<script src="/assets/gris/js/atividades/pagar.js?v=20261213-2"></script>
+{% endblock %}

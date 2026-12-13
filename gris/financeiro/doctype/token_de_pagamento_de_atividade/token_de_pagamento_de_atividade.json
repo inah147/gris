@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-13 12:00:00.000000",
+ "description": "Código do link público de pagamento de atividades (/atividade/pagar/<código>), um por destinatário: o responsável do jovem ou o próprio adulto.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "destinatario_tipo",
+  "destinatario",
+  "nome_destinatario",
+  "column_break_token",
+  "token",
+  "chave",
+  "criado_em"
+ ],
+ "fields": [
+  {
+   "fieldname": "destinatario_tipo",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Tipo do destinatário",
+   "options": "\nResponsavel\nAssociado",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "destinatario",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Destinatário",
+   "options": "destinatario_tipo",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "nome_destinatario",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nome",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_token",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Quem tem o código vê e paga as atividades desta família. Apagar o registro invalida o link.",
+   "fieldname": "token",
+   "fieldtype": "Data",
+   "label": "Código",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "tipo:destinatário. Único: impede dois códigos para a mesma pessoa, mesmo com duas gravações ao mesmo tempo.",
+   "fieldname": "chave",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Chave",
+   "length": 180,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "criado_em",
+   "fieldtype": "Datetime",
+   "label": "Criado em",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financeiro",
+ "name": "Token de Pagamento de Atividade",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Gestor Financeiro"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "nome_destinatario"
+}

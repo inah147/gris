@@ -1,0 +1,126 @@
+{#
+  Cartões de atividade com pagamento: um cartão por atividade, uma linha por pessoa, uma ação
+  por linha (Pagar, Abrir comprovante ou o motivo de não poder).
+
+  Usado por /responsavel/atividades, /meu_painel/atividades e /atividade/pagar/<código>. Os
+  dados vêm de `gris.api.atividades.pagamento_publico` (montar_cartoes); o estilo, de
+  /assets/gris/css/atividades_pagar.css; o comportamento (Pagar, "Indo para o pagamento…",
+  "Confirmando…"), de /assets/gris/js/atividades/pagar.js. O Jinja do Frappe não escapa
+  sozinho: todo texto passa por `| e`.
+#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+{% macro brl(valor) %}R$ {{ ("{:,.2f}".format(valor or 0)).replace(",", "#").replace(".", ",").replace("#", ".") }}{% endmacro %}
+
+{% macro iniciais(nome) %}{% set partes = (nome or "").split() %}{{ ((partes[0][0] if partes else "") ~ (partes[-1][0] if partes | length > 1 else "")) | upper | e }}{% endmacro %}
+
+{% macro linha_pessoa(c, p) %}
+<li class="ap-pessoa" data-participante="{{ p.participante | e }}" data-estado="{{ p.estado | e }}"
+	data-nome="{{ p.nome | e }}" data-atividade="{{ c.titulo | e }}" data-valor="{{ brl(p.valor) }}">
+	<div class="ap-quem">
+		<span class="ap-av" aria-hidden="true">{{ iniciais(p.nome) }}</span>
+		<div class="ap-quem__texto">
+			<b>{{ p.nome | e }}</b>
+			{% if p.secao %}<small>{{ p.secao | e }}</small>{% endif %}
+			<span class="ap-selo ap-selo--{{ p.estado | e }}"><span class="ap-selo__ponto" aria-hidden="true"></span>{{ p.texto | e }}</span>
+		</div>
+	</div>
+	<div class="ap-acao">
+		{% if p.estado != "isento" %}<span class="ap-valor{% if p.estado != 'aguardando' %} ap-valor--mudo{% endif %}">{{ brl(p.valor) }}</span>{% endif %}
+		{% if p.pode_pagar %}
+		<button type="button" class="btn-primary ap-botao" data-ap-pagar="{{ p.participante | e }}">
+			{{ lucide_icon("credit-card", size="sm") }}<span>Pagar {{ brl(p.valor) }}</span>
+		</button>
+		{% elif p.paga_outro %}
+		<small class="ap-quem-paga">Quem paga é o seu responsável</small>
+		{% elif p.estado == "pago" and p.comprovante %}
+		<a class="btn-outline ap-botao" href="{{ p.comprovante | e }}" target="_blank" rel="noopener noreferrer">
+			{{ lucide_icon("receipt", size="sm") }}<span>Abrir comprovante</span>
+		</a>
+		{% elif p.estado == "nao_liberado" %}
+		<button type="button" class="btn-outline ap-botao" disabled aria-describedby="ap-nota-{{ c.atividade | e }}">
+			{{ lucide_icon("lock", size="sm") }}<span>Pagar</span>
+		</button>
+		{% endif %}
+	</div>
+</li>
+{% endmacro %}
+
+{% macro cartao(c) %}
+<article class="card ap-cartao" aria-labelledby="ap-titulo-{{ c.atividade | e }}">
+	<header class="ap-cartao__cabeca">
+		<div class="ap-data" aria-hidden="true"><b>{{ c.dia | e }}</b><span>{{ c.mes | e }}</span></div>
+		<div class="ap-cartao__info">
+			<h2 id="ap-titulo-{{ c.atividade | e }}">{{ c.titulo | e }}</h2>
+			<p class="ap-meta">
+				<span>{{ lucide_icon("calendar", size="xs") }}{{ c.quando | e }}</span>
+				{% if c.local %}<span>{{ lucide_icon("map-pin", size="xs") }}{{ c.local | e }}</span>{% endif %}
+			</p>
+			{% if c.limite %}<p class="ap-prazo">Pague até <b>{{ c.limite | e }}</b></p>{% endif %}
+			{% if c.coordenacao %}<p class="ap-prazo">Dúvidas: {{ c.coordenacao | e }} (coordenação)</p>{% endif %}
+		</div>
+	</header>
+	{% if c.cobra %}
+	<ul class="ap-pessoas" role="list">
+		{% for p in c.pessoas %}{{ linha_pessoa(c, p) }}{% endfor %}
+	</ul>
+	{% if c.nota %}<p class="ap-nota" id="ap-nota-{{ c.atividade | e }}">{{ c.nota | e }}</p>{% endif %}
+	{% else %}
+	<p class="ap-nota">Sem custo pelo Gris. Participa{% if c.pessoas | length > 1 %}m{% endif %}: {{ c.pessoas | map(attribute="nome") | join(", ") | e }}.</p>
+	{% endif %}
+</article>
+{% endmacro %}
+
+{# Painéis do retorno da InfinitePay e a folha "Indo para o pagamento…". `confirmado` é o
+   resultado de pagamento_publico.situacao, quando a página volta com ?confirmado=. #}
+{% macro paineis(confirmado=None, voltar="") %}
+<section class="card ap-retorno" id="ap-confirmando" role="status" aria-live="polite" hidden>
+	<img src="/assets/gris/images/gris-character/gris-idle.png" alt="" class="ap-retorno__mascote" width="120" height="120">
+	<h2 id="ap-confirmando-titulo">Confirmando seu pagamento…</h2>
+	<p id="ap-confirmando-texto">Isso costuma levar alguns segundos. Pode deixar esta página aberta.</p>
+	<p class="ap-verificando" id="ap-verificando">{{ lucide_icon("loader", size="sm") }} verificando</p>
+	<a class="btn-ghost" href="{{ voltar | e }}" id="ap-confirmando-voltar" hidden>{{ lucide_icon("arrow-left", size="sm") }} Voltar às atividades</a>
+</section>
+
+{% if confirmado %}
+<section class="card ap-retorno ap-retorno--pago" id="ap-pago" aria-labelledby="ap-pago-titulo">
+	<img src="/assets/gris/images/gris-character/gris-excited.webp" alt="" class="ap-retorno__mascote ap-retorno__mascote--festa" width="132" height="132">
+	<h2 id="ap-pago-titulo">Pagamento confirmado!</h2>
+	<p>A participação de {{ confirmado.primeiro_nome | e }} em <b>{{ confirmado.atividade | e }}</b> está paga.</p>
+	<dl class="ap-recibo">
+		<div><dt>Valor</dt><dd>{{ brl(confirmado.valor) }}</dd></div>
+		{% if confirmado.pago_em %}<div><dt>Pago em</dt><dd>{{ confirmado.pago_em | e }}</dd></div>{% endif %}
+	</dl>
+	<div class="ap-retorno__acoes">
+		{% if confirmado.comprovante %}
+		<a class="btn-outline" href="{{ confirmado.comprovante | e }}" target="_blank" rel="noopener noreferrer">{{ lucide_icon("receipt", size="sm") }} Abrir comprovante</a>
+		{% endif %}
+		<a class="btn-ghost" href="{{ voltar | e }}">{{ lucide_icon("arrow-left", size="sm") }} Voltar às atividades</a>
+	</div>
+</section>
+{% endif %}
+
+<dialog id="ap-folha" class="dialog ap-folha" aria-labelledby="ap-folha-titulo" onclick="if (event.target === this) this.close()">
+	<div>
+		<header>
+			<h2 id="ap-folha-titulo" tabindex="-1">Indo para o pagamento…</h2>
+		</header>
+		<section class="ap-folha__corpo">
+			<div class="ap-folha__item">
+				<span class="ap-folha__icone" aria-hidden="true">{{ lucide_icon("credit-card", size="sm") }}</span>
+				<div>
+					<b id="ap-folha-produto"></b>
+					<p id="ap-folha-valor"></p>
+				</div>
+			</div>
+			<p class="ap-folha__nota" id="ap-folha-nota">{{ lucide_icon("info", size="sm") }} Depois de pagar, você volta para cá e o comprovante aparece.</p>
+			<p class="ap-folha__erro" id="ap-folha-erro" role="alert" hidden></p>
+		</section>
+		<footer id="ap-folha-rodape" hidden>
+			<button type="button" class="btn-outline" data-ap-fechar>Fechar</button>
+			<button type="button" class="btn-primary" data-ap-tentar>Tentar de novo</button>
+		</footer>
+		<button type="button" class="btn-icon-ghost ap-folha__fechar" data-ap-fechar aria-label="Fechar">{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+{% endmacro %}

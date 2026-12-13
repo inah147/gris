@@ -753,6 +753,17 @@ class TestGeracaoPelaConfiguracao(_Base):
 		self.assertEqual(participantes.categorias_da_atividade(self.atividade), nomes)
 		self.assertEqual(participantes.secoes_elegiveis(self.atividade), [SECAO, SECAO_2])
 
+	def test_responsavel_de_jovens_removidos_nao_entra(self):
+		frappe.set_user(COORDENADORA)
+		for irmao in (self.irmao1, self.irmao2):
+			participantes.remover_participante(self._participante(irmao), "Desistiu")
+		frappe.set_user("Administrator")
+
+		previa = self._salvar(responsaveis_participam=1, agendar=0, previa=1)
+		self.assertEqual(previa["novos"], 0)
+		self._salvar(responsaveis_participam=1, agendar=0)
+		self.assertFalse(self._participante(self.responsavel))
+
 	def test_atividade_para_adultos_ignora_responsaveis(self):
 		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
 

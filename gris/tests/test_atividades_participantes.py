@@ -130,6 +130,27 @@ class TestParticipantesEsperados(TestCase):
 			[("Associado", "j", "Beneficiário"), ("Responsavel", "r1", "Responsável")],
 		)
 
+	def test_irmaos_trazem_o_responsavel_uma_vez_e_jovem_removido_nao_traz(self):
+		vinculos = {
+			"a": [{"responsavel": "r1", "nome": "Resp Um", "telefone": "1", "primeiro_responsavel": 1}],
+			"b": [{"responsavel": "r1", "nome": "Resp Um", "telefone": "1", "primeiro_responsavel": 1}],
+			"c": [{"responsavel": "r3", "nome": "Resp Tres", "telefone": "3", "primeiro_responsavel": 1}],
+		}
+		jovens = [_associado("a"), _associado("b"), _associado("c")]
+
+		todos = participantes.participantes_esperados(
+			[SECAO], jovens, vinculos, {"responsaveis_participam": 1}
+		)
+		sem_c = participantes.participantes_esperados(
+			[SECAO], jovens, vinculos, {"responsaveis_participam": 1, "removidos": ["c"]}
+		)
+
+		def responsaveis(lista):
+			return [e["pessoa"] for e in lista if e["tipo_pessoa"] == "Responsavel"]
+
+		self.assertEqual(responsaveis(todos), ["r1", "r3"])
+		self.assertEqual(responsaveis(sem_c), ["r1"])
+
 	def test_atividade_para_adultos_nao_traz_jovens_nem_responsaveis(self):
 		vinculos = {"j": [{"responsavel": "r1", "nome": "Resp", "telefone": "1", "primeiro_responsavel": 1}]}
 		config = {"data_inicio": "2027-03-13", "responsaveis_participam": 1, "so_adultos": 1}

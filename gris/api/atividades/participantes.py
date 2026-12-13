@@ -116,8 +116,9 @@ def participantes_esperados(
 	``associados``: dicts com name, nome_completo, secao, categoria, status_no_grupo,
 	data_de_nascimento e telefone. ``vinculos``: beneficiário → lista de vínculos com
 	responsavel, nome, telefone, primeiro_responsavel e é_guardiao_legal. ``config``:
-	``todo_o_grupo``, ``responsaveis_participam``
-	e ``so_adultos`` (atividade para adultos: sem beneficiários e sem responsáveis).
+	``todo_o_grupo``, ``responsaveis_participam``, ``removidos`` (associados tirados da lista: o
+	responsável deles não entra) e ``so_adultos`` (atividade para adultos: sem beneficiários e
+	sem responsáveis).
 	"""
 	config = config or {}
 	vinculos = vinculos or {}
@@ -164,7 +165,10 @@ def participantes_esperados(
 			beneficiarios.append(a)
 
 	if cint(config.get("responsaveis_participam")) and not so_adultos:
+		removidos = set(config.get("removidos") or ())
 		for a in beneficiarios:
+			if a["name"] in removidos:
+				continue
 			v = _primeiro_responsavel(vinculos.get(a["name"]) or [])
 			if not v or not v.get("responsavel"):
 				continue
@@ -401,6 +405,11 @@ def _esperados(
 	vinculos = {}
 	if config["responsaveis_participam"] and not config["so_adultos"]:
 		vinculos = _vinculos_dos([a.name for a in associados if a.categoria == CATEGORIA_BENEFICIARIO])
+		config["removidos"] = frappe.get_all(
+			DOCTYPE,
+			filters={"atividade": atividade.name, "tipo_pessoa": "Associado", "removido": 1},
+			pluck="pessoa",
+		)
 	return secoes, participantes_esperados(secoes, associados, vinculos, config)
 
 

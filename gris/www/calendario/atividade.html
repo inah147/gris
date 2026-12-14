@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/assets/gris/css/atividades_seguranca.css">
 <link rel="stylesheet" href="/assets/gris/css/atividades_fotos.css">
 <link rel="stylesheet" href="/assets/gris/css/atividades_pagamentos.css">
+<link rel="stylesheet" href="/assets/gris/css/atividades_financeiro.css">
 {% endblock %}
 
 {# atividade.js e atividade.css são injetados pelo Frappe (assets co-localizados):
@@ -39,6 +40,10 @@
 <script src="/assets/gris/js/atividades/fotos.js"></script>
 {# Aba Pagamentos e o diálogo de isenção (montados pelo atividade.js). #}
 <script src="/assets/gris/js/atividades/pagamentos.js"></script>
+{% if dados.eh_financeiro %}
+{# Fechamento, repasses e finalização na aba Pagamentos (só para o financeiro). #}
+<script src="/assets/gris/js/atividades/financeiro.js"></script>
+{% endif %}
 
 <div class="atv-pagina">
 	<section class="card atv-cabeca" aria-labelledby="atv-titulo">
@@ -402,7 +407,9 @@
 	</div>
 </div>
 
-{% if dados.pode_gerir %}
+{# Quem gere usa o formulário e as confirmações; o Gestor Financeiro, só os passos montados
+   pelo JS (repasse e finalização). #}
+{% if dados.pode_gerir or dados.eh_gestor_financeiro %}
 <dialog id="atv-dlg" class="dialog atv-dlg" aria-labelledby="atv-dlg-titulo" onclick="if (event.target === this) this.close()">
 	<div class="atv-dlg__caixa">
 		<button type="button" class="btn-icon-ghost atv-dlg__fechar" data-acao="fechar" aria-label="Fechar">{{ lucide_icon("x") }}</button>
@@ -410,6 +417,7 @@
 		{# Confirmação, participantes e avisos são montados pelo JS. #}
 		<div class="atv-passo" data-passo="dinamico" hidden></div>
 
+		{% if dados.pode_gerir %}
 		{# O formulário fica no HTML para os componentes (select, switch) nascerem inicializados. #}
 		<div class="atv-passo" data-passo="form" hidden>
 			<header>
@@ -571,6 +579,7 @@
 				<button type="button" class="btn-primary" data-acao="revisar">Revisar e salvar {{ lucide_icon("arrow-right", size="sm") }}</button>
 			</footer>
 		</div>
+		{% endif %}
 	</div>
 </dialog>
 {% endif %}

@@ -1,0 +1,364 @@
+/* Financeiro da atividade (aba Pagamentos): Fechamento, Repasses, Finalizar e os diálogos.
+   Reaproveita as peças da página (atv-card, atv-status, atv-aviso) e da cobrança (pg-numeros,
+   pg-linha, pg-num); aqui só o que é do repasse. */
+
+/* ------------------------------------------------------------- bloco na aba */
+.fin-colunas {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+	gap: 1.25rem;
+	align-items: stretch;
+}
+.fin-numeros {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fin-atencao {
+	color: var(--warning-ink);
+}
+.fin-largo {
+	width: 100%;
+	justify-content: center;
+}
+.fin-pendencias {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	font-size: 0.875rem;
+	color: var(--warning-ink);
+}
+.fin-pendencias li {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+.fin-justificativa {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+.fin-justificativa p {
+	margin: 0;
+	font-size: 0.875rem;
+	white-space: pre-line;
+}
+
+.fin-reps {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.fin-rep {
+	display: grid;
+	grid-template-columns: minmax(10rem, 1.1fr) auto minmax(0, 2fr) auto;
+	grid-template-areas:
+		"destino valor pontas status"
+		". . acoes acoes";
+	gap: 0.375rem 1.25rem;
+	align-items: start;
+	padding: 0.875rem 0;
+	border-top: 1px solid var(--card-line);
+}
+.fin-rep:first-child {
+	border-top: 0;
+	padding-top: 0.25rem;
+}
+.fin-rep__destino {
+	grid-area: destino;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+.fin-rep__destino b {
+	font-weight: 500;
+}
+.fin-rep__destino small,
+.fin-rep__obs {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.fin-rep__valor {
+	grid-area: valor;
+	font-weight: 500;
+}
+.fin-rep__pontas {
+	grid-area: pontas;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	font-size: 0.875rem;
+	min-width: 0;
+}
+.fin-ponta-linha {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.375rem;
+	overflow-wrap: anywhere;
+}
+.fin-ponta-linha > .ds-lucide {
+	flex: none;
+	margin-top: 0.1875rem;
+	color: var(--muted-foreground);
+}
+.fin-ponta-linha--falta {
+	color: var(--warning-ink);
+}
+.fin-ponta-linha--falta > .ds-lucide {
+	color: inherit;
+}
+.fin-dif {
+	font-weight: 500;
+	color: var(--warning-ink);
+}
+.fin-rep__status {
+	grid-area: status;
+}
+.fin-rep__acoes {
+	grid-area: acoes;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+/* ------------------------------------------------------------- diálogo de repasse */
+.fin-form {
+	display: flex;
+	flex-direction: column;
+	gap: 1.125rem;
+}
+.fin-topo {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 1rem;
+	align-items: start;
+}
+.fin-destino,
+.fin-destino > button {
+	width: 100%;
+}
+.fin-saldo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	text-align: right;
+}
+.fin-saldo b {
+	font-family: var(--font-heading);
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.fin-ponta {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+.fin-ponta__cabeca {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+.fin-ponta__cabeca b {
+	font-weight: 500;
+}
+.fin-ponta__cabeca .atv-ajuda {
+	margin: 0;
+}
+.fin-cands {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	max-height: 16.5rem;
+	overflow-y: auto;
+	padding: 0.125rem;
+}
+.fin-cand {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: 3.25rem;
+	padding: 0.625rem 0.75rem;
+	text-align: left;
+	border-radius: 0.625rem;
+	background: var(--card);
+	box-shadow: inset 0 0 0 1px var(--border);
+	cursor: pointer;
+	transition: box-shadow 150ms var(--ease-out), background-color 150ms var(--ease-out),
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.fin-cand:active {
+	transform: scale(0.99);
+}
+.fin-cand:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.fin-cand[aria-pressed="true"] {
+	background: var(--tint);
+	box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+.fin-cand__marca {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
+	background: var(--card);
+}
+.fin-cand[aria-pressed="true"] .fin-cand__marca {
+	box-shadow: inset 0 0 0 5px var(--primary);
+}
+.fin-cand__texto {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+.fin-cand__titulo {
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+.fin-cand__texto small {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.fin-cand__valor {
+	font-weight: 500;
+}
+.fin-credito {
+	color: var(--success-ink);
+}
+.fin-tag {
+	margin-left: 0.375rem;
+	vertical-align: 0.0625rem;
+}
+.fin-buscar {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 0.875rem;
+}
+.fin-busca {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	align-items: flex-start;
+}
+.fin-busca__campo {
+	position: relative;
+	width: 100%;
+}
+.fin-busca__campo > .ds-lucide {
+	position: absolute;
+	left: 0.75rem;
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--muted-foreground);
+	pointer-events: none;
+}
+.fin-busca__campo .input {
+	width: 100%;
+	padding-left: 2.25rem;
+}
+.fin-valor {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 0.75rem;
+	padding: 0.625rem 0.75rem;
+	border-radius: 0.625rem;
+	background: var(--soft);
+}
+.fin-valor[hidden] {
+	display: none;
+}
+.fin-valor small {
+	color: var(--muted-foreground);
+}
+.fin-nota {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+}
+.fin-nota:empty {
+	display: none;
+}
+.fin-confirma {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+.fin-conferencia {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+@media (max-width: 1023px) {
+	.fin-colunas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Celular: o repasse vira um cartão; o diálogo ocupa a largura toda (atividade.css). */
+@media (max-width: 767px) {
+	.fin-numeros {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.fin-numeros > div + div,
+	.fin-numeros > div:nth-child(3) {
+		border-left: 1px solid var(--card-line);
+		padding-left: 0.75rem;
+	}
+	.fin-numeros dd {
+		font-size: 1.125rem;
+	}
+	.fin-rep {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"destino valor"
+			"status status"
+			"pontas pontas"
+			"acoes acoes";
+		gap: 0.5rem 0.75rem;
+	}
+	.fin-rep__acoes > * {
+		flex: 1;
+		justify-content: center;
+		min-height: 2.75rem;
+	}
+	.fin-topo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.fin-saldo {
+		text-align: left;
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: baseline;
+	}
+	.fin-cands {
+		max-height: none;
+	}
+	.fin-cand {
+		align-items: flex-start;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fin-cand,
+	.fin-cand:active {
+		transition: none;
+		transform: none;
+	}
+}

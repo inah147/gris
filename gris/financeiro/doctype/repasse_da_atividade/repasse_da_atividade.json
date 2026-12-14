@@ -15,7 +15,9 @@
   "status",
   "section_registro",
   "vinculado_por",
+  "vinculado_em",
   "registrado_por",
+  "registrado_em",
   "estado_anterior",
   "observacao"
  ],
@@ -25,27 +27,33 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Tipo do destino",
-   "options": "\nCarteira\nInstituicao Financeira"
+   "options": "\nCarteira\nInstituicao Financeira",
+   "read_only": 1
   },
   {
    "fieldname": "destino",
    "fieldtype": "Dynamic Link",
    "in_list_view": 1,
    "label": "Destino",
-   "options": "destino_tipo"
+   "options": "destino_tipo",
+   "read_only": 1
   },
   {
    "fieldname": "transacao_saida",
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Transação de saída",
-   "options": "Transacao Extrato Geral"
+   "options": "Transacao Extrato Geral",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "transacao_chegada",
    "fieldtype": "Link",
    "label": "Transação de chegada",
-   "options": "Transacao Extrato Geral"
+   "options": "Transacao Extrato Geral",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "column_break_valor",
@@ -76,7 +84,8 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "\nVinculado\nAguardando chegada"
+   "options": "\nVinculado\nAguardando chegada",
+   "read_only": 1
   },
   {
    "fieldname": "section_registro",
@@ -108,12 +117,24 @@
    "fieldname": "observacao",
    "fieldtype": "Small Text",
    "label": "Observação"
+  },
+  {
+   "fieldname": "vinculado_em",
+   "fieldtype": "Datetime",
+   "label": "Vinculado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "registrado_em",
+   "fieldtype": "Datetime",
+   "label": "Registrado em",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-13 10:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Repasse da Atividade",

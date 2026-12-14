@@ -36,6 +36,11 @@ class TransacaoExtratoGeral(Document):
 	)
 
 	def _sync_repasse_entre_contas_with_categoria(self):
+		# Ponta de um repasse de atividade (gris.api.atividades.financeiro): a marca vem do
+		# vínculo, não da categoria, e só sai com "Desfazer repasse" na página da atividade.
+		if self.repasse_atividade:
+			self.repasse_entre_contas = 1
+			return
 		categoria = (self.categoria or "").strip()
 		self.repasse_entre_contas = 1 if categoria in self.TRANSFER_CATEGORIES else 0
 

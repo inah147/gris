@@ -69,6 +69,7 @@ PALAVRAS_CHAVE: dict[str, str] = {
 	"/recepcao/fila_espera": "lista de espera vagas",
 	"/financeiro": "dinheiro finanças tesouraria",
 	"/financeiro/contribuicoes": "mensalidade pagamentos cobrança",
+	"/financeiro/atividades": "acampamento repasse finalizar arrecadado infinitepay",
 	"/financeiro/contas": "bancos carteiras saldo",
 	"/financeiro/extrato": "transações lançamentos movimentações",
 	"/financeiro/conciliacao": "importar extrato banco",

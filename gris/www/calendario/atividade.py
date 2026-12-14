@@ -12,6 +12,7 @@ from gris.api.portal_access import enrich_context
 no_cache = 1
 
 LISTA = "/calendario/atividades"
+FINANCEIRO = "/financeiro/atividades"
 
 
 def get_context(context):
@@ -27,19 +28,24 @@ def get_context(context):
 	if not permissoes.pode_ver_atividade(nome):
 		frappe.throw(_("Você não tem acesso a esta atividade."), frappe.PermissionError)
 
-	context.active_link = LISTA
-	enrich_context(context, LISTA)
+	dados = contexto_da_atividade(nome, cstr(frappe.form_dict.get("aba")))
+	# Vindo da lista do financeiro (?de=financeiro), o menu e a trilha voltam para ela.
+	do_financeiro = cstr(frappe.form_dict.get("de")) == "financeiro" and dados["eh_financeiro"]
+	origem = FINANCEIRO if do_financeiro else LISTA
+	context.active_link = origem
+	enrich_context(context, origem)
 	context.access_denied = False
 
-	dados = contexto_da_atividade(nome, cstr(frappe.form_dict.get("aba")))
 	atividade = dados["atividade"]
 	context.dados = dados
 	context.atividade = atividade
 	context.title = atividade["titulo"]
-	# Só "Atividades" acima: com três níveis a barra do topo encolhe todos por igual
-	# e nenhum fica legível ("C… / At… / Acampam…").
+	# Só um nível acima: com três a barra do topo encolhe todos por igual e nenhum fica
+	# legível ("C… / At… / Acampam…").
 	context.portal_breadcrumbs = [
-		{"label": "Atividades", "url": LISTA},
+		{"label": "Pagamentos de atividades", "url": FINANCEIRO}
+		if do_financeiro
+		else {"label": "Atividades", "url": LISTA},
 		{"label": atividade["titulo"], "url": None},
 	]
 	context.aba_indice = next(

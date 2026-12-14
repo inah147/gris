@@ -261,7 +261,7 @@
 	function abrirPasso(qual, direcao = "entra") {
 		const alvo = qual === "form" ? passoForm : passoDinamico;
 		[passoForm, passoDinamico].forEach((p) => {
-			if (p !== alvo) p.hidden = true;
+			if (p && p !== alvo) p.hidden = true;
 		});
 		alvo.hidden = false;
 		alvo.classList.remove("atv-entra", "atv-volta");
@@ -1823,8 +1823,30 @@
 
 	/* ---------------------------------------------------------------- pagamentos */
 
+	// Fechamento, repasses e finalização (só o financeiro): /assets/gris/js/atividades/financeiro.js.
+	// Registrar, desfazer ou finalizar muda o status e os números: a aba é refeita.
+	let pagamentos = null;
+	const financeiro =
+		dados.eh_financeiro && window.GrisFinanceiroAtividade
+			? window.GrisFinanceiroAtividade.criar({
+					esc,
+					icone,
+					$,
+					$$,
+					chamar,
+					aviso,
+					caixaAviso,
+					cabecalho,
+					abrirPasso,
+					dlg,
+					passoDinamico,
+					atv,
+					aoMudar: () => pagamentos && pagamentos.carregar(true),
+			  })
+			: null;
+
 	// A aba e o diálogo de isenção moram em /assets/gris/js/atividades/pagamentos.js.
-	const pagamentos = window.GrisPagamentos
+	pagamentos = window.GrisPagamentos
 		? window.GrisPagamentos.criar({
 				esc,
 				icone,
@@ -1842,6 +1864,7 @@
 				atv,
 				// Configuração gravada: a lista refaz valores e status na próxima abertura.
 				aoMudarCobranca: () => participantes.invalidar(),
+				financeiro,
 		  })
 		: null;
 

@@ -1469,6 +1469,11 @@ def _gravar_configuracao(atividade: str, config: dict, status_novo: str, fin: fr
 	if fin.status == RASCUNHO and status_novo != RASCUNHO:
 		doc.agendado_em = now_datetime()
 		doc.agendado_por = frappe.session.user
+	# Os repasses são do financeiro (gris.api.atividades.financeiro) e mudam com o pai travado:
+	# a cópia do `get_doc` pode ser anterior a um repasse gravado agora, então o `save` não
+	# toca na tabela (nem apaga, nem regrava) e o total repassado vem da leitura com bloqueio.
+	doc.flags.preservar_repasses = True
+	doc.total_repassado = fin.total_repassado
 	# Coordenador sem papel no DocType: o acesso já foi conferido em `exigir_gerir`.
 	doc.save(ignore_permissions=True)
 	if status_novo != fin.status:

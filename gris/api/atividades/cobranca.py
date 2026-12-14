@@ -738,8 +738,9 @@ def cancelar_cobrancas_pendentes(atividade: str, participante: str | None = None
 		},
 		pluck="name",
 	)
-	for nome in pendentes:
-		frappe.db.set_value(COBRANCA, nome, "status", COB_CANCELADA)
+	if pendentes:
+		# Um UPDATE só (a janela que fecha pode ter dezenas de pendentes).
+		frappe.db.set_value(COBRANCA, {"name": ["in", pendentes]}, "status", COB_CANCELADA)
 	return len(pendentes)
 
 

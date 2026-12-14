@@ -1,7 +1,7 @@
-"""Ofícios das atividades: /calendario/oficios (modelos e ofícios gerados).
+"""Ofícios das atividades: /administracao/oficios (modelos e ofícios gerados).
 
-O formulário de cada ofício fica em /calendario/oficios/<oficio> (regra em
-hooks.website_route_rules), e o novo em /calendario/oficios/novo.
+O formulário de cada ofício fica em /administracao/oficios/<oficio> (regra em
+hooks.website_route_rules), e o novo em /administracao/oficios/novo.
 """
 
 import frappe

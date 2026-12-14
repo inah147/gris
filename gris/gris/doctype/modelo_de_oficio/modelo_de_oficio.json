@@ -48,7 +48,7 @@
    "fieldtype": "Int",
    "label": "Ordem",
    "default": "0",
-   "description": "Ordem do cartão em /calendario/oficios (menor primeiro)."
+   "description": "Ordem do cartão em /administracao/oficios (menor primeiro)."
   },
   {
    "fieldname": "descricao_section",

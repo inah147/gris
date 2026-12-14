@@ -13,14 +13,14 @@
 	<div>
 		<h1>Ofícios</h1>
 		{% if dados.atividade %}
-		<p>Ofícios de <b>{{ dados.titulo_atividade | e }}</b> · <a class="ofcs-link" href="/calendario/oficios">ver todos</a></p>
+		<p>Ofícios de <b>{{ dados.titulo_atividade | e }}</b> · <a class="ofcs-link" href="/administracao/oficios">ver todos</a></p>
 		{% else %}
 		<p>Escolha um modelo, confira os dados da atividade e exporte em PDF ou Google Docs.</p>
 		{% endif %}
 	</div>
 	{% if dados.atividade %}
 	<div class="ofcs-cabeca__acoes">
-		<a class="btn-outline" href="/calendario/atividades/{{ dados.atividade | urlencode }}">{{ lucide_icon("arrow-left", size="sm") }} Voltar à atividade</a>
+		<a class="btn-outline" href="/calendario/atividades/{{ dados.atividade | urlencode }}?aba=oficios">{{ lucide_icon("arrow-left", size="sm") }} Voltar à atividade</a>
 	</div>
 	{% endif %}
 </header>
@@ -34,7 +34,7 @@
 		<ul class="ofcs-modelos">
 			{% for m in dados.modelos %}
 			<li>
-				<a class="card ofcs-modelo" href="/calendario/oficios/novo?modelo={{ m.name | urlencode }}{{ filtro }}">
+				<a class="card ofcs-modelo" href="/administracao/oficios/novo?modelo={{ m.name | urlencode }}{{ filtro }}">
 					<span class="ofcs-tile" aria-hidden="true">{{ lucide_icon(m.icone or "file-text") }}</span>
 					<h3>{{ m.titulo | e }}</h3>
 					{% if m.descricao %}<p>{{ m.descricao | e }}</p>{% endif %}

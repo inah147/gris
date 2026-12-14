@@ -1,8 +1,10 @@
-"""Formulário do ofício: /calendario/oficios/<oficio> e /calendario/oficios/novo.
+"""Formulário do ofício: /administracao/oficios/<oficio> e /administracao/oficios/novo.
 
 Regra em hooks.website_route_rules. O novo aceita ``modelo``, ``atividade`` (a página da
 atividade entra com ela escolhida) e ``de`` (duplicar um ofício).
 """
+
+from urllib.parse import quote
 
 import frappe
 from frappe.utils import cstr
@@ -32,7 +34,17 @@ def get_context(context):
 	context.estado = estado
 	context.title = titulo
 	context.titulo = titulo
-	context.portal_breadcrumbs = [{"label": "Ofícios", "url": ROTA}, {"label": titulo, "url": None}]
+	# Vindo da aba Ofícios da atividade (``?atividade=``), a trilha volta para ela.
+	da_atividade = estado and params["atividade"] and estado["atividade"] == params["atividade"]
+	context.portal_breadcrumbs = [
+		{
+			"label": estado["titulo_atividade"],
+			"url": f"/calendario/atividades/{quote(estado['atividade'])}?aba=oficios",
+		}
+		if da_atividade
+		else {"label": "Ofícios", "url": ROTA},
+		{"label": titulo, "url": None},
+	]
 	context.modelo_items = [{"value": m.name, "label": m.titulo} for m in dados["modelos"]]
 	context.atividade_items = [{"value": "", "label": "Escolha a atividade"}, *dados["atividades"]]
 	context.modelo_escolhido = estado["modelo"]["name"] if estado else dados.get("modelo", "")

@@ -96,3 +96,7 @@ divergirem, vale a macro.
   retorno, coordenação, descrição e switches são editados só na página da atividade (o canvas a-form já mostrava o
   formulário sobre a página). O modal do calendário mostra endereço, distância e Maps/Waze. Raio de busca vai para
   `Configuracoes de Atividades`.
+- **14/12/2026 — fase 8 (financeiro).** f-lista em `/financeiro/atividades` (abas Recebendo, A finalizar e
+  Finalizadas); f-detalhe, f-repasse, f-repasse-pendente e f-finalizar entram na aba Pagamentos da atividade para
+  o financeiro. O repasse liga duas transações do extrato (nada é lançado) e guarda o estado anterior delas para
+  desfazer. A saída só entra marcada quando é a única de valor igual ao saldo; senão aparece como "Mais provável".

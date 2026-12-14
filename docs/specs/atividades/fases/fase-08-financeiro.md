@@ -31,10 +31,10 @@ Visualizador só lê; o coordenador não vê os controles do financeiro.
 
 ## Critérios de aceite
 
-- [ ] O financeiro registra 2 repasses parciais escolhendo saída e chegada já importadas, finaliza, e o extrato
+- [x] O financeiro registra 2 repasses parciais escolhendo saída e chegada já importadas, finaliza, e o extrato
   mostra as 4 transações marcadas como repasse da atividade, sem nenhuma transação nova.
-- [ ] Com o extrato do destino importado depois, o job vincula a chegada pendente sozinho.
-- [ ] A lista bate com a soma dos participantes pagos.
+- [x] Com o extrato do destino importado depois, o job vincula a chegada pendente sozinho.
+- [x] A lista bate com a soma dos participantes pagos.
 
 ## Prompt de abertura
 

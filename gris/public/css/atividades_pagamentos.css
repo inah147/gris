@@ -114,18 +114,26 @@
 	opacity: 0.4;
 	cursor: not-allowed;
 }
+/* Uma data por linha: lado a lado, o par dia + hora não cabia na coluna e a coluna sem ajuda
+   esticava (as linhas do .grid se distribuíam), descendo o rótulo do início. */
 .pg-janela {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 1rem;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+}
+.pg-janela > .grid {
+	align-content: start;
 }
 .pg-data-hora {
 	display: flex;
 	gap: 0.5rem;
 }
 .pg-data-hora > .datepicker {
-	flex: 1;
+	flex: 1 1 auto;
 	min-width: 0;
+}
+.pg-data-hora .datepicker-trigger {
+	width: 100%;
 }
 .pg-data-hora > .timepicker {
 	width: 7.5rem;
@@ -359,9 +367,6 @@
 	.pg-tempo__passo--depois:not(:nth-child(2)) small,
 	.pg-tempo__passo--feito small {
 		display: none;
-	}
-	.pg-janela {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	.pg-numeros {
 		grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -17,7 +17,9 @@ from gris.api.atividades import permissoes
 from gris.api.atividades.cobranca import situacao_para_preparacao as situacao_dos_pagamentos
 from gris.api.atividades.cobranca import status_por_atividade
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
-from gris.api.atividades.oficios import quantos_da_atividade
+from gris.api.atividades.oficios import ROTA as ROTA_DOS_OFICIOS
+from gris.api.atividades.oficios import listar as listar_oficios
+from gris.api.atividades.oficios import modelos_ativos, quantos_da_atividade
 from gris.api.atividades.oficios import situacao_para_preparacao as situacao_dos_oficios
 from gris.api.atividades.participantes import contagens_por_atividade, nao_autorizados
 from gris.api.atividades.seguranca import situacao_da_atividade
@@ -34,6 +36,7 @@ ABAS = {
 	"dados": "Dados gerais",
 	"participantes": "Participantes",
 	"seguranca": "Segurança",
+	"oficios": "Ofícios",
 	"pagamentos": "Pagamentos",
 }
 EMBED = "https://www.google.com/maps/embed/v1/"
@@ -48,15 +51,19 @@ def abas_visiveis(
 	tem_cobranca,
 	ve_participantes: bool,
 	ve_pagamentos: bool,
+	ve_oficios: bool = False,
 ) -> list[str]:
 	"""Dados gerais sempre; Segurança em Atividade e Abertura geral; Participantes só com a
-	lista ligada e Pagamentos só com a cobrança ligada, e cada uma só para quem pode ver."""
+	lista ligada e Pagamentos só com a cobrança ligada, e cada uma só para quem pode ver.
+	Ofícios em Atividade, para quem gere a atividade."""
 	abas = ["dados"]
 	atividade = tipo == "atv"
 	if atividade and cint(tem_participantes) and ve_participantes:
 		abas.append("participantes")
 	if tipo in ("atv", "abr"):
 		abas.append("seguranca")
+	if atividade and ve_oficios:
+		abas.append("oficios")
 	if atividade and cint(tem_cobranca) and ve_pagamentos:
 		abas.append("pagamentos")
 	return abas
@@ -131,7 +138,13 @@ def preparacao(
 				"chave": "oficios",
 				"rotulo": "Ofícios",
 				"icone": "file-text",
-				"href": f"/calendario/oficios?{urlencode({'atividade': atividade.get('name') or ''})}",
+				**(
+					{"aba": "oficios"}
+					if "oficios" in abas
+					else {
+						"href": f"/administracao/oficios?{urlencode({'atividade': atividade.get('name') or ''})}"
+					}
+				),
 				**situacao_dos_oficios(oficios),
 			}
 		)
@@ -349,6 +362,23 @@ def local_vinculado(nome: str | None) -> dict | None:
 	}
 
 
+def _aba_oficios(nome: str) -> dict:
+	"""Ofícios desta atividade e os links de "Novo ofício" (um por modelo ativo)."""
+	novo = f"{ROTA_DOS_OFICIOS}/novo"
+	daqui = urlencode({"atividade": nome})
+	# ``?atividade=`` faz a trilha do ofício voltar para esta aba.
+	lista = [{**o, "url": f"{o['url']}?{daqui}"} for o in listar_oficios(nome)["oficios"]]
+	return {
+		"lista": lista,
+		"novo": f"{novo}?{urlencode({'atividade': nome})}",
+		"modelos": [
+			{"titulo": m.titulo, "url": f"{novo}?{urlencode({'modelo': m.name, 'atividade': nome})}"}
+			for m in modelos_ativos()
+		],
+		"lista_geral": ROTA_DOS_OFICIOS,
+	}
+
+
 def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = None) -> dict:
 	permissoes.exigir_ver(nome)
 	atividade = carregar(nome)
@@ -361,6 +391,7 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		atividade["tem_cobranca"],
 		ve_participantes,
 		ve_pagamentos,
+		ve_oficios=pode_gerir,
 	)
 	contagem = contagens_por_atividade([nome]).get(nome, {"total": 0, "adultos": 0, "jovens": 0})
 	chave = google_maps.chave_do_navegador()
@@ -413,5 +444,6 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"secoes": catalogo_de_secoes([s["secao"] for s in atividade["secoes"]]),
 		"encerrada": encerrada,
 		"rota_texto": texto_da_rota(atividade["rota"]),
+		"oficios": _aba_oficios(nome) if "oficios" in abas else None,
 		"km_texto": texto_da_rota(atividade["rota"]).split(" · ")[0],
 	}

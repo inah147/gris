@@ -348,6 +348,16 @@ class TestRegrasDaPagina(TestCase):
 	def test_visualizador_nao_ve_participantes_nem_pagamentos(self):
 		self.assertEqual(pagina.abas_visiveis("atv", 1, 1, False, False), ["dados", "seguranca"])
 
+	def test_oficios_so_em_atividade_e_para_quem_gere(self):
+		self.assertEqual(
+			pagina.abas_visiveis("atv", 1, 1, True, True, ve_oficios=True),
+			["dados", "participantes", "seguranca", "oficios", "pagamentos"],
+		)
+		self.assertEqual(
+			pagina.abas_visiveis("abr", 0, 0, True, True, ve_oficios=True), ["dados", "seguranca"]
+		)
+		self.assertNotIn("oficios", pagina.abas_visiveis("atv", 1, 1, True, True, ve_oficios=False))
+
 	def test_sem_atividade_so_tem_dados(self):
 		self.assertEqual(pagina.abas_visiveis("sem", 1, 1, True, True), ["dados"])
 

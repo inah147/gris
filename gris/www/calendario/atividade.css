@@ -1369,3 +1369,84 @@ a.atv-prep__item {
 @keyframes atv-esmaece {
 	from { opacity: 0; }
 }
+
+/* ---- aba Ofícios ---- */
+.atv-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+/* A tabela encosta nas bordas do cartão (o recuo do cartão é 1.375rem × 1.5rem). */
+.atv-oficios {
+	margin-inline: -1.5rem;
+	margin-bottom: -1.375rem;
+}
+.atv-oficios__linha {
+	display: grid;
+	grid-template-columns: 7rem minmax(0, 1.2fr) minmax(0, 1.4fr) 8.5rem 7.5rem;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.75rem 1.5rem;
+	border-top: 1px solid var(--card-line);
+	font-size: 0.9375rem;
+}
+.atv-oficios__linha--cabeca {
+	padding-block: 0.5rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+}
+.atv-oficios__num a {
+	font-family: var(--font-heading);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--foreground);
+	text-decoration: none;
+}
+.atv-oficios__num a:hover {
+	color: var(--primary);
+	text-decoration: underline;
+}
+.atv-oficios__dest {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.atv-oficios__gerado {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.atv-oficios__acoes {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.125rem;
+}
+@media (max-width: 767px) {
+	.atv-oficios__linha--cabeca {
+		display: none;
+	}
+	/* Tabela vira lista: número e ações em cima, o resto embaixo. */
+	.atv-oficios__linha {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"num acoes"
+			"modelo modelo"
+			"dest dest"
+			"gerado gerado";
+		row-gap: 0.125rem;
+		padding-block: 0.875rem;
+	}
+	.atv-oficios__num { grid-area: num; }
+	.atv-oficios__acoes { grid-area: acoes; }
+	.atv-oficios__linha > :nth-child(2) { grid-area: modelo; }
+	.atv-oficios__dest { grid-area: dest; white-space: normal; color: var(--muted-foreground); }
+	.atv-oficios__gerado { grid-area: gerado; }
+	.atv-oficios__acoes .btn-icon-ghost {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+}

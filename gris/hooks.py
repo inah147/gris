@@ -91,6 +91,13 @@ website_redirects = [
 	# Calendário único (12/2026): a simulação acabou e /calendario já é o calendário.
 	{"source": "/calendario/visualizar", "target": "/calendario"},
 	{"source": "/calendario/simulacao_calendario", "target": "/calendario"},
+	# Ofícios saíram do Calendário para a Administração (12/2026). Com a query string no padrão,
+	# para levar junto o `?atividade=` e o `?modelo=` dos links já enviados.
+	{
+		"source": r"/calendario/oficios(.*)",
+		"target": r"/administracao/oficios\1",
+		"match_with_query_string": True,
+	},
 	# Com a query string no padrão: sem ela o Frappe descartaria o `?name=` do pedido.
 	{
 		"source": r"/insignias/solicitacao\?name=([^&]+)",
@@ -109,8 +116,8 @@ website_route_rules = [
 	# Locais de atividade (/calendario/locais é a lista, em www). A visita vem antes do detalhe.
 	{"from_route": "/calendario/locais/<nome>/visita", "to_route": "calendario/visita"},
 	{"from_route": "/calendario/locais/<nome>", "to_route": "calendario/local"},
-	# Ofícios (/calendario/oficios é a lista, em www); "novo" é o formulário em branco.
-	{"from_route": "/calendario/oficios/<oficio>", "to_route": "calendario/oficio"},
+	# Ofícios (/administracao/oficios é a lista, em www); "novo" é o formulário em branco.
+	{"from_route": "/administracao/oficios/<oficio>", "to_route": "administracao/oficio"},
 	# Pagamento de atividades sem login: o link que o WhatsApp leva, um código por família.
 	{"from_route": "/atividade/pagar/<token>", "to_route": "atividade_pagar"},
 ]

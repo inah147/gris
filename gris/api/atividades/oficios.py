@@ -49,7 +49,7 @@ from gris.api.atividades import permissoes
 
 DOCTYPE = "Oficio"
 DOCTYPE_MODELO = "Modelo de Oficio"
-ROTA = "/calendario/oficios"
+ROTA = "/administracao/oficios"
 _TEMPLATE_PDF = "templates/pages/oficio_pdf.html"
 _TEMPLATE_FOLHA = "templates/includes/atividades/oficio_folha.html"
 
@@ -1045,7 +1045,7 @@ def atividades_para_oficio(incluir: str | None = None, user: str | None = None) 
 
 
 def contexto_do_formulario(oficio: str | None, params: dict | None = None) -> dict:
-	"""Página /calendario/oficios/<oficio> (ou /novo?modelo=&atividade=&de=)."""
+	"""Página /administracao/oficios/<oficio> (ou /novo?modelo=&atividade=&de=)."""
 	params = params or {}
 	exigir_oficios()
 	modelos = modelos_ativos()

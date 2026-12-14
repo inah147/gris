@@ -1,4 +1,4 @@
-/* Folha do ofício: a mesma na prévia (/calendario/oficios) e no PDF (WeasyPrint).
+/* Folha do ofício: a mesma na prévia (/administracao/oficios) e no PDF (WeasyPrint).
    Tudo em `em`: quem inclui define o tamanho da fonte de .ofc-folha (11pt no PDF, menor
    na prévia) e a folha escala junto. Sem var() em gradiente nem flex: o WeasyPrint 59
    do deploy não entende. */

@@ -119,7 +119,10 @@ class TestPreparacao(TestCase):
 			i for i in pagina.preparacao(atividade, ["dados"], 0, oficios=0) if i["chave"] == "oficios"
 		)
 		self.assertEqual((item["estado"], item["texto"]), ("pendente", "Nenhum gerado"))
-		self.assertEqual(item["href"], "/calendario/oficios?atividade=ATV-1")
+		self.assertEqual(item["href"], "/administracao/oficios?atividade=ATV-1")
+		com_aba = pagina.preparacao(atividade, ["dados", "oficios"], 0, oficios=0)
+		item = next(i for i in com_aba if i["chave"] == "oficios")
+		self.assertEqual((item.get("aba"), item.get("href")), ("oficios", None))
 		item = pagina.preparacao(atividade, ["dados"], 0, oficios=2)[-1]
 		self.assertEqual((item["estado"], item["texto"]), ("ok", "2 gerados"))
 

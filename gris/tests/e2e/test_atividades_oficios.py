@@ -16,7 +16,7 @@ Cobre, com uma coordenadora sem papel do calendário:
     alterado; participantes intactos; exportar de novo mantém o número;
   - "Abrir no Google Docs" com a pasta dos ofícios vazia: o erro volta como aviso, sem chamar o
     Google; o caminho com o Google roda em processo, com o cliente simulado;
-  - lista /calendario/oficios: modelos, ofício gerado, busca e "Duplicar" (que recebe o número
+  - lista /administracao/oficios: modelos, ofício gerado, busca e "Duplicar" (que recebe o número
     seguinte);
   - celular: "Preencher" e "Prévia" em abas e as ações no rodapé;
   - quem não gere: sem papel recebe 403; a coordenadora não abre o ofício de outra atividade.
@@ -435,7 +435,7 @@ def da_pagina_da_atividade(t, ctx):
 	checa("Preparação: item Ofícios", item.locator(".atv-prep__estado").inner_text().strip(), "Nenhum gerado")
 	verdade(
 		"item leva à lista da atividade",
-		(item.get_attribute("href") or "").endswith(f"/calendario/oficios?atividade={ctx['acampamento']}"),
+		(item.get_attribute("href") or "").endswith(f"/administracao/oficios?atividade={ctx['acampamento']}"),
 	)
 	t.foto("preparacao", ".atv-prep")
 	page.locator("a", has_text="Gerar ofício").click()
@@ -462,7 +462,7 @@ def preencher_e_exportar(t, ctx):
 
 	print("\n[coordenadora, computador] preencher, alterar, voltar e baixar PDF")
 	page = t.page
-	t.abrir(f"/calendario/oficios/novo?atividade={ctx['acampamento']}")
+	t.abrir(f"/administracao/oficios/novo?atividade={ctx['acampamento']}")
 	page.wait_for_selector("#ofc-automaticos [data-campo]", timeout=15000)
 	antes = frappe.get_all(
 		"Participante da Atividade",
@@ -519,7 +519,7 @@ def preencher_e_exportar(t, ctx):
 	verdade("PDF com o texto adicional", "fogareiro a gás" in texto)
 
 	page.wait_for_timeout(800)
-	checa("URL do ofício", page.url.endswith(f"/calendario/oficios/{dados['oficio']}"), True)
+	checa("URL do ofício", page.url.endswith(f"/administracao/oficios/{dados['oficio']}"), True)
 	checa(
 		"título com o número",
 		page.locator("#ofc-titulo").inner_text().strip(),
@@ -541,7 +541,7 @@ def preencher_e_exportar(t, ctx):
 	ctx["numero"] = dados["numero"]
 
 	print("\n  exportar de novo")
-	t.abrir(f"/calendario/oficios/{dados['oficio']}")
+	t.abrir(f"/administracao/oficios/{dados['oficio']}")
 	checa("reaberto com o valor alterado", _valor(page, "qtd_adultos"), "4")
 	with page.expect_download(timeout=60000):
 		r = _resposta(
@@ -608,7 +608,7 @@ def google_simulado(ctx):
 def lista_e_duplicar(t, ctx):
 	print("\n[coordenadora, computador] lista, busca e duplicar")
 	page = t.page
-	t.abrir("/calendario/oficios")
+	t.abrir("/administracao/oficios")
 	checa(
 		"modelos",
 		page.locator(".ofcs-modelo h3").all_inner_texts()[:4],
@@ -667,7 +667,7 @@ def lista_e_duplicar(t, ctx):
 def no_celular(t, ctx):
 	print("\n[coordenadora, celular] preencher e prévia em abas")
 	page = t.page
-	t.abrir(f"/calendario/oficios/{ctx['oficio']}")
+	t.abrir(f"/administracao/oficios/{ctx['oficio']}")
 	page.wait_for_selector("#ofc-automaticos [data-campo]", timeout=15000)
 	verdade("prévia escondida em Preencher", not page.locator("#ofc-previa").is_visible())
 	verdade("ações no rodapé", page.locator("#ofc-acoes-baixo [data-exportar=pdf]").is_visible())
@@ -678,7 +678,7 @@ def no_celular(t, ctx):
 	page.wait_for_timeout(200)
 	verdade("prévia visível", page.locator("#ofc-previa").is_visible())
 	t.foto("previa", "tela")
-	t.abrir("/calendario/oficios")
+	t.abrir("/administracao/oficios")
 	checa(
 		"lista sem rolagem lateral",
 		page.evaluate("document.documentElement.scrollWidth") <= CELULAR["width"],
@@ -691,17 +691,17 @@ def sem_acesso(browser, sids, ctx):
 	print("\n[sem papel e outra coordenadora] acesso")
 	t = Tela(browser, sids["sem"], DESKTOP, None)
 	try:
-		r = t.abrir("/calendario/oficios")
+		r = t.abrir("/administracao/oficios")
 		checa("sem papel: lista", r.status, 403)
-		r = t.abrir(f"/calendario/oficios/{ctx['oficio']}")
+		r = t.abrir(f"/administracao/oficios/{ctx['oficio']}")
 		checa("sem papel: ofício", r.status, 403)
 	finally:
 		t.fechar()
 	t = Tela(browser, sids["outra"], DESKTOP, None)
 	try:
-		r = t.abrir(f"/calendario/oficios/{ctx['oficio']}")
+		r = t.abrir(f"/administracao/oficios/{ctx['oficio']}")
 		checa("outra coordenadora: ofício alheio", r.status, 403)
-		r = t.abrir("/calendario/oficios")
+		r = t.abrir("/administracao/oficios")
 		checa("outra coordenadora: lista abre", r.status, 200)
 		checa("outra coordenadora: nada na lista", t.page.locator(".ofcs-linha[data-busca]").count(), 0)
 		r = t.page.request.get(
@@ -807,10 +807,10 @@ def previa(ctx, pasta):
 		browser = _navegador(pw)
 		for viewport in (DESKTOP, CELULAR):
 			t = Tela(browser, sid, viewport, pasta)
-			t.abrir(f"/calendario/oficios/novo?atividade={ctx['acampamento']}")
+			t.abrir(f"/administracao/oficios/novo?atividade={ctx['acampamento']}")
 			t.page.wait_for_selector("#ofc-automaticos [data-campo]", timeout=15000)
 			t.foto("previa-form", "tela" if t.celular else "main")
-			t.abrir("/calendario/oficios")
+			t.abrir("/administracao/oficios")
 			t.foto("previa-lista", "tela" if t.celular else "main")
 			t.fechar()
 		browser.close()

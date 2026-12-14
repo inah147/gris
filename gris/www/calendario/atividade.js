@@ -966,10 +966,12 @@
 				});
 				previa = r.ok ? r.dados : null;
 			}
-			const onde = atv.todo_o_grupo
+			const paraAdultos = atv.publico === "Adultos";
+			const onde = paraAdultos
+				? "no grupo"
+				: atv.todo_o_grupo
 				? "em todo o grupo"
 				: `em ${atv.secoes.map((s) => s.secao).join(", ")}`;
-			const paraAdultos = atv.publico === "Adultos";
 			const quantos = !previa
 				? esc(onde)
 				: paraAdultos
@@ -986,9 +988,11 @@
 					<h2>Montar a lista de participantes</h2>
 					<p>${
 						podeGerir
-							? `O Gris busca os ${
-									paraAdultos ? "adultos" : "associados"
-							  } ativos das seções da atividade: ${quantos}. Depois você remove quem não vai e inclui quem faltar.`
+							? `O Gris busca os ${paraAdultos ? "adultos" : "associados"} ativos ${
+									paraAdultos
+										? "do grupo, com ou sem seção"
+										: "das seções da atividade"
+							  }: ${quantos}. Depois você remove quem não vai e inclui quem faltar.`
 							: "A coordenação ainda não montou a lista desta atividade."
 					}</p>
 					${
@@ -1252,9 +1256,12 @@
 			const acompanham = st.lista.filter(
 				(p) => !p.removido && p.adulto && p.acompanha
 			).length;
-			const origem = atv.todo_o_grupo
-				? "todo o grupo"
-				: atv.secoes.map((s) => s.secao).join(", ");
+			const origem =
+				atv.publico === "Adultos"
+					? "adultos do grupo"
+					: atv.todo_o_grupo
+					? "todo o grupo"
+					: atv.secoes.map((s) => s.secao).join(", ");
 			const filtrosCategoria = [{ c: "", rotulo: "Todos", n: r.total }]
 				.concat(categorias.map((c) => ({ c, rotulo: c, n: contaCategoria(c) })))
 				.map(

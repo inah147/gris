@@ -168,6 +168,72 @@ class TestParticipantesEsperados(TestCase):
 
 		self.assertEqual([(e["pessoa"], e["adulto"]) for e in esperados], [("e", 1), ("d", 1)])
 
+	def test_atividade_para_adultos_traz_todo_adulto_ativo_sem_olhar_secao(self):
+		"""Em produção a maioria dos adultos não tem seção: a lista "Para adultos" saía vazia."""
+		esperados = participantes.participantes_esperados(
+			["Bagheera"],
+			[
+				_associado("jovem", secao="Bagheera"),
+				_associado("contrib", secao="", categoria="Contribuinte", ramo="Não se aplica"),
+				_associado("pais", secao="", categoria="Pais/Responsáveis"),
+				_associado("esc", secao="Alcateia", categoria="Escotista", ramo="Lobinho"),
+				_associado("dir", secao="", categoria="Dirigente"),
+				_associado("inativo", secao="", categoria="Escotista", status_no_grupo="Inativo"),
+			],
+			config={"so_adultos": 1},
+		)
+
+		self.assertEqual(
+			{e["pessoa"]: e["secao"] for e in esperados},
+			{"contrib": "Adultos", "pais": "Adultos", "esc": "Alcateia", "dir": "Diretoria"},
+		)
+		self.assertTrue(all(e["adulto"] for e in esperados))
+
+	def test_adulto_entra_pelo_ramo_da_secao(self):
+		"""Escotista "Alcateia" (Lobinho) entra na atividade da "Bagheera", cujos jovens são lobinhos."""
+		associados = [
+			_associado("lobo1", secao="Bagheera", ramo="Lobinho"),
+			_associado("lobo2", secao="Bagheera", ramo="Lobinho"),
+			_associado("perdido", secao="Bagheera", ramo="Escoteiro"),
+			_associado("esc", secao="Alcateia", categoria="Escotista", ramo="Lobinho"),
+			_associado("sem-secao", secao="", categoria="Escotista", ramo="lobinho"),
+			_associado("outro-ramo", secao="Tropa Sênior", categoria="Escotista", ramo="Sênior"),
+			_associado("nao-se-aplica", secao="", categoria="Contribuinte", ramo="Não se aplica"),
+			_associado("jovem-de-fora", secao="Alcateia", ramo="Lobinho"),
+		]
+
+		esperados = participantes.participantes_esperados(["Bagheera"], associados, config={})
+
+		self.assertEqual(
+			{e["pessoa"]: e["secao"] for e in esperados},
+			{
+				"lobo1": "Bagheera",
+				"lobo2": "Bagheera",
+				"perdido": "Bagheera",
+				"esc": "Bagheera",
+				"sem-secao": "Bagheera",
+			},
+		)
+		self.assertEqual(
+			participantes.contagem_por_secao(["Bagheera"], esperados), [{"secao": "Bagheera", "membros": 5}]
+		)
+
+	def test_ramo_da_secao_e_o_mais_comum_entre_os_jovens(self):
+		ramos = participantes.ramos_das_secoes(
+			[
+				_associado("a", secao="Tropa Sênior Briante", ramo="Sênior"),
+				_associado("b", secao="Tropa Sênior Briante", ramo="Sênior"),
+				_associado("c", secao="Tropa Sênior Briante", ramo="Pioneiro"),
+				_associado("d", secao="Anhanguera", ramo="Não se aplica"),
+				_associado("e", secao="Anhanguera", categoria="Escotista", ramo="Escoteiro"),
+			]
+		)
+
+		self.assertEqual(ramos, {"tropa senior briante": "senior"})
+
+	def test_contagem_por_secao_vazia_na_atividade_para_adultos(self):
+		self.assertEqual(participantes.contagem_por_secao(["Bagheera"], [], so_adultos=True), [])
+
 	def test_segunda_geracao_nao_duplica_nem_desfaz_remocao(self):
 		esperados = participantes.participantes_esperados(
 			[SECAO], [_associado("a"), _associado("b"), _associado("c")], config={"data_inicio": "2027-03-13"}
@@ -440,15 +506,24 @@ class TestParticipantesNoBanco(FrappeTestCase):
 		self.assertEqual(pessoas[self.chefe].categoria, "Escotista")
 		self.assertEqual(pessoas[self.jovem].origem, "Seção")
 
-	def test_atividade_para_adultos_gera_so_os_adultos(self):
+	def test_atividade_para_adultos_gera_todos_os_adultos_ativos(self):
 		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
+		adultos_ativos = frappe.db.count(
+			"Associado", {"status_no_grupo": "Ativo", "categoria": ["!=", "Beneficiário"]}
+		)
 		frappe.set_user(COORDENADORA)
 
 		previa = participantes.gerar_participantes(self.atividade, previa=1)
-		self.assertEqual((previa["novos"], previa["jovens"], previa["adultos"]), (1, 0, 1))
+		self.assertEqual(
+			(previa["novos"], previa["jovens"], previa["adultos"]), (adultos_ativos, 0, adultos_ativos)
+		)
+		self.assertEqual((previa["secoes"], previa["so_adultos"]), ([], 1))
 
 		participantes.gerar_participantes(self.atividade, previa=0)
-		self.assertEqual([p.pessoa for p in self._lista()], [self.chefe])
+		pessoas = {p.pessoa for p in self._lista()}
+		self.assertIn(self.chefe, pessoas)
+		self.assertNotIn(self.jovem, pessoas)
+		self.assertEqual(len(pessoas), adultos_ativos)
 
 	def test_lista_de_atividades_nao_mostra_abertura_nem_sem_atividade(self):
 		abertura = self._atividade("ZZ Abertura", abertura_geral=1, todo_o_grupo=1, tem_participantes=0)

@@ -771,8 +771,9 @@ class TestGeracaoPelaConfiguracao(_Base):
 		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
 
 		previa = self._salvar(responsaveis_participam=1, agendar=0, previa=1)
-		self.assertEqual(previa["novos"], 0)
 		self.assertNotIn("Responsável", [c["nome"] for c in previa["config"]["categorias"]])
+		self._salvar(responsaveis_participam=1, agendar=0)
+		self.assertFalse(self._participante(self.responsavel))
 
 	def test_adicionar_respeita_as_categorias_da_cobranca(self):
 		self._salvar(valores={"Beneficiário": 180, "Escotista": 90}, agendar=0)

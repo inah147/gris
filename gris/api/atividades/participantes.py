@@ -6,14 +6,19 @@ A geração parte das **seções elegíveis** (por padrão, as seções da ativi
   vai para a categoria "Beneficiário" e os demais para "Escotista";
 - **adulto** é todo associado que não é da categoria Beneficiário, qualquer que seja a idade
   (pioneiro de 19 anos é jovem; escotista de 17 é adulto); responsável é sempre adulto;
+- o adulto também entra pelo **ramo**: o campo ``secao`` dos escotistas costuma trazer o nome
+  genérico ("Alcateia") e o da atividade o nome próprio ("Bagheera"); por isso o adulto com
+  ``ramo`` igual ao ramo de uma seção elegível (o ramo mais comum entre os beneficiários ativos
+  dela) entra nessa seção. "Não se aplica" não casa;
 - a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
-- "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria;
+- "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria e os adultos com ramo;
 - com "responsáveis participam" (configurado na cobrança), entra também o primeiro
   responsável de cada beneficiário participante, na categoria "Responsável";
 - com a cobrança ligada, as seções elegíveis, "responsáveis participam" e as categorias vêm do
   ``Financeiro da Atividade`` (``cobranca.config_da_geracao``); sem ela, das seções da atividade;
-- atividade "Para adultos" (``publico = "Adultos"``) gera só os adultos: beneficiário não
-  entra, e o responsável dele também não. Incluir um jovem à mão continua possível.
+- atividade "Para adultos" (``publico = "Adultos"``) gera **todos os adultos ativos**, sem olhar
+  seção (a maioria dos adultos não tem seção no cadastro): beneficiário não entra, e o
+  responsável dele também não. Incluir um jovem à mão continua possível.
 
 O registro escoteiro não é gravado na linha: ``listar_participantes`` lê a validade atual do
 Associado (a importação do Paxtu muda a data) e diz se ela cobre a atividade até o último dia.
@@ -47,6 +52,8 @@ PUBLICO_ADULTOS = "Adultos"
 CATEGORIA_RESPONSAVEL = "Responsável"
 CATEGORIAS_PADRAO = (CATEGORIA_BENEFICIARIO, CATEGORIA_ESCOTISTA, CATEGORIA_RESPONSAVEL)
 CATEGORIA_DIRIGENTE = "Dirigente"
+SECAO_DOS_ADULTOS = "Adultos"
+RAMOS_QUE_NAO_CASAM = frozenset({"", "nao se aplica"})
 ORIGEM_SECAO = "Seção"
 ORIGEM_MANUAL = "Manual"
 ORIGEM_RESPONSAVEL = "Responsável do jovem"
@@ -93,6 +100,42 @@ def eh_adulto(associado) -> int:
 	return 0 if _categoria_do_associado(associado) == CATEGORIA_BENEFICIARIO else 1
 
 
+def ramos_das_secoes(associados: list) -> dict[str, str]:
+	"""Seção normalizada → ramo normalizado mais comum entre os beneficiários ativos dela.
+
+	Empate fica com o ramo que aparece primeiro em ordem alfabética, para o resultado não
+	depender da ordem da consulta.
+	"""
+	contagem: dict[str, dict[str, int]] = {}
+	for a in associados:
+		if cstr(a.get("status_no_grupo")).strip() != "Ativo":
+			continue
+		if cstr(a.get("categoria")).strip() != CATEGORIA_BENEFICIARIO:
+			continue
+		secao, ramo = normalizar_texto(a.get("secao")), normalizar_texto(a.get("ramo"))
+		if not secao or ramo in RAMOS_QUE_NAO_CASAM:
+			continue
+		por_ramo = contagem.setdefault(secao, {})
+		por_ramo[ramo] = por_ramo.get(ramo, 0) + 1
+	return {
+		secao: sorted(por_ramo.items(), key=lambda item: (-item[1], item[0]))[0][0]
+		for secao, por_ramo in contagem.items()
+	}
+
+
+def _secao_pelo_ramo(associado, secoes: list[str], ramos: dict[str, str], todo: bool) -> str | None:
+	"""Seção elegível em que o adulto entra pelo ramo (a primeira, na ordem da atividade)."""
+	ramo = normalizar_texto(associado.get("ramo"))
+	if ramo in RAMOS_QUE_NAO_CASAM:
+		return None
+	for secao in secoes or []:
+		if ramos.get(normalizar_texto(secao)) == ramo:
+			return cstr(secao).strip()
+	if todo:
+		return cstr(associado.get("secao")).strip() or SECAO_DOS_ADULTOS
+	return None
+
+
 def _primeiro_responsavel(vinculos: list) -> dict | None:
 	"""Primeiro responsável marcado; sem marca, o guardião legal; senão o primeiro da lista."""
 	if not vinculos:
@@ -137,24 +180,34 @@ def participantes_esperados(
 		vistos.add(chave)
 		saida.append(item)
 
+	ramos = {} if so_adultos else ramos_das_secoes(associados)
+
 	beneficiarios = []
 	for a in associados:
 		if cstr(a.get("status_no_grupo")).strip() != "Ativo" or not a.get("name"):
 			continue
-		secao = cstr(a.get("secao")).strip()
-		pela_secao = bool(secao) and (todo or normalizar_texto(secao) in elegiveis)
-		pela_diretoria = com_diretoria and cstr(a.get("categoria")).strip() == CATEGORIA_DIRIGENTE
-		if not (pela_secao or pela_diretoria):
-			continue
 		categoria = _categoria_do_associado(a)
-		if so_adultos and categoria == CATEGORIA_BENEFICIARIO:
+		dirigente = cstr(a.get("categoria")).strip() == CATEGORIA_DIRIGENTE
+		secao = cstr(a.get("secao")).strip()
+		if so_adultos:
+			# Para adultos: todo adulto ativo, com ou sem seção no cadastro.
+			if categoria == CATEGORIA_BENEFICIARIO:
+				continue
+			secao_da_linha = secao or (DIRETORIA if dirigente else SECAO_DOS_ADULTOS)
+		elif bool(secao) and (todo or normalizar_texto(secao) in elegiveis):
+			secao_da_linha = secao
+		elif com_diretoria and dirigente:
+			secao_da_linha = DIRETORIA
+		elif categoria != CATEGORIA_BENEFICIARIO and (pelo_ramo := _secao_pelo_ramo(a, secoes, ramos, todo)):
+			secao_da_linha = pelo_ramo
+		else:
 			continue
 		incluir(
 			{
 				"tipo_pessoa": "Associado",
 				"pessoa": a["name"],
 				"nome": cstr(a.get("nome_completo")).strip(),
-				"secao": secao if pela_secao else DIRETORIA,
+				"secao": secao_da_linha,
 				"telefone": cstr(a.get("telefone")).strip(),
 				"adulto": 0 if categoria == CATEGORIA_BENEFICIARIO else 1,
 				"categoria": categoria,
@@ -264,9 +317,14 @@ def resumo(participantes) -> dict:
 	}
 
 
-def contagem_por_secao(secoes: list[str], esperados: list[dict], todo_o_grupo: bool = False) -> list[dict]:
-	"""Quantos membros cada seção elegível rendeu: seção digitada diferente aparece com 0."""
-	if todo_o_grupo:
+def contagem_por_secao(
+	secoes: list[str], esperados: list[dict], todo_o_grupo: bool = False, so_adultos: bool = False
+) -> list[dict]:
+	"""Quantos membros cada seção elegível rendeu: seção digitada diferente aparece com 0.
+
+	Atividade para adultos não usa seções (entra todo adulto ativo), então não há o que contar.
+	"""
+	if todo_o_grupo or so_adultos:
 		return []
 	contagem = {normalizar_texto(s): 0 for s in secoes}
 	for e in esperados:
@@ -336,6 +394,7 @@ def _associados_ativos() -> list:
 			"name",
 			"nome_completo",
 			"secao",
+			"ramo",
 			"categoria",
 			"status_no_grupo",
 			"data_de_nascimento",
@@ -490,8 +549,11 @@ def gerar_participantes(atividade: str, previa: int | str = 1) -> dict:
 		"adultos": adultos,
 		"jovens": len(novos) - adultos,
 		"esperados": len(esperados),
-		"secoes": contagem_por_secao(secoes, esperados, bool(cint(dados.todo_o_grupo))),
+		"secoes": contagem_por_secao(
+			secoes, esperados, bool(cint(dados.todo_o_grupo)), dados.get("publico") == PUBLICO_ADULTOS
+		),
 		"todo_o_grupo": cint(dados.todo_o_grupo),
+		"so_adultos": 1 if dados.get("publico") == PUBLICO_ADULTOS else 0,
 	}
 	if cint(previa):
 		return saida

@@ -173,8 +173,8 @@
 			$("#pg-adultos-nota").hidden = !a.so_adultos;
 			$("#pg-responsaveis input").checked = !!a.config.responsaveis_participam;
 			$("#pg-mensagens input").checked = !!a.config.enviar_mensagens;
-			$("#pg-secoes-item").hidden = !!a.todo_o_grupo;
-			$("#pg-todo-nota").hidden = !a.todo_o_grupo;
+			$("#pg-secoes-item").hidden = !!(a.todo_o_grupo || a.so_adultos);
+			$("#pg-todo-nota").hidden = !a.todo_o_grupo || !!a.so_adultos;
 			const rascunho = a.status === "Rascunho";
 			$("#pg-salvar-rascunho").hidden = !rascunho;
 			$("#pg-cancelar-edicao").hidden = rascunho;

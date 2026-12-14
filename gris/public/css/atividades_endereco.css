@@ -66,6 +66,8 @@
 .atv-sugestao:focus-visible {
 	background: var(--soft);
 	outline: none;
+	/* Igual ao hover não basta: o foco do teclado precisa de um anel à vista. */
+	box-shadow: inset 0 0 0 2px var(--ring);
 }
 .atv-sugestoes__secao {
 	margin: 0;

@@ -1157,6 +1157,7 @@ a.atv-prep__item {
 .atv-resultado:focus-visible {
 	background: var(--soft);
 	outline: none;
+	box-shadow: inset 0 0 0 2px var(--ring);
 }
 .atv-resultado[aria-selected="true"] {
 	background: var(--tint);
@@ -1225,6 +1226,12 @@ a.atv-prep__item {
 }
 
 /* Celular: cabeçalho empilhado, tabela vira lista, diálogo vira folha. */
+/* Em 390 px "Gerar ofício" + "Editar dados gerais" + ⋮ passam da largura do card. */
+@media (max-width: 420px) {
+	.atv-rotulo-largo {
+		display: none;
+	}
+}
 @media (max-width: 767px) {
 	.atv-chips__linha {
 		grid-template-columns: minmax(0, 1fr);
@@ -1256,8 +1263,13 @@ a.atv-prep__item {
 	.atv-cabeca__acoes {
 		width: 100%;
 	}
+	.atv-cabeca__acoes .btn-icon-outline {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
 	.atv-cabeca__acoes > .btn-outline {
 		flex: 1;
+		min-width: 0;
 		justify-content: center;
 		min-height: 2.75rem;
 	}

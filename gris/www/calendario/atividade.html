@@ -71,7 +71,7 @@
 				{% if tipo == "atv" %}
 				<a class="btn-outline" href="/calendario/oficios/novo?atividade={{ a.name | urlencode }}">{{ lucide_icon("file-text", size="sm") }} Gerar ofício</a>
 				{% endif %}
-				<button type="button" class="btn-outline" data-acao="editar">{{ lucide_icon("pencil", size="sm") }} Editar dados gerais</button>
+				<button type="button" class="btn-outline" data-acao="editar" aria-label="Editar dados gerais">{{ lucide_icon("pencil", size="sm") }} Editar<span class="atv-rotulo-largo"> dados gerais</span></button>
 				{% call dropdown_menu(
 					trigger=lucide_icon("ellipsis-vertical"),
 					id="atv-mais",

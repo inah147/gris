@@ -36,11 +36,12 @@
 			.normalize("NFD")
 			.replace(/[̀-ͯ]/g, "");
 	const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-	const moeda = (v) =>
-		`R$ ${Number(v || 0)
-			.toFixed(2)
-			.replace(".", ",")
-			.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+	// "R$ 1.234,56": o número pelo Intl (milhar e decimal do pt-BR), o "R$ " com espaço comum.
+	const NUMERO_BR = new Intl.NumberFormat("pt-BR", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	});
+	const moeda = (v) => `R$ ${NUMERO_BR.format(Number(v || 0))}`;
 	// "2027-03-15" → "15/03/2027", sem passar por Date (fuso não mexe no dia).
 	const dataCurta = (iso) => {
 		const [a, m, d] = String(iso || "").split("-");

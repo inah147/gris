@@ -78,6 +78,14 @@
 .ofcs-modelo:active {
 	transform: scale(0.97);
 }
+@media (prefers-reduced-motion: reduce) {
+	.ofcs-modelo {
+		transition: box-shadow 150ms var(--ease-out);
+	}
+	.ofcs-modelo:active {
+		transform: none;
+	}
+}
 .ofcs-modelo:focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;

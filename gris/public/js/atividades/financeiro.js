@@ -26,11 +26,12 @@
 		["Instituicao Financeira", "Contas"],
 	];
 
-	const moeda = (v) =>
-		`R$ ${Number(v || 0)
-			.toFixed(2)
-			.replace(".", ",")
-			.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+	// "R$ 1.234,56": o número pelo Intl (milhar e decimal do pt-BR), o "R$ " com espaço comum.
+	const NUMERO_BR = new Intl.NumberFormat("pt-BR", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	});
+	const moeda = (v) => `R$ ${NUMERO_BR.format(Number(v || 0))}`;
 	const moedaCurta = (v) => {
 		const n = Number(v || 0);
 		return Number.isInteger(n) ? moeda(n).replace(/,00$/, "") : moeda(n);

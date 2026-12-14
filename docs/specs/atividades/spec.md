@@ -97,7 +97,7 @@ escoteiro (pp. 395–404).
 | Link na mensagem | Sempre `/atividade/pagar/<token>` do Gris. Nunca o link da InfinitePay |
 | Destinatário | Participante menor de 18 → responsável (`resolver_destinatario`). Adulto → o próprio. Um responsável com dois filhos recebe **uma** mensagem |
 | Encerramento | Passada a data-limite, cobranças pendentes viram `Cancelada`, e o grupo do financeiro recebe o total arrecadado, quantos pagaram e quantos estão isentos |
-| Repasse | Não cria lançamento: liga a **transação de saída** (Débito na carteira de recebimento) à **transação de chegada** (Crédito na Carteira ou Instituição Financeira de destino), ambas já no Extrato Geral. Valor do repasse = valor da saída. Cada transação entra em no máximo um repasse. Soma dos repasses ≤ arrecadado. A chegada pode ficar pendente ("Aguardando chegada") até o extrato do destino ser importado |
+| Repasse | Não cria lançamento: liga a **transação de saída** (Débito na carteira de recebimento) à **transação de chegada** (Crédito na Carteira ou Instituição Financeira de destino), ambas já no Extrato Geral. Valor do repasse = valor da saída. Cada transação entra em no máximo um repasse. A soma dos repasses pode passar do arrecadado (aporte), com confirmação, e o excedente fica à vista no fechamento e na lista. A chegada pode ficar pendente ("Aguardando chegada") até o extrato do destino ser importado |
 | Finalizar | Só Gestor Financeiro, com status Encerrado. Com saldo não repassado, exige justificativa e a confirmação "conferi os pagamentos e os repasses" (decidido na rodada 1). Repasse "Aguardando chegada" bloqueia |
 | Ofício: contagem | Adultos e crianças saem dos participantes não removidos (idade na data de início, menor de 18 = criança). Sem participantes, saem das seções. Editável no ofício, sem alterar os participantes |
 | Ofício: número | Sequencial por ano, `NNN/AAAA`, atribuído ao exportar pela primeira vez |
@@ -321,7 +321,10 @@ importação. O diálogo pede:
 4. Observação (opcional).
 
 O valor do repasse é o da saída, sem campo de valor livre. Se a chegada tiver valor diferente (tarifa), a diferença
-aparece e exige confirmação. Ao registrar, as duas transações ficam com `repasse_entre_contas=1`, `nome_atividade` e
+aparece e exige confirmação. A saída pode passar do saldo a repassar (por exemplo, um aporte do grupo): o diálogo
+avisa quanto o repassado fica acima do arrecadado e exige confirmação (até R$ 1,00 é arredondamento e não pergunta).
+O fechamento mostra "Repassado a mais", e a lista de `/financeiro/atividades` mostra "R$ X a mais", os dois em
+violeta. Ao registrar, as duas transações ficam com `repasse_entre_contas=1`, `nome_atividade` e
 `transacao_revisada=1`, e deixam de contar como receita ou despesa nos painéis. "Desfazer repasse" solta as duas e
 devolve os valores anteriores desses campos.
 
@@ -329,8 +332,8 @@ Se a chegada ainda não está no extrato, dá para registrar só a saída: o rep
 
 ### RF-40a — Sugestão automática do par
 Candidatas de **saída**: Débito, carteira = carteira de recebimento, `excluir_do_total=0`, fora de outro repasse, data a
-partir do início do pagamento da atividade e valor ≤ saldo + R$ 1,00. Ordem: valor igual ao saldo primeiro, depois a
-menor diferença de valor, a data mais próxima do encerramento e a semelhança da descrição com o destino (nome da
+partir do início do pagamento da atividade, de qualquer valor. Ordem: valor igual ao saldo primeiro, depois as que
+cabem no saldo antes das que passam dele (aporte), a menor diferença de valor, a data mais próxima do encerramento e a semelhança da descrição com o destino (nome da
 carteira ou da instituição, "pix", "transf").
 
 Candidatas de **chegada** (calculadas depois de escolher a saída): Crédito no destino (`carteira` ou `instituicao`),
@@ -338,7 +341,8 @@ fora de outro repasse, que não seja crédito de cobrança (`COBIP-…`), valor 
 antes e 5 dias depois da saída. Ordem: diferença de valor, distância em dias e semelhança da descrição.
 
 A sugestão só vem **pré-selecionada** quando há exatamente uma candidata com valor igual na janela. Nos outros casos,
-a lista aparece com a melhor marcada como "mais provável" e sem seleção, para o financeiro decidir. Há também "Buscar
+a lista aparece com a melhor marcada como "mais provável" e sem seleção, para o financeiro decidir. Saída acima do
+saldo nunca é "mais provável": aporte é decisão do financeiro. Há também "Buscar
 outra transação" (busca por descrição, valor ou data dentro das mesmas regras de carteira e sinal).
 
 O job diário de conciliação tenta fechar os repasses "Aguardando chegada": com exatamente uma candidata de valor igual,

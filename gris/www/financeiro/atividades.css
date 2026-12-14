@@ -116,6 +116,20 @@
 	color: var(--warning-ink);
 	font-weight: 600;
 }
+/* Repassado acima do arrecadado (aporte): violeta, distinto do âmbar de "falta repassar". */
+.fatv-saldo--acima,
+.fatv-meta--acima {
+	color: var(--violet-ink);
+}
+.fatv-saldo--acima {
+	font-weight: 600;
+}
+.fatv-acima,
+.fatv-meta--acima {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+}
 .fatv-atividade {
 	min-width: 14rem;
 }

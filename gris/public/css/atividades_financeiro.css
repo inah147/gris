@@ -15,6 +15,20 @@
 .fin-atencao {
 	color: var(--warning-ink);
 }
+/* Repassado acima do arrecadado (aporte): violeta, distinto do âmbar de "falta repassar". */
+.fin-acima {
+	color: var(--violet-ink);
+}
+.fin-excedente:empty {
+	display: none;
+}
+.fin-aviso-acima {
+	background: color-mix(in srgb, var(--violet-ink) 8%, var(--card));
+	color: var(--violet-ink);
+}
+.fin-aviso-acima > div {
+	color: var(--foreground);
+}
 .fin-largo {
 	width: 100%;
 	justify-content: center;
@@ -144,6 +158,12 @@
 	flex-direction: column;
 	gap: 0.375rem;
 	text-align: right;
+}
+.fin-saldo small {
+	font-size: 0.75rem;
+}
+.fin-saldo small:empty {
+	display: none;
 }
 .fin-saldo b {
 	font-family: var(--font-heading);
@@ -344,8 +364,12 @@
 	.fin-saldo {
 		text-align: left;
 		flex-direction: row;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: baseline;
+	}
+	.fin-saldo small {
+		flex-basis: 100%;
 	}
 	.fin-cands {
 		max-height: none;

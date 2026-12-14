@@ -100,3 +100,7 @@ divergirem, vale a macro.
   Finalizadas); f-detalhe, f-repasse, f-repasse-pendente e f-finalizar entram na aba Pagamentos da atividade para
   o financeiro. O repasse liga duas transações do extrato (nada é lançado) e guarda o estado anterior delas para
   desfazer. A saída só entra marcada quando é a única de valor igual ao saldo; senão aparece como "Mais provável".
+- **14/12/2026 — revisão da fase 8 (PR #220).** Pedido do usuário: o repasse pode passar do saldo a repassar (aporte).
+  O diálogo avisa quanto o repassado fica acima do arrecadado e pede "Confirmo o repasse acima do saldo"; o fechamento
+  ("Repassado a mais"), a lista ("R$ X a mais") e o cartão "A repassar" mostram o excedente em violeta, distinto do
+  âmbar de "falta repassar". O valor do repasse continua sendo o da saída.

@@ -21,6 +21,8 @@ Cobre, com um usuário Gestor Financeiro e outro só Visualizador Financeiro:
   - "Vincular chegada" com R$ 0,50 a menos: pede a confirmação da diferença;
   - "Finalizar" com saldo: justificativa e "Conferi"; a atividade vai para Finalizadas;
   - Visualizador: vê tudo, sem botões, e o servidor recusa o registro (403);
+  - repasse acima do saldo (aporte): aviso e confirmação no diálogo, e o excedente em violeta no
+    fechamento e na lista;
   - "Desfazer" devolve as transações ao estado anterior;
   - contagem do Extrato Geral: o navegador não cria transação nenhuma.
 
@@ -288,6 +290,8 @@ def semear():
 		"chegada_acampamento": transacao(TROPA, 450, dois_dias, "Pix recebido Exemplo"),
 		"saida_jornada": transacao(RECEB, -240, add_days(hoje, -1), "Transferência enviada Exemplo"),
 		"outra_saida": transacao(RECEB, -35, add_days(hoje, -4), "Tarifa de saque Exemplo"),
+		"saida_aporte": transacao(RECEB, -80, hoje, "Pix enviado aporte Exemplo"),
+		"chegada_aporte": transacao(TROPA, 80, hoje, "Pix recebido aporte Exemplo"),
 	}
 	frappe.db.commit()
 	return {
@@ -661,6 +665,69 @@ def detalhe_e_registrar(t, ctx):
 	)
 
 
+def aporte_previa_celular(t, ctx):
+	"""Celular: o mesmo aviso de repasse acima do saldo, sem gravar."""
+	page = t.page
+	_pagina_financeiro(t, ctx["acampamento"])
+	page.locator('#pg-fin [data-fin-acao="registrar"]').click()
+	page.wait_for_selector("#atv-dlg #fin-ponta-saida .fin-cand", timeout=15000)
+	_escolher_destino(t, TROPA)
+	alvo = f'#atv-dlg [data-fin-saida="{ctx["tx"]["saida_aporte"]}"]'
+	with page.expect_response(lambda r: "sugerir_chegadas" in r.url, timeout=20000):
+		page.locator(alvo).click()
+	page.wait_for_selector("#atv-dlg #fin-conf-exc", timeout=10000)
+	page.locator("#atv-dlg #fin-excedente").scroll_into_view_if_needed()
+	t.foto("registrar-acima-do-saldo", "#atv-dlg .atv-dlg__caixa")
+
+
+def aporte(t, ctx):
+	"""Saldo zerado e uma saída de R$ 80 (aporte): o diálogo avisa e pede confirmação; o
+	fechamento e a lista mostram em violeta o que passou do arrecadado."""
+	page = t.page
+	_pagina_financeiro(t, ctx["acampamento"])
+	page.locator('#pg-fin [data-fin-acao="registrar"]').click()
+	page.wait_for_selector("#atv-dlg #fin-ponta-saida .fin-cand", timeout=15000)
+	checa("saldo zerado: nada pré-selecionado", _selecionada(page, "saida"), 0)
+	_escolher_destino(t, TROPA)
+	alvo = f'#atv-dlg [data-fin-saida="{ctx["tx"]["saida_aporte"]}"]'
+	verdade("aporte listado como acima do saldo", "R$ 80,00 acima do saldo" in _texto(page, alvo))
+	with page.expect_response(lambda r: "sugerir_chegadas" in r.url, timeout=20000):
+		page.locator(alvo).click()
+	page.wait_for_selector("#atv-dlg #fin-conf-exc", timeout=10000)
+	checa("chegada do aporte marcada", _selecionada(page, "chegada"), 1)
+	verdade(
+		"aviso: R$ 80 acima do arrecadado",
+		"R$ 80,00 acima do arrecadado" in _texto(page, "#atv-dlg .fin-aviso-acima"),
+	)
+	page.locator("#atv-dlg #fin-obs").fill("Aporte do caixa da seção para o transporte.")
+	page.locator("#atv-dlg #fin-excedente").scroll_into_view_if_needed()
+	t.foto("registrar-acima-do-saldo", "#atv-dlg .atv-dlg__caixa")
+	page.locator("#fin-confirmar").click()
+	page.wait_for_timeout(400)
+	checa(
+		"sem confirmar: nada gravado",
+		_banco().db.get_value("Financeiro da Atividade", ctx["acampamento"], "total_repassado"),
+		450,
+	)
+	page.locator("#atv-dlg #fin-conf-exc").check()
+	_, r = _esperar(page, "registrar_repasse", lambda: page.locator("#fin-confirmar").click())
+	checa("aporte registrado com excedente", r and r.get("excedente"), 80)
+	page.wait_for_timeout(600)
+	numeros = _texto(page, "#pg-fin .fin-numeros")
+	verdade("fechamento: Repassado a mais R$ 80", "Repassado a mais R$ 80" in numeros)
+	t.foto("detalhe-acima-do-arrecadado")
+	t.abrir("/financeiro/atividades")
+	linha = page.locator(".fatv-linha", has_text=ACAMPAMENTO)
+	verdade(
+		"lista: saldo R$ 80,00 a mais", "R$ 80,00 a mais" in _texto(page, ".fatv-linha .fatv-saldo--acima")
+	)
+	verdade(
+		"cartão: 1 com repasse acima do arrecadado", "1 com repasse acima" in _texto(page, ".fatv-cartoes")
+	)
+	checa("lista: uma linha do acampamento", linha.count(), 1)
+	t.foto("lista-acima-do-arrecadado")
+
+
 def registrar_celular(t, ctx):
 	"""Celular: o mesmo diálogo, só a saída, e o repasse fica aguardando a chegada."""
 	page = t.page
@@ -787,7 +854,7 @@ def visualizador(t, ctx):
 def desfazer(t, ctx):
 	page = t.page
 	_pagina_financeiro(t, ctx["acampamento"])
-	page.locator('#pg-fin [data-fin-acao="desfazer"]').click()
+	page.locator('#pg-fin [data-fin-acao="desfazer"]').first.click()
 	page.wait_for_selector('#atv-dlg [data-fin-acao="confirmar-desfazer"]', timeout=10000)
 	t.foto("desfazer", "#atv-dlg .atv-dlg__caixa")
 	_esperar(
@@ -805,9 +872,9 @@ def desfazer(t, ctx):
 			(0, "", 0, ""),
 		)
 	checa(
-		"desfazer: total repassado zera",
+		"desfazer: sobra só o aporte",
 		frappe.db.get_value("Financeiro da Atividade", ctx["acampamento"], "total_repassado"),
-		0,
+		80,
 	)
 
 
@@ -847,6 +914,8 @@ def cenarios(ctx, prints):
 		if rodar(DESKTOP, detalhe_e_registrar):
 			rodar(DESKTOP, visualizador, "visualizador")
 			rodar(CELULAR, visualizador, "visualizador")
+			rodar(CELULAR, aporte_previa_celular)
+			rodar(DESKTOP, aporte)
 		if rodar(CELULAR, registrar_celular):
 			rodar(DESKTOP, finalizar_recusado)
 			# O extrato do destino chega depois, com R$ 0,50 de tarifa.

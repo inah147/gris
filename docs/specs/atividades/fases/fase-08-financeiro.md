@@ -24,7 +24,7 @@
 ## Testes
 
 Ranking das candidatas (valor igual primeiro, janela de datas, carteira e sinal certos, fora de outro repasse, crédito
-`COBIP-` fora); pré-seleção só com candidata única; repasse maior que o saldo; mesma transação em dois repasses;
+`COBIP-` fora); pré-seleção só com candidata única; repasse maior que o saldo (aporte: pede confirmação e fica à vista); mesma transação em dois repasses;
 diferença de tarifa exige confirmação; desfazer restaura o estado anterior; job vincula só com candidata única;
 finalizar com "Aguardando chegada" recusado; finalizar fora do status;
 Visualizador só lê; o coordenador não vê os controles do financeiro.

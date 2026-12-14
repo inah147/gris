@@ -31,6 +31,8 @@
 		{% for a in itens %}
 		{% set agendado = a.status == "Agendado" %}
 		{% set saldo_em_destaque = a.status == "Encerrado" and a.saldo > 0.005 %}
+		{# Repassado acima do arrecadado (aporte): o saldo vira "R$ X a mais", sempre à vista. #}
+		{% set acima = a.excedente and not agendado %}
 		<tr class="fatv-linha">
 			<td class="fatv-atividade">
 				<a href="{{ a.url | e }}" class="fatv-link">{{ a.titulo | e }}</a>
@@ -40,7 +42,7 @@
 			<td class="fatv-num{% if agendado %} fatv-apagado{% endif %}" data-label="Pagos">{{ a.pagos }} de {{ a.cobraveis }}</td>
 			<td class="fatv-num{% if agendado %} fatv-apagado{% endif %}" data-label="Arrecadado">{% if agendado %}—{% else %}{{ a.arrecadado_texto }}{% endif %}</td>
 			<td class="fatv-num{% if agendado or not a.repassado %} fatv-apagado{% endif %}" data-label="Repassado">{% if agendado %}—{% else %}{{ a.repassado_texto }}{% endif %}</td>
-			<td class="fatv-num fatv-saldo{% if saldo_em_destaque %} fatv-saldo--atencao{% endif %}{% if agendado %} fatv-apagado{% endif %}" data-label="Saldo">{% if agendado %}—{% else %}{{ a.saldo_texto }}{% endif %}</td>
+			<td class="fatv-num fatv-saldo{% if saldo_em_destaque %} fatv-saldo--atencao{% endif %}{% if acima %} fatv-saldo--acima{% endif %}{% if agendado %} fatv-apagado{% endif %}" data-label="Saldo">{% if agendado %}—{% elif acima %}<span class="fatv-acima" title="Repassado acima do arrecadado">{{ lucide_icon("arrow-up", size="sm") }}{{ a.saldo_texto }}</span>{% else %}{{ a.saldo_texto }}{% endif %}</td>
 			<td class="fatv-seta" aria-hidden="true">{{ lucide_icon("chevron-right", size="sm") }}</td>
 		</tr>
 		{% endfor %}
@@ -82,6 +84,9 @@
 					{% if c.a_repassar_recebendo %}{{ c.a_repassar_recebendo }} recebendo{% endif %}
 				{%- else -%}Tudo repassado{%- endif -%}
 			</p>
+			{% if c.acima_do_arrecadado %}
+			<p class="fatv-meta fatv-meta--acima">{{ lucide_icon("arrow-up", size="sm") }} {{ c.acima_do_arrecadado }} com repasse acima do arrecadado</p>
+			{% endif %}
 		</section>
 		<section class="card fatv-cartao">
 			<p class="fatv-rotulo">Finalizadas em {{ c.ano }}</p>

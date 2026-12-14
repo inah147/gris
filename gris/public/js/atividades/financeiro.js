@@ -7,6 +7,8 @@
    Repasse é vínculo: o financeiro escolhe a saída da carteira de recebimento e a chegada no
    destino, que já vieram pela importação do extrato. O Gris sugere e só marca sozinho quando há
    uma única candidata de valor igual. Sem chegada, registra só a saída ("Aguardando chegada").
+   A saída pode passar do saldo (aporte): o diálogo avisa, pede confirmação, e o fechamento mostra
+   em violeta quanto foi repassado acima do arrecadado.
 
    O diálogo `#atv-dlg` é da página inteira: todo id e atributo daqui leva o prefixo `fin-` para
    não disparar o handler de outro módulo. Todo texto do servidor entra por `esc`. */
@@ -17,6 +19,8 @@
 	const SEP = "::";
 	const ESPERA_BUSCA = 350;
 	const CENTAVO = 0.005;
+	// Folga do servidor (R$ 1,00): até ela, passar do saldo é arredondamento e não pede confirmação.
+	const TOLERANCIA = 1;
 	const GRUPOS_DE_DESTINO = [
 		["Carteira", "Carteiras"],
 		["Instituicao Financeira", "Contas"],
@@ -211,12 +215,21 @@
 								}`
 							)}
 							${numero("Repassado", moedaCurta(f.repassado), plural(f.repasses, "repasse", "repasses"))}
-							${numero(
-								"Saldo",
-								moedaCurta(f.saldo),
-								`na carteira ${d.carteira}`,
-								saldoAtencao ? "fin-atencao" : ""
-							)}
+							${
+								f.excedente
+									? numero(
+											"Repassado a mais",
+											moedaCurta(f.excedente),
+											"acima do arrecadado (aporte?)",
+											"fin-acima"
+									  )
+									: numero(
+											"Saldo",
+											moedaCurta(f.saldo),
+											`na carteira ${d.carteira}`,
+											saldoAtencao ? "fin-atencao" : ""
+									  )
+							}
 						</dl>
 					</section>
 					${cartaoFinalizar(d)}
@@ -389,11 +402,34 @@
 						rep.confirmouDiferenca ? " checked" : ""
 					}> Confirmo a diferença</label></div></div>`;
 			}
+			const excedente =
+				rep.modo === "registrar" && valorSaida
+					? Math.round((valorSaida - (rep.saldo || 0)) * 100) / 100
+					: 0;
+			rep.excedente = excedente > TOLERANCIA ? excedente : 0;
+			const caixaExcedente = $("#fin-excedente", passoDinamico);
+			let htmlExcedente = "";
+			if (rep.excedente) {
+				const saldoVisivel = Math.max(rep.saldo || 0, 0);
+				htmlExcedente = `<div class="atv-aviso fin-aviso-acima">${icone(
+					"arrow-up"
+				)}<div><b>Repasse acima do saldo.</b> A saída de ${esc(
+					moeda(valorSaida)
+				)} passa do saldo a repassar (${esc(
+					moeda(saldoVisivel)
+				)}): o repassado fica <b>${esc(
+					moeda(rep.excedente)
+				)} acima do arrecadado</b>. Use quando houver aporte e conte de onde veio na observação.
+					<label class="fin-confirma"><input type="checkbox" class="input" id="fin-conf-exc"${
+						rep.confirmouExcedente ? " checked" : ""
+					}> Confirmo o repasse acima do saldo</label></div></div>`;
+			}
+			if (caixaExcedente) caixaExcedente.innerHTML = htmlExcedente;
 			if (rep.modo === "registrar" && rep.saida && !chegada) {
 				html += `<div class="atv-aviso atv-aviso--info">${icone(
 					"clock"
 				)}<div>Pode registrar só a saída: o repasse fica <b>Aguardando chegada</b> e o Gris vincula sozinho quando o extrato do destino trouxer um único crédito desse valor. Enquanto isso, a atividade não pode ser finalizada.</div></div>`;
-			} else if (rep.modo === "registrar") {
+			} else if (rep.modo === "registrar" && rep.saida) {
 				html += `<div class="atv-aviso atv-aviso--info">${icone(
 					"arrow-right-left"
 				)}<div>Nada é lançado: as duas transações já estão no Extrato Geral. Elas ganham a marca de repasse e o nome da atividade, e saem dos totais de receita e despesa.</div></div>`;
@@ -428,8 +464,8 @@
 			};
 			rep.regraSaida = d.regra;
 			rep.carteira = d.carteira;
-			const saldo = $("#fin-saldo", passoDinamico);
-			if (saldo) saldo.textContent = moeda(d.saldo);
+			rep.saldo = d.saldo;
+			desenharSaldo();
 			// Só a sugestão única entra marcada, e só se nada foi escolhido à mão.
 			if (!rep.saida && d.pre_selecionada) rep.saida = d.pre_selecionada;
 			desenharSaida();
@@ -559,6 +595,9 @@
 				valorSaida: 0,
 				importadoAte: "",
 				confirmouDiferenca: false,
+				saldo: 0,
+				excedente: 0,
+				confirmouExcedente: false,
 				gravando: false,
 				pedido: 0,
 				pedidoChegada: 0,
@@ -567,9 +606,20 @@
 			};
 		}
 
+		function desenharSaldo() {
+			const rep = st.rep;
+			const saldo = $("#fin-saldo", passoDinamico);
+			const nota = $("#fin-saldo-nota", passoDinamico);
+			if (!rep || !saldo) return;
+			saldo.textContent = moeda(Math.max(rep.saldo || 0, 0));
+			if (nota)
+				nota.textContent =
+					rep.saldo < -CENTAVO ? `já repassado ${moeda(-rep.saldo)} a mais` : "";
+		}
+
 		function abrirRegistrar() {
 			const d = st.dados;
-			st.rep = novoRep("registrar");
+			st.rep = novoRep("registrar", { saldo: d.fechamento.saldo });
 			passoDinamico.innerHTML = `${cabecalho(
 				"Registrar repasse",
 				"Escolha as duas pontas no extrato. O Gris sugere o par mais provável."
@@ -581,13 +631,12 @@
 							${comboboxDestino(d.destinos)}
 							<p class="atv-ajuda">Carteira ou conta que recebeu o dinheiro.</p>
 						</div>
-						<div class="fin-saldo"><span class="label">Saldo a repassar</span><b id="fin-saldo" class="pg-num">${esc(
-							moeda(d.fechamento.saldo)
-						)}</b></div>
+						<div class="fin-saldo"><span class="label">Saldo a repassar</span><b id="fin-saldo" class="pg-num"></b><small id="fin-saldo-nota" class="fin-acima"></small></div>
 					</div>
 					<div class="fin-ponta" id="fin-ponta-saida"><p class="atv-ajuda">Carregando…</p></div>
 					<div class="fin-ponta" id="fin-ponta-chegada"></div>
 					<div class="fin-valor" id="fin-valor" hidden></div>
+					<div id="fin-excedente" class="fin-excedente" aria-live="polite"></div>
 					<div class="grid gap-2">
 						<label class="label" for="fin-obs">Observação</label>
 						<textarea id="fin-obs" class="textarea" rows="2" maxlength="500" placeholder="Opcional"></textarea>
@@ -600,6 +649,7 @@
 						"check"
 					)} Registrar repasse</button>
 				</footer>`;
+			desenharSaldo();
 			desenharChegada();
 			abrirPasso("dinamico");
 			carregarSaidas();
@@ -640,6 +690,11 @@
 				if (confirma) confirma.focus();
 				return aviso("error", "Confirme a diferença entre a saída e a chegada.");
 			}
+			const confirmaExc = $("#fin-conf-exc", passoDinamico);
+			if (rep.excedente && !(confirmaExc && confirmaExc.checked)) {
+				if (confirmaExc) confirmaExc.focus();
+				return aviso("error", "Confirme o repasse acima do saldo.");
+			}
 			rep.gravando = true;
 			botao.disabled = true;
 			const [tipo, destino] = rep.destino.split(SEP);
@@ -659,6 +714,7 @@
 							transacao_chegada: rep.chegada || "",
 							observacao: ($("#fin-obs", passoDinamico) || {}).value || "",
 							confirmar_diferenca: confirma && confirma.checked ? 1 : 0,
+							confirmar_excedente: confirmaExc && confirmaExc.checked ? 1 : 0,
 					  });
 			rep.gravando = false;
 			if (st.rep !== rep) return;
@@ -667,6 +723,13 @@
 				return aviso("error", r.erro);
 			}
 			if (r.dados && r.dados.precisa_confirmar) {
+				// Outro financeiro registrou nesse meio-tempo: o saldo mudou e o aviso aparece.
+				if (r.dados.excedente) {
+					rep.saldo =
+						Math.round((rep.saidaEscolhida.valor - r.dados.excedente) * 100) / 100;
+					rep.confirmouExcedente = false;
+					desenharSaldo();
+				}
 				desenharRodape();
 				return aviso("warning", r.dados.mensagem);
 			}
@@ -732,10 +795,25 @@
 						<div class="pg-linha"><span>Repasses vinculados no extrato</span><span class="pg-num">${
 							f.vinculados
 						} de ${f.repasses}</span></div>
-						<div class="pg-linha pg-linha--total"><b>Saldo não repassado</b><b class="pg-num${
-							comSaldo ? " fin-atencao" : ""
-						}">${esc(moeda(f.saldo))}</b></div>
+						${
+							f.excedente
+								? `<div class="pg-linha pg-linha--total"><b>Repassado a mais que o arrecadado</b><b class="pg-num fin-acima">${esc(
+										moeda(f.excedente)
+								  )}</b></div>`
+								: `<div class="pg-linha pg-linha--total"><b>Saldo não repassado</b><b class="pg-num${
+										comSaldo ? " fin-atencao" : ""
+								  }">${esc(moeda(f.saldo))}</b></div>`
+						}
 					</div>
+					${
+						f.excedente
+							? `<div class="atv-aviso fin-aviso-acima">${icone(
+									"arrow-up"
+							  )}<div>Os repasses passaram ${esc(
+									moeda(f.excedente)
+							  )} do arrecadado. Confira se o aporte está explicado na observação do repasse.</div></div>`
+							: ""
+					}
 					${bloqueios
 						.map((p) =>
 							caixaAviso(
@@ -821,6 +899,7 @@
 				if (el.dataset.finSaida && rep) {
 					rep.saida = el.dataset.finSaida;
 					rep.confirmouDiferenca = false;
+					rep.confirmouExcedente = false;
 					desenharSaida();
 					desenharRodape();
 					return carregarChegadas();
@@ -866,6 +945,10 @@
 				if (!passoDinamico.contains(t) || !st.rep) return;
 				if (t.id === "fin-conf-dif") {
 					st.rep.confirmouDiferenca = t.checked;
+					return;
+				}
+				if (t.id === "fin-conf-exc") {
+					st.rep.confirmouExcedente = t.checked;
 					return;
 				}
 				const select = t.closest && t.closest("#fin-destino");

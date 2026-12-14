@@ -1,0 +1,106 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{% from "public/design_system/components/generated/tabs.html.jinja" import tabs %}
+
+{% block title %}Pagamentos de atividades{% endblock %}
+
+{# atividades.js e atividades.css são injetados pelo Frappe (assets co-localizados). #}
+
+{% block page_header %}
+<header class="fatv-cabeca">
+	<h1>Pagamentos de atividades</h1>
+	<p>Atividades cobradas pelo Gris: acompanhe, registre os repasses e finalize.</p>
+</header>
+{% endblock %}
+
+{% macro lista(itens, aba) %}
+{% if itens %}
+<table class="fatv-tabela">
+	<thead>
+		<tr>
+			<th scope="col">Atividade</th>
+			<th scope="col">Situação</th>
+			<th scope="col" class="fatv-num">Pagos</th>
+			<th scope="col" class="fatv-num">Arrecadado</th>
+			<th scope="col" class="fatv-num">Repassado</th>
+			<th scope="col" class="fatv-num">Saldo</th>
+			<th scope="col"><span class="fatv-oculto">Abrir</span></th>
+		</tr>
+	</thead>
+	<tbody>
+		{% for a in itens %}
+		{% set agendado = a.status == "Agendado" %}
+		{% set saldo_em_destaque = a.status == "Encerrado" and a.saldo > 0.005 %}
+		<tr class="fatv-linha">
+			<td class="fatv-atividade">
+				<a href="{{ a.url | e }}" class="fatv-link">{{ a.titulo | e }}</a>
+				<span class="fatv-meta">{{ a.periodo | e }}{% if a.coordenador %} · {{ a.coordenador | e }}{% endif %}</span>
+			</td>
+			<td class="fatv-situacao"><span class="fatv-pilula fatv-pilula--{{ a.situacao.tom }}">{{ a.situacao.texto | e }}</span></td>
+			<td class="fatv-num{% if agendado %} fatv-apagado{% endif %}" data-label="Pagos">{{ a.pagos }} de {{ a.cobraveis }}</td>
+			<td class="fatv-num{% if agendado %} fatv-apagado{% endif %}" data-label="Arrecadado">{% if agendado %}—{% else %}{{ a.arrecadado_texto }}{% endif %}</td>
+			<td class="fatv-num{% if agendado or not a.repassado %} fatv-apagado{% endif %}" data-label="Repassado">{% if agendado %}—{% else %}{{ a.repassado_texto }}{% endif %}</td>
+			<td class="fatv-num fatv-saldo{% if saldo_em_destaque %} fatv-saldo--atencao{% endif %}{% if agendado %} fatv-apagado{% endif %}" data-label="Saldo">{% if agendado %}—{% else %}{{ a.saldo_texto }}{% endif %}</td>
+			<td class="fatv-seta" aria-hidden="true">{{ lucide_icon("chevron-right", size="sm") }}</td>
+		</tr>
+		{% endfor %}
+	</tbody>
+</table>
+{% else %}
+<section class="empty fatv-vazio">
+	<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
+	{% if aba == "recebendo" %}
+	<h2>Nenhuma atividade recebendo</h2>
+	<p>Quando a coordenação agendar uma cobrança pelo Gris, ela aparece aqui.</p>
+	{% elif aba == "a_finalizar" %}
+	<h2>Nada a finalizar</h2>
+	<p>As atividades aparecem aqui quando o prazo de pagamento acaba.</p>
+	{% else %}
+	<h2>Nenhuma atividade finalizada</h2>
+	<p>Depois de conferir os repasses, finalize na página da atividade.</p>
+	{% endif %}
+</section>
+{% endif %}
+{% endmacro %}
+
+{% block main %}
+{% set c = dados.cartoes %}
+<div class="fatv-pagina">
+	<div class="fatv-cartoes">
+		<section class="card fatv-cartao">
+			<p class="fatv-rotulo">Recebendo agora</p>
+			<p class="fatv-grande">{{ dados.textos.recebendo }}</p>
+			<p class="fatv-meta">{{ c.recebendo_quantas }} {{ "atividade" if c.recebendo_quantas == 1 else "atividades" }}</p>
+		</section>
+		<section class="card fatv-cartao">
+			<p class="fatv-rotulo">A repassar</p>
+			<p class="fatv-grande{% if c.a_repassar > 0.005 %} fatv-grande--atencao{% endif %}">{{ dados.textos.a_repassar }}</p>
+			<p class="fatv-meta">
+				{%- if c.a_repassar_encerradas or c.a_repassar_recebendo -%}
+					{% if c.a_repassar_encerradas %}{{ c.a_repassar_encerradas }} {{ "encerrada" if c.a_repassar_encerradas == 1 else "encerradas" }}{% endif %}
+					{%- if c.a_repassar_encerradas and c.a_repassar_recebendo %} + {% endif -%}
+					{% if c.a_repassar_recebendo %}{{ c.a_repassar_recebendo }} recebendo{% endif %}
+				{%- else -%}Tudo repassado{%- endif -%}
+			</p>
+		</section>
+		<section class="card fatv-cartao">
+			<p class="fatv-rotulo">Finalizadas em {{ c.ano }}</p>
+			<p class="fatv-grande">{{ c.finalizadas_no_ano }}</p>
+			<p class="fatv-meta">{{ dados.textos.repassado_no_ano }} repassados</p>
+		</section>
+	</div>
+
+	{# `set` dentro do for não sobrevive ao laço no Jinja: acumula num namespace. #}
+	{% set ns = namespace(abas=[]) %}
+	{% for aba in dados.abas %}
+		{% set painel %}<div class="card fatv-lista">{{ lista(dados.atividades[aba.chave], aba.chave) }}</div>{% endset %}
+		{% set ns.abas = ns.abas + [{
+			"id": "fatv-" ~ aba.chave,
+			"tab": aba.rotulo ~ ' <span class="fatv-contagem">' ~ aba.quantas ~ '</span>',
+			"panel": painel,
+			"tab_attrs": {"data-fatv-aba": aba.chave},
+		}] %}
+	{% endfor %}
+	{{ tabs(id="fatv-abas", tabsets=ns.abas, default_tab_index=aba_indice, main_attrs={"class": "fatv-abas"}) }}
+</div>
+{% endblock %}

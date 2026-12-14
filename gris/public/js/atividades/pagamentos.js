@@ -4,7 +4,8 @@
    rascunho (valores por categoria, janela de pagamento, seções, responsáveis e mensagens), vê
    o resumo refeito a cada mudança (prévia do servidor) e agenda depois de ver "o que vai
    acontecer". Depois de agendada, a aba mostra o andamento; "Editar" volta ao formulário.
-   O financeiro só acompanha.
+   O financeiro ganha Fechamento, Repasses e Finalizar logo abaixo da linha do tempo
+   (financeiro.js, passado em `ctx.financeiro`).
 
    Também mora aqui o diálogo "Isenção ou valor reduzido", aberto pela aba Participantes.
 
@@ -61,6 +62,9 @@
 			ajuste: null,
 		};
 		const avisarMudanca = ctx.aoMudarCobranca || (() => {});
+		// Fechamento, repasses e finalização (financeiro.js), só para o financeiro.
+		const financeiro = ctx.financeiro || null;
+		const COM_FECHAMENTO = ["Recebendo", "Encerrado", "Finalizado"];
 
 		/* ------------------------------------------------------------ servidor */
 
@@ -629,8 +633,10 @@
 			const secoes = a.todo_o_grupo
 				? "Todo o grupo"
 				: a.config.secoes_elegiveis.join(", ") || "Nenhuma seção";
+			const comFechamento = financeiro && COM_FECHAMENTO.includes(a.status);
 			vista.innerHTML = `
 				<section class="card atv-card">${linhaDoTempo(a.linha_do_tempo)}</section>
+				${comFechamento ? '<div id="pg-fin" class="atv-pilha"></div>' : ""}
 				<section class="card atv-card" aria-labelledby="pg-andamento-titulo">
 					<header class="atv-card__cabeca">
 						<span class="atv-card__icone" aria-hidden="true">${icone("wallet")}</span>
@@ -694,6 +700,7 @@
 					</section>
 				</div>`;
 			mostrar("vista");
+			if (comFechamento) financeiro.desenhar($("#pg-fin"));
 		}
 
 		// RF-48: a mesma mensagem de abertura, só para quem paga por esta pessoa (1 a cada 12 h).

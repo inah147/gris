@@ -214,6 +214,8 @@ EXTRATO_COLUNAS = (
 	},
 	{"key": "numero_liquidacao", "label": "Número de liquidação", "tipo": "texto"},
 	{"key": "nome_atividade", "label": "Nome da atividade", "tipo": "texto"},
+	# Ponta de um repasse de atividade (aba Pagamentos da página da atividade).
+	{"key": "repasse_atividade", "label": "Repasse da atividade", "tipo": "texto"},
 	{"key": "observacoes", "label": "Observações", "tipo": "texto", "largura": "lg"},
 	{"key": "transacao_conciliada", "label": "Transação conciliada", "tipo": "texto"},
 )

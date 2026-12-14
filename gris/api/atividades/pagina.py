@@ -386,6 +386,9 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"abas": [{"chave": a, "rotulo": ABAS[a]} for a in abas],
 		"aba": aba if aba in abas else "dados",
 		"pode_gerir": pode_gerir,
+		# Fechamento, repasses e finalização na aba Pagamentos (gris.api.atividades.financeiro).
+		"eh_financeiro": "pagamentos" in abas and permissoes.eh_do_financeiro(user),
+		"eh_gestor_financeiro": "pagamentos" in abas and permissoes.eh_gestor_financeiro(user),
 		"cobranca_status": status_por_atividade([nome]).get(nome, "Rascunho")
 		if atividade["tem_cobranca"]
 		else "",

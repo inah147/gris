@@ -365,6 +365,9 @@ scheduler_events = {
 		"gris.api.financeiro.cobranca_contribuicao.conciliar_baixas_de_cobranca",
 		# Pagamento de atividade cujo crédito no extrato falhou na hora do webhook.
 		"gris.api.atividades.cobranca.lancar_creditos_pendentes",
+		# Repasse de atividade registrado só com a saída: vincula a chegada quando o extrato do
+		# destino trouxer exatamente um crédito do mesmo valor.
+		"gris.api.atividades.financeiro.vincular_chegadas_pendentes",
 		"gris.api.financeiro.monthly_payments.update_status_monthly_payment",
 		# A partir do dia configurado (padrão 20) já cria as contribuições do mês seguinte.
 		"gris.api.financeiro.monthly_payments.gerar_contribuicoes_antecipadas",

@@ -45,7 +45,8 @@
   "status_conciliacao",
   "column_break_conc",
   "transacao_conciliada",
-  "excluir_do_total"
+  "excluir_do_total",
+  "repasse_atividade"
  ],
  "fields": [
   {
@@ -270,12 +271,21 @@
    "fieldname": "excluir_do_total",
    "fieldtype": "Check",
    "label": "Excluir do total"
+  },
+  {
+   "description": "Atividade cujo repasse usa esta transa\u00e7\u00e3o (sa\u00edda ou chegada). Preenchido pela p\u00e1gina da atividade; mant\u00e9m a marca de repasse entre contas.",
+   "fieldname": "repasse_atividade",
+   "fieldtype": "Link",
+   "label": "Repasse da atividade",
+   "options": "Financeiro da Atividade",
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-26 10:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Transacao Extrato Geral",

@@ -51,6 +51,7 @@ SIDEBAR_STRUCTURE: list[dict[str, object]] = [
 		"children": [
 			{"label": "Visão Geral", "path": "/financeiro/dashboard"},
 			{"label": "Contribuições Mensais", "path": "/financeiro/contribuicoes"},
+			{"label": "Pagamentos de atividades", "path": "/financeiro/atividades"},
 			{"label": "Contas e Carteiras", "path": "/financeiro/contas"},
 			{"label": "Extrato", "path": "/financeiro/extrato"},
 			{"label": "Conciliação", "path": "/financeiro/conciliacao"},
@@ -202,6 +203,7 @@ SIDEBAR_ICON_MAP: dict[str, str] = {
 	"/calendario/oficios": "file-text",
 	"/financeiro/dashboard": "layout-dashboard",
 	"/financeiro/contribuicoes": "wallet-cards",
+	"/financeiro/atividades": "tent",
 	"/financeiro/contas": "landmark",
 	"/financeiro/extrato": "receipt-text",
 	"/financeiro/conciliacao": "arrow-left-right",
@@ -327,6 +329,9 @@ PAGE_ROLES: dict[str, list[str]] = {
 		"Visualizador Contribuição Mensal",
 		"Visualizador Contribuição Mensal da Seção",
 	],
+	# Repasses e finalização das atividades cobradas pelo Gris: o Visualizador só lê
+	# (gris.api.atividades.financeiro confere de novo em cada endpoint).
+	"/financeiro/atividades": ["Visualizador Financeiro", "Gestor Financeiro"],
 	"/financeiro/contas": ["Visualizador Financeiro", "Gestor Financeiro"],
 	"/financeiro/extrato": ["Visualizador Financeiro", "Gestor Financeiro"],
 	"/financeiro/conciliacao": ["Gestor Financeiro"],

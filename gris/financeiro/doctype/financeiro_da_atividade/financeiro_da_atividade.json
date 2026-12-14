@@ -156,10 +156,12 @@
    "label": "Repasses"
   },
   {
+   "description": "Registrados e desfeitos pela aba Pagamentos da página da atividade (financeiro).",
    "fieldname": "repasses",
    "fieldtype": "Table",
    "label": "Repasses",
-   "options": "Repasse da Atividade"
+   "options": "Repasse da Atividade",
+   "read_only": 1
   },
   {
    "collapsible": 1,
@@ -218,7 +220,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 10:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Financeiro da Atividade",

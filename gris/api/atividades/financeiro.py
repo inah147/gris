@@ -123,10 +123,24 @@ def ranquear_saidas(candidatas, saldo_atual, referencia=None, destino: str | Non
 				"semelhanca": semelhanca(c.get("descricao"), destino),
 			}
 		)
+	# Acima do saldo vale (aporte), mas vem depois das que cabem: o repasse comum é parcial.
 	ranqueadas.sort(
-		key=lambda c: (not c["igual"], c["diferenca"], c["dias"], -c["semelhanca"], cstr(c.get("name")))
+		key=lambda c: (
+			not c["igual"],
+			c["acima"],
+			c["diferenca"],
+			c["dias"],
+			-c["semelhanca"],
+			cstr(c.get("name")),
+		)
 	)
 	return ranqueadas
+
+
+def excedente(arrecadado, repassado) -> float:
+	"""Quanto o repassado passou do arrecadado (aporte), ou 0."""
+	a_mais = arredondar(flt(repassado) - flt(arrecadado))
+	return a_mais if a_mais > CENTAVO else 0.0
 
 
 def ranquear_chegadas(candidatas, valor_saida, data_saida, destino: str | None = None) -> list[dict]:
@@ -152,11 +166,13 @@ def ranquear_chegadas(candidatas, valor_saida, data_saida, destino: str | None =
 
 def sugestao(ranqueadas: list[dict]) -> dict:
 	"""Pré-seleciona só quando há exatamente uma candidata de valor igual; senão aponta a
-	melhor como "mais provável" e não marca nada."""
+	melhor como "mais provável" e não marca nada. Saída acima do saldo é aporte, escolha do
+	financeiro: nunca é "mais provável"."""
 	iguais = [c for c in ranqueadas if c["igual"]]
 	if len(iguais) == 1:
 		return {"pre_selecionada": iguais[0]["name"], "mais_provavel": None}
-	return {"pre_selecionada": None, "mais_provavel": ranqueadas[0]["name"] if ranqueadas else None}
+	melhor = ranqueadas[0] if ranqueadas and not ranqueadas[0].get("acima") else None
+	return {"pre_selecionada": None, "mais_provavel": melhor["name"] if melhor else None}
 
 
 def _data_br(data) -> str:
@@ -214,7 +230,8 @@ def motivo_para_nao_finalizar(
 
 
 def pendencias(status: str, saldo_atual, aguardando: int, limite=None) -> list[dict]:
-	"""Lista da conferência de finalização: o que bloqueia e o que só pede atenção."""
+	"""Lista da conferência de finalização: o que bloqueia e o que só pede atenção. Saldo
+	negativo é repassado a mais que o arrecadado (aporte): aparece, mas não bloqueia."""
 	itens = []
 	if status in (cobranca.AGENDADO, cobranca.RECEBENDO):
 		texto = f"Recebendo até {cobranca.quando(limite)}" if limite else "Pagamento ainda aberto"
@@ -228,6 +245,8 @@ def pendencias(status: str, saldo_atual, aguardando: int, limite=None) -> list[d
 		itens.append({"texto": texto, "bloqueia": True})
 	if arredondar(saldo_atual) > CENTAVO:
 		itens.append({"texto": f"Saldo de {moeda(saldo_atual)} ainda não repassado", "bloqueia": False})
+	elif arredondar(saldo_atual) < -CENTAVO:
+		itens.append({"texto": f"Repassado {moeda(-saldo_atual)} a mais que o arrecadado", "bloqueia": False})
 	return itens
 
 
@@ -318,7 +337,10 @@ _SQL_TRANSACOES = """
 		AND (%(data_min)s IS NULL OR COALESCE(t.data_transacao, DATE(t.timestamp_transacao)) >= %(data_min)s)
 		AND (%(data_max)s IS NULL OR COALESCE(t.data_transacao, DATE(t.timestamp_transacao)) <= %(data_max)s)
 		AND (%(texto)s IS NULL OR t.descricao LIKE %(texto)s OR t.descricao_reduzida LIKE %(texto)s)
-	ORDER BY data DESC, t.name
+	ORDER BY
+		CASE WHEN %(alvo)s IS NULL THEN 0 WHEN ABS(t.valor) > %(alvo)s + 0.005 THEN 1 ELSE 0 END,
+		CASE WHEN %(alvo)s IS NULL THEN 0 ELSE ABS(ABS(t.valor) - %(alvo)s) END,
+		data DESC, t.name
 	LIMIT %(limite)s
 """
 
@@ -333,6 +355,7 @@ def _transacoes(
 	data_max=None,
 	texto: str | None = None,
 	limite: int = MAX_CANDIDATAS,
+	alvo=None,
 ) -> list[frappe._dict]:
 	"""Transações livres (fora de repasse e dos totais excluídos, sem crédito ``COBIP-``) de uma
 	carteira ou instituição, no sinal pedido. Uma consulta, sempre parametrizada."""
@@ -348,6 +371,7 @@ def _transacoes(
 			"data_max": data_max,
 			"texto": f"%{texto}%" if texto else None,
 			"limite": int(limite),
+			"alvo": None if alvo is None else arredondar(alvo),
 		},
 		as_dict=True,
 	)
@@ -459,12 +483,14 @@ def exigir_gestor(atividade: str) -> None:
 
 
 def _candidatas_de_saida(atividade: str, fin: frappe._dict, saldo_atual: float) -> list[frappe._dict]:
+	"""Débitos da carteira de recebimento desde o início do pagamento, de qualquer valor: a saída
+	pode passar do saldo (aporte), e aí o registro pede confirmação."""
 	return _transacoes(
 		DEBITO,
 		CARTEIRA,
 		carteira_de_recebimento(),
-		valor_max=saldo_atual + TOLERANCIA,
 		data_min=getdate(fin.inicio_pagamento) if fin.inicio_pagamento else None,
+		alvo=max(arredondar(saldo_atual), 0.0),
 	)
 
 
@@ -496,7 +522,12 @@ def _item(c: dict, sub: str) -> dict:
 def _numeros(atividade: str, fin: frappe._dict) -> dict:
 	arrecadado = _arrecadado(atividade)
 	repassado = arredondar(fin.total_repassado)
-	return {"arrecadado": arrecadado, "repassado": repassado, "saldo": saldo(arrecadado, repassado)}
+	return {
+		"arrecadado": arrecadado,
+		"repassado": repassado,
+		"saldo": saldo(arrecadado, repassado),
+		"excedente": excedente(arrecadado, repassado),
+	}
 
 
 def _saidas_sugeridas(atividade: str, fin: frappe._dict, destino: str | None) -> dict:
@@ -515,7 +546,7 @@ def _saidas_sugeridas(atividade: str, fin: frappe._dict, destino: str | None) ->
 		**numeros,
 		**escolha,
 		"carteira": carteira_de_recebimento(),
-		"regra": f"débitos desde {inicio} · até o saldo" if inicio else "débitos · até o saldo",
+		"regra": f"débitos desde {inicio}" if inicio else "débitos da carteira",
 		"candidatas": [_item(c, explicar_saida(c, unica)) for c in ranqueadas],
 	}
 
@@ -737,8 +768,14 @@ def registrar_repasse(
 	transacao_chegada: str | None = None,
 	observacao: str | None = None,
 	confirmar_diferenca: int | str = 0,
+	confirmar_excedente: int | str = 0,
 ) -> dict:
-	"""Liga a saída à chegada (ou registra só a saída, "Aguardando chegada"). Nada é lançado."""
+	"""Liga a saída à chegada (ou registra só a saída, "Aguardando chegada"). Nada é lançado.
+
+	A saída pode passar do saldo a repassar (aporte do grupo, por exemplo), mas só com
+	``confirmar_excedente``: sem ele, volta o pedido de confirmação e nada é gravado. O saldo
+	é lido com a linha do financeiro travada, então dois registros ao mesmo tempo não passam
+	do arrecadado sem que um deles veja o outro."""
 	exigir_gestor(atividade)
 	fin = _travar_financeiro(atividade)
 	_exigir_status_de_repasse(fin)
@@ -754,10 +791,17 @@ def registrar_repasse(
 	valor = arredondar(abs(flt(saida.valor)))
 	arrecadado = _arrecadado(atividade, travar=True)
 	saldo_atual = saldo(arrecadado, fin.total_repassado)
-	if valor - (saldo_atual + TOLERANCIA) > CENTAVO:
-		frappe.throw(
-			_("A saída de {0} é maior que o saldo a repassar ({1}).").format(moeda(valor), moeda(saldo_atual))
-		)
+	a_mais = excedente(arrecadado, flt(fin.total_repassado) + valor)
+	if a_mais > TOLERANCIA and not cint(confirmar_excedente):
+		return {
+			"ok": False,
+			"precisa_confirmar": True,
+			"excedente": a_mais,
+			"mensagem": _(
+				"A saída de {0} passa do saldo a repassar ({1}): o repassado fica {2} acima do "
+				"arrecadado. Confirme se foi um aporte."
+			).format(moeda(valor), moeda(max(saldo_atual, 0)), moeda(a_mais)),
+		}
 	chegada = None
 	if transacao_chegada:
 		chegada = _validar_chegada(travadas.get(transacao_chegada), destino_tipo, destino, atividade)
@@ -804,15 +848,21 @@ def registrar_repasse(
 	# bloqueio (e apagaria um repasse gravado por outro financeiro nesse meio-tempo).
 	linha.db_insert()
 	frappe.db.set_value(DOCTYPE, atividade, "total_repassado", arredondar(flt(fin.total_repassado) + valor))
+	mensagem = (
+		_("Repasse de {0} registrado.").format(moeda(valor))
+		if chegada
+		else _(
+			"Saída de {0} registrada. O Gris vincula a chegada quando o extrato do destino trouxer."
+		).format(moeda(valor))
+	)
+	if a_mais > CENTAVO:
+		mensagem += " " + _("Repassado {0} a mais que o arrecadado.").format(moeda(a_mais))
 	return {
 		"ok": True,
 		"repasse": linha.name,
 		"status": linha.status,
-		"mensagem": _("Repasse de {0} registrado.").format(moeda(valor))
-		if chegada
-		else _(
-			"Saída de {0} registrada. O Gris vincula a chegada quando o extrato do destino trouxer."
-		).format(moeda(valor)),
+		"excedente": a_mais,
+		"mensagem": mensagem,
 	}
 
 
@@ -1224,12 +1274,14 @@ def _linha_da_lista(linha: frappe._dict) -> dict:
 	repassado = arredondar(linha.repassado)
 	abre = cobranca.quando(linha.inicio_pagamento)
 	limite = cobranca.quando(linha.limite_vendas)
+	a_mais = excedente(arrecadado, repassado)
 	return {
 		"periodo": periodo(linha.inicio, linha.termino),
 		"situacao": situacao(linha.status, abre, limite, linha.finalizado_em, cint(linha.aguardando)),
 		"arrecadado_texto": moeda(arrecadado),
 		"repassado_texto": moeda(repassado),
-		"saldo_texto": moeda(saldo(arrecadado, repassado)),
+		"saldo_texto": f"{moeda(a_mais)} a mais" if a_mais else moeda(saldo(arrecadado, repassado)),
+		"excedente": a_mais,
 		"name": linha.name,
 		"titulo": cstr(linha.titulo),
 		"status": linha.status,
@@ -1299,6 +1351,9 @@ def listar_atividades_financeiro(aba: str | None = None) -> dict:
 			"ano": ano,
 			"finalizadas_no_ano": len(finalizadas_no_ano),
 			"repassado_no_ano": arredondar(sum(i["repassado"] for i in finalizadas_no_ano)),
+			"acima_do_arrecadado": sum(
+				1 for i in itens if i["status"] in STATUS_QUE_REPASSAM and i["excedente"]
+			),
 		},
 		"textos": {
 			"recebendo": moeda_curta(sum(i["arrecadado"] for i in recebendo)),

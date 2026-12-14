@@ -112,6 +112,18 @@ class TestRanking(TestCase):
 		self.assertEqual(fin.sugestao(nenhuma), {"pre_selecionada": None, "mais_provavel": "a"})
 		self.assertEqual(fin.sugestao([]), {"pre_selecionada": None, "mais_provavel": None})
 
+	def test_saida_acima_do_saldo_vem_depois_e_nunca_e_mais_provavel(self):
+		ranqueadas = fin.ranquear_saidas(
+			[_c("acima", -460, "2027-01-01"), _c("menor", -300, "2027-01-01")], 450
+		)
+		self.assertEqual([c["name"] for c in ranqueadas], ["menor", "acima"])
+		self.assertEqual(fin.sugestao(ranqueadas)["mais_provavel"], "menor")
+		# Saldo zerado: tudo é aporte, e o financeiro escolhe sem palpite do Gris.
+		so_acima = fin.ranquear_saidas([_c("aporte", -80, "2027-01-01")], 0)
+		self.assertEqual(fin.sugestao(so_acima), {"pre_selecionada": None, "mais_provavel": None})
+		self.assertEqual(fin.excedente(450, 530), 80)
+		self.assertEqual(fin.excedente(450, 450.004), 0)
+
 	def test_motivo_para_nao_finalizar(self):
 		self.assertIn("encerramento", fin.motivo_para_nao_finalizar("Recebendo", 0, 0, "", 1))
 		self.assertIn("já foi finalizada", fin.motivo_para_nao_finalizar("Finalizado", 0, 0, "", 1))
@@ -312,7 +324,7 @@ class TestSugestoes(_Base):
 		dia = add_days(self.hoje, -2)
 		igual = _transacao(RECEB, -450, dia, "Pix enviado Tropa")
 		menor = _transacao(RECEB, -200, dia, "Transferência enviada")
-		_transacao(RECEB, -452, dia, "Acima do saldo + R$ 1")
+		acima = _transacao(RECEB, -452, dia, "Acima do saldo + R$ 1")
 		_transacao(RECEB, 450, dia, "Crédito na carteira certa")
 		_transacao(OUTRA, -450, dia, "Débito em outra carteira")
 		_transacao(RECEB, -450, add_days(self.inicio, -1), "Antes do início do pagamento")
@@ -322,10 +334,12 @@ class TestSugestoes(_Base):
 
 		r = self._como(GESTOR, fin.sugerir_saidas, self.atividade)
 
-		self.assertEqual([c["name"] for c in r["candidatas"]], [igual, menor])
+		# Acima do saldo também é candidata (aporte), mas depois das que cabem.
+		self.assertEqual([c["name"] for c in r["candidatas"]], [igual, menor, acima])
 		self.assertEqual(r["pre_selecionada"], igual)
 		self.assertEqual(r["saldo"], self.ARRECADADO)
 		self.assertEqual(r["candidatas"][0]["sub"], "Valor igual ao saldo · única na janela")
+		self.assertEqual(r["candidatas"][2]["sub"], "R$ 2,00 acima do saldo")
 
 	def test_duas_saidas_de_valor_igual_nao_pre_seleciona(self):
 		_transacao(RECEB, -450, add_days(self.hoje, -2))
@@ -484,18 +498,42 @@ class TestRepasse(_Base):
 				previa=0,
 			)
 
-	def test_repasse_maior_que_o_saldo(self):
-		limite = _transacao(RECEB, -451, self.hoje)  # saldo + R$ 1,00: aceito
-		self._registrar(limite)
+	def test_repasse_maior_que_o_saldo_pede_confirmacao_e_fica_a_vista(self):
+		limite = _transacao(RECEB, -451, self.hoje)  # saldo + R$ 1,00: arredondamento, sem pergunta
+		self.assertTrue(self._registrar(limite)["ok"])
 		self._como(GESTOR, fin.desfazer_repasse, self.atividade, self._repasses()[0].name)
-		with self.assertRaises(frappe.ValidationError) as erro:
-			self._registrar(_transacao(RECEB, -452, self.hoje))
-		self.assertIn("maior que o saldo", str(erro.exception))
 
-		self._registrar(_transacao(RECEB, -200, self.hoje))
-		with self.assertRaises(frappe.ValidationError):
-			self._registrar(_transacao(RECEB, -252, self.hoje))
+		self._registrar(_transacao(RECEB, -200, self.hoje), _transacao(DESTINO, 200, self.hoje))
+		aporte = _transacao(RECEB, -300, self.hoje, "Pix enviado com aporte")
+		chegada = _transacao(DESTINO, 300, self.hoje)
+		antes = self._marcas(aporte)
+		pedido = self._registrar(aporte, chegada)
+		self.assertEqual((pedido["ok"], pedido["precisa_confirmar"], pedido["excedente"]), (False, True, 50))
+		self.assertIn("R$ 50,00 acima do arrecadado", pedido["mensagem"])
+		# Sem a confirmação nada muda: nem o repasse, nem o total, nem a transação.
+		self.assertEqual(len(self._repasses()), 1)
 		self.assertEqual(self._repassado(), 200)
+		self.assertEqual(self._marcas(aporte), antes)
+
+		feito = self._registrar(aporte, chegada, confirmar_excedente=1, observacao="Aporte do caixa da seção")
+		self.assertTrue(feito["ok"])
+		self.assertEqual(feito["excedente"], 50)
+		self.assertIn("R$ 50,00 a mais que o arrecadado", feito["mensagem"])
+		self.assertEqual(self._repassado(), 500)
+
+		aba = self._como(GESTOR, fin.abrir_financeiro, self.atividade)
+		self.assertEqual((aba["fechamento"]["saldo"], aba["fechamento"]["excedente"]), (-50, 50))
+		self.assertIn(
+			{"texto": "Repassado R$ 50,00 a mais que o arrecadado", "bloqueia": False}, aba["pendencias"]
+		)
+		lista = self._como(GESTOR, fin.listar_atividades_financeiro, "recebendo")
+		[linha] = [a for a in lista["atividades"]["recebendo"] if a["name"] == self.atividade]
+		self.assertEqual((linha["saldo_texto"], linha["excedente"]), ("R$ 50,00 a mais", 50))
+		self.assertGreaterEqual(lista["cartoes"]["acima_do_arrecadado"], 1)
+
+		# Acima do arrecadado não pede justificativa para finalizar (não sobrou saldo).
+		self._encerrar()
+		self.assertTrue(self._como(GESTOR, fin.finalizar, self.atividade, "", 1)["ok"])
 
 	def test_mesma_transacao_em_dois_repasses(self):
 		saida = _transacao(RECEB, -200, self.hoje)
@@ -946,6 +984,26 @@ class TestRepasseSemCorrida(FrappeTestCase):
 			frappe.db.count("Repasse da Atividade", {"parent": atividade, "transacao_saida": saida}), 1
 		)
 		self.assertEqual(frappe.db.get_value("Financeiro da Atividade", atividade, "total_repassado"), 300)
+
+	def test_duas_saidas_que_juntas_passam_do_saldo_pedem_confirmacao_a_uma(self):
+		"""Arrecadado R$ 400: cada saída de R$ 300 cabe sozinha, as duas juntas não. Com a linha
+		travada, a segunda enxerga a primeira e pede confirmação em vez de passar calada."""
+		atividade = self.atividade
+		outra = _transacao(RECEB, -300, getdate())
+		frappe.db.commit()  # nosemgrep
+
+		def registrar(saida):
+			return lambda: fin.registrar_repasse(atividade, "Carteira", DESTINO, saida)
+
+		resultados, erros = self._em_paralelo([(GESTOR, registrar(self.saida)), (GESTOR_2, registrar(outra))])
+
+		self.assertEqual(erros, [])
+		self.assertEqual(sorted(r["ok"] for r in resultados), [False, True])
+		[pedido] = [r for r in resultados if not r["ok"]]
+		self.assertEqual((pedido["precisa_confirmar"], pedido["excedente"]), (True, 200))
+		frappe.db.rollback()
+		self.assertEqual(frappe.db.get_value("Financeiro da Atividade", atividade, "total_repassado"), 300)
+		self.assertEqual(frappe.db.count("Repasse da Atividade", {"parent": atividade}), 1)
 
 	def test_duas_saidas_ao_mesmo_tempo_somam_as_duas(self):
 		atividade = self.atividade

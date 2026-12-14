@@ -36,4 +36,4 @@ Regras para todas as fases:
 | 6 | [Cobrança](fase-06-cobranca.md) | 2 | concluída (#218) |
 | 7 | [Pagamento e mensagens](fase-07-pagamento-e-mensagens.md) | 6 | concluída (#219) |
 | 8 | [Financeiro](fase-08-financeiro.md) | 6, 7 | concluída (#220) |
-| 9 | [Fechamento](fase-09-fechamento.md) | 1–8 | pendente |
+| 9 | [Fechamento](fase-09-fechamento.md) | 1–8 | concluída (#221) |

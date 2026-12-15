@@ -8,6 +8,10 @@
 //     toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task"], ["link"]],
 //   }).then((editor) => { editor.getHTML(); editor.getMarkdown(); editor.on("change", fn); });
 //
+// Trecho selecionado (para quem age sobre parte do texto, como o assistente dos ofícios):
+//   editor.selecao()                 → { indice, tamanho, texto, markdown } ou null;
+//   editor.substituirSelecao("…md")  → troca o trecho (pode ser desfeito) e devolve o novo intervalo.
+//
 // O Quill guarda o documento como Delta; a página lê e grava HTML (`getHTML`/`setHTML`)
 // ou Markdown (`getMarkdown`/`setMarkdown`, para os campos que já gravavam Markdown).
 // Vendor local em /assets/gris/vendor/quill (npm run design-system:sync:quill-editor).
@@ -41,6 +45,9 @@
 		image: ["image"],
 		// Tabela não existe no Quill sem módulo extra; fica de fora da barra.
 		table: [],
+		// Histórico do próprio Quill (não são formatos: têm handler na barra).
+		undo: ["undo"],
+		redo: ["redo"],
 	};
 	// Formatos que o Quill aceita (o resto some ao colar). "indent" mantém listas aninhadas.
 	const FORMATOS = [
@@ -73,6 +80,8 @@
 		code: "Código",
 		"code-block": "Bloco de código",
 		image: "Imagem",
+		undo: "Desfazer",
+		redo: "Refazer",
 		"header:2": "Título",
 		"header:3": "Subtítulo",
 		"list:bullet": "Lista",
@@ -130,6 +139,8 @@
 			"code-block": icone("square-code"),
 			image: icone("image"),
 			clean: icone("remove-formatting"),
+			undo: icone("undo-2"),
+			redo: icone("redo-2"),
 		});
 		icones.header = { ...(icones.header || {}), 2: icone("heading-2"), 3: icone("heading-3") };
 		icones.list = {
@@ -412,12 +423,30 @@
 		barra.setAttribute("aria-label", "Formatação");
 	}
 
+	/** Delta do HTML colado/convertido sem a quebra final solta: um parágrafo só entra no
+	 * meio de uma linha sem partir a linha em duas. */
+	function semQuebraFinal(Delta, delta) {
+		const ops = delta.ops.slice();
+		const ultima = ops[ops.length - 1];
+		if (ultima && typeof ultima.insert === "string" && !ultima.attributes) {
+			const resto = ultima.insert.replace(/\n$/, "");
+			if (resto !== ultima.insert) {
+				if (resto) ops[ops.length - 1] = { insert: resto };
+				else ops.pop();
+			}
+		}
+		return new Delta(ops);
+	}
+
 	/**
 	 * Opções extras para quem precisa (ex.: a ata da assembleia):
 	 *   antesDeCarregar(doc): mexe no HTML (já num Document) antes de ir para o Quill;
 	 *   antesDoMarkdown(doc): mexe no HTML de saída antes da conversão para Markdown
 	 *     (blots próprios voltam a ser texto aqui);
-	 *   formatosExtras: nomes de blots próprios aceitos além dos da barra.
+	 *   formatosExtras: nomes de blots próprios aceitos além dos da barra;
+	 *   formatos: troca a lista de formatos aceitos (ex.: só negrito, itálico e listas —
+	 *     o que vier colado com outro formato entra como texto simples);
+	 *   linhaUnica: uma linha só, sem barra (Enter não quebra); leia com `getTexto()`.
 	 */
 	function create(host, opcoes) {
 		if (!host)
@@ -435,6 +464,8 @@
 			host.appendChild(area);
 
 			const comImagens = op.imagens === true;
+			const linhaUnica = op.linhaUnica === true;
+			host.classList.toggle("gris-editor--linha", linhaUnica);
 			const barraItens = (op.toolbarItems || BARRA_PADRAO).map((grupo) =>
 				grupo.filter((nome) => nome !== "image" || comImagens)
 			);
@@ -485,8 +516,23 @@
 				bounds: area,
 				placeholder: op.placeholder || "",
 				// Só o que a barra oferece: colar de outro lugar não traz cor, fonte nem imagem.
-				formats: FORMATOS.concat(comImagens ? ["image"] : [], op.formatosExtras || []),
+				formats: (op.formatos || FORMATOS).concat(
+					comImagens ? ["image"] : [],
+					op.formatosExtras || []
+				),
 				modules: {
+					// Linha única: Enter (com ou sem Shift) não abre parágrafo.
+					keyboard: linhaUnica
+						? {
+								bindings: {
+									linhaUnica: {
+										key: "Enter",
+										shiftKey: null,
+										handler: () => false,
+									},
+								},
+						  }
+						: {},
 					// Colar ou arrastar arquivo: sobe para o servidor (nunca base64 no texto).
 					uploader: {
 						mimetypes: TIPOS_DE_IMAGEM,
@@ -506,35 +552,43 @@
 							],
 						],
 					},
-					toolbar: {
-						container: montarBarra(barraItens),
-						handlers: {
-							image() {
-								const escolher = document.createElement("input");
-								escolher.type = "file";
-								escolher.accept = TIPOS_DE_IMAGEM.join(",");
-								escolher.multiple = true;
-								escolher.addEventListener("change", () => {
-									const r = quill.getSelection(true);
-									inserirImagens(
-										r ? r.index : quill.getLength(),
-										escolher.files
-									);
-								});
-								escolher.click();
-							},
-							divider() {
-								const r = this.quill.getSelection(true);
-								this.quill.insertEmbed(
-									r.index,
-									"divider",
-									true,
-									Quill.sources.USER
-								);
-								this.quill.setSelection(r.index + 1, Quill.sources.SILENT);
-							},
-						},
-					},
+					toolbar: linhaUnica
+						? false
+						: {
+								container: montarBarra(barraItens),
+								handlers: {
+									undo() {
+										this.quill.history.undo();
+									},
+									redo() {
+										this.quill.history.redo();
+									},
+									image() {
+										const escolher = document.createElement("input");
+										escolher.type = "file";
+										escolher.accept = TIPOS_DE_IMAGEM.join(",");
+										escolher.multiple = true;
+										escolher.addEventListener("change", () => {
+											const r = quill.getSelection(true);
+											inserirImagens(
+												r ? r.index : quill.getLength(),
+												escolher.files
+											);
+										});
+										escolher.click();
+									},
+									divider() {
+										const r = this.quill.getSelection(true);
+										this.quill.insertEmbed(
+											r.index,
+											"divider",
+											true,
+											Quill.sources.USER
+										);
+										this.quill.setSelection(r.index + 1, Quill.sources.SILENT);
+									},
+								},
+						  },
 				},
 			});
 			// Quem lê a tela ouve o rótulo do campo na área editável, não no contêiner.
@@ -552,6 +606,36 @@
 			let td = null;
 			const turndown = () => (td = td || criarTurndown(libs));
 
+			// O clique num botão fora do editor tira o foco e a seleção: guarda a última.
+			let ultimaSelecao = null;
+			quill.on("selection-change", (intervalo) => {
+				if (intervalo) ultimaSelecao = intervalo;
+			});
+
+			function seguro(html) {
+				// O export do Quill 2.0.3 tem aviso de XSS (GHSA-v3m3-f69x-jf25, sem versão
+				// corrigida): o HTML só sai do editor depois de passar pelo DOMPurify.
+				return juntarListasDeTarefas(espacosNormais(libs.DOMPurify.sanitize(html)));
+			}
+
+			function htmlParaMarkdown(html) {
+				const doc = new DOMParser().parseFromString(html, "text/html");
+				if (typeof op.antesDoMarkdown === "function") op.antesDoMarkdown(doc);
+				return turndown()
+					.turndown(doc.body)
+					.replace(/[\u00a0]/g, " ")
+					.replace(/\ufeff/g, "")
+					.trim();
+			}
+
+			function intervaloValido(intervalo) {
+				if (!intervalo) return null;
+				const total = quill.getLength();
+				const indice = Math.max(0, Math.min(intervalo.index, total - 1));
+				const tamanho = Math.max(0, Math.min(intervalo.length || 0, total - 1 - indice));
+				return { index: indice, length: tamanho };
+			}
+
 			function carregarHtml(html) {
 				const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
 				normalizarEntrada(doc, comImagens);
@@ -565,26 +649,62 @@
 				quill,
 				getHTML() {
 					if (vazio(quill)) return "";
-					// O export do Quill 2.0.3 tem aviso de XSS (GHSA-v3m3-f69x-jf25, sem versão
-					// corrigida): o HTML só sai do editor depois de passar pelo DOMPurify.
-					const html = libs.DOMPurify.sanitize(quill.getSemanticHTML());
-					return juntarListasDeTarefas(espacosNormais(html));
+					return seguro(quill.getSemanticHTML());
 				},
 				setHTML(html) {
 					carregarHtml(html);
 				},
 				getMarkdown() {
 					if (vazio(quill)) return "";
-					const doc = new DOMParser().parseFromString(editor.getHTML(), "text/html");
-					if (typeof op.antesDoMarkdown === "function") op.antesDoMarkdown(doc);
-					return turndown()
-						.turndown(doc.body)
-						.replace(/[\u00a0]/g, " ")
-						.replace(/\ufeff/g, "")
-						.trim();
+					return htmlParaMarkdown(editor.getHTML());
 				},
 				setMarkdown(markdown) {
 					carregarHtml(markdownParaHtml(libs, markdown));
+				},
+				/** Texto puro numa linha (para `linhaUnica`). */
+				getTexto() {
+					return quill.getText().replace(/\s+/g, " ").trim();
+				},
+				setTexto(texto) {
+					quill.setText(String(texto || ""), Quill.sources.SILENT);
+					quill.history.clear();
+				},
+				/** O trecho selecionado agora ou, sem foco, o último que esteve selecionado.
+				 * Sem trecho (só o cursor), `null`. */
+				selecao() {
+					const intervalo = intervaloValido(quill.getSelection() || ultimaSelecao);
+					if (!intervalo || !intervalo.length) return null;
+					const { index, length } = intervalo;
+					return {
+						indice: index,
+						tamanho: length,
+						texto: quill.getText(index, length),
+						markdown: htmlParaMarkdown(seguro(quill.getSemanticHTML(index, length))),
+					};
+				},
+				/** Troca o trecho (`intervalo` = {indice, tamanho}; sem ele, a seleção) pelo
+				 * markdown dado. Entra como edição da pessoa: o Desfazer volta o anterior. */
+				substituirSelecao(markdown, intervalo) {
+					const alvo = intervaloValido(
+						intervalo
+							? { index: intervalo.indice, length: intervalo.tamanho }
+							: quill.getSelection() || ultimaSelecao
+					);
+					if (!alvo) return null;
+					const Delta = Quill.import("delta");
+					const html = markdownParaHtml(libs, markdown);
+					const novo = semQuebraFinal(
+						Delta,
+						quill.clipboard.convert({ html, text: "" })
+					);
+					quill.updateContents(
+						new Delta().retain(alvo.index).delete(alvo.length).concat(novo),
+						Quill.sources.USER
+					);
+					const tamanho = novo.length();
+					ultimaSelecao = { index: alvo.index, length: tamanho };
+					quill.setSelection(alvo.index + tamanho, 0, Quill.sources.SILENT);
+					return { indice: alvo.index, tamanho };
 				},
 				/** "change" a cada mudança que não veio de setHTML/setMarkdown. Devolve a função
 				 * que desliga o ouvinte. */

@@ -598,14 +598,142 @@
 }
 .ofp-folha-barra {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
+	justify-content: space-between;
 	gap: 0.5rem;
+	min-height: 2.25rem;
 	font-size: 0.875rem;
 	color: var(--muted-foreground);
+}
+.ofp-folha-barra p {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
 }
 .ofp-folha-barra b {
 	color: var(--foreground);
 	font-weight: 500;
+}
+.ofp-folha-barra[data-modo="orientado"] .ofp-folha-barra__livre,
+.ofp-folha-barra[data-modo="livre"] .ofp-folha-barra__orientado {
+	display: none;
+}
+/* Barra do Quill, tirada do editor e posta acima da folha. */
+.ofp-barra-editor.gris-editor {
+	display: inline-flex;
+	background: var(--card);
+}
+.ofp-barra-editor.gris-editor:focus-within {
+	box-shadow: none;
+}
+.ofp-barra-editor:empty {
+	display: none;
+}
+.ofp-barra-editor .ql-toolbar.ql-snow {
+	border-bottom: 0;
+	padding: 0.25rem;
+}
+
+/* Modo Livre: corpo e encerramento editáveis dentro da folha, no tamanho da folha. */
+.ofp-moldura {
+	margin: 0 -0.9em 0.75em;
+	padding: 0.7em 0.9em 0.2em;
+	border-radius: 0.6em;
+	box-shadow: inset 0 0 0 1.5px var(--primary);
+	transition: box-shadow 150ms ease;
+}
+.ofp-moldura:focus-within {
+	box-shadow: inset 0 0 0 1.5px var(--primary), 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
+}
+.ofp-moldura .gris-editor {
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	box-shadow: none;
+}
+.ofp-moldura .gris-editor .ql-container.ql-snow {
+	font-size: inherit;
+	font-family: inherit;
+}
+.ofp-moldura .gris-editor .ql-editor {
+	min-height: 12em;
+	padding: 0;
+	line-height: 1.5;
+	color: #151a1e;
+}
+.ofp-moldura .gris-editor .ql-editor p {
+	margin: 0 0 0.75em;
+	text-indent: 2em;
+	text-align: justify;
+}
+.ofp-moldura .gris-editor .ql-editor p + p {
+	margin-top: 0;
+}
+.ofp-moldura .gris-editor .ql-editor ol {
+	margin: 0 0 0.75em;
+	padding-left: 1.4em;
+}
+.ofp-moldura .gris-editor .ql-editor.ql-blank::before {
+	left: 0;
+	right: 0;
+}
+.ofp-moldura .ofp-editor-encerramento .ql-editor {
+	min-height: 0;
+	margin-top: 1.2em;
+}
+.ofp-moldura .ofp-editor-encerramento .ql-editor p {
+	text-indent: 0;
+}
+.ofp-desfazer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.ofp-desfazer[hidden] {
+	display: none;
+}
+
+/* Faixa do modo Livre, no topo do formulário. */
+.ofp-faixa {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 0.625rem;
+	padding: 0.75rem 0.875rem;
+	border-radius: 0.625rem;
+	background: #fffbeb;
+	color: #78350f;
+	font-size: 0.875rem;
+	box-shadow: inset 0 0 0 1px #fde68a;
+}
+.ofp-faixa[hidden] {
+	display: none;
+}
+.ofp-faixa__icone {
+	margin-top: 0.125rem;
+}
+.ofp-faixa__texto {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+.ofp-faixa__texto b {
+	font-weight: 600;
+}
+.ofp-faixa .btn-sm-outline {
+	align-self: center;
+	background: var(--card);
+}
+.ofp-dica--livre[hidden] {
+	display: none;
 }
 .ofp-previa {
 	background: #fff;
@@ -874,6 +1002,14 @@
 	.ofp-escolha {
 		padding: 1rem;
 	}
+	.ofp-faixa {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.ofp-faixa .btn-sm-outline {
+		grid-column: 2;
+		justify-self: start;
+		min-height: 2.75rem;
+	}
 	.ofp-busca {
 		flex-basis: 100%;
 	}
@@ -882,6 +1018,7 @@
 @media (prefers-reduced-motion: reduce) {
 	[data-acao],
 	.ofp-previa,
+	.ofp-moldura,
 	.ofp-bloco__seta,
 	.ofp-modelo,
 	.ofp-opcao {

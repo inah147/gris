@@ -42,6 +42,9 @@ CAMPOS_DO_DESTINATARIO = {
 	"email": "destinatario_email",
 	"endereco": "destinatario_endereco",
 }
+# Ações da folha sobre o texto (`aplicar_acao_no_texto`).
+EDITAR, RESTAURAR, GERAR_DE_NOVO = "editar", "restaurar", "gerar_de_novo"
+ACOES_NO_TEXTO = (EDITAR, RESTAURAR, GERAR_DE_NOVO)
 LIMITE_SIGNATARIOS = 6
 LIMITE_ANEXO = 10 * 1024 * 1024
 EXTENSOES_DE_ANEXO = frozenset(
@@ -242,7 +245,7 @@ def normalizar(dados: dict, base: dict) -> dict:
 			: composicao.LIMITE_TEXTO
 		]
 	if "corpo" in dados:
-		r["corpo"] = cstr(dados.get("corpo")).replace("\r\n", "\n").strip()[:20000]
+		r["corpo"] = composicao.markdown_do_editor(dados.get("corpo"))
 	if "signatarios" in dados:
 		r["signatarios"] = _normalizar_signatarios(dados.get("signatarios"))
 	return r
@@ -417,13 +420,47 @@ def carregar(oficio: str, para_atualizar: bool = False):
 	return doc
 
 
-def preparar(dados: dict) -> tuple:
-	"""(doc ou None, rascunho) com permissão conferida para o que está e o que vai ficar."""
-	doc = carregar(dados["oficio"], para_atualizar=False) if dados.get("oficio") else None
+def _sem_encerramento_proprio(rascunho: dict) -> dict:
+	return {**rascunho, "encerramento": "", "encerramento_personalizado": 0}
+
+
+def aplicar_acao_no_texto(acao: str | None, rascunho: dict, base: dict) -> dict:
+	"""As ações da folha sobre o texto. Valem no servidor, não só na tela:
+
+	- ``editar``: passa para o modo Livre com o texto que o modelo sugere agora (um ofício
+	  que já está livre fica como está);
+	- ``restaurar``: continua livre, mas o corpo e o encerramento voltam ao sugerido;
+	- ``gerar_de_novo``: volta ao modo Orientado, em que o corpo acompanha o formulário.
+
+	Sem ação, um rascunho que chega livre e sem corpo recebe o sugerido: nunca fica em branco
+	por ter mudado de modo.
+	"""
+	if acao and acao not in ACOES_NO_TEXTO:
+		frappe.throw(_("Ação desconhecida no texto do ofício."))
+	if acao == GERAR_DE_NOVO:
+		return _sem_encerramento_proprio({**rascunho, "modo": composicao.ORIENTADO, "corpo": ""})
+	if acao == EDITAR and base.get("modo") == composicao.LIVRE and rascunho["corpo"]:
+		return {**rascunho, "modo": composicao.LIVRE}
+	if acao in (EDITAR, RESTAURAR) or (rascunho["modo"] == composicao.LIVRE and not rascunho["corpo"]):
+		sugerido = compor({**rascunho, "modo": composicao.ORIENTADO})["corpo_sugerido"]
+		rascunho = {**rascunho, "modo": composicao.LIVRE, "corpo": sugerido}
+		return _sem_encerramento_proprio(rascunho) if acao == RESTAURAR else rascunho
+	return rascunho
+
+
+def preparar(dados: dict, doc=None) -> tuple:
+	"""(doc ou None, rascunho) com permissão conferida para o que está e o que vai ficar.
+
+	Quem grava passa o `doc` já travado (`for_update`): o rascunho sai por cima do que está
+	no banco naquele instante, não de uma leitura anterior à trava.
+	"""
+	if doc is None and dados.get("oficio"):
+		doc = carregar(dados["oficio"], para_atualizar=False)
 	base = rascunho_do_doc(doc) if doc else rascunho_vazio(dados.get("modelo"))
 	rascunho = normalizar(dados, base)
 	_exigir_atividade_valida(rascunho["atividade"])
 	permissoes.exigir_mexer(rascunho["atividade"] or None)
+	rascunho = aplicar_acao_no_texto(cstr(dados.get("acao")).strip() or None, rascunho, base)
 	return doc, rascunho
 
 
@@ -450,12 +487,11 @@ def _aplicar(doc, rascunho: dict, montado: dict) -> None:
 
 def salvar(dados: dict):
 	"""Cria ou atualiza o rascunho. Devolve o doc gravado."""
-	doc, rascunho = preparar(dados)
-	if doc:
-		doc = frappe.get_doc(DOCTYPE, doc.name, for_update=True)
-		if doc.status not in EDITAVEIS:
-			frappe.throw(_("Ofício {0} não muda mais: duplique para criar outro.").format(doc.status.lower()))
-	else:
+	travado = carregar(dados["oficio"], para_atualizar=True) if dados.get("oficio") else None
+	if travado and travado.status not in EDITAVEIS:
+		frappe.throw(_("Ofício {0} não muda mais: duplique para criar outro.").format(travado.status.lower()))
+	doc, rascunho = preparar(dados, doc=travado)
+	if not doc:
 		doc = frappe.new_doc(DOCTYPE)
 		doc.status = RASCUNHO
 		doc.elaborado_por = frappe.session.user

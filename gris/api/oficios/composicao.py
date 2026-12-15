@@ -30,6 +30,12 @@ LIMITE_TEXTO = 6000
 _PENDENCIA = re.compile(r"\[completar[^\]]*\]|\{[a-z_]+\}", re.IGNORECASE)
 _BLOCOS = re.compile(r"\n\s*\n")
 _ITEM_DE_LISTA = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+LIMITE_CORPO = 20000
+# Markdown que o editor da folha (Quill + turndown) devolve e a folha não entende.
+_NEGRITO_ITALICO = re.compile(r"(?<![\\*])\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*(?!\*)")
+_ITALICO_COM_ASTERISCO = re.compile(r"(?<![\\*\w])\*(?=[^\s*])(.+?)(?<=[^\s*\\])\*(?![*\w])")
+_ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!>~|])")
+_ESPACOS = re.compile(r"\s+")
 
 
 def paragrafos_de(texto, pontuar: bool = True) -> list[str]:
@@ -51,6 +57,37 @@ def paragrafos_de(texto, pontuar: bool = True) -> list[str]:
 		texto_do_bloco = " ".join(linhas)
 		saida.append(redacao.paragrafo(texto_do_bloco) if pontuar else texto_do_bloco)
 	return saida
+
+
+def markdown_do_editor(texto) -> str:
+	"""Corpo vindo do editor da folha → o markdown restrito da folha, do PDF e do Docs.
+
+	O turndown do `gris.editor` marca itálico com ``*…*`` (a folha só entende ``_…_``) e
+	escapa com barra o que viraria formatação (``\\_``, ``\\-``, ``1\\.``): a barra sairia
+	impressa. Espaço duro vira espaço comum e sobra de linhas em branco some.
+	"""
+	md = cstr(texto).replace("\r\n", "\n").replace("\u00a0", " ").replace("\ufeff", "")
+	md = _NEGRITO_ITALICO.sub(r"**_\1_**", md)
+	md = _ITALICO_COM_ASTERISCO.sub(r"_\1_", md)
+	md = _ESCAPE.sub(r"\1", md)
+	linhas = [linha.rstrip() for linha in md.split("\n")]
+	return re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()[:LIMITE_CORPO]
+
+
+def _como_a_folha_mostra(markdown: str) -> str:
+	from gris.api.oficios.documento import markdown_para_html
+
+	html = markdown_para_html(markdown or "").replace("<br>", " ")
+	html = re.sub(r">\s+<", "><", html)
+	return _ESPACOS.sub(" ", html).strip()
+
+
+def mesmo_texto(a, b) -> bool:
+	"""Os dois corpos saem iguais na folha? Linha em branco antes de lista, quebra suave
+	ou espaço a mais não contam: o editor reescreve o markdown assim sem a pessoa mexer."""
+	if cstr(a).strip() == cstr(b).strip():
+		return True
+	return _como_a_folha_mostra(cstr(a)) == _como_a_folha_mostra(cstr(b))
 
 
 @dataclass
@@ -327,7 +364,7 @@ def compor(rascunho: dict, fatos: dict | None, uel: dict, config: dict, data=Non
 		"apresentacao": rascunho.get("apresentacao") or modelo.apresentacao,
 		"corpo": corpo,
 		"corpo_sugerido": corpo_sugerido,
-		"corpo_editado": livre and corpo != corpo_sugerido,
+		"corpo_editado": livre and not mesmo_texto(corpo, corpo_sugerido),
 		"local_data": local_e_data(uel, data),
 		"signatarios": [s for s in rascunho.get("signatarios") or [] if s.get("nome")],
 	}

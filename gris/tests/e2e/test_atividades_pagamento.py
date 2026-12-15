@@ -158,8 +158,6 @@ def semear():
 		"categorias": [{"nome": "Beneficiário", "valor": 180}, {"nome": "Escotista", "valor": 90}],
 		"inicio_pagamento": str(agora - timedelta(hours=1))[:16],
 		"limite_vendas": str(agora + timedelta(days=10))[:16],
-		"secoes_elegiveis": [SECAO],
-		"responsaveis_participam": 0,
 		"msg_abertura": 1,
 	}
 	frappe.set_user(coord_user)

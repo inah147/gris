@@ -212,8 +212,6 @@ def _cobrar(atividade, coord_user, valores, inicio, limite, pagantes):
 			"categorias": [{"nome": n, "valor": v} for n, v in valores.items()],
 			"inicio_pagamento": str(inicio)[:16],
 			"limite_vendas": str(limite)[:16],
-			"secoes_elegiveis": [SECAO],
-			"responsaveis_participam": 0,
 			"msg_abertura": 0,
 			"msg_inclusao": 0,
 			"msg_encerramento": 0,

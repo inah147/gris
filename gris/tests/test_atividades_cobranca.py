@@ -24,6 +24,7 @@ from frappe.utils import add_to_date, flt, now_datetime
 
 from gris.api.atividades import cobranca as cob
 from gris.api.atividades import pagina, participantes
+from gris.api.calendario import atividades as atividades_cal
 from gris.api.financeiro.infinitepay_checkout import (
 	INFINITEPAY_PAYMENT_CHECK_URL,
 	webhook_infinitepay,
@@ -210,8 +211,6 @@ def _dados(valores: dict, inicio, limite, **extras) -> dict:
 		"categorias": [{"nome": n, "valor": v} for n, v in valores.items()],
 		"inicio_pagamento": str(inicio)[:16] if inicio else "",
 		"limite_vendas": str(limite)[:16] if limite else "",
-		"secoes_elegiveis": extras.pop("secoes", [SECAO]),
-		"responsaveis_participam": extras.pop("responsaveis_participam", 0),
 		**{campo: extras.pop(campo, 1) for campo in ("msg_abertura", "msg_inclusao", "msg_encerramento")},
 	}
 
@@ -432,16 +431,17 @@ class TestNormalizarConfiguracao(TestCase):
 		config = cob.normalizar_configuracao(
 			{
 				"categorias": [{"nome": "  Beneficiário ", "valor": "180.004"}],
-				"secoes_elegiveis": ["Tropa", "tropa", " ", "Diretoria"],
 				"inicio_pagamento": "2027-02-05T08:00",
 				"limite_vendas": "2027-03-05 23:59:41",
+				# Quem participa é da atividade: a cobrança ignora o que vier.
+				"secoes_elegiveis": ["Tropa"],
 				"responsaveis_participam": "1",
 			}
 		)
 		self.assertEqual(config["categorias"], [{"nome": "Beneficiário", "valor": 180.0}])
-		self.assertEqual(config["secoes_elegiveis"], ["Tropa", "Diretoria"])
 		self.assertEqual(str(config["limite_vendas"]), "2027-03-05 23:59:00")
-		self.assertEqual(config["responsaveis_participam"], 1)
+		self.assertNotIn("secoes_elegiveis", config)
+		self.assertNotIn("responsaveis_participam", config)
 
 	def test_agendar_exige_valor_e_janela_no_futuro(self):
 		agora = now_datetime()
@@ -589,7 +589,6 @@ class TestConfiguracao(_Base):
 		self.assertEqual(fin.status, "Rascunho")
 		self.assertEqual(fin.cobrar, 1)
 		self.assertEqual([c.nome for c in fin.categorias], ["Beneficiário", "Escotista"])
-		self.assertEqual([s.secao for s in fin.secoes_elegiveis], [SECAO])
 		self.assertEqual(
 			{self._linha(p).status_pagamento for p in (self.irmao1, self.chefe)}, {"Não liberado"}
 		)
@@ -738,23 +737,61 @@ class TestConfiguracao(_Base):
 			cob.desligar_cobranca(self.atividade)
 
 
-class TestGeracaoPelaConfiguracao(_Base):
-	def test_secoes_responsaveis_e_categorias_vem_da_cobranca(self):
+class TestQuemParticipaDaAtividade(_Base):
+	"""Seções e "responsáveis participam" são da atividade; a cobrança só lê."""
+
+	def _quem(self, secoes=None, responsaveis=None, publico=None, como=COORDENADORA) -> dict:
+		# Como coordenadora: o salvar junta o pedido com o que está gravado (o editor manda tudo).
+		dados = {"name": self.atividade}
+		if secoes is not None:
+			dados["secoes"] = [{"secao": s} for s in secoes]
+		if responsaveis is not None:
+			dados["responsaveis_participam"] = responsaveis
+		if publico is not None:
+			dados["publico"] = publico
+		versao = str(frappe.db.get_value("Calendario", self.atividade, "modified"))
+		frappe.set_user(como)
+		try:
+			return atividades_cal.salvar_atividade(dados, previa=0, versao=versao)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_secoes_e_responsaveis_vem_da_atividade(self):
 		lobinho = _associado("ZZ Lobinho Exemplo", "Beneficiário", "2018-01-01", secao=SECAO_2)
 
-		previa = self._salvar(secoes=[SECAO, SECAO_2], responsaveis_participam=1, agendar=0, previa=1)
-		# Lobinho + o responsável dos irmãos (um só).
-		self.assertEqual(previa["novos"], 2)
+		r = self._quem(secoes=[SECAO, SECAO_2], responsaveis=1)
+		# A lista não muda sozinha: a página oferece "Atualizar lista" com o lobinho e o
+		# responsável dos irmãos (um só).
+		self.assertEqual(r["novos_na_lista"], 2)
+		self.assertFalse(self._participante(lobinho))
+		self.assertEqual(participantes.secoes_elegiveis(self.atividade), [SECAO, SECAO_2])
 
-		self._salvar(secoes=[SECAO, SECAO_2], responsaveis_participam=1, agendar=0)
+		frappe.set_user(COORDENADORA)
+		aba = cob.abrir_cobranca(self.atividade)
+		frappe.set_user("Administrator")
+		self.assertEqual(aba["quem_participa"], f"{SECAO}, {SECAO_2} · responsáveis participam")
+		# A categoria Responsável aparece no formulário antes de salvar a cobrança.
+		self.assertIn("Responsável", [c["nome"] for c in aba["config"]["categorias"]])
+
+		previa = self._salvar(agendar=0, previa=1)
+		self.assertEqual(previa["novos"], 2)
+		self._salvar(agendar=0)
 
 		self.assertTrue(self._participante(lobinho))
-		resp = self._linha(self.responsavel)
-		self.assertEqual(resp.categoria, "Responsável")
+		self.assertEqual(self._linha(self.responsavel).categoria, "Responsável")
 		nomes = [c.nome for c in cob.categorias(self.atividade)]
 		self.assertIn("Responsável", nomes)
 		self.assertEqual(participantes.categorias_da_atividade(self.atividade), nomes)
-		self.assertEqual(participantes.secoes_elegiveis(self.atividade), [SECAO, SECAO_2])
+
+	def test_mudar_so_os_responsaveis_salva_e_aparece_na_previa(self):
+		frappe.set_user(COORDENADORA)
+		previa = atividades_cal.salvar_atividade(
+			{"name": self.atividade, "responsaveis_participam": 1}, previa=1
+		)
+		frappe.set_user("Administrator")
+		self.assertFalse(previa["sem_mudanca"])
+		self.assertEqual([m["campo"] for m in previa["plano"]["mudancas"]], ["responsaveis_participam"])
+		self.assertFalse(previa["plano"]["avisa_metodos"])
 
 	def test_responsavel_de_jovens_removidos_nao_entra(self):
 		frappe.set_user(COORDENADORA)
@@ -762,18 +799,41 @@ class TestGeracaoPelaConfiguracao(_Base):
 			participantes.remover_participante(self._participante(irmao), "Desistiu")
 		frappe.set_user("Administrator")
 
-		previa = self._salvar(responsaveis_participam=1, agendar=0, previa=1)
-		self.assertEqual(previa["novos"], 0)
-		self._salvar(responsaveis_participam=1, agendar=0)
+		self.assertEqual(self._quem(responsaveis=1)["novos_na_lista"], 0)
+		self._salvar(agendar=0)
 		self.assertFalse(self._participante(self.responsavel))
 
 	def test_atividade_para_adultos_ignora_responsaveis(self):
-		frappe.db.set_value("Calendario", self.atividade, "publico", "Adultos")
+		self._quem(responsaveis=1, publico="Adultos")
+		self.assertEqual(frappe.db.get_value("Calendario", self.atividade, "responsaveis_participam"), 0)
+		# Um valor antigo que ficou gravado também não conta.
+		frappe.db.set_value("Calendario", self.atividade, "responsaveis_participam", 1)
 
-		previa = self._salvar(responsaveis_participam=1, agendar=0, previa=1)
+		previa = self._salvar(agendar=0, previa=1)
 		self.assertNotIn("Responsável", [c["nome"] for c in previa["config"]["categorias"]])
-		self._salvar(responsaveis_participam=1, agendar=0)
+		self._salvar(agendar=0)
 		self.assertFalse(self._participante(self.responsavel))
+
+	def test_patch_leva_os_responsaveis_da_cobranca_para_a_atividade(self):
+		from gris.patches import atividades_quem_participa_na_atividade as migracao
+
+		if not frappe.db.has_column("Financeiro da Atividade", "responsaveis_participam"):
+			self.skipTest("Banco novo, sem a coluna antiga.")
+		frappe.db.sql(
+			"UPDATE `tabFinanceiro da Atividade` SET responsaveis_participam = 1 WHERE name = %s",
+			self.atividade,
+		)
+		for _vez in range(2):
+			migracao._copiar_responsaveis({self.atividade})
+		self.assertEqual(frappe.db.get_value("Calendario", self.atividade, "responsaveis_participam"), 1)
+		# Atividade sem cobrança ligada: a configuração antiga não era lida e não é copiada.
+		frappe.db.set_value("Calendario", self.atividade, "responsaveis_participam", 0)
+		migracao._copiar_responsaveis(set())
+		self.assertEqual(frappe.db.get_value("Calendario", self.atividade, "responsaveis_participam"), 0)
+
+	def test_lista_nao_montada_nao_conta_novos(self):
+		frappe.db.delete("Participante da Atividade", {"atividade": self.atividade})
+		self.assertEqual(self._quem(secoes=[SECAO, SECAO_2])["novos_na_lista"], 0)
 
 	def test_adicionar_respeita_as_categorias_da_cobranca(self):
 		self._salvar(valores={"Beneficiário": 180, "Escotista": 90}, agendar=0)

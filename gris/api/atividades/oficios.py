@@ -388,6 +388,7 @@ def _atividade(nome: str) -> frappe._dict:
 			"todo_o_grupo",
 			"abertura_geral",
 			"sem_atividade",
+			"responsaveis_participam",
 			"tem_participantes",
 		],
 		as_dict=True,

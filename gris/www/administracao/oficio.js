@@ -2,7 +2,12 @@
 
    O servidor é a fonte de tudo. Aqui fica só o rascunho da tela (o que a pessoa escolheu
    e digitou); a cada mudança `montar` devolve os campos do modelo (valor, sugestão da
-   atividade e se foi alterado), as partes sugeridas, as pendências e a folha já pronta. */
+   atividade e se foi alterado), as partes sugeridas, as pendências e a folha já pronta.
+
+   Modo Livre ("Editar o texto"): o corpo e o encerramento da folha viram o `gris.editor`.
+   O formulário continua redesenhando cabeçalho, destinatário e assinaturas em volta do
+   editor, que nunca sai do lugar (o cursor fica onde está). Quem decide o texto nas ações
+   (editar, restaurar, gerar de novo) é o servidor: a tela adota o rascunho que ele devolve. */
 (() => {
 	const API = "/api/method/gris.api.oficios.api.";
 	const SPRITE = "/assets/gris/design_system/icons/lucide/sprite.svg#";
@@ -226,6 +231,11 @@
 		ligarDialogos();
 
 		const payload = () => ({ dados: { ...rascunho, oficio } });
+		const LIVRE = "Livre";
+		const emLivre = () => rascunho.modo === LIVRE;
+		// Editores da folha no modo Livre e o quadro que os envolve.
+		const livre = { corpo: null, encerramento: null, moldura: null, abrindo: null };
+		let desfazer = null; // estado do texto antes da última troca, para "Desfazer"
 
 		/* ---------------------------------------------------------- desenho */
 
@@ -492,6 +502,21 @@
 			$("ul", caixa).innerHTML = lista.map((p) => `<li>${esc(p)}</li>`).join("");
 		}
 
+		function desenharModo() {
+			const ligado = emLivre();
+			$("#ofp-faixa-livre").hidden = !ligado;
+			$("#ofp-dica-livre").hidden = !ligado;
+			$("#ofp-folha-barra").dataset.modo = ligado ? "livre" : "orientado";
+			if (ligado) resumo("modelo", "Não alteram mais o corpo");
+			const enc = livre.encerramento;
+			if (
+				enc &&
+				!enc.quill.hasFocus() &&
+				enc.getTexto() !== (estado.partes.encerramento || "")
+			)
+				enc.setTexto(estado.partes.encerramento || "");
+		}
+
 		function desenhar() {
 			desenharPartes();
 			desenharDestinatario();
@@ -505,6 +530,7 @@
 				? ` · vinculado a ${estado.atividade.titulo}`
 				: "";
 			$("#ofp-subtitulo").textContent = `${estado.modelo.titulo}${vinculo}`;
+			desenharModo();
 		}
 
 		/* ---------------------------------------------------------- servidor */
@@ -533,9 +559,285 @@
 		}
 
 		// A folha vem pronta do servidor (texto já escapado lá) e só das respostas da API:
-		// a primeira já está na página, renderizada pelo Jinja.
+		// a primeira já está na página, renderizada pelo Jinja. No modo Livre, o que está em
+		// volta do quadro do editor é trocado, e o quadro fica onde está.
 		function pintarFolha(resposta) {
-			if (typeof resposta.folha === "string") folha.innerHTML = resposta.folha;
+			if (typeof resposta.folha !== "string") return;
+			const moldura = livre.moldura;
+			const atual = folha.querySelector(".ofc-folha");
+			if (!emLivre() || !moldura || !atual || moldura.parentNode !== atual) {
+				folha.innerHTML = resposta.folha;
+				if (emLivre() && moldura) encaixarMoldura();
+				return;
+			}
+			const molde = document.createElement("template");
+			molde.innerHTML = resposta.folha;
+			const nova = molde.content.querySelector(".ofc-folha");
+			if (!nova) return;
+			const antes = [];
+			const depois = [];
+			let passou = false;
+			Array.from(nova.childNodes).forEach((no) => {
+				if (no.nodeType === 1 && no.classList.contains("ofc-corpo")) passou = true;
+				else if (no.nodeType === 1 && no.classList.contains("ofc-encerramento")) return;
+				else (passou ? depois : antes).push(no);
+			});
+			Array.from(atual.childNodes).forEach((no) => {
+				if (no !== moldura) no.remove();
+			});
+			moldura.before(...antes);
+			moldura.after(...depois);
+		}
+
+		/* ---------------------------------------------------------- modo Livre */
+
+		// editor.js vem com defer: depois do DOMContentLoaded ele já está carregado.
+		function editorPronto() {
+			if (window.gris && window.gris.editor) return Promise.resolve(window.gris.editor);
+			return new Promise((ok, falha) => {
+				window.addEventListener(
+					"DOMContentLoaded",
+					() =>
+						window.gris && window.gris.editor
+							? ok(window.gris.editor)
+							: falha(new Error("Editor indisponível")),
+					{ once: true }
+				);
+			});
+		}
+
+		// O quadro entra no lugar do corpo e do encerramento que o servidor desenhou.
+		function encaixarMoldura() {
+			const corpo = folha.querySelector(".ofc-corpo");
+			if (!corpo) return;
+			corpo.replaceWith(livre.moldura);
+			folha.querySelectorAll(".ofc-encerramento").forEach((no) => no.remove());
+		}
+
+		async function abrirEditores() {
+			if (livre.corpo) return;
+			if (livre.abrindo) {
+				await livre.abrindo;
+				return;
+			}
+			livre.abrindo = (async () => {
+				const editor = await editorPronto();
+				const moldura = document.createElement("div");
+				moldura.className = "ofp-moldura";
+				moldura.id = "ofp-moldura";
+				const hostCorpo = document.createElement("div");
+				hostCorpo.className = "ofp-editor-corpo";
+				const hostEncerramento = document.createElement("div");
+				hostEncerramento.className = "ofp-editor-encerramento";
+				moldura.append(hostCorpo, hostEncerramento);
+				livre.moldura = moldura;
+				encaixarMoldura();
+				const corpo = await editor.create(hostCorpo, {
+					formato: "markdown",
+					initialValue: rascunho.corpo || "",
+					height: "auto",
+					placeholder: "Escreva o texto do ofício…",
+					ariaLabel: "Texto do ofício",
+					toolbarItems: [
+						["bold", "italic"],
+						["ul", "ol"],
+						["undo", "redo"],
+					],
+					// Colado de outro lugar, título, link ou cor entram como texto simples.
+					formatos: ["bold", "italic", "list", "indent"],
+				});
+				const encerramento = await editor.create(hostEncerramento, {
+					linhaUnica: true,
+					placeholder: "Encerramento",
+					ariaLabel: "Encerramento do ofício",
+				});
+				encerramento.setTexto(estado.partes.encerramento || "");
+				const barra = hostCorpo.querySelector(".ql-toolbar");
+				if (barra) $("#ofp-barra-editor").replaceChildren(barra);
+				corpo.on("change", () => {
+					rascunho.corpo = corpo.getMarkdown();
+					esquecerDesfazer();
+					mudou();
+				});
+				encerramento.on("change", () => {
+					rascunho.encerramento = encerramento.getTexto();
+					rascunho.encerramento_personalizado = 1;
+					const campo = $("#ofp-encerramento");
+					if (campo) campo.value = rascunho.encerramento;
+					desenharPartes();
+					mudou();
+				});
+				livre.corpo = corpo;
+				livre.encerramento = encerramento;
+			})();
+			try {
+				await livre.abrindo;
+			} catch (_) {
+				fecharEditores();
+				aviso("error", "Não foi possível abrir o editor agora. Recarregue a página.");
+			} finally {
+				livre.abrindo = null;
+			}
+		}
+
+		function fecharEditores() {
+			livre.corpo = null;
+			livre.encerramento = null;
+			if (livre.moldura) livre.moldura.remove();
+			livre.moldura = null;
+			$("#ofp-barra-editor").replaceChildren();
+		}
+
+		// Depois de uma ação no texto: editores abertos só no Livre, com o texto do servidor.
+		async function acompanharModo(trocouTexto) {
+			if (!emLivre()) {
+				fecharEditores();
+				return;
+			}
+			if (!livre.corpo) {
+				await abrirEditores();
+			} else if (trocouTexto) {
+				livre.corpo.setMarkdown(rascunho.corpo || "");
+				livre.encerramento.setTexto(estado.partes.encerramento || "");
+			}
+		}
+
+		const CAMPOS_DO_TEXTO = [
+			"modelo",
+			"modo",
+			"corpo",
+			"encerramento",
+			"encerramento_personalizado",
+		];
+
+		// O encerramento aparece em dois lugares: no formulário e na folha (modo Livre).
+		function porEncerramento(texto) {
+			const campo = $("#ofp-encerramento");
+			if (campo) campo.value = texto || "";
+			if (livre.encerramento) livre.encerramento.setTexto(texto || "");
+		}
+
+		function fotoDoTexto() {
+			return Object.fromEntries(CAMPOS_DO_TEXTO.map((k) => [k, rascunho[k]]));
+		}
+
+		function esquecerDesfazer() {
+			if (!desfazer) return;
+			desfazer = null;
+			$("#ofp-desfazer").hidden = true;
+		}
+
+		function oferecerDesfazer(foto, texto) {
+			desfazer = foto;
+			$("#ofp-desfazer-texto").textContent = texto;
+			$("#ofp-desfazer").hidden = false;
+		}
+
+		// O servidor aplica a ação e devolve o rascunho com o texto que ficou.
+		async function acaoNoTexto(acao, extra, botao) {
+			clearTimeout(espera);
+			const meu = ++pedido;
+			folha.setAttribute("aria-busy", "true");
+			const r = await comBotao(botao, () =>
+				chamar("montar", { dados: { ...rascunho, ...(extra || {}), oficio, acao } })
+			);
+			if (meu === pedido) folha.removeAttribute("aria-busy");
+			if (!r.ok) {
+				aviso("error", r.erro);
+				return r;
+			}
+			CAMPOS_DO_TEXTO.forEach((k) => {
+				rascunho[k] = r.rascunho[k];
+			});
+			porEncerramento(r.partes.encerramento);
+			versao += 1;
+			estado = r;
+			if (meu === pedido) {
+				desenhar();
+				pintarFolha(r);
+			}
+			await acompanharModo(acao !== "editar");
+			return r;
+		}
+
+		async function editarTexto(botao) {
+			const r = await acaoNoTexto("editar", null, botao);
+			if (!r.ok) return;
+			if ($(".ofp-pagina").dataset.vista === "preencher") verParte("previa");
+			if (livre.corpo) livre.corpo.focus();
+		}
+
+		// Restaurar e gerar de novo pedem confirmação só quando há edição a perder.
+		async function trocarTexto(acao, botao) {
+			const r = await montar();
+			if (!r || !r.ok) return;
+			const executar = async () => {
+				const foto = fotoDoTexto();
+				const feito = await acaoNoTexto(acao, null, botao);
+				if (feito.ok && r.corpo_editado)
+					oferecerDesfazer(
+						foto,
+						acao === "restaurar"
+							? "O texto voltou ao sugerido pelo modelo."
+							: "O texto voltou a acompanhar o formulário."
+					);
+			};
+			if (!r.corpo_editado) {
+				await executar();
+				return;
+			}
+			const dlg = $("#ofp-dlg-texto");
+			$("#ofp-dlg-texto-titulo").textContent =
+				acao === "restaurar" ? "Restaurar o texto sugerido?" : "Gerar o texto de novo?";
+			$("#ofp-confirmar-texto span").textContent =
+				acao === "restaurar" ? "Restaurar sugerido" : "Gerar de novo";
+			confirmacaoDoTexto = executar;
+			dlg.showModal();
+		}
+		let confirmacaoDoTexto = null;
+
+		async function voltarTexto() {
+			if (!desfazer) return;
+			const foto = desfazer;
+			esquecerDesfazer();
+			Object.assign(rascunho, { ...foto, modelo: rascunho.modelo });
+			versao += 1;
+			await acompanharModo(true);
+			await montar();
+			porEncerramento(estado.partes.encerramento);
+			aviso("success", "Seu texto voltou.");
+		}
+
+		// Troca de modelo. Orientado: o texto acompanha. Livre sem edição: o texto do novo
+		// modelo, ainda livre. Livre com edição: a pessoa escolhe manter ou gerar.
+		let modeloPedido = null;
+
+		async function trocarModelo(chave) {
+			const m = dados.modelos[chave];
+			const aplicarModelo = () => {
+				rascunho.modelo = chave;
+				if (m && !apresentacaoManual) rascunho.apresentacao = m.apresentacao;
+			};
+			if (!emLivre()) {
+				aplicarModelo();
+				mudou();
+				montar();
+				return;
+			}
+			const r = await montar();
+			if (!r || !r.ok) {
+				$("#ofp-modelo").selectByValue(rascunho.modelo);
+				return;
+			}
+			if (!r.corpo_editado) {
+				aplicarModelo();
+				await acaoNoTexto("restaurar");
+				return;
+			}
+			modeloPedido = { chave, aplicarModelo };
+			$("#ofp-dlg-modelo-titulo").textContent = `Trocar para “${m ? m.titulo : chave}”?`;
+			$('input[name="ofp-troca-texto"][value="manter"]').checked = true;
+			$("#ofp-dlg-modelo").showModal();
 		}
 
 		function irPara(url) {
@@ -569,6 +871,8 @@
 
 		form.addEventListener("input", (ev) => {
 			const alvo = ev.target;
+			if (alvo.dataset.parte === "encerramento" && livre.encerramento)
+				livre.encerramento.setTexto(alvo.value);
 			if (alvo.dataset.dest) {
 				rascunho.destinatario[alvo.dataset.dest] = alvo.value;
 				mudou();
@@ -598,11 +902,7 @@
 			if (alvo.id === "ofp-modelo") {
 				const chave = ev.detail && ev.detail.value;
 				if (!chave || chave === rascunho.modelo) return;
-				rascunho.modelo = chave;
-				const m = dados.modelos[chave];
-				if (m && !apresentacaoManual) rascunho.apresentacao = m.apresentacao;
-				mudou();
-				montar();
+				trocarModelo(chave);
 				return;
 			}
 			if (alvo.id === "ofp-tratamento") {
@@ -665,7 +965,8 @@
 				rascunho[parte] = "";
 				desenharPartes();
 				mudou();
-				montar();
+				await montar();
+				if (parte === "encerramento") porEncerramento(estado.partes.encerramento);
 				return;
 			}
 			const restaurarCampo = ev.target.closest("[data-restaurar-campo]");
@@ -774,7 +1075,53 @@
 			irPara(r.url);
 		});
 
+		$("#ofp-confirmar-texto").addEventListener("click", async (ev) => {
+			$("#ofp-dlg-texto").close();
+			const executar = confirmacaoDoTexto;
+			confirmacaoDoTexto = null;
+			if (executar) await executar(ev.currentTarget);
+		});
+
+		$("#ofp-confirmar-modelo").addEventListener("click", async () => {
+			const pedidoDeModelo = modeloPedido;
+			modeloPedido = null;
+			$("#ofp-dlg-modelo").close();
+			if (!pedidoDeModelo) return;
+			const gerar = $('input[name="ofp-troca-texto"]:checked').value === "gerar";
+			pedidoDeModelo.aplicarModelo();
+			if (!gerar) {
+				mudou();
+				await montar();
+				return;
+			}
+			const foto = { ...fotoDoTexto(), modelo: rascunho.modelo };
+			const r = await acaoNoTexto("gerar_de_novo");
+			if (r.ok) oferecerDesfazer(foto, "O texto do novo modelo entrou no lugar do seu.");
+		});
+
+		// Fechar a escolha do modelo sem confirmar devolve o select ao modelo de antes.
+		$("#ofp-dlg-modelo").addEventListener("close", () => {
+			if (!modeloPedido) return;
+			modeloPedido = null;
+			$("#ofp-modelo").selectByValue(rascunho.modelo);
+		});
+
+		function verParte(parte) {
+			$(".ofp-pagina").dataset.vista = parte;
+			$$("[data-ver]").forEach((b) =>
+				b.setAttribute("aria-pressed", String(b.dataset.ver === parte))
+			);
+		}
+
 		document.addEventListener("click", async (ev) => {
+			const doTexto = ev.target.closest("[data-texto]");
+			if (doTexto) {
+				const acao = doTexto.dataset.texto;
+				if (acao === "editar") await editarTexto(doTexto);
+				else if (acao === "desfazer") await voltarTexto();
+				else await trocarTexto(acao, doTexto);
+				return;
+			}
 			const botao = ev.target.closest("[data-acao]");
 			if (botao) {
 				const acao = botao.dataset.acao;
@@ -798,10 +1145,7 @@
 				return;
 			}
 			const ver = ev.target.closest("[data-ver]");
-			if (ver) {
-				$(".ofp-pagina").dataset.vista = ver.dataset.ver;
-				$$("[data-ver]").forEach((b) => b.setAttribute("aria-pressed", String(b === ver)));
-			}
+			if (ver) verParte(ver.dataset.ver);
 		});
 
 		window.addEventListener("beforeunload", (ev) => {
@@ -812,6 +1156,7 @@
 		});
 
 		desenhar();
+		if (emLivre()) abrirEditores();
 	}
 
 	/* ================================================================ início */

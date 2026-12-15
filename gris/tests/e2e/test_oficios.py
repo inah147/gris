@@ -17,6 +17,11 @@ Cobre, com uma coordenadora sem papel do calendário:
   - Google Docs em processo, com o cliente simulado;
   - lista: situação, filtro e busca; duplicar (rascunho sem número) e cancelar com motivo;
   - celular: Preencher/Prévia e a barra de ações acima da navegação do portal;
+  - edição livre na folha (desktop e celular): "Editar o texto", digitar e formatar no papel,
+    o formulário mudando cabeçalho e assinaturas sem mexer no corpo, "Restaurar sugerido"
+    pedindo confirmação, troca de modelo mantendo o texto e gerando o do novo modelo (com
+    "Desfazer"), emissão com o texto editado congelado; `selecao()`/`substituirSelecao()`
+    do `gris.editor`;
   - papel Ofícios cria ofício sem atividade; a coordenadora não tem essa opção;
   - quem não pode: sem papel recebe 403; outra coordenadora não abre nem baixa o ofício.
 
@@ -369,7 +374,8 @@ class Tela:
 			return
 		self.page.mouse.move(0, 0)  # sem tooltip de hover no print
 		self.page.evaluate(
-			"() => document.querySelectorAll('input, textarea').forEach((e) => (e.spellcheck = false))"
+			"() => document.querySelectorAll('input, textarea, [contenteditable]')"
+			".forEach((e) => (e.spellcheck = false))"
 		)
 		self.anonimizar()
 		sufixo = "celular" if self.celular else "desktop"
@@ -621,6 +627,188 @@ def no_celular(t, ctx):
 	t.foto("07-celular-previa", "tela")
 
 
+FRASE_LIVRE = "Pedimos atenção especial ao horário da fogueira"
+
+
+def _corpo_da_folha(page):
+	return page.inner_text("#ofp-moldura .ofp-editor-corpo .ql-editor")
+
+
+def _digitar_no_fim(page, texto, italico=""):
+	"""Escreve no fim do corpo, na folha, como a pessoa: clique, Ctrl+End e teclado."""
+	page.locator("#ofp-moldura .ofp-editor-corpo .ql-editor").click()
+	page.keyboard.press("Control+End")
+	with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+		page.keyboard.press("Enter")
+		page.keyboard.type(texto)
+		if italico:
+			page.keyboard.press("Control+i")
+			page.keyboard.type(italico)
+			page.keyboard.press("Control+i")
+		page.keyboard.type(".")
+	page.wait_for_timeout(300)
+
+
+def edicao_livre(t, ctx):
+	"""Editar na folha, mudar o formulário, restaurar, trocar o modelo e emitir."""
+	celular = t.celular
+	print(f"\n[coordenadora] edição livre na folha ({'celular' if celular else 'desktop'})")
+	page = t.page
+	t.abrir(f"/administracao/oficios/novo?modelo=corpo_de_bombeiros&atividade={ctx['acampamento']}")
+	page.wait_for_selector("#ofp-form [data-campo=qtd_jovens]", timeout=20000)
+	_montou(page, lambda: page.fill("#ofp-d-nome", "Paula Exemplo"))
+	_montou(page, lambda: page.fill("#ofp-d-entidade", "Grupamento de Bombeiros Exemplo"))
+	_montou(page, lambda: _campo(page, "condicoes_local").fill("área de camping gramada e açude"))
+	verdade("orientado: sem faixa", page.locator("#ofp-faixa-livre[hidden]").count())
+	if celular:
+		page.locator("[data-ver=previa]").click()
+	verdade("orientado: Editar o texto", page.locator("[data-texto=editar]").is_visible())
+
+	_montou(page, lambda: page.locator("[data-texto=editar]").click())
+	page.wait_for_selector("#ofp-moldura .ofp-editor-corpo .ql-editor", timeout=20000)
+	verdade("livre: barra do editor acima da folha", page.locator("#ofp-barra-editor .ql-bold").is_visible())
+	verdade("livre: texto sugerido no editor", "área de camping gramada" in _corpo_da_folha(page).lower())
+	checa(
+		"livre: encerramento na folha",
+		page.inner_text("#ofp-moldura .ofp-editor-encerramento .ql-editor").strip(),
+		"Atenciosamente,",
+	)
+	_digitar_no_fim(page, f"{FRASE_LIVRE} ", "no sábado")
+	verdade(
+		"livre: itálico na folha", page.locator("#ofp-moldura .ql-editor em", has_text="no sábado").count()
+	)
+	if celular:
+		checa(
+			"celular: sem rolagem lateral no modo livre",
+			page.evaluate("document.documentElement.scrollWidth"),
+			CELULAR["width"],
+		)
+		t.foto("11-celular-livre", "tela")
+		page.locator("[data-ver=preencher]").click()
+	verdade("livre: faixa no formulário", page.locator("#ofp-faixa-livre:not([hidden])").count())
+
+	# O formulário muda o destinatário e as assinaturas; o corpo fica.
+	_montou(page, lambda: page.fill("#ofp-d-nome", "Renata Exemplo"))
+	_montou(page, lambda: _campo(page, "condicoes_local").fill("trilha longa com travessia de rio"))
+	if celular:
+		page.locator("[data-ver=previa]").click()
+	folha = page.inner_text("#ofp-folha")
+	verdade("livre: destinatário novo na folha", "Renata Exemplo" in folha)
+	verdade("livre: corpo não segue o formulário", "travessia de rio" not in folha)
+	verdade("livre: edição preservada", FRASE_LIVRE in _corpo_da_folha(page))
+	if not celular:
+		t.foto("08-livre")
+
+	# Restaurar pede confirmação; "Manter meu texto" não mexe em nada.
+	page.locator("[data-texto=restaurar]").click()
+	page.wait_for_selector("#ofp-dlg-texto[open] #ofp-confirmar-texto", timeout=15000)
+	checa("restaurar: título", page.inner_text("#ofp-dlg-texto-titulo"), "Restaurar o texto sugerido?")
+	if not celular:
+		t.foto("09-restaurar", "tela")
+	page.locator("#ofp-dlg-texto [data-fechar]", has_text="Manter meu texto").click()
+	verdade("restaurar cancelado: texto fica", FRASE_LIVRE in _corpo_da_folha(page))
+
+	# Troca de modelo com o texto editado: mantém.
+	if celular:
+		page.locator("[data-ver=preencher]").click()
+	_escolher(page, "ofp-modelo", "Comunicação à segurança pública")
+	page.wait_for_selector("#ofp-dlg-modelo[open] #ofp-confirmar-modelo", timeout=15000)
+	verdade("troca: título com o modelo", "segurança pública" in page.inner_text("#ofp-dlg-modelo-titulo"))
+	t.foto("10-trocar-modelo" if not celular else "12-celular-trocar-modelo", "tela")
+	_montou(page, lambda: page.locator("#ofp-confirmar-modelo").click())
+	if celular:
+		page.locator("[data-ver=previa]").click()
+	verdade("troca mantendo: texto fica", FRASE_LIVRE in _corpo_da_folha(page))
+	verdade("troca mantendo: modelo novo", "segurança pública" in page.inner_text("#ofp-subtitulo").lower())
+
+	# Troca gerando o texto do novo modelo, e desfazer.
+	if celular:
+		page.locator("[data-ver=preencher]").click()
+	_escolher(page, "ofp-modelo", "Comunicação ao Corpo de Bombeiros")
+	page.wait_for_selector("#ofp-dlg-modelo[open] #ofp-confirmar-modelo", timeout=15000)
+	page.locator('#ofp-dlg-modelo input[value="gerar"]').check()
+	_montou(page, lambda: page.locator("#ofp-confirmar-modelo").click())
+	page.wait_for_timeout(300)
+	verdade("troca gerando: orientado de novo", page.locator("#ofp-faixa-livre[hidden]").count())
+	verdade(
+		"troca gerando: corpo do modelo segue o formulário",
+		"travessia de rio" in page.inner_text("#ofp-folha"),
+	)
+	verdade("troca gerando: Desfazer", page.locator("#ofp-desfazer:not([hidden])").count())
+	if celular:
+		page.locator("[data-ver=previa]").click()
+	_montou(page, lambda: page.locator("[data-texto=desfazer]").click())
+	page.wait_for_selector("#ofp-moldura .ofp-editor-corpo .ql-editor", timeout=20000)
+	verdade("desfazer: texto editado de volta", FRASE_LIVRE in _corpo_da_folha(page))
+	verdade("desfazer: modelo continua o novo", "Corpo de Bombeiros" in page.inner_text("#ofp-subtitulo"))
+
+	# Salvar e emitir: o texto editado é o que fica congelado.
+	acoes = ".ofp-barra" if celular else "#ofp-acoes"
+	with page.expect_navigation(timeout=20000):
+		page.locator(f"{acoes} [data-acao=salvar]").click()
+	if celular:
+		page.wait_for_selector("[data-ver=previa]", timeout=20000).click()
+	page.wait_for_selector("#ofp-moldura .ofp-editor-corpo .ql-editor", timeout=20000)
+	nome = page.url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+	doc = _banco().get_doc("Oficio", nome)
+	checa("salvo no modo Livre", doc.modo, "Livre")
+	verdade("corpo salvo com a edição e o itálico", f"{FRASE_LIVRE} _no sábado_." in doc.corpo)
+	verdade("recarregado: edição na folha", FRASE_LIVRE in _corpo_da_folha(page))
+	page.locator(f"{acoes} [data-acao=emitir]").click()
+	page.wait_for_selector("#ofp-dlg-emitir[open] #ofp-confirmar-emitir", timeout=15000)
+	verdade("emitir liberado no livre", page.locator("#ofp-confirmar-emitir").is_enabled())
+	with page.expect_navigation(timeout=90000):
+		page.locator("#ofp-confirmar-emitir").click()
+	page.wait_for_selector(".ofp-ficha", timeout=20000)
+	doc = _banco().get_doc("Oficio", nome)
+	checa("livre: emitido", doc.status, "Emitido")
+	verdade("livre: congelado com a edição", FRASE_LIVRE in json.loads(doc.documento_emitido)["corpo"])
+	verdade(
+		"livre: folha emitida com itálico",
+		page.locator(".ofp-previa--emitido em", has_text="no sábado").count(),
+	)
+	if not celular:
+		t.foto("13-livre-emitido")
+
+
+def selecao_do_editor(t, ctx):
+	"""`gris.editor.selecao()` e `substituirSelecao()` num editor solto da própria página."""
+	print("\n[gris.editor] seleção e substituição")
+	page = t.page
+	t.abrir(f"/administracao/oficios/novo?modelo=corpo_de_bombeiros&atividade={ctx['acampamento']}")
+	page.wait_for_selector("#ofp-form", timeout=20000)
+	r = page.evaluate(
+		"""async () => {
+			const host = document.createElement("div");
+			document.body.appendChild(host);
+			const ed = await gris.editor.create(host, {
+				formato: "markdown",
+				initialValue: "Primeira frase do texto.\\n\\nSegunda frase aqui.",
+			});
+			const semNada = ed.selecao();
+			ed.quill.setSelection(9, 5);
+			const sel = ed.selecao();
+			ed.quill.blur();
+			const depoisDoBlur = ed.selecao();
+			const novo = ed.substituirSelecao("frase **forte**");
+			const md = ed.getMarkdown();
+			ed.quill.history.undo();
+			const desfeito = ed.getMarkdown();
+			host.remove();
+			return { semNada, sel, depoisDoBlur, novo, md, desfeito };
+		}"""
+	)
+	checa("seleção vazia", r["semNada"], None)
+	checa("seleção: texto", r["sel"]["texto"], "frase")
+	checa("seleção: markdown", r["sel"]["markdown"], "frase")
+	checa("seleção guardada depois do blur", (r["depoisDoBlur"] or {}).get("indice"), 9)
+	checa("substituir: intervalo novo", r["novo"], {"indice": 9, "tamanho": 11})
+	checa(
+		"substituir: no meio da linha", r["md"], "Primeira frase **forte** do texto.\n\nSegunda frase aqui."
+	)
+	checa("substituir: desfaz", r["desfeito"], "Primeira frase do texto.\n\nSegunda frase aqui.")
+
+
 def sem_atividade(browser, sids, ctx):
 	print("\n[papel Ofícios e coordenadora] ofício sem atividade")
 	t = Tela(browser, sids["oficios"], DESKTOP, None)
@@ -699,6 +887,9 @@ def cenarios(ctx, prints):
 			(None, google_simulado),
 			(DESKTOP, lista_duplicar_e_cancelar),
 			(CELULAR, no_celular),
+			(DESKTOP, edicao_livre),
+			(DESKTOP, selecao_do_editor),
+			(CELULAR, edicao_livre),
 		)
 		for viewport, cenario in roteiro:
 			if viewport is None:

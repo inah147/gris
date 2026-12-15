@@ -9,6 +9,10 @@
 {% block head_include %}
 {{ super() }}
 <link rel="stylesheet" href="/assets/gris/css/oficio_folha.css">
+{% if vista == "elaborar" %}
+{# Editor da folha (modo Livre). Carregado com defer: o oficio.js espera o DOMContentLoaded. #}
+<script src="/assets/gris/design_system/js/components/editor.js?v={{ design_system_asset_version }}" defer></script>
+{% endif %}
 {% endblock %}
 
 {# oficio.js e oficio.css são injetados pelo Frappe (assets co-localizados): não referenciar
@@ -168,6 +172,16 @@
 				</div>
 			</div>
 
+			{% set livre = e_.rascunho.modo == "Livre" %}
+			<div class="ofp-faixa" id="ofp-faixa-livre" role="status" {% if not livre %}hidden{% endif %}>
+				<span class="ofp-faixa__icone" aria-hidden="true">{{ lucide_icon("pencil-line", size="sm") }}</span>
+				<p class="ofp-faixa__texto">
+					<b>O texto não acompanha mais o formulário.</b>
+					<span>Destinatário, assunto e assinaturas seguem o que você preencher aqui; o corpo fica como você escreveu na folha.</span>
+				</p>
+				<button type="button" class="btn-sm-outline" data-texto="gerar_de_novo">{{ lucide_icon("refresh-cw", size="sm") }} <span>Gerar de novo</span></button>
+			</div>
+
 			{% set d = e_.rascunho.destinatario %}
 			{% call bloco("destinatario", "Destinatário", "user-round", aberto=not e_.destinatario.tipo) %}
 			<div class="ofp-grade">
@@ -240,6 +254,7 @@
 			{% endcall %}
 
 			{% call bloco("modelo", "Informações do modelo", "list-checks", aberto=true) %}
+			<p class="ofp-dica ofp-dica--livre" id="ofp-dica-livre" {% if not livre %}hidden{% endif %}>Os campos continuam aqui para você consultar e para “Gerar de novo”: no texto editado eles não mudam mais nada.</p>
 			<div class="ofp-grade" id="ofp-campos-modelo"></div>
 			{% endcall %}
 
@@ -293,10 +308,19 @@
 		</form>
 
 		<aside class="ofp-lado" aria-label="Prévia do ofício">
-			<div class="ofp-folha-barra">
-				{{ lucide_icon("sparkles", size="sm") }}
-				<span><b>Texto gerado pelo modelo</b> · acompanha o formulário</span>
+			<div class="ofp-folha-barra" id="ofp-folha-barra" data-modo="{{ 'livre' if livre else 'orientado' }}">
+				<p class="ofp-folha-barra__orientado">
+					{{ lucide_icon("sparkles", size="sm") }}
+					<span><b>Texto gerado pelo modelo</b> · acompanha o formulário</span>
+				</p>
+				<button type="button" class="btn-sm-outline ofp-folha-barra__orientado" data-texto="editar">{{ lucide_icon("pencil", size="sm") }} <span>Editar o texto</span></button>
+				<div class="gris-editor ofp-barra-editor ofp-folha-barra__livre" id="ofp-barra-editor"></div>
+				<button type="button" class="btn-sm-ghost ofp-folha-barra__livre" data-texto="restaurar">{{ lucide_icon("rotate-ccw", size="sm") }} <span>Restaurar sugerido</span></button>
 			</div>
+			<p class="ofp-desfazer" id="ofp-desfazer" role="status" hidden>
+				<span id="ofp-desfazer-texto"></span>
+				<button type="button" class="ofp-link" data-texto="desfazer">Desfazer</button>
+			</p>
 			<div class="ofp-previa" id="ofp-folha" aria-live="polite">{{ e_.folha }}</div>
 			<div class="ofp-pendencias" id="ofp-pendencias" hidden>
 				<p>{{ lucide_icon("circle-alert", size="sm") }} <b>Antes de emitir</b></p>
@@ -336,6 +360,53 @@
 		<footer>
 			<button type="button" class="btn-outline" data-fechar>Voltar</button>
 			<button type="button" class="btn-primary" id="ofp-confirmar-emitir">{{ lucide_icon("stamp", size="sm") }} <span>Emitir agora</span></button>
+		</footer>
+		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+
+<dialog class="dialog ofp-dialogo" id="ofp-dlg-texto" aria-labelledby="ofp-dlg-texto-titulo" aria-describedby="ofp-dlg-texto-desc">
+	<div>
+		<header>
+			<h2 id="ofp-dlg-texto-titulo">Trocar o texto editado?</h2>
+			<p id="ofp-dlg-texto-desc">O que você escreveu na folha dá lugar ao texto que o modelo sugere agora, com o encerramento padrão. Dá para desfazer logo depois.</p>
+		</header>
+		<footer>
+			<button type="button" class="btn-outline" data-fechar>Manter meu texto</button>
+			<button type="button" class="btn-primary" id="ofp-confirmar-texto"><span>Trocar o texto</span></button>
+		</footer>
+		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+
+<dialog class="dialog ofp-dialogo" id="ofp-dlg-modelo" aria-labelledby="ofp-dlg-modelo-titulo" aria-describedby="ofp-dlg-modelo-desc">
+	<div>
+		<header>
+			<h2 id="ofp-dlg-modelo-titulo">Trocar de modelo?</h2>
+			<p id="ofp-dlg-modelo-desc">Destinatário, atividade, signatários, apresentação e anexos continuam. Os campos que este modelo não usa ficam guardados, caso você volte.</p>
+		</header>
+		<section class="ofp-dialogo__corpo">
+			<fieldset class="ofp-opcoes">
+				<legend class="ofp-oculto">O que fazer com o texto editado</legend>
+				<label class="ofp-opcao">
+					<input type="radio" class="input" name="ofp-troca-texto" value="manter" checked>
+					<span class="ofp-opcao__textos">
+						<b>Manter meu texto</b>
+						<span>O modelo muda o assunto sugerido e os campos; o corpo que você escreveu fica.</span>
+					</span>
+				</label>
+				<label class="ofp-opcao">
+					<input type="radio" class="input" name="ofp-troca-texto" value="gerar">
+					<span class="ofp-opcao__textos">
+						<b>Gerar o texto do novo modelo</b>
+						<span>Substitui corpo e encerramento. Dá para desfazer logo depois.</span>
+					</span>
+				</label>
+			</fieldset>
+		</section>
+		<footer>
+			<button type="button" class="btn-outline" data-fechar>Cancelar</button>
+			<button type="button" class="btn-primary" id="ofp-confirmar-modelo"><span>Trocar de modelo</span></button>
 		</footer>
 		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
 	</div>

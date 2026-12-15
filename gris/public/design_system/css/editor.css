@@ -80,6 +80,8 @@
   line-height: 1.55;
   color: var(--foreground);
 }
+/* Linha única (opção `linhaUnica`): sem altura mínima de parágrafo. */
+.gris-editor--linha .ql-editor { min-height: 0; }
 .gris-editor .ql-editor.ql-blank::before {
   left: 0.875rem;
   right: 0.875rem;

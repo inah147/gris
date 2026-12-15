@@ -17,10 +17,6 @@ from gris.api.atividades import permissoes
 from gris.api.atividades.cobranca import situacao_para_preparacao as situacao_dos_pagamentos
 from gris.api.atividades.cobranca import status_por_atividade
 from gris.api.atividades.mapas import origem_da_sede, tem_coordenadas
-from gris.api.atividades.oficios import ROTA as ROTA_DOS_OFICIOS
-from gris.api.atividades.oficios import listar as listar_oficios
-from gris.api.atividades.oficios import modelos_ativos, quantos_da_atividade
-from gris.api.atividades.oficios import situacao_para_preparacao as situacao_dos_oficios
 from gris.api.atividades.participantes import contagens_por_atividade, nao_autorizados
 from gris.api.atividades.seguranca import situacao_da_atividade
 from gris.api.calendario.atividades import (
@@ -29,6 +25,10 @@ from gris.api.calendario.atividades import (
 	serializar,
 )
 from gris.api.calendario.consulta import CAMPOS_DA_ATIVIDADE, anexar_secoes, atividades_no_periodo
+from gris.api.oficios.ciclo import ROTA as ROTA_DOS_OFICIOS
+from gris.api.oficios.ciclo import listar as listar_oficios
+from gris.api.oficios.ciclo import quantos_da_atividade
+from gris.api.oficios.ciclo import situacao_para_preparacao as situacao_dos_oficios
 from gris.utils import google_maps
 from gris.utils.contato import format_phone
 
@@ -87,13 +87,13 @@ def preparacao(
 	participantes: int,
 	nao_autorizados: int = 0,
 	seguranca: dict | None = None,
-	oficios: int | None = None,
+	oficios: dict | None = None,
 	pagamentos: dict | None = None,
 ) -> list[dict]:
 	"""O que falta para a atividade sair, só com os itens que se aplicam a ela.
 
 	``seguranca``: estado do plano (`seguranca.situacao_para_preparacao`); sem ele, pendente.
-	``oficios``: quantos ofícios a atividade já tem; None quando o item não se aplica.
+	``oficios``: emitidos e rascunhos da atividade; None quando o item não se aplica.
 	``pagamentos``: estado da cobrança (`cobranca.situacao_para_preparacao`); sem ele, pendente.
 	"""
 	endereco = atividade.get("endereco") or {}
@@ -374,19 +374,14 @@ def local_vinculado(nome: str | None) -> dict | None:
 
 
 def _aba_oficios(nome: str) -> dict:
-	"""Ofícios desta atividade e os links de "Novo ofício" (um por modelo ativo)."""
-	novo = f"{ROTA_DOS_OFICIOS}/novo"
+	"""Ofícios desta atividade (rascunhos e emitidos) e o link de "Novo ofício"."""
 	daqui = urlencode({"atividade": nome})
 	# ``?atividade=`` faz a trilha do ofício voltar para esta aba.
 	lista = [{**o, "url": f"{o['url']}?{daqui}"} for o in listar_oficios(nome)["oficios"]]
 	return {
 		"lista": lista,
-		"novo": f"{novo}?{urlencode({'atividade': nome})}",
-		"modelos": [
-			{"titulo": m.titulo, "url": f"{novo}?{urlencode({'modelo': m.name, 'atividade': nome})}"}
-			for m in modelos_ativos()
-		],
-		"lista_geral": ROTA_DOS_OFICIOS,
+		"novo": f"{ROTA_DOS_OFICIOS}/novo?{daqui}",
+		"lista_geral": f"{ROTA_DOS_OFICIOS}?{daqui}",
 	}
 
 

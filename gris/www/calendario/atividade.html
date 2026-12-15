@@ -23,23 +23,9 @@
    não referenciar manualmente, duplica o carregamento. Jinja do Frappe não escapa sozinho:
    todo texto da atividade passa por `| e`. #}
 
-{# "Novo ofício": com um modelo só, vai direto; com vários, menu com os modelos. #}
-{% macro novo_oficio(of, classe) %}
-{% if of.modelos | length == 1 %}
-<a class="{{ classe }}" href="{{ of.modelos[0].url | e }}">{{ lucide_icon("plus", size="sm") }} Novo ofício</a>
-{% else %}
-{% call dropdown_menu(
-	trigger=lucide_icon("plus", size="sm") ~ " Novo ofício " ~ lucide_icon("chevron-down", size="sm"),
-	id="atv-novo-oficio-" ~ classe,
-	trigger_attrs={"class": classe},
-	popover_attrs={"data-align": "end"}
-) %}
-	{% for m in of.modelos %}
-	<a role="menuitem" href="{{ m.url | e }}">{{ lucide_icon("file-text", size="sm") }} {{ m.titulo | e }}</a>
-	{% endfor %}
-{% endcall %}
-{% endif %}
-{% endmacro %}
+{% macro situacao_do_oficio(s) -%}
+<span class="atv-oficios__situacao atv-oficios__situacao--{{ s | lower | replace(' ', '-') | replace('ã', 'a') }}">{{ s | e }}</span>
+{%- endmacro %}
 
 {# Cartão da aba Dados gerais: o lápis abre a edição no próprio cartão (atividade.js). #}
 {% macro cabeca_do_cartao(chave, icone, titulo, editar, rotulo) %}
@@ -541,31 +527,31 @@
 					<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("file-text", size="sm") }}</span>
 					<div>
 						<h2 id="atv-oficios-titulo">Ofícios desta atividade</h2>
-						<p>O Gris preenche com os dados da atividade e você confere. Todos os ofícios ficam em <a class="atv-link" href="{{ of.lista_geral }}">Administração › Ofícios</a>.</p>
+						<p>Os dados da atividade entram no texto e você confere. Todos os ofícios ficam em <a class="atv-link" href="{{ of.lista_geral | e }}">Administração › Ofícios</a>.</p>
 					</div>
-					{% if of.lista and of.modelos %}
-					<div class="atv-card__acoes">{{ novo_oficio(of, "btn-sm-primary") }}</div>
+					{% if of.lista %}
+					<div class="atv-card__acoes"><a class="btn-sm-primary" href="{{ of.novo | e }}">{{ lucide_icon("plus", size="sm") }} Novo ofício</a></div>
 					{% endif %}
 				</header>
 				{% if of.lista %}
 				<div class="atv-oficios" role="table" aria-labelledby="atv-oficios-titulo">
 					<div class="atv-oficios__linha atv-oficios__linha--cabeca" role="row">
 						<span role="columnheader">Número</span>
-						<span role="columnheader">Modelo</span>
+						<span role="columnheader">Assunto</span>
 						<span role="columnheader">Destinatário</span>
-						<span role="columnheader">Gerado</span>
+						<span role="columnheader">Situação</span>
 						<span role="columnheader"><span class="atv-sr">Ações</span></span>
 					</div>
 					{% for o in of.lista %}
+					{% set rotulo = ("nº " ~ o.numero) if o.numero else "em rascunho" %}
 					<div class="atv-oficios__linha" role="row">
-						<span role="cell" class="atv-oficios__num"><a href="{{ o.url | e }}">{{ o.numero | e }}</a></span>
-						<span role="cell">{{ o.modelo | e }}</span>
+						<span role="cell" class="atv-oficios__num">{% if o.numero %}<a href="{{ o.url | e }}">{{ o.numero | e }}</a>{% else %}<span aria-label="Sem número">—</span>{% endif %}</span>
+						<span role="cell" class="atv-oficios__assunto"><a href="{{ o.url | e }}">{{ o.assunto | e }}</a><span>{{ o.modelo | e }}</span></span>
 						<span role="cell" class="atv-oficios__dest">{{ (o.destinatario or "—") | e }}</span>
-						<span role="cell" class="atv-oficios__gerado">{{ o.gerado | e }}</span>
+						<span role="cell" class="atv-oficios__sit">{{ situacao_do_oficio(o.status) }}</span>
 						<span role="cell" class="atv-oficios__acoes">
-							{% if o.tem_pdf %}<a class="btn-icon-ghost" href="{{ o.baixar | e }}" data-tooltip="Baixar PDF" aria-label="Baixar o PDF do ofício {{ o.numero | e }}">{{ lucide_icon("download", size="sm") }}</a>{% endif %}
-							{% if o.google_doc_url %}<a class="btn-icon-ghost" href="{{ o.google_doc_url | e }}" target="_blank" rel="noopener" data-tooltip="Abrir no Google Docs" aria-label="Abrir o ofício {{ o.numero | e }} no Google Docs">{{ lucide_icon("external-link", size="sm") }}</a>{% endif %}
-							<a class="btn-icon-ghost" href="{{ o.url | e }}" data-tooltip="Abrir" aria-label="Abrir o ofício {{ o.numero | e }}">{{ lucide_icon("chevron-right", size="sm") }}</a>
+							{% if o.tem_pdf %}<a class="btn-icon-ghost" href="{{ o.baixar | e }}" data-tooltip="Baixar PDF" aria-label="Baixar o PDF do ofício {{ rotulo | e }}">{{ lucide_icon("download", size="sm") }}</a>{% endif %}
+							<a class="btn-icon-ghost" href="{{ o.url | e }}" data-tooltip="Abrir" aria-label="Abrir o ofício {{ rotulo | e }}">{{ lucide_icon("chevron-right", size="sm") }}</a>
 						</span>
 					</div>
 					{% endfor %}
@@ -574,12 +560,8 @@
 				<section class="empty atv-vazio">
 					<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
 					<h2>Nenhum ofício ainda</h2>
-					{% if of.modelos %}
-					<p>Pedido de uso de espaço, comunicação a autoridades, transporte: escolha o modelo e o Gris traz os dados da atividade.</p>
-					<div class="empty-actions">{{ novo_oficio(of, "btn-primary") }}</div>
-					{% else %}
-					<p>Nenhum modelo de ofício ativo. Quem administra o calendário ativa os modelos no Desk.</p>
-					{% endif %}
+					<p>Comunicação a autoridades, uso de espaço, transporte, doação: escolha o modelo e os dados da atividade já entram no texto.</p>
+					<div class="empty-actions"><a class="btn-primary" href="{{ of.novo | e }}">{{ lucide_icon("plus", size="sm") }} Novo ofício</a></div>
 				</section>
 				{% endif %}
 			</section>

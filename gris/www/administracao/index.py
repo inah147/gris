@@ -1,7 +1,7 @@
 import frappe
 
 from gris.api.assembleias.permissoes import pode_gerenciar_assembleias
-from gris.api.atividades.oficios import pode_usar_oficios
+from gris.api.oficios.permissoes import pode_usar_oficios
 from gris.api.portal_access import enrich_context, user_has_access
 from gris.api.portal_cache_utils import get_uel_cached
 

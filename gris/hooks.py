@@ -530,6 +530,7 @@ fixtures = [
 					"Visualizador Calendario",
 					"Gestor Calendario",
 					"Editor Calendario",
+					"Oficios",
 					"Recepcao",
 					"Responsavel",
 					"Gestor de festas",

@@ -1,0 +1,107 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "numeracao_section",
+  "formato_numero",
+  "column_break_numeracao",
+  "exigir_revisao",
+  "textos_section",
+  "apresentacao_completa",
+  "apresentacao_resumida",
+  "encerramento_padrao",
+  "signatarios_section",
+  "signatarios_padrao"
+ ],
+ "fields": [
+  {
+   "fieldname": "numeracao_section",
+   "fieldtype": "Section Break",
+   "label": "Numeração e revisão"
+  },
+  {
+   "fieldname": "formato_numero",
+   "fieldtype": "Data",
+   "label": "Formato do número",
+   "default": "{numero}/{ano}",
+   "reqd": 1,
+   "description": "Use {numero} (com três dígitos, 001) e {ano}. Ex.: {numero}/{ano} → 012/2027; GEPIM-{numero}/{ano} → GEPIM-012/2027. Vale para os próximos ofícios; os emitidos guardam o número que receberam."
+  },
+  {
+   "fieldname": "column_break_numeracao",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "exigir_revisao",
+   "fieldtype": "Check",
+   "label": "Exigir revisão antes de emitir",
+   "default": "0",
+   "description": "Ligado, o ofício só é emitido depois de passar por \"Em revisão\", e por outra pessoa."
+  },
+  {
+   "fieldname": "textos_section",
+   "fieldtype": "Section Break",
+   "label": "Textos"
+  },
+  {
+   "fieldname": "apresentacao_completa",
+   "fieldtype": "Text",
+   "label": "Apresentação completa",
+   "description": "Primeiro parágrafo dos ofícios com apresentação completa (o padrão)."
+  },
+  {
+   "fieldname": "apresentacao_resumida",
+   "fieldtype": "Text",
+   "label": "Apresentação resumida"
+  },
+  {
+   "fieldname": "encerramento_padrao",
+   "fieldtype": "Data",
+   "label": "Encerramento",
+   "default": "Atenciosamente,"
+  },
+  {
+   "fieldname": "signatarios_section",
+   "fieldtype": "Section Break",
+   "label": "Signatários padrão",
+   "description": "Entram em todo ofício novo. Sem ninguém aqui, entra quem exerce a função de diretor(a) presidente."
+  },
+  {
+   "fieldname": "signatarios_padrao",
+   "fieldtype": "Table",
+   "label": "Signatários padrão",
+   "options": "Signatario do Oficio"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-15 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Configuracoes de Oficios",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Oficios",
+   "read": 1,
+   "write": 1,
+   "print": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

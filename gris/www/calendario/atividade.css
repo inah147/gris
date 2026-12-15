@@ -1458,7 +1458,7 @@ a.atv-prep__item {
 }
 .atv-oficios__linha {
 	display: grid;
-	grid-template-columns: 7rem minmax(0, 1.2fr) minmax(0, 1.4fr) 8.5rem 7.5rem;
+	grid-template-columns: 6.5rem minmax(0, 1.6fr) minmax(0, 1.2fr) 7.5rem 5.5rem;
 	align-items: center;
 	gap: 0.75rem;
 	padding: 0.75rem 1.5rem;
@@ -1487,9 +1487,57 @@ a.atv-prep__item {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.atv-oficios__gerado {
+.atv-oficios__num > span {
+	color: var(--muted-foreground);
+}
+.atv-oficios__assunto {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.atv-oficios__assunto a {
+	color: var(--foreground);
+	font-weight: 500;
+	text-decoration: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.atv-oficios__assunto a:hover {
+	color: var(--primary);
+	text-decoration: underline;
+}
+.atv-oficios__assunto > span {
 	font-size: 0.8125rem;
 	color: var(--muted-foreground);
+}
+.atv-oficios__situacao {
+	display: inline-flex;
+	align-items: center;
+	height: 1.5rem;
+	padding: 0 0.5rem;
+	border-radius: 0.375rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	white-space: nowrap;
+	background: var(--muted);
+	color: var(--foreground);
+}
+.atv-oficios__situacao--em-revisao {
+	background: #fef3c7;
+	color: #92400e;
+}
+.atv-oficios__situacao--emitido {
+	background: #dcfce7;
+	color: #15803d;
+}
+.atv-oficios__situacao--enviado {
+	background: #ccfbf1;
+	color: #0f766e;
+}
+.atv-oficios__situacao--cancelado {
+	background: #ffe4e6;
+	color: #be123c;
 }
 .atv-oficios__acoes {
 	display: flex;
@@ -1505,17 +1553,18 @@ a.atv-prep__item {
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
 			"num acoes"
-			"modelo modelo"
+			"assunto assunto"
 			"dest dest"
-			"gerado gerado";
+			"sit sit";
 		row-gap: 0.125rem;
 		padding-block: 0.875rem;
 	}
 	.atv-oficios__num { grid-area: num; }
 	.atv-oficios__acoes { grid-area: acoes; }
-	.atv-oficios__linha > :nth-child(2) { grid-area: modelo; }
+	.atv-oficios__assunto { grid-area: assunto; }
+	.atv-oficios__assunto a { white-space: normal; }
 	.atv-oficios__dest { grid-area: dest; white-space: normal; color: var(--muted-foreground); }
-	.atv-oficios__gerado { grid-area: gerado; }
+	.atv-oficios__sit { grid-area: sit; margin-top: 0.375rem; }
 	.atv-oficios__acoes .btn-icon-ghost {
 		width: 2.75rem;
 		height: 2.75rem;

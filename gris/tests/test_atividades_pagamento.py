@@ -92,6 +92,16 @@ class TestModelos(TestCase):
 		self.assertTrue(mensagens.ligada({}, mensagens.ABERTURA))
 		self.assertFalse(mensagens.ligada({mensagens.INTERRUPTOR[mensagens.ABERTURA]: 0}, mensagens.ABERTURA))
 
+	def test_switch_da_atividade_ausente_conta_como_ligado(self):
+		self.assertTrue(mensagens.ligada_na_atividade(frappe._dict(), mensagens.ABERTURA))
+		self.assertTrue(mensagens.ligada_na_atividade(None, mensagens.INCLUSAO))
+		self.assertTrue(
+			mensagens.ligada_na_atividade(frappe._dict(msg_encerramento=1), mensagens.ENCERRAMENTO)
+		)
+		self.assertFalse(
+			mensagens.ligada_na_atividade(frappe._dict(msg_encerramento=0), mensagens.ENCERRAMENTO)
+		)
+
 	def test_token_so_no_formato(self):
 		self.assertTrue(pagamento_publico.token_valido("a" * 32))
 		for ruim in (None, "", "a" * 31, "a" * 33, "../" + "a" * 29, "a" * 31 + "!"):
@@ -198,11 +208,29 @@ class TestAbertura(_BaseMensagens):
 		self.assertNotIn("ZZ Responsavel Exemplo", nomes)
 
 	def test_mensagens_desligadas_na_atividade_carimbam_sem_mandar(self):
-		self._abrir_recebendo(enviar_mensagens=0)
+		self._abrir_recebendo(msg_abertura=0)
 		mensagens.processar_janelas()
 		self.assertEqual(self._logs(mensagens.ASSUNTO[mensagens.ABERTURA]), [])
 		# Carimbada mesmo assim: religar depois não dispara a abertura atrasada.
 		self.assertTrue(self._carimbos().abertura_avisada_em)
+
+	def test_aba_mostra_cada_mensagem_e_trava_a_desligada_para_todas(self):
+		self.config[mensagens.INTERRUPTOR[mensagens.INCLUSAO]] = 0
+		self._abrir_recebendo(msg_encerramento=0)
+
+		aba = cob.abrir_cobranca(self.atividade)
+
+		por_tipo = {m["tipo"]: m for m in aba["mensagens"]}
+		self.assertEqual(list(por_tipo), [mensagens.ABERTURA, mensagens.INCLUSAO, mensagens.ENCERRAMENTO])
+		self.assertEqual(
+			{t: m["global"] for t, m in por_tipo.items()},
+			{mensagens.ABERTURA: True, mensagens.INCLUSAO: False, mensagens.ENCERRAMENTO: True},
+		)
+		self.assertEqual((aba["config"]["msg_abertura"], aba["config"]["msg_encerramento"]), (1, 0))
+		# "Ver texto": o modelo com os dados desta atividade.
+		self.assertIn(
+			frappe.db.get_value("Calendario", self.atividade, "atividade"), por_tipo["abertura"]["texto"]
+		)
 
 	def test_interruptor_global_desligado(self):
 		self.config[mensagens.INTERRUPTOR[mensagens.ABERTURA]] = 0
@@ -280,6 +308,23 @@ class TestEncerramento(_BaseMensagens):
 		# A abertura não é repetida por estender o prazo.
 		self.assertEqual(len(self._logs(mensagens.ASSUNTO[mensagens.ABERTURA])), aberturas)
 
+	def test_encerramento_desligado_na_atividade_nao_manda_e_abertura_sai(self):
+		"""Cada mensagem tem o seu switch: desligar o encerramento não cala a abertura."""
+		self._abrir_recebendo(msg_encerramento=0)
+		esperados = self._destinatarios_esperados()  # antes do encerramento cancelar os pendentes
+		mensagens.processar_atividade(self.atividade)
+		mensagens.processar_atividade(self.atividade, now_datetime() + timedelta(days=11))
+		self.assertEqual(len(self._logs(mensagens.ASSUNTO[mensagens.ABERTURA])), esperados)
+		self.assertEqual(self._logs(mensagens.ASSUNTO[mensagens.ENCERRAMENTO]), [])
+		self.assertTrue(self._carimbos().encerramento_avisado_em)
+
+	def test_abertura_desligada_nao_cala_o_encerramento(self):
+		self._abrir_recebendo(msg_abertura=0)
+		mensagens.processar_atividade(self.atividade)
+		mensagens.processar_atividade(self.atividade, now_datetime() + timedelta(days=11))
+		self.assertEqual(self._logs(mensagens.ASSUNTO[mensagens.ABERTURA]), [])
+		self.assertEqual(len(self._logs(mensagens.ASSUNTO[mensagens.ENCERRAMENTO])), 1)
+
 	def test_encerramento_antigo_nao_manda(self):
 		self._abrir_recebendo()
 		mensagens.processar_atividade(self.atividade, now_datetime() + timedelta(days=30))
@@ -315,6 +360,21 @@ class TestInclusaoEReenvio(_BaseMensagens):
 		self.assertEqual(logs[0].destinatario_nome, "ZZ Responsavel Exemplo")
 		self.assertIn("Irmao Tres", logs[0].conteudo)
 		self.assertIn(pagamento_publico.url_publica("Responsavel", self.responsavel), logs[0].conteudo)
+
+	def test_inclusao_desligada_na_atividade_nao_manda(self):
+		self._abrir_recebendo(msg_inclusao=0)
+		mensagens.processar_atividade(self.atividade)
+		outro = _associado("ZZ Outro Jovem Exemplo", "Beneficiário", "2015-01-01", secao="")
+		frappe.get_doc(
+			{
+				"doctype": "Responsavel Vinculo",
+				"responsavel": self.responsavel,
+				"beneficiario_associado": outro,
+				"primeiro_responsavel": 1,
+			}
+		).insert(ignore_permissions=True)
+		self._incluir(outro)
+		self.assertEqual(self._logs(mensagens.ASSUNTO[mensagens.INCLUSAO]), [])
 
 	def test_inclusao_antes_da_abertura_avisada_nao_manda(self):
 		self._abrir_recebendo()
@@ -355,7 +415,7 @@ class TestInclusaoEReenvio(_BaseMensagens):
 		self.assertFalse(self._reenviar(self.irmao1)["ok"])
 
 	def test_reenvio_com_mensagens_desligadas(self):
-		self._abrir_recebendo(enviar_mensagens=0)
+		self._abrir_recebendo(msg_abertura=0)
 		resultado = self._reenviar(self.irmao1)
 		self.assertFalse(resultado["ok"])
 		self.assertEqual(self._logs(mensagens.ASSUNTO_REENVIO), [])

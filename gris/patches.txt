@@ -72,3 +72,4 @@ gris.patches.preencher_configuracoes_de_atividades
 gris.patches.semear_modelos_de_oficio
 gris.patches.preparar_cobranca_de_atividades
 gris.patches.participantes_adulto_pela_categoria
+gris.patches.atividades_mensagens_por_switch

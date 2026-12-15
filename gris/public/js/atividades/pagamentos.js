@@ -172,7 +172,7 @@
 			$("#pg-responsaveis-item").hidden = !!a.so_adultos;
 			$("#pg-adultos-nota").hidden = !a.so_adultos;
 			$("#pg-responsaveis input").checked = !!a.config.responsaveis_participam;
-			$("#pg-mensagens input").checked = !!a.config.enviar_mensagens;
+			desenharMensagens();
 			$("#pg-secoes-item").hidden = !!(a.todo_o_grupo || a.so_adultos);
 			$("#pg-todo-nota").hidden = !a.todo_o_grupo || !!a.so_adultos;
 			const rascunho = a.status === "Rascunho";
@@ -185,6 +185,54 @@
 			desenharSecoes();
 			mostrar("form");
 			pedirPrevia(0);
+		}
+
+		// Interruptor de cada mensagem nesta atividade. Desligada para todas (Configurações de
+		// Atividades), o switch aparece travado e desligado: o que vale é a de todas.
+		function desenharMensagens() {
+			const a = st.aba;
+			$("#pg-msgs").innerHTML = (a.mensagens || [])
+				.map((m) => {
+					const ligada = m.global && !!a.config[m.campo];
+					const id = `pg-msg-${m.tipo}`;
+					return `<div class="pg-msg${ligada ? "" : " pg-msg--off"}">
+						<div class="pg-msg__texto">
+							<b id="${id}-rotulo">${esc(m.titulo)}</b>
+							<p class="pg-msg__quando">${icone("clock")}<span>${esc(m.quando)} · <b>${esc(
+						m.para
+					)}</b></span></p>
+							${
+								m.global
+									? ""
+									: `<p class="pg-msg__quando">${icone(
+											"lock"
+									  )}<span>Desligada para todas as atividades, nas Configurações de Atividades.</span></p>`
+							}
+							<details class="pg-msg__exemplo"><summary>${icone("eye")} Ver texto</summary><p>${esc(
+						m.texto
+					)}</p></details>
+						</div>
+						<label class="switch pg-msg__switch"><input type="checkbox" role="switch" class="input" data-pg-msg="${esc(
+							m.campo
+						)}" aria-labelledby="${id}-rotulo" ${ligada ? "checked" : ""} ${
+						m.global ? "" : "disabled"
+					}></label>
+					</div>`;
+				})
+				.join("");
+		}
+
+		function aberturaGlobal() {
+			const m = (st.aba.mensagens || []).find((x) => x.tipo === "abertura");
+			return !m || m.global;
+		}
+
+		function resumoDasMensagens(a) {
+			const todas = a.mensagens || [];
+			const ligadas = todas.filter((m) => m.global && a.config[m.campo]);
+			if (!ligadas.length) return "Desligadas";
+			if (ligadas.length === todas.length) return "Todas ligadas";
+			return ligadas.map((m) => m.titulo).join(", ");
 		}
 
 		function desenharCategorias() {
@@ -276,7 +324,12 @@
 				limite_vendas: lerData("limite"),
 				secoes_elegiveis: c.secoes_elegiveis,
 				responsaveis_participam: $("#pg-responsaveis input").checked ? 1 : 0,
-				enviar_mensagens: $("#pg-mensagens input").checked ? 1 : 0,
+				...Object.fromEntries(
+					Array.from(document.querySelectorAll("#pg-msgs [data-pg-msg]")).map((el) => [
+						el.dataset.pgMsg,
+						el.checked ? 1 : 0,
+					])
+				),
 			};
 		}
 
@@ -342,11 +395,11 @@
 				  }`
 				: plural(d.adultos, "adulto", "adultos");
 			let nota = "";
-			if (!config.enviar_mensagens)
+			if (!config.msg_abertura || !aberturaGlobal())
 				nota = caixaAviso(
 					"info",
 					"message-circle-off",
-					"Mensagens desligadas: avise as famílias por fora. O link fica na página delas no Gris."
+					"Mensagem de abertura desligada: avise as famílias por fora. O link fica na página delas no Gris."
 				);
 			else if (d.total && st.aba.status === "Rascunho")
 				nota = caixaAviso(
@@ -681,9 +734,7 @@
 				a.quando.limite
 			)}</span></div>
 							<div class="pg-linha"><span>Seções</span><span>${esc(secoes)}</span></div>
-							<div class="pg-linha"><span>Mensagens</span><span class="atv-status atv-status--${
-								a.config.enviar_mensagens ? "ok" : "neutro"
-							}">${a.config.enviar_mensagens ? "Ligadas" : "Desligadas"}</span></div>
+							<div class="pg-linha"><span>Mensagens</span><span>${esc(resumoDasMensagens(a))}</span></div>
 						</div>
 						${
 							a.pode_configurar
@@ -874,7 +925,7 @@
 				}
 				if (t.closest("#pg-responsaveis")) return aoMudarResponsaveis(t.checked);
 				if (
-					t.closest("#pg-mensagens") ||
+					t.closest("#pg-msgs") ||
 					t.closest("#pg-inicio-dia") ||
 					t.closest("#pg-inicio-hora") ||
 					t.closest("#pg-limite-dia") ||

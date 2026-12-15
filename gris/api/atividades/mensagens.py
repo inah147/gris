@@ -21,9 +21,11 @@ mesmo quando a mensagem está desligada: ligar as mensagens depois não dispara 
 atrasada. "Estender prazo" (``cobranca._mudar_status`` de Encerrado para Recebendo) zera o
 carimbo do encerramento, que então avisa de novo quando fechar.
 
-Interruptores: "Enviar mensagens" na atividade e, para todas, ``msg_abertura_pagamento``,
+Interruptores: cada mensagem tem o seu em duas camadas, e só sai com as duas ligadas.
+Na atividade, ``msg_abertura``, ``msg_inclusao`` e ``msg_encerramento`` do ``Financeiro da
+Atividade`` (aba Pagamentos); para todas, ``msg_abertura_pagamento``,
 ``msg_participante_incluido`` e ``msg_encerramento_financeiro`` (Check do Single, lidos com
-``get_singles_dict``: campo ausente vale ligado). As mensagens entram na fila do WhatsApp
+``get_singles_dict``). Nas duas, campo ausente vale ligado. O reenvio segue a abertura. As mensagens entram na fila do WhatsApp
 (``gris.utils.whatsapp``) e ficam no ``Log de Mensagem`` com a referência da atividade.
 """
 
@@ -48,6 +50,11 @@ INTERRUPTOR = {
 	ABERTURA: "msg_abertura_pagamento",
 	INCLUSAO: "msg_participante_incluido",
 	ENCERRAMENTO: "msg_encerramento_financeiro",
+}
+CAMPO_DA_ATIVIDADE = {
+	ABERTURA: "msg_abertura",
+	INCLUSAO: "msg_inclusao",
+	ENCERRAMENTO: "msg_encerramento",
 }
 CAMPO_DO_MODELO = {
 	ABERTURA: "modelo_msg_abertura",
@@ -197,6 +204,12 @@ def ligada(config: dict, tipo: str) -> bool:
 	return True if valor is None or valor == "" else bool(cint(valor))
 
 
+def ligada_na_atividade(fin, tipo: str) -> bool:
+	"""Interruptor da mensagem nesta atividade (``Financeiro da Atividade``). Ausente vale ligado."""
+	valor = fin.get(CAMPO_DA_ATIVIDADE[tipo]) if fin else None
+	return True if valor is None or valor == "" else bool(cint(valor))
+
+
 def modelo(config: dict, tipo: str) -> str:
 	return cstr(config.get(CAMPO_DO_MODELO[tipo])).strip() or MODELOS[tipo]
 
@@ -240,6 +253,30 @@ def valores_da_atividade(atividade: str) -> dict:
 		"coordenador": cstr(primeiro.get("nome_completo")).strip(),
 		"telefone_coordenador": cstr(primeiro.get("telefone")).strip(),
 		"coordenadores": lista_de_nomes([cstr(c.nome_completo).strip() for c in coordenacao]),
+	}
+
+
+def textos_de_exemplo(atividade: str, config: dict | None = None) -> dict[str, str]:
+	"""Como cada mensagem sai nesta atividade, para o "Ver texto" da aba Pagamentos.
+
+	Os dados são os da atividade; o destinatário e o participante são de exemplo. O
+	encerramento sai com os totais de agora.
+	"""
+	config = configuracoes() if config is None else config
+	valores = {
+		**valores_da_atividade(atividade),
+		"nome_destinatario": "Ana",
+		"link": f"{get_url()}/atividade/pagar/…",
+	}
+	return {
+		ABERTURA: aplicar_modelo(
+			modelo(config, ABERTURA),
+			{**valores, "lista_participantes": "• Pedro — R$ 180,00\n• Laura — R$ 180,00"},
+		),
+		INCLUSAO: aplicar_modelo(
+			modelo(config, INCLUSAO), {**valores, "nome_participante": "Pedro", "valor": "180,00"}
+		),
+		ENCERRAMENTO: texto_de_encerramento(atividade, config),
 	}
 
 
@@ -455,16 +492,15 @@ def processar_atividade(atividade: str, agora=None) -> dict:
 	cobranca.atualizar_pelo_relogio(atividade, agora, avisar=False)
 	fin = cobranca.financeiro(atividade, for_update=True)
 	config = configuracoes()
-	ligadas = cint(fin.enviar_mensagens)
 
 	if fin.status == cobranca.RECEBENDO and not fin.abertura_avisada_em:
-		if ligadas and ligada(config, ABERTURA):
+		if ligada_na_atividade(fin, ABERTURA) and ligada(config, ABERTURA):
 			feito["abertura"] = enviar_abertura(atividade, config)
 		frappe.db.set_value(cobranca.DOCTYPE, atividade, "abertura_avisada_em", agora, update_modified=False)
 
 	if fin.status == cobranca.ENCERRADO and not fin.encerramento_avisado_em:
 		recente = fin.limite_vendas and get_datetime(fin.limite_vendas) >= agora - ENCERRAMENTO_RECENTE
-		if ligadas and ligada(config, ENCERRAMENTO) and recente:
+		if ligada_na_atividade(fin, ENCERRAMENTO) and ligada(config, ENCERRAMENTO) and recente:
 			feito["encerramento"] = bool(enviar_encerramento(atividade, config))
 		frappe.db.set_value(
 			cobranca.DOCTYPE, atividade, "encerramento_avisado_em", agora, update_modified=False
@@ -552,7 +588,7 @@ def _janela_aberta_com_mensagens(atividade: str, tipo: str, config: dict) -> fra
 	if not cint(frappe.db.get_value("Calendario", atividade, "tem_cobranca")):
 		return None
 	fin = cobranca.financeiro(atividade)
-	if not fin or not cint(fin.cobrar) or not cint(fin.enviar_mensagens) or not ligada(config, tipo):
+	if not fin or not cint(fin.cobrar) or not ligada_na_atividade(fin, tipo) or not ligada(config, tipo):
 		return None
 	status = cobranca.status_pelo_relogio(fin.status, fin.inicio_pagamento, fin.limite_vendas, now_datetime())
 	return fin if status == cobranca.RECEBENDO else None

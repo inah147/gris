@@ -212,7 +212,7 @@ def _dados(valores: dict, inicio, limite, **extras) -> dict:
 		"limite_vendas": str(limite)[:16] if limite else "",
 		"secoes_elegiveis": extras.pop("secoes", [SECAO]),
 		"responsaveis_participam": extras.pop("responsaveis_participam", 0),
-		"enviar_mensagens": extras.pop("enviar_mensagens", 1),
+		**{campo: extras.pop(campo, 1) for campo in ("msg_abertura", "msg_inclusao", "msg_encerramento")},
 	}
 
 

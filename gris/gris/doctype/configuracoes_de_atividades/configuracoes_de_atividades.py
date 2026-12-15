@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Grupo Escoteiro Professora Inah de Mello - 47/SP and contributors
 # For license information, please see license.txt
 
-"""Mensagens, carteira, raio do plano de segurança e pasta dos ofícios das atividades.
+"""Mensagens, carteira e raio do plano de segurança das atividades.
 
 As chaves do Google Maps ficam em Configuracoes de Localizacao, não aqui.
 """
@@ -23,15 +23,9 @@ def raio_de_busca_km() -> int:
 
 class ConfiguracoesdeAtividades(Document):
 	def validate(self):
-		from gris.api.google_workspace.festa_drive import extract_drive_folder_id
-
 		raio = cint(self.raio_busca_km)
 		if raio < 1 or raio > RAIO_MAXIMO_KM:
 			frappe.throw(_("O raio de busca precisa ficar entre 1 e {0} km.").format(RAIO_MAXIMO_KM))
-
-		pasta = (self.pasta_oficios_drive or "").strip()
-		# Aceita o link colado do navegador; guarda só o ID.
-		self.pasta_oficios_drive = extract_drive_folder_id(pasta) or pasta
 
 
 @frappe.whitelist()

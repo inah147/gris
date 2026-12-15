@@ -143,7 +143,7 @@ def travar_saidas():
 		sys.exit("A integração de WhatsApp está ligada: este teste poderia mandar mensagens. Abortado.")
 	if not frappe.db.get_single_value("Configuracoes de Localizacao", "habilitar_google_maps"):
 		sys.exit("O Google Maps está desligado no site: a jornada pede a busca de verdade. Abortado.")
-	if (frappe.db.get_singles_dict("Configuracoes de Atividades").get("pasta_oficios_drive") or "").strip():
+	if (frappe.db.get_singles_dict("Configuracoes de Oficios").get("pasta_drive") or "").strip():
 		sys.exit("A pasta dos ofícios está configurada: o botão do Google Docs iria ao Drive. Abortado.")
 	uel = frappe.db.get_singles_dict("Definicao da UEL")
 	estado_inicial["sede"] = {k: uel.get(k) for k in SEDE_FICTICIA}

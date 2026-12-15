@@ -3,7 +3,7 @@
 """Ofício da atividade no Google Docs (RF-26), no padrão de `assembleia_drive`.
 
 Copia o Google Doc do papel timbrado (`Configuracoes de Comunicacao.link_papel_timbrado`)
-para a pasta dos ofícios (`Configuracoes de Atividades.pasta_oficios_drive`) e escreve o
+para a pasta dos ofícios (`Configuracoes de Oficios.pasta_drive`) e escreve o
 conteúdo pela Docs API com `assembleia_drive.escrever_conteudo`. O Doc fica na pasta,
 editável; o Gris guarda só o link.
 
@@ -23,7 +23,7 @@ from gris.api.google_workspace.festa_drive import extract_drive_folder_id
 from gris.api.google_workspace.recepcao_drive import _get_docs_service, extract_google_doc_id
 
 DOCTYPE_COMUNICACAO = "Configuracoes de Comunicacao"
-DOCTYPE_ATIVIDADES = "Configuracoes de Atividades"
+DOCTYPE_OFICIOS = "Configuracoes de Oficios"
 
 
 class ErroDoGoogle(frappe.ValidationError):
@@ -35,7 +35,7 @@ def mensagem_do_google(erro: HttpError) -> str:
 	if status == 404:
 		return _(
 			"O papel timbrado ou a pasta dos ofícios não foram encontrados no Drive. "
-			"Confira os links em Configurações de Comunicação e Configurações de Atividades."
+			"Confira os links em Configurações de Comunicação e Configurações de Ofícios."
 		)
 	if status == 403:
 		return _(
@@ -56,10 +56,10 @@ def _timbrado_id() -> str:
 
 
 def _pasta_id() -> str:
-	valor = (frappe.db.get_singles_dict(DOCTYPE_ATIVIDADES).get("pasta_oficios_drive") or "").strip()
+	valor = (frappe.db.get_singles_dict(DOCTYPE_OFICIOS).get("pasta_drive") or "").strip()
 	pasta = extract_drive_folder_id(valor) or valor
 	if not pasta:
-		raise ErroDoGoogle(_("Escolha a pasta dos ofícios no Drive em Configurações de Atividades, no Desk."))
+		raise ErroDoGoogle(_("Escolha a pasta dos ofícios no Drive em Configurações de Ofícios, no Desk."))
 	return pasta
 
 

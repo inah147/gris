@@ -18,9 +18,7 @@
   "categoria_credito_atividade",
   "categoria_repasse_atividade",
   "seguranca_section",
-  "raio_busca_km",
-  "oficios_section",
-  "pasta_oficios_drive"
+  "raio_busca_km"
  ],
  "fields": [
   {
@@ -96,17 +94,6 @@
    "fieldtype": "Link",
    "label": "Categoria do repasse",
    "options": "Categoria de Transacao"
-  },
-  {
-   "fieldname": "oficios_section",
-   "fieldtype": "Section Break",
-   "label": "Ofícios"
-  },
-  {
-   "description": "Cole o link da pasta ou só o ID.",
-   "fieldname": "pasta_oficios_drive",
-   "fieldtype": "Data",
-   "label": "Pasta dos ofícios no Google Drive"
   },
   {
    "fieldname": "seguranca_section",

@@ -352,7 +352,7 @@ class TestGoogleDocs(_Base):
 	def setUp(self):
 		super().setUp()
 		frappe.db.set_single_value("Configuracoes de Comunicacao", "link_papel_timbrado", TIMBRADO)
-		frappe.db.set_single_value("Configuracoes de Atividades", "pasta_oficios_drive", PASTA)
+		frappe.db.set_single_value("Configuracoes de Oficios", "pasta_drive", PASTA)
 		drive = MagicMock()
 		drive.files.return_value.copy.return_value.execute.return_value = {"id": "1DocDoOficioABCDEFGHIJK"}
 		docs = MagicMock()
@@ -384,6 +384,29 @@ class TestGoogleDocs(_Base):
 		de_novo = api.exportar_google_docs(a.name)
 		self.assertTrue(de_novo["reaproveitado"])
 		self.assertEqual(self.drive.files.return_value.copy.call_count, 1)
+
+	def test_pasta_colada_como_link_guarda_so_o_id(self):
+		config = frappe.get_single("Configuracoes de Oficios")
+		config.pasta_drive = f"https://drive.google.com/drive/folders/{PASTA}?usp=sharing"
+		config.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_single_value("Configuracoes de Oficios", "pasta_drive"), PASTA)
+
+	def test_patch_leva_a_pasta_de_atividades_para_oficios(self):
+		from gris.patches import oficios_pasta_do_drive
+
+		frappe.db.set_single_value("Configuracoes de Oficios", "pasta_drive", "")
+		frappe.db.delete(
+			"Singles", {"doctype": "Configuracoes de Atividades", "field": "pasta_oficios_drive"}
+		)
+		frappe.db.sql(
+			"insert into `tabSingles` (doctype, field, value) values (%s, %s, %s)",
+			("Configuracoes de Atividades", "pasta_oficios_drive", PASTA),
+		)
+		oficios_pasta_do_drive.execute()
+		self.assertEqual(frappe.db.get_singles_dict("Configuracoes de Oficios").get("pasta_drive"), PASTA)
+		self.assertIsNone(
+			frappe.db.get_singles_dict("Configuracoes de Atividades").get("pasta_oficios_drive")
+		)
 
 
 # ------------------------------------------------------------------ número sem corrida

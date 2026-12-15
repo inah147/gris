@@ -76,3 +76,4 @@ gris.patches.atividades_mensagens_por_switch
 gris.patches.atividades_quem_participa_na_atividade
 gris.patches.oficios_reformulacao
 gris.patches.semear_acesso_oficios
+gris.patches.oficios_pasta_do_drive

@@ -194,7 +194,8 @@ def _associado(nome, categoria, nascimento, usuario=None):
 			"data_de_nascimento": nascimento,
 			"categoria": categoria,
 			"secao": SECAO,
-			"ramo": "Escoteiro",
+			# Jovem sem ramo: senão os escotistas reais do ramo entram na lista pelo ramo.
+			"ramo": "" if categoria == "Beneficiário" else "Escoteiro",
 			"telefone": "41 90000-0099",
 			"validade_registro": "2027-12-31",
 			"historico_no_grupo": [{"data_de_ingresso": "2020-01-01"}],

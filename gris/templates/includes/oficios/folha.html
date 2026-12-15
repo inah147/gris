@@ -1,0 +1,41 @@
+{#- Folha do ofício: a mesma na prévia de /administracao/oficios e no PDF (WeasyPrint).
+    Montada por gris.api.oficios.documento.html_da_folha. `corpo_html` já chega escapado
+    (documento.markdown_para_html); o resto passa por `| e`: o Jinja do Frappe não escapa sozinho. -#}
+<div class="ofc-folha">
+	<header class="ofc-cabeca">
+		{% if logo %}<img class="ofc-logo" src="{{ logo | e }}" alt="">{% endif %}
+		<div class="ofc-uel">
+			<p class="ofc-uel__nome">{{ uel.nome | e }}{% if uel.numeral %} — {{ uel.numeral | e }}{% endif %}</p>
+			<p class="ofc-uel__dados">{{ uel.dados | e }}</p>
+		</div>
+	</header>
+	<div class="ofc-meta">
+		<p class="ofc-meta__numero">Ofício nº {% if doc.numero %}{{ doc.numero | e }}{% else %}<span class="ofc-provisorio">número na emissão</span>{% endif %}</p>
+		<p class="ofc-meta__data">{{ doc.local_data | e }}</p>
+	</div>
+	{% if doc.enderecamento %}<p class="ofc-dest">{{ doc.enderecamento | e }}</p>{% endif %}
+	<p class="ofc-assunto"><strong>Assunto:</strong> {% if doc.assunto %}{{ doc.assunto | e }}{% else %}<span class="ofc-falta">escreva o assunto</span>{% endif %}</p>
+	{% if doc.saudacao %}<p class="ofc-saudacao">{{ doc.saudacao | e }}</p>{% endif %}
+	<div class="ofc-corpo">
+		{{ corpo_html }}
+	</div>
+	{% if doc.encerramento %}<p class="ofc-encerramento">{{ doc.encerramento | e }}</p>{% endif %}
+	{% if doc.signatarios %}
+	<table class="ofc-assinaturas" role="presentation">
+		{% for linha in doc.signatarios | batch(2) %}
+		<tr>
+			{% for s in linha %}
+			<td{% if linha | length == 1 %} colspan="2"{% endif %}>
+				<p class="ofc-assina__linha" aria-hidden="true"></p>
+				<p class="ofc-assina__nome">{{ s.nome | e }}</p>
+				{% if s.cargo %}<p class="ofc-assina__cargo">{{ s.cargo | e }}</p>{% endif %}
+			</td>
+			{% endfor %}
+		</tr>
+		{% endfor %}
+	</table>
+	{% else %}
+	<p class="ofc-sem-assinatura"><span class="ofc-falta">escolha quem assina</span></p>
+	{% endif %}
+	{% if doc.anexos %}<p class="ofc-anexos"><strong>Anexos:</strong> {{ doc.anexos | join("; ") | e }}.</p>{% endif %}
+</div>

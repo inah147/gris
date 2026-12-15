@@ -354,10 +354,10 @@ PAGE_ROLES: dict[str, list[str]] = {
 	# Locais e visitas técnicas: papéis do calendário. Quem coordena atividade por vir também
 	# abre e edita (a página e os endpoints conferem: gris.api.atividades.permissoes).
 	"/calendario/locais": ["Visualizador Calendario", "Gestor Calendario", "Editor Calendario"],
-	# Ofícios (em Administração desde 12/2026): quem edita o calendário. O coordenador sem papel
-	# também abre, pela aba Ofícios da atividade dele (a página e os endpoints conferem:
-	# gris.api.atividades.oficios).
-	"/administracao/oficios": ["Gestor Calendario", "Editor Calendario"],
+	# Ofícios (em Administração desde 12/2026): papel Ofícios e quem edita o calendário. O
+	# coordenador sem papel também abre, pela aba Ofícios da atividade dele (a página e os
+	# endpoints conferem: gris.api.oficios.permissoes).
+	"/administracao/oficios": ["Oficios", "Gestor Calendario", "Editor Calendario"],
 	# O organograma é a estrutura do grupo, aberta a qualquer pessoa logada. O índice
 	# do módulo acompanha porque o breadcrumb da página aponta para ele — e filtra os
 	# próprios cards por acesso (ver www/gestao_adultos/index.py).

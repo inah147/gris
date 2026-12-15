@@ -192,9 +192,9 @@ def destravar_saidas():
 def preparar_anonimizacao():
 	import frappe
 
-	from gris.api.atividades import oficios
+	from gris.api.oficios.documento import dados_da_uel
 
-	uel = oficios.dados_da_uel()
+	uel = dados_da_uel()
 	for chave, ficticio in UEL_EXEMPLO.items():
 		real = (uel.get(chave) or "").strip()
 		if real and len(real) > 3:
@@ -1148,33 +1148,45 @@ def plano_de_seguranca(t, ctx):
 
 
 def oficio(t, ctx):
-	etapa("2c. coordenação gera o ofício (PDF) a partir da página")
+	etapa("2c. coordenação emite o ofício (PDF) a partir da página")
 	page = t.page
-	t.abrir(f"/calendario/atividades/{ctx['atividade']}")
-	page.locator("a", has_text="Gerar ofício").first.click()
-	page.wait_for_selector("#ofc-automaticos [data-campo]", timeout=20000)
+	t.abrir(f"/calendario/atividades/{ctx['atividade']}?aba=oficios")
+	page.locator("#atv-oficios a", has_text="Novo ofício").first.click()
+	page.wait_for_selector(".ofp-modelo", timeout=20000)
+	page.locator(".ofp-modelo", has_text="Comunicação à segurança pública").click()
+	page.wait_for_selector("#ofp-form [data-campo=qtd_jovens]", timeout=20000)
 	checa(
-		"ofício: crianças (Ana, Bruno e Carla)", page.locator('[data-auto="qtd_criancas"]').input_value(), "3"
+		"ofício: crianças e jovens (Ana, Bruno e Carla)",
+		page.locator("[data-campo=qtd_jovens] input").input_value(),
+		"3",
 	)
-	checa("ofício: adultos (Marina e Sara)", page.locator('[data-auto="qtd_adultos"]').input_value(), "2")
-	with page.expect_response(lambda r: "oficios.montar" in r.url, timeout=15000):
-		page.fill("#ofc-l-destinatario_nome", "Fulano Exemplo")
-	page.fill("#ofc-l-destinatario_cargo", "Administração do parque")
-	with page.expect_response(lambda r: "oficios.montar" in r.url, timeout=15000):
-		page.fill("#ofc-l-destinatario_orgao", "Prefeitura Exemplo")
+	checa(
+		"ofício: adultos (Marina e Sara)", page.locator("[data-campo=qtd_adultos] input").input_value(), "2"
+	)
+	with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+		page.fill("#ofp-d-nome", "Fulano Exemplo")
+	page.fill("#ofp-d-cargo", "Administração do parque")
+	with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+		page.fill("#ofp-d-entidade", "Prefeitura Exemplo")
+	if page.locator("#ofp-signatarios li").count() == 0:
+		page.locator("#ofp-bloco-signatarios > summary").click()
+		page.locator("#ofp-add-signatario > button").click()
+		with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+			page.locator("#ofp-add-signatario [role=option]:not([data-value=''])").first.click()
 	page.wait_for_timeout(400)
 	t.foto("08-oficio")
-	with page.expect_download(timeout=90000) as download:
-		r, dados = _esperar(
-			page,
-			"oficios.exportar_pdf",
-			lambda: page.locator("[data-exportar=pdf]:visible").first.click(),
-			90000,
-		)
-	checa("ofício: exportar_pdf HTTP", r.status, 200)
-	conteudo = pathlib.Path(download.value.path()).read_bytes()
-	verdade("ofício: PDF baixado", conteudo.startswith(b"%PDF"))
-	ctx["oficio"] = (dados or {}).get("oficio")
+	# no celular as ações ficam na barra flutuante (.ofp-barra), não no cabeçalho
+	page.locator("[data-acao=emitir]:visible").first.click()
+	page.wait_for_selector("#ofp-dlg-emitir[open] #ofp-confirmar-emitir", timeout=15000)
+	verdade("ofício: sem pendência para emitir", page.locator("#ofp-confirmar-emitir").is_enabled())
+	with page.expect_navigation(timeout=90000):
+		page.locator("#ofp-confirmar-emitir").click()
+	page.wait_for_selector(".ofp-ficha", timeout=20000)
+	ctx["oficio"] = page.url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+	href = page.locator("a[download]", has_text="Baixar PDF").get_attribute("href")
+	pdf = page.request.get(f"{BASE}{href}")
+	checa("ofício: PDF HTTP", pdf.status, 200)
+	verdade("ofício: PDF baixado", pdf.body()[:4] == b"%PDF")
 	google_docs_simulado(ctx)
 
 
@@ -1182,8 +1194,8 @@ def google_docs_simulado(ctx):
 	"""O mesmo ofício no Google Docs, em processo e com o Drive simulado."""
 	import frappe
 
-	from gris.api.atividades import oficios
 	from gris.api.google_workspace import oficio_drive
+	from gris.api.oficios import api as oficios
 
 	_banco()
 	drive = MagicMock()
@@ -1201,7 +1213,7 @@ def google_docs_simulado(ctx):
 			patch.object(oficio_drive, "_get_docs_service", return_value=docs),
 			patch.object(oficio_drive, "_execute_with_retry", side_effect=lambda fn: fn()),
 		):
-			r = oficios.exportar_google_docs({"oficio": ctx["oficio"]})
+			r = oficios.exportar_google_docs(ctx["oficio"])
 		frappe.db.commit()
 	finally:
 		frappe.set_user("Administrator")

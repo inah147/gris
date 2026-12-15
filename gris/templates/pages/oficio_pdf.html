@@ -1,5 +1,5 @@
-{#- PDF do ofício (WeasyPrint, A4 retrato). Montado por gris.api.atividades.oficios.gerar_pdf:
-    `folha` é a mesma folha da prévia (templates/includes/atividades/oficio_folha.html), já
+{#- PDF do ofício (WeasyPrint, A4 retrato). Montado por gris.api.oficios.documento.gerar_pdf:
+    `folha` é a mesma folha da prévia (templates/includes/oficios/folha.html), já
     renderizada e escapada. -#}
 <!doctype html>
 <html lang="pt-BR">
@@ -16,13 +16,13 @@
 	@page {
 		size: A4;
 		margin: 20mm 22mm 20mm 25mm;
+		@bottom-left { content: "{{ uel_nome | e }}";
+			font-family: "Figtree", sans-serif; font-size: 7.5pt; color: #5d6873; }
 		@bottom-right { content: "Ofício nº {{ numero | e }} · página " counter(page) " de " counter(pages);
 			font-family: "Figtree", sans-serif; font-size: 7.5pt; color: #5d6873; }
 	}
 	html, body { margin: 0; padding: 0; }
 	.ofc-folha { font-size: 11pt; }
-	/* A marca de "alterado" é só da tela. */
-	.ofc-folha mark.ofc-mudou { background: none; padding: 0; }
 </style>
 </head>
 <body>

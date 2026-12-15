@@ -1,56 +1,94 @@
 {
  "actions": [],
+ "autoname": "hash",
  "creation": "2026-12-11 20:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "status",
   "numero",
   "ano",
   "sequencia",
   "column_break_topo",
   "modelo",
+  "modo",
   "atividade",
+  "apresentacao",
   "destinatario_section",
   "destinatario_nome",
+  "tratamento",
   "destinatario_cargo",
+  "destinatario_setor",
   "column_break_destinatario",
-  "destinatario_orgao",
-  "conteudo_section",
-  "texto_adicional",
-  "valores",
-  "alterados",
+  "destinatario_entidade",
+  "destinatario_email",
+  "destinatario_endereco",
+  "texto_section",
+  "assunto",
+  "assunto_personalizado",
+  "enderecamento",
+  "enderecamento_personalizado",
+  "saudacao",
+  "saudacao_personalizado",
+  "encerramento",
+  "encerramento_personalizado",
+  "column_break_texto",
+  "campos",
+  "informacoes_adicionais",
+  "corpo",
+  "corpo_sugerido",
+  "signatarios_section",
+  "signatarios",
+  "emissao_section",
+  "elaborado_por",
+  "revisao_pedida_por",
+  "emitido_por",
+  "emitido_em",
+  "column_break_emissao",
+  "enviado_em",
+  "cancelado_por",
+  "cancelado_em",
+  "motivo_cancelamento",
+  "documento_emitido",
   "exportacao_section",
   "pdf",
-  "google_doc_url",
-  "google_doc_hash",
   "column_break_exportacao",
-  "gerado_por",
-  "exportado_em"
+  "google_doc_url",
+  "google_doc_hash"
  ],
  "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Situação",
+   "options": "Rascunho\nEm revisão\nEmitido\nEnviado\nCancelado",
+   "default": "Rascunho",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
   {
    "fieldname": "numero",
    "fieldtype": "Data",
    "label": "Número",
+   "unique": 1,
    "read_only": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1,
-   "length": 20,
-   "description": "NNN/AAAA, atribuído na primeira exportação."
+   "no_copy": 1
   },
   {
    "fieldname": "ano",
    "fieldtype": "Int",
    "label": "Ano",
    "read_only": 1,
-   "search_index": 1
+   "no_copy": 1
   },
   {
    "fieldname": "sequencia",
    "fieldtype": "Int",
-   "label": "Sequência no ano",
+   "label": "Sequência",
    "read_only": 1,
-   "hidden": 1
+   "no_copy": 1
   },
   {
    "fieldname": "column_break_topo",
@@ -58,22 +96,29 @@
   },
   {
    "fieldname": "modelo",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Modelo",
-   "options": "Modelo de Oficio",
-   "reqd": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
+   "description": "Chave do modelo em gris.api.oficios.modelos."
+  },
+  {
+   "fieldname": "modo",
+   "fieldtype": "Select",
+   "label": "Modo",
+   "options": "Orientado\nLivre",
+   "default": "Orientado"
   },
   {
    "fieldname": "atividade",
    "fieldtype": "Link",
    "label": "Atividade",
-   "options": "Calendario",
-   "reqd": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
+   "options": "Calendario"
+  },
+  {
+   "fieldname": "apresentacao",
+   "fieldtype": "Select",
+   "label": "Apresentação institucional",
+   "options": "Completa\nResumida\nSem",
+   "default": "Completa"
   },
   {
    "fieldname": "destinatario_section",
@@ -83,100 +128,243 @@
   {
    "fieldname": "destinatario_nome",
    "fieldtype": "Data",
-   "label": "Nome",
-   "length": 140
+   "label": "Nome da pessoa"
+  },
+  {
+   "fieldname": "tratamento",
+   "fieldtype": "Select",
+   "label": "Pronome de tratamento",
+   "options": "\nSenhor\nSenhora\nDoutor\nDoutora\nExcelentíssimo Senhor\nExcelentíssima Senhora"
   },
   {
    "fieldname": "destinatario_cargo",
    "fieldtype": "Data",
-   "label": "Cargo",
-   "length": 140
+   "label": "Cargo ou função"
+  },
+  {
+   "fieldname": "destinatario_setor",
+   "fieldtype": "Data",
+   "label": "Departamento ou setor"
   },
   {
    "fieldname": "column_break_destinatario",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "destinatario_orgao",
+   "fieldname": "destinatario_entidade",
    "fieldtype": "Data",
-   "label": "Órgão",
-   "length": 140,
+   "label": "Entidade ou instituição",
    "in_list_view": 1
   },
   {
-   "fieldname": "conteudo_section",
-   "fieldtype": "Section Break",
-   "label": "Conteúdo"
+   "fieldname": "destinatario_email",
+   "fieldtype": "Data",
+   "label": "E-mail",
+   "options": "Email"
   },
   {
-   "fieldname": "texto_adicional",
+   "fieldname": "destinatario_endereco",
    "fieldtype": "Small Text",
-   "label": "Texto adicional"
+   "label": "Endereço"
   },
   {
-   "fieldname": "valores",
+   "fieldname": "texto_section",
+   "fieldtype": "Section Break",
+   "label": "Texto"
+  },
+  {
+   "fieldname": "assunto",
+   "fieldtype": "Small Text",
+   "label": "Assunto"
+  },
+  {
+   "fieldname": "assunto_personalizado",
+   "fieldtype": "Check",
+   "label": "Assunto personalizado"
+  },
+  {
+   "fieldname": "enderecamento",
+   "fieldtype": "Small Text",
+   "label": "Endereçamento"
+  },
+  {
+   "fieldname": "enderecamento_personalizado",
+   "fieldtype": "Check",
+   "label": "Endereçamento personalizado"
+  },
+  {
+   "fieldname": "saudacao",
+   "fieldtype": "Data",
+   "label": "Saudação"
+  },
+  {
+   "fieldname": "saudacao_personalizado",
+   "fieldtype": "Check",
+   "label": "Saudação personalizada"
+  },
+  {
+   "fieldname": "encerramento",
+   "fieldtype": "Data",
+   "label": "Encerramento"
+  },
+  {
+   "fieldname": "encerramento_personalizado",
+   "fieldtype": "Check",
+   "label": "Encerramento personalizado"
+  },
+  {
+   "fieldname": "column_break_texto",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "campos",
    "fieldtype": "JSON",
-   "label": "Valores usados",
+   "label": "Campos do modelo",
+   "description": "Só o que foi digitado; o resto vem da atividade. Guarda também os campos de outros modelos, para a troca de modelo."
+  },
+  {
+   "fieldname": "informacoes_adicionais",
+   "fieldtype": "Text",
+   "label": "Informações adicionais"
+  },
+  {
+   "fieldname": "corpo",
+   "fieldtype": "Long Text",
+   "label": "Corpo"
+  },
+  {
+   "fieldname": "corpo_sugerido",
+   "fieldtype": "Long Text",
+   "label": "Corpo sugerido pelo modelo",
    "read_only": 1
   },
   {
-   "fieldname": "alterados",
-   "fieldtype": "JSON",
-   "label": "Campos alterados",
+   "fieldname": "signatarios_section",
+   "fieldtype": "Section Break",
+   "label": "Signatários"
+  },
+  {
+   "fieldname": "signatarios",
+   "fieldtype": "Table",
+   "label": "Signatários",
+   "options": "Signatario do Oficio"
+  },
+  {
+   "fieldname": "emissao_section",
+   "fieldtype": "Section Break",
+   "label": "Emissão"
+  },
+  {
+   "fieldname": "elaborado_por",
+   "fieldtype": "Link",
+   "label": "Elaborado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revisao_pedida_por",
+   "fieldtype": "Link",
+   "label": "Revisão pedida por",
+   "options": "User",
    "read_only": 1,
-   "description": "Variáveis que deixaram de seguir a atividade."
+   "no_copy": 1
+  },
+  {
+   "fieldname": "emitido_por",
+   "fieldtype": "Link",
+   "label": "Emitido por",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "emitido_em",
+   "fieldtype": "Datetime",
+   "label": "Emitido em",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_emissao",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enviado_em",
+   "fieldtype": "Datetime",
+   "label": "Enviado em",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cancelado_por",
+   "fieldtype": "Link",
+   "label": "Cancelado por",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cancelado_em",
+   "fieldtype": "Datetime",
+   "label": "Cancelado em",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "motivo_cancelamento",
+   "fieldtype": "Small Text",
+   "label": "Motivo do cancelamento",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "documento_emitido",
+   "fieldtype": "JSON",
+   "label": "Documento emitido",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Texto final congelado na emissão: a folha e o PDF saem daqui, não do modelo nem da atividade."
   },
   {
    "fieldname": "exportacao_section",
    "fieldtype": "Section Break",
-   "label": "Exportação"
+   "label": "Arquivos"
   },
   {
    "fieldname": "pdf",
    "fieldtype": "Attach",
    "label": "PDF",
-   "read_only": 1
-  },
-  {
-   "fieldname": "google_doc_url",
-   "fieldtype": "Data",
-   "label": "Google Docs",
-   "options": "URL",
-   "read_only": 1
-  },
-  {
-   "fieldname": "google_doc_hash",
-   "fieldtype": "Data",
-   "label": "Conteúdo do Google Docs",
    "read_only": 1,
-   "hidden": 1,
-   "length": 64
+   "no_copy": 1
   },
   {
    "fieldname": "column_break_exportacao",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "gerado_por",
-   "fieldtype": "Link",
-   "label": "Gerado por",
-   "options": "User",
-   "read_only": 1
+   "fieldname": "google_doc_url",
+   "fieldtype": "Data",
+   "label": "Google Docs",
+   "options": "URL",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
-   "fieldname": "exportado_em",
-   "fieldtype": "Datetime",
-   "label": "Exportado em",
-   "read_only": 1
+   "fieldname": "google_doc_hash",
+   "fieldtype": "Data",
+   "label": "Assinatura do Google Docs",
+   "hidden": 1,
+   "no_copy": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 20:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Oficio",
+ "naming_rule": "Random",
  "owner": "Administrator",
  "permissions": [
   {
@@ -192,11 +380,19 @@
    "share": 1
   },
   {
+   "role": "Oficios",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
    "role": "Gestor Calendario",
    "read": 1,
    "write": 1,
    "create": 1,
-   "delete": 1,
    "export": 1,
    "print": 1,
    "report": 1
@@ -215,12 +411,10 @@
   }
  ],
  "row_format": "Dynamic",
+ "show_title_field_in_link": 0,
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "track_changes": 1,
- "autoname": "hash",
- "naming_rule": "Random",
- "title_field": "numero",
- "show_title_field_in_link": 0
+ "title_field": "assunto",
+ "track_changes": 1
 }

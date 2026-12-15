@@ -1,6 +1,8 @@
 {% extends "templates/web_sidebar_base.html" %}
 {% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
 {% from "public/design_system/components/generated/select.html.jinja" import select %}
+{% from "public/design_system/components/generated/datepicker.html.jinja" import datepicker %}
+{% from "public/design_system/components/generated/timepicker.html.jinja" import timepicker %}
 
 {% block title %}{{ titulo | e }}{% endblock %}
 
@@ -11,126 +13,446 @@
 
 {# oficio.js e oficio.css são injetados pelo Frappe (assets co-localizados): não referenciar
    manualmente. Jinja do Frappe não escapa sozinho: todo texto vindo do banco passa por `| e`.
-   Os campos automáticos são desenhados pelo oficio.js a partir de `estado.campos`. #}
+   Na elaboração, os campos do modelo, os signatários e os anexos são desenhados pelo
+   oficio.js a partir do estado que o servidor devolve (`gris.api.oficios.api.montar`). #}
 
-{% set e_ = estado %}
-{% set existente = e_ and e_.oficio %}
+{% macro situacao(s) -%}
+<span class="ofp-situacao ofp-situacao--{{ s | lower | replace(' ', '-') | replace('ã', 'a') }}" data-situacao>{{ s | e }}</span>
+{%- endmacro %}
+
+{% macro bloco(id, titulo, icone, resumo="", aberto=false, opcional=false) -%}
+<details class="ofp-bloco" id="ofp-bloco-{{ id }}" {% if aberto %}open{% endif %}>
+	<summary>
+		<span class="ofp-bloco__icone" aria-hidden="true">{{ lucide_icon(icone, size="sm") }}</span>
+		<span class="ofp-bloco__textos">
+			<span class="ofp-bloco__titulo">{{ titulo }}{% if opcional %} <span class="ofp-bloco__opcional">opcional</span>{% endif %}</span>
+			<span class="ofp-bloco__resumo" data-resumo="{{ id }}">{{ resumo | e }}</span>
+		</span>
+		<span class="ofp-bloco__seta" aria-hidden="true">{{ lucide_icon("chevron-down", size="sm") }}</span>
+	</summary>
+	<div class="ofp-bloco__corpo">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{% macro marca_da_parte(parte) -%}
+<span class="ofp-origem" data-origem="{{ parte }}">
+	<span class="ofp-tag" data-tag-sugerido>{{ lucide_icon("sparkles", size="sm") }} sugerido pelo modelo</span>
+	<span class="ofp-tag ofp-tag--alterado" data-tag-personalizado hidden>{{ lucide_icon("pencil", size="sm") }} personalizado</span>
+	<button type="button" class="ofp-link" data-restaurar="{{ parte }}" hidden>voltar ao sugerido</button>
+</span>
+{%- endmacro %}
 
 {% block page_header %}
-<header class="ofc-cabeca-pagina">
-	<div>
-		<h1 id="ofc-titulo">{{ titulo | e }}</h1>
-		<p id="ofc-subtitulo">{% if e_ %}{{ e_.modelo.titulo | e }} · {{ e_.titulo_atividade | e }}{% else %}Escolha o modelo e a atividade.{% endif %}</p>
+{% set e_ = estado %}
+<header class="ofp-cabeca-pagina">
+	<div class="ofp-cabeca-pagina__textos">
+		<h1 id="ofp-titulo">{{ titulo | e }}</h1>
+		{% if vista == "escolher" %}
+		<p>Escolha um modelo. Dá para trocar depois sem perder destinatário, atividade nem signatários.</p>
+		{% elif vista == "elaborar" %}
+		<p class="ofp-sub">{{ situacao(e_.status) }} <span id="ofp-subtitulo">{{ e_.modelo.titulo | e }}{% if e_.atividade.titulo %} · vinculado a {{ e_.atividade.titulo | e }}{% endif %}</span></p>
+		{% else %}
+		<p class="ofp-sub">{{ situacao(e_.status) }} <span>{{ e_.assunto | e }}</span></p>
+		{% endif %}
 	</div>
-	<div class="ofc-acoes" id="ofc-acoes-topo" {% if not e_ %}hidden{% endif %}>
-		<button type="button" class="btn-outline" data-exportar="docs">{{ lucide_icon("external-link", size="sm") }} <span>Abrir no Google Docs</span></button>
-		<button type="button" class="btn-primary" data-exportar="pdf">{{ lucide_icon("download", size="sm") }} <span>Baixar PDF</span></button>
+	{% if vista == "elaborar" %}
+	<div class="ofp-acoes" id="ofp-acoes">
+		{% if e_.acoes.excluir %}
+		<button type="button" class="btn-ghost" data-acao="excluir">{{ lucide_icon("trash-2", size="sm") }} <span>Excluir</span></button>
+		{% endif %}
+		{% if e_.acoes.voltar_ao_rascunho %}
+		<button type="button" class="btn-outline" data-acao="voltar_ao_rascunho">{{ lucide_icon("undo-2", size="sm") }} <span>Voltar ao rascunho</span></button>
+		{% endif %}
+		<button type="button" class="btn-outline" data-acao="salvar">{{ lucide_icon("save", size="sm") }} <span>Salvar rascunho</span></button>
+		{% if e_.acoes.pedir_revisao %}
+		<button type="button" class="btn-outline" data-acao="pedir_revisao">{{ lucide_icon("send", size="sm") }} <span>Pedir revisão</span></button>
+		{% endif %}
+		{% if e_.acoes.emitir %}
+		<button type="button" class="btn-primary" data-acao="emitir">{{ lucide_icon("stamp", size="sm") }} <span>Emitir</span></button>
+		{% endif %}
 	</div>
+	{% elif vista == "emitido" %}
+	<div class="ofp-acoes">
+		{% if e_.acoes.marcar_enviado %}
+		<button type="button" class="btn-outline" data-acao="marcar_enviado">{{ lucide_icon("send", size="sm") }} <span>Marcar como enviado</span></button>
+		{% endif %}
+		{% if e_.acoes.duplicar %}
+		<button type="button" class="btn-outline" data-acao="duplicar">{{ lucide_icon("copy", size="sm") }} <span>Duplicar</span></button>
+		{% endif %}
+		{% if e_.status != "Cancelado" %}
+		<button type="button" class="btn-outline" data-acao="google_docs">{{ lucide_icon("external-link", size="sm") }} <span>Google Docs</span></button>
+		{% endif %}
+		{% if e_.acoes.pdf %}
+		<a class="btn-primary" href="{{ e_.baixar | e }}" download>{{ lucide_icon("download", size="sm") }} <span>Baixar PDF</span></a>
+		{% endif %}
+	</div>
+	{% endif %}
 </header>
 {% endblock %}
 
 {% block main %}
-<script type="application/json" id="ofc-dados">{{ {"estado": estado, "modelos": dados.modelos} | tojson }}</script>
+{% set e_ = estado %}
 
-<div class="ofc-pagina" data-vista="preencher">
-	<div class="ofc-segmento" role="group" aria-label="Mostrar">
-		<button type="button" data-vista="preencher" aria-pressed="true">Preencher</button>
-		<button type="button" data-vista="previa" aria-pressed="false">Prévia</button>
+{# ============================================================== escolha do modelo #}
+{% if vista == "escolher" %}
+{% set com_atividade = ("&atividade=" ~ (atividade_pedida | urlencode)) if atividade_pedida else "" %}
+<section class="card ofp-escolha" aria-label="Modelos de ofício">
+	<div class="ofp-escolha__barra">
+		<label class="ofp-busca">
+			<span class="ofp-oculto">Buscar modelo</span>
+			<input type="search" class="input" id="ofp-busca-modelo" placeholder="Buscar modelo: bombeiros, doação, convite…" autocomplete="off">
+		</label>
+		{% if atividade_pedida %}
+		<p class="ofp-vinculo">
+			{{ lucide_icon("calendar", size="sm") }}
+			<span>Vinculado a <b>{{ titulo_atividade_pedida | e }}</b>{% if sem_atividade_permitido %} · <a class="ofp-link" href="{{ '/administracao/oficios/novo' }}">tirar</a>{% endif %}</span>
+		</p>
+		{% elif not sem_atividade_permitido %}
+		<p class="ofp-vinculo">
+			{{ lucide_icon("info", size="sm") }}
+			<span>Você faz ofícios das atividades que coordena: escolha a atividade no formulário.</span>
+		</p>
+		{% endif %}
 	</div>
 
-	<div class="ofc-colunas">
-		<section class="card ofc-form" aria-labelledby="ofc-form-titulo">
-			<div class="ofc-card__cabeca">
-				<span class="ofc-card__icone" aria-hidden="true">{{ lucide_icon("pencil", size="sm") }}</span>
-				<h2 id="ofc-form-titulo">Preencher</h2>
+	{% for cat in catalogo %}
+	<section class="ofp-cat" data-categoria>
+		<h2>{{ cat.titulo | e }}</h2>
+		<div class="ofp-cat__grade">
+			{% for m in cat.modelos %}
+			<a class="ofp-modelo {% if m.chave == 'generico' %}ofp-modelo--generico{% endif %}" href="/administracao/oficios/novo?modelo={{ m.chave | urlencode }}{{ com_atividade }}" data-busca="{{ (m.titulo ~ ' ' ~ m.descricao) | lower | e }}">
+				<span class="ofp-modelo__icone" aria-hidden="true">{{ lucide_icon(m.icone, size="sm") }}</span>
+				<span class="ofp-modelo__textos">
+					<b>{{ m.titulo | e }}</b>
+					<span>{{ m.descricao | e }}</span>
+				</span>
+			</a>
+			{% endfor %}
+		</div>
+	</section>
+	{% endfor %}
+
+	<section class="empty ofp-sem-resultado" id="ofp-sem-modelo" hidden>
+		<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-search.png" alt="" class="empty-image empty-image--md"></div>
+		<h2>Nenhum modelo com esse nome</h2>
+		<p>Tente outra palavra, ou use o <a class="ofp-link" href="/administracao/oficios/novo?modelo=generico{{ com_atividade }}">ofício genérico</a>, com assunto e texto livres.</p>
+	</section>
+</section>
+
+{# ============================================================== elaboração #}
+{% elif vista == "elaborar" %}
+<script type="application/json" id="ofp-dados">{{ dados | tojson }}</script>
+
+<template id="ofp-modelo-data">{{ datepicker(id="__ID__", placeholder="Escolha a data") }}</template>
+<template id="ofp-modelo-hora">{{ timepicker(id="__ID__") }}</template>
+
+<div class="ofp-pagina" data-vista="preencher">
+	<div class="ofp-segmento" role="group" aria-label="Mostrar">
+		<button type="button" data-ver="preencher" aria-pressed="true">Preencher</button>
+		<button type="button" data-ver="previa" aria-pressed="false">Prévia</button>
+	</div>
+
+	<div class="ofp-colunas">
+		<form class="card ofp-form" id="ofp-form" novalidate onsubmit="return false">
+			<div class="ofp-topo">
+				<div class="ofp-campo">
+					<span class="label" id="ofp-modelo-rotulo">Modelo</span>
+					{{ select(id="ofp-modelo", items=modelos_items, selected=e_.modelo.chave, trigger_attrs={"aria-labelledby": "ofp-modelo-rotulo"}) }}
+				</div>
+				<div class="ofp-campo">
+					<div class="ofp-campo__linha">
+						<label class="label" for="ofp-assunto">Assunto</label>
+						{{ marca_da_parte("assunto") }}
+					</div>
+					<input type="text" class="input" id="ofp-assunto" data-parte="assunto" maxlength="300" autocomplete="off" value="{{ e_.partes.assunto | e }}">
+				</div>
 			</div>
 
-			<div class="ofc-grade">
-				<div class="ofc-campo">
-					<span class="label" id="ofc-modelo-rotulo">Modelo</span>
-					{{ select(id="ofc-modelo", items=modelo_items, selected=modelo_escolhido, trigger_attrs=trigger_modelo) }}
+			{% set d = e_.rascunho.destinatario %}
+			{% call bloco("destinatario", "Destinatário", "user-round", aberto=not e_.destinatario.tipo) %}
+			<div class="ofp-grade">
+				<div class="ofp-campo">
+					<label class="label" for="ofp-d-nome">Nome da pessoa</label>
+					<input type="text" class="input" id="ofp-d-nome" data-dest="nome" maxlength="140" autocomplete="off" value="{{ d.nome | e }}">
 				</div>
-				<div class="ofc-campo">
-					<span class="label" id="ofc-atividade-rotulo">Atividade</span>
-					{{ select(id="ofc-atividade", items=atividade_items, selected=atividade_escolhida, is_combobox=(atividade_items | length) > 8, search_placeholder="Buscar atividade…", trigger_attrs=trigger_atividade) }}
+				<div class="ofp-campo">
+					<span class="label" id="ofp-tratamento-rotulo">Pronome de tratamento</span>
+					{{ select(id="ofp-tratamento", items=tratamentos, selected=d.tratamento, trigger_attrs={"aria-labelledby": "ofp-tratamento-rotulo"}) }}
 				</div>
-			</div>
-			{% if existente %}
-			<p class="ofc-dica">Modelo e atividade ficam fixos depois do número. Para outro, <a class="ofc-link" href="/administracao/oficios/novo?de={{ e_.oficio | urlencode }}">duplique este ofício</a>.</p>
-			{% endif %}
-
-			{% if not dados.atividades %}
-			<section class="empty ofc-vazio">
-				<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-sad.png" alt="" class="empty-image empty-image--md"></div>
-				<h2>Nenhuma atividade por vir</h2>
-				<p>Ofícios são gerados para atividades que ainda não aconteceram e que você coordena ou edita.</p>
-			</section>
-			{% endif %}
-
-			<div id="ofc-corpo-form" {% if not e_ %}hidden{% endif %}>
-				<div class="ofc-sep"></div>
-				<h3 class="ofc-grupo">Destinatário</h3>
-				<div class="ofc-grade">
-					<div class="ofc-campo">
-						<label class="label" for="ofc-l-destinatario_nome">Nome</label>
-						<input type="text" class="input" id="ofc-l-destinatario_nome" data-livre="destinatario_nome" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_nome if e_ else '') | e }}">
-					</div>
-					<div class="ofc-campo">
-						<label class="label" for="ofc-l-destinatario_cargo">Cargo</label>
-						<input type="text" class="input" id="ofc-l-destinatario_cargo" data-livre="destinatario_cargo" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_cargo if e_ else '') | e }}">
-					</div>
-					<div class="ofc-campo ofc-campo--inteira">
-						<label class="label" for="ofc-l-destinatario_orgao">Órgão</label>
-						<input type="text" class="input" id="ofc-l-destinatario_orgao" data-livre="destinatario_orgao" maxlength="300" autocomplete="off" value="{{ (e_.livres.destinatario_orgao if e_ else '') | e }}">
-					</div>
+				<div class="ofp-campo">
+					<label class="label" for="ofp-d-cargo">Cargo ou função</label>
+					<input type="text" class="input" id="ofp-d-cargo" data-dest="cargo" maxlength="140" autocomplete="off" value="{{ d.cargo | e }}">
 				</div>
-
-				<div class="ofc-sep"></div>
-				<h3 class="ofc-grupo">Dados da atividade</h3>
-				<p class="ofc-dica" id="ofc-contagem">{{ (e_.contagem.texto if e_ else "") | e }}</p>
-				<div class="ofc-grade" id="ofc-automaticos" aria-live="off"></div>
-
-				<div class="ofc-sep"></div>
-				<div class="ofc-campo">
-					<label class="label" for="ofc-l-texto_adicional">Texto adicional</label>
-					<textarea class="textarea" id="ofc-l-texto_adicional" data-livre="texto_adicional" rows="3" maxlength="2000" aria-describedby="ofc-texto-ajuda">{{ (e_.livres.texto_adicional if e_ else '') | e }}</textarea>
-					<p class="ofc-dica" id="ofc-texto-ajuda">Entra antes da despedida. Deixe em branco se não precisar.</p>
+				<div class="ofp-campo">
+					<label class="label" for="ofp-d-setor">Departamento ou setor</label>
+					<input type="text" class="input" id="ofp-d-setor" data-dest="setor" maxlength="140" autocomplete="off" value="{{ d.setor | e }}">
+				</div>
+				<div class="ofp-campo ofp-campo--inteira">
+					<label class="label" for="ofp-d-entidade">Entidade ou instituição</label>
+					<input type="text" class="input" id="ofp-d-entidade" data-dest="entidade" maxlength="140" autocomplete="off" value="{{ d.entidade | e }}">
 				</div>
 			</div>
-		</section>
+			<p class="ofp-inferencia" id="ofp-inferencia" aria-live="polite">{{ lucide_icon("user-round", size="sm") }} <span></span></p>
 
-		<aside class="ofc-lado" aria-label="Prévia do ofício">
-			<div class="tabs ofc-abas" id="ofc-abas">
-				<nav role="tablist" aria-orientation="horizontal" aria-label="Prévia ou texto do modelo">
-					<button type="button" role="tab" id="ofc-aba-previa" aria-controls="ofc-painel-previa" aria-selected="true" tabindex="0">Prévia</button>
-					<button type="button" role="tab" id="ofc-aba-modelo" aria-controls="ofc-painel-modelo" aria-selected="false" tabindex="0">Texto do modelo</button>
-				</nav>
-				<div role="tabpanel" id="ofc-painel-previa" aria-labelledby="ofc-aba-previa" tabindex="-1" aria-selected="true">
-					<div class="ofc-previa" id="ofc-previa" aria-live="polite">
-						{% if e_ %}{{ e_.previa }}{% else %}
-						<section class="empty ofc-previa__vazia">
-							<div class="empty-media"><img src="/assets/gris/images/gris-character/gris-idea.png" alt="" class="empty-image empty-image--md"></div>
-							<h2>Escolha a atividade</h2>
-							<p>Os dados dela entram sozinhos no ofício. Você só confere.</p>
-						</section>
-						{% endif %}
+			<details class="ofp-sub" {% if e_.rascunho.enderecamento_personalizado or e_.rascunho.saudacao_personalizado %}open{% endif %}>
+				<summary>Personalizar endereçamento e saudação</summary>
+				<div class="ofp-sub__corpo">
+					<div class="ofp-campo">
+						<div class="ofp-campo__linha">
+							<label class="label" for="ofp-enderecamento">Endereçamento</label>
+							{{ marca_da_parte("enderecamento") }}
+						</div>
+						<textarea class="textarea" id="ofp-enderecamento" data-parte="enderecamento" rows="4" maxlength="1000">{{ e_.partes.enderecamento | e }}</textarea>
+					</div>
+					<div class="ofp-campo">
+						<div class="ofp-campo__linha">
+							<label class="label" for="ofp-saudacao">Saudação</label>
+							{{ marca_da_parte("saudacao") }}
+						</div>
+						<input type="text" class="input" id="ofp-saudacao" data-parte="saudacao" maxlength="300" autocomplete="off" value="{{ e_.partes.saudacao | e }}">
 					</div>
 				</div>
-				<div role="tabpanel" id="ofc-painel-modelo" aria-labelledby="ofc-aba-modelo" tabindex="-1" aria-selected="false" hidden>
-					<pre class="ofc-modelo-texto" id="ofc-modelo-texto">{{ (e_.modelo.corpo if e_ else "") | e }}</pre>
-					<p class="ofc-dica">Os trechos entre chaves são trocados pelos dados do formulário.{% if pode_editar_modelo and e_ %} <a class="ofc-link" href="/app/modelo-de-oficio/{{ e_.modelo.name | urlencode }}" target="_blank" rel="noopener">Editar o modelo no Desk</a>.{% endif %}</p>
+			</details>
+
+			<details class="ofp-sub" {% if d.email or d.endereco %}open{% endif %}>
+				<summary>E-mail e endereço</summary>
+				<div class="ofp-sub__corpo">
+					<div class="ofp-campo">
+						<label class="label" for="ofp-d-email">E-mail</label>
+						<input type="email" class="input" id="ofp-d-email" data-dest="email" maxlength="140" autocomplete="off" value="{{ d.email | e }}">
+					</div>
+					<div class="ofp-campo">
+						<label class="label" for="ofp-d-endereco">Endereço</label>
+						<textarea class="textarea" id="ofp-d-endereco" data-dest="endereco" rows="2" maxlength="500">{{ d.endereco | e }}</textarea>
+						<p class="ofp-dica">Ficam no registro do ofício para o envio. Não entram na folha.</p>
+					</div>
 				</div>
+			</details>
+			{% endcall %}
+
+			{% call bloco("atividade", "Atividade", "calendar", aberto=e_.atividade.name or not sem_atividade_permitido, opcional=sem_atividade_permitido) %}
+			<div class="ofp-campo">
+				<span class="label" id="ofp-atividade-rotulo">Atividade do calendário</span>
+				{{ select(id="ofp-atividade", items=atividades, selected=e_.atividade.name, is_combobox=(atividades | length) > 8, search_placeholder="Buscar atividade…", trigger_attrs={"aria-labelledby": "ofp-atividade-rotulo"}) }}
 			</div>
-			<p class="ofc-nota" id="ofc-nota" {% if not e_ %}hidden{% endif %}>
-				{{ lucide_icon("info", size="sm") }}
-				<span id="ofc-nota-texto">{% if e_ and e_.numero_provisorio %}O número {{ e_.numero }} é reservado quando você exportar pela primeira vez.{% elif e_ %}Este ofício mantém o número {{ e_.numero }} em todas as exportações.{% endif %}</span>
-			</p>
+			<p class="ofp-dica" id="ofp-contagem"></p>
+			<div class="ofp-grade" id="ofp-campos-atividade"></div>
+			{% endcall %}
+
+			{% call bloco("modelo", "Informações do modelo", "list-checks", aberto=true) %}
+			<div class="ofp-grade" id="ofp-campos-modelo"></div>
+			{% endcall %}
+
+			{% call bloco("adicionais", "Informações adicionais", "message-square-quote", opcional=true, aberto=e_.rascunho.informacoes_adicionais) %}
+			<div class="ofp-campo">
+				<label class="label" for="ofp-adicionais">Texto a acrescentar</label>
+				<textarea class="textarea" id="ofp-adicionais" data-raiz="informacoes_adicionais" rows="4" maxlength="4000" aria-describedby="ofp-adicionais-ajuda">{{ e_.rascunho.informacoes_adicionais | e }}</textarea>
+				<p class="ofp-dica" id="ofp-adicionais-ajuda">Entra como parágrafo antes do fecho, sem título.</p>
+			</div>
+			{% endcall %}
+
+			{% call bloco("apresentacao", "Apresentação institucional", "landmark") %}
+			<fieldset class="ofp-opcoes">
+				<legend class="ofp-oculto">Apresentação institucional</legend>
+				{% for a in apresentacoes %}
+				<label class="ofp-opcao">
+					<input type="radio" class="input" name="ofp-apresentacao" value="{{ a.valor }}" {% if a.valor == e_.apresentacao %}checked{% endif %}>
+					<span class="ofp-opcao__textos">
+						<b>{{ a.rotulo }} <span class="ofp-opcao__sugerida" data-sugerida="{{ a.valor }}" {% if a.valor != e_.modelo.apresentacao %}hidden{% endif %}>sugerida</span></b>
+						<span>{% if a.texto %}{{ a.texto | truncate(150) | e }}{% else %}O texto começa direto pelo assunto.{% endif %}</span>
+					</span>
+				</label>
+				{% endfor %}
+			</fieldset>
+			{% endcall %}
+
+			{% call bloco("signatarios", "Signatários", "pen-line") %}
+			<ul class="ofp-signatarios" id="ofp-signatarios"></ul>
+			<div class="ofp-campo" id="ofp-add-signatario-campo">
+				<span class="label" id="ofp-add-signatario-rotulo">Adicionar signatário</span>
+				{{ select(id="ofp-add-signatario", items=signatarios_items, selected="", is_combobox=true, search_placeholder="Buscar pelo nome…", trigger_attrs={"aria-labelledby": "ofp-add-signatario-rotulo"}) }}
+				<p class="ofp-dica">O cargo vem da função em vigor e pode ser ajustado aqui.</p>
+			</div>
+			<div class="ofp-campo">
+				<div class="ofp-campo__linha">
+					<label class="label" for="ofp-encerramento">Encerramento</label>
+					{{ marca_da_parte("encerramento") }}
+				</div>
+				<input type="text" class="input" id="ofp-encerramento" data-parte="encerramento" maxlength="300" autocomplete="off" value="{{ e_.partes.encerramento | e }}">
+			</div>
+			{% endcall %}
+
+			{% call bloco("anexos", "Anexos", "paperclip", opcional=true, aberto=e_.anexos) %}
+			<ul class="ofp-anexos" id="ofp-anexos"></ul>
+			<label class="btn-sm-outline ofp-anexar">
+				{{ lucide_icon("upload", size="sm") }} <span>Anexar arquivo</span>
+				<input type="file" id="ofp-arquivo" class="ofp-oculto" accept="{% for x in dados.extensoes %}.{{ x }}{% if not loop.last %},{% endif %}{% endfor %}">
+			</label>
+			<p class="ofp-dica">PDF, imagem, texto ou planilha, até 10 MB. O nome do arquivo aparece na folha, em “Anexos”.</p>
+			{% endcall %}
+		</form>
+
+		<aside class="ofp-lado" aria-label="Prévia do ofício">
+			<div class="ofp-folha-barra">
+				{{ lucide_icon("sparkles", size="sm") }}
+				<span><b>Texto gerado pelo modelo</b> · acompanha o formulário</span>
+			</div>
+			<div class="ofp-previa" id="ofp-folha" aria-live="polite">{{ e_.folha }}</div>
+			<div class="ofp-pendencias" id="ofp-pendencias" hidden>
+				<p>{{ lucide_icon("circle-alert", size="sm") }} <b>Antes de emitir</b></p>
+				<ul></ul>
+			</div>
+			<p class="ofp-nota">{{ lucide_icon("info", size="sm") }} <span>O número é dado na emissão: o próximo é <b id="ofp-proximo">{{ e_.proximo_numero | e }}</b>.</span></p>
 		</aside>
 	</div>
 
-	<div class="ofc-barra" {% if not e_ %}hidden{% endif %} id="ofc-acoes-baixo">
-		<button type="button" class="btn-outline" data-exportar="docs">{{ lucide_icon("external-link", size="sm") }} <span>Google Docs</span></button>
-		<button type="button" class="btn-primary" data-exportar="pdf">{{ lucide_icon("download", size="sm") }} <span>Baixar PDF</span></button>
+	<div class="ofp-barra">
+		<button type="button" class="btn-outline" data-acao="salvar">{{ lucide_icon("save", size="sm") }} <span>Salvar</span></button>
+		{% if e_.acoes.emitir %}
+		<button type="button" class="btn-primary" data-acao="emitir">{{ lucide_icon("stamp", size="sm") }} <span>Emitir</span></button>
+		{% elif e_.acoes.pedir_revisao %}
+		<button type="button" class="btn-primary" data-acao="pedir_revisao">{{ lucide_icon("send", size="sm") }} <span>Pedir revisão</span></button>
+		{% endif %}
 	</div>
 </div>
+
+<dialog class="dialog ofp-dialogo" id="ofp-dlg-emitir" aria-labelledby="ofp-dlg-emitir-titulo" aria-describedby="ofp-dlg-emitir-desc">
+	<div>
+		<header>
+			<h2 id="ofp-dlg-emitir-titulo">Emitir o ofício</h2>
+			<p id="ofp-dlg-emitir-desc">Depois de emitido, o texto não muda mais. Para corrigir, duplique e emita outro.</p>
+		</header>
+		<section class="ofp-dialogo__corpo">
+			<dl class="ofp-resumo">
+				<div><dt>Número</dt><dd id="ofp-emitir-numero"></dd></div>
+				<div><dt>Assunto</dt><dd id="ofp-emitir-assunto"></dd></div>
+				<div><dt>Signatários</dt><dd id="ofp-emitir-signatarios"></dd></div>
+			</dl>
+			<div class="ofp-pendencias" id="ofp-emitir-pendencias" hidden>
+				<p>{{ lucide_icon("circle-alert", size="sm") }} <b>Falta pouco para emitir</b></p>
+				<ul></ul>
+			</div>
+		</section>
+		<footer>
+			<button type="button" class="btn-outline" data-fechar>Voltar</button>
+			<button type="button" class="btn-primary" id="ofp-confirmar-emitir">{{ lucide_icon("stamp", size="sm") }} <span>Emitir agora</span></button>
+		</footer>
+		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+
+<dialog class="dialog ofp-dialogo" id="ofp-dlg-excluir" aria-labelledby="ofp-dlg-excluir-titulo" aria-describedby="ofp-dlg-excluir-desc">
+	<div>
+		<header>
+			<h2 id="ofp-dlg-excluir-titulo">Excluir este rascunho?</h2>
+			<p id="ofp-dlg-excluir-desc">O rascunho e os anexos dele somem. Não dá para desfazer.</p>
+		</header>
+		<footer>
+			<button type="button" class="btn-outline" data-fechar>Manter</button>
+			<button type="button" class="btn-destructive" id="ofp-confirmar-excluir">{{ lucide_icon("trash-2", size="sm") }} <span>Excluir</span></button>
+		</footer>
+		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+
+{# ============================================================== emitido #}
+{% else %}
+<script type="application/json" id="ofp-dados">{{ dados | tojson }}</script>
+{% set em = e_.emitido %}
+<div class="ofp-colunas ofp-colunas--emitido">
+	<section class="card ofp-ficha" aria-label="Situação do ofício">
+		<h2 class="ofp-ficha__rotulo">Situação</h2>
+		<ol class="ofp-linha-do-tempo">
+			<li class="feito">
+				<b>Elaborado</b>
+				<span>{{ em.elaborado_por | e }}{% if em.elaborado_em %} · {{ em.elaborado_em | e }}{% endif %}</span>
+			</li>
+			<li class="{{ 'feito' if em.em else '' }}">
+				<b>Emitido</b>
+				<span>{% if em.em %}{{ em.por | e }} · {{ em.em | e }}{% else %}antes do sistema novo{% endif %}</span>
+			</li>
+			{% if e_.status == "Cancelado" %}
+			<li class="cancelado">
+				<b>Cancelado</b>
+				<span>{{ em.cancelado_em | e }}{% if em.motivo %} · {{ em.motivo | e }}{% endif %}</span>
+			</li>
+			{% else %}
+			<li class="{{ 'feito' if em.enviado_em else '' }}">
+				<b>Enviado</b>
+				<span>{{ (em.enviado_em or "ainda não marcado") | e }}</span>
+			</li>
+			{% endif %}
+		</ol>
+
+		<dl class="ofp-ficha__dados">
+			{% if e_.destinatario.nome or e_.destinatario.detalhe %}
+			<div>
+				<dt>Destinatário</dt>
+				<dd>{{ e_.destinatario.nome | e }}{% if e_.destinatario.detalhe %}<span>{{ e_.destinatario.detalhe | e }}</span>{% endif %}</dd>
+			</div>
+			{% endif %}
+			{% if e_.atividade.name %}
+			<div>
+				<dt>Atividade</dt>
+				<dd><a class="ofp-link" href="/calendario/atividades/{{ e_.atividade.name | urlencode }}?aba=oficios">{{ (e_.atividade.titulo or e_.atividade.name) | e }}</a></dd>
+			</div>
+			{% endif %}
+			{% if e_.modelo.titulo %}
+			<div>
+				<dt>Modelo</dt>
+				<dd>{{ e_.modelo.titulo | e }}</dd>
+			</div>
+			{% endif %}
+		</dl>
+
+		{% if e_.anexos %}
+		<h2 class="ofp-ficha__rotulo">Anexos</h2>
+		<ul class="ofp-anexos">
+			{% for a in e_.anexos %}
+			<li>
+				{{ lucide_icon("paperclip", size="sm") }}
+				<span class="ofp-anexos__nome">{{ a.nome | e }}</span>
+				<a class="btn-sm-icon-ghost" href="{{ a.baixar | e }}" aria-label="Baixar {{ a.nome | e }}">{{ lucide_icon("download", size="sm") }}</a>
+			</li>
+			{% endfor %}
+		</ul>
+		{% endif %}
+
+		{% if e_.google_doc_url %}
+		<p class="ofp-dica"><a class="ofp-link" href="{{ e_.google_doc_url | e }}" target="_blank" rel="noopener">Cópia editável no Google Docs</a></p>
+		{% endif %}
+	</section>
+
+	<aside class="ofp-lado" aria-label="Ofício emitido">
+		<div class="ofp-folha-barra">
+			{{ lucide_icon("lock", size="sm") }}
+			<span><b>{{ e_.status | e }}</b> · conteúdo congelado</span>
+		</div>
+		<div class="ofp-previa ofp-previa--emitido">{{ e_.folha }}</div>
+		{% if e_.acoes.cancelar %}
+		<p class="ofp-cancelar"><button type="button" class="btn-sm-ghost" data-acao="cancelar">{{ lucide_icon("ban", size="sm") }} <span>Cancelar ofício</span></button></p>
+		{% endif %}
+	</aside>
+</div>
+
+<dialog class="dialog ofp-dialogo" id="ofp-dlg-cancelar" aria-labelledby="ofp-dlg-cancelar-titulo" aria-describedby="ofp-dlg-cancelar-desc">
+	<div>
+		<header>
+			<h2 id="ofp-dlg-cancelar-titulo">Cancelar o ofício nº {{ e_.numero | e }}?</h2>
+			<p id="ofp-dlg-cancelar-desc">O número continua reservado para ele e não volta para a série. O PDF segue guardado.</p>
+		</header>
+		<section class="ofp-dialogo__corpo">
+			<div class="ofp-campo">
+				<label class="label" for="ofp-motivo">Motivo do cancelamento</label>
+				<textarea class="textarea" id="ofp-motivo" rows="3" maxlength="500" placeholder="Ex.: atividade adiada para maio"></textarea>
+			</div>
+		</section>
+		<footer>
+			<button type="button" class="btn-outline" data-fechar>Voltar</button>
+			<button type="button" class="btn-destructive" id="ofp-confirmar-cancelar">{{ lucide_icon("ban", size="sm") }} <span>Cancelar ofício</span></button>
+		</footer>
+		<button type="button" aria-label="Fechar" data-fechar>{{ lucide_icon("x", size="sm") }}</button>
+	</div>
+</dialog>
+{% endif %}
 {% endblock %}

@@ -9,8 +9,10 @@ Cobre o que só o navegador prova, em 1280 e 390 px:
   - a lista mostra uma linha por atividade (mesmo com duas seções) e os filtros rápidos;
   - a página abre na aba da URL, só com as abas que a atividade usa e que a pessoa vê;
   - gerar, adicionar e remover participantes, e o recarregamento preserva o estado;
-  - "Editar dados gerais" chega à prévia (sem confirmar: gravar o Calendario avisa Métodos
-    no WhatsApp de verdade);
+  - Dados gerais com edição no próprio cartão: um cartão por vez, Esc, gravar sem recarregar,
+    aviso no cartão antes de gravar o que avisa os Métodos, conflito de versão, os switches de
+    "Nesta atividade" e o link "Editar em Dados gerais" da aba Pagamentos. Gravar o Calendario
+    põe o aviso aos Métodos na fila do WhatsApp (30 min de espera): o teste o tira de lá antes;
   - visualizador só com Dados gerais e Segurança; coordenadora sem papel gere a dela;
   - o modal do /calendario leva à página.
 
@@ -119,14 +121,16 @@ def semear():
 	)
 	# Registro: Rafael vence no último dia do acampamento (15/03) e Davi já venceu.
 	_associado("Rafael Exemplo", "Escotista", "1991-08-15", "Clã Exemplo", "Pioneiro", validade="2027-03-15")
+	# Jovens sem ramo: a seção fictícia fica sem ramo e nenhum adulto de verdade do site entra
+	# nela pelo ramo (a lista e os prints ficam só com gente "Exemplo").
 	for nome, nascimento, validade in (
 		("Ana Exemplo", "2014-02-10", "2027-12-31"),
 		("Bruno Exemplo", "2013-07-21", "2027-12-31"),
 		("Carla Exemplo", "2015-01-30", "2027-12-31"),
 		("Davi Exemplo", "2012-11-05", "2026-11-30"),
 	):
-		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo", "Escoteiro", validade=validade)
-	_associado("Elisa Exemplo", "Beneficiário", "2008-03-01", "Clã Exemplo", "Pioneiro")
+		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo", validade=validade)
+	_associado("Elisa Exemplo", "Beneficiário", "2008-03-01", "Clã Exemplo")
 	responsavel = frappe.get_doc(
 		{"doctype": "Responsavel", "nome_completo": "Paulo Exemplo", "cpf": _cpf()}
 	).insert(ignore_permissions=True)
@@ -246,7 +250,7 @@ class Tela:
 		if not self.prints:
 			return
 		self.page.evaluate(
-			"""() => {
+			"""(fixas) => {
 				document.querySelectorAll('.bottom-bar-wrapper, #toaster').forEach((e) => (e.style.display = 'none'));
 				// Prints de diálogo pegam a tela toda: o repositório é público.
 				const trocar = (sel, texto) => document.querySelectorAll(sel).forEach((e) => (e.textContent = texto));
@@ -254,7 +258,23 @@ class Tela:
 				trocar('.portal-user-trigger__name', 'Pessoa Exemplo');
 				trocar('.portal-user-trigger__email', 'pessoa@exemplo.teste');
 				document.querySelectorAll('.portal-user-trigger img').forEach((e) => (e.style.visibility = 'hidden'));
-			}"""
+				// Chips com as seções reais do grupo: ficam só as do teste e a Diretoria.
+				document.querySelectorAll('[data-secao-chip]').forEach((b) => {
+					if (!fixas.includes(b.dataset.secaoChip)) b.remove();
+				});
+				document.querySelectorAll('#atv-f-chips .atv-chips__linha').forEach((l) => {
+					if (!l.querySelector('[data-secao-chip]')) l.remove();
+				});
+				// Locais salvos de verdade nas sugestões do endereço.
+				document.querySelectorAll('.atv-sugestao[data-local]').forEach((b) => {
+					if (!b.textContent.includes('Exemplo')) b.remove();
+				});
+				// O mapa embutido dá erro de chave no dev.gris, com o IP da máquina no texto.
+				document.querySelectorAll('iframe#atv-mapa').forEach((e) => (e.style.visibility = 'hidden'));
+				// A barra do topo é sticky e cai no meio do print de página inteira.
+				document.querySelectorAll('.portal-topbar').forEach((e) => (e.style.position = 'static'));
+			}""",
+			[*[s for s, _ in SECOES], "Diretoria"],
 		)
 		sufixo = "celular" if self.celular else "desktop"
 		caminho = self.prints / f"{nome}-{sufixo}.png"
@@ -264,7 +284,11 @@ class Tela:
 		else:
 			self.page.locator(alvo).first.screenshot(path=str(caminho))
 		self.page.evaluate(
-			"() => { const t = document.querySelector('#toaster'); if (t) t.style.display = ''; }"
+			"""() => {
+				const t = document.querySelector('#toaster');
+				if (t) t.style.display = '';
+				document.querySelectorAll('.portal-topbar').forEach((e) => (e.style.position = ''));
+			}"""
 		)
 		print(f"  print: {caminho.name}")
 
@@ -312,7 +336,7 @@ def cenario_lista(t, ctx):
 def cenario_pagina(t, ctx):
 	print(f"\nPágina do acampamento ({'celular' if t.celular else 'desktop'})")
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
-	checa("abas do gestor", abas(t.page), ["Dados gerais", "Participantes", "Segurança"])
+	checa("abas do gestor", abas(t.page), ["Dados gerais", "Participantes", "Segurança", "Ofícios"])
 	verdade("cartão Preparação", t.page.locator(".atv-prep").count())
 	whatsapp = t.page.locator("#atv-coordenacao .atv-whatsapp, .atv-pessoas .atv-whatsapp").first
 	checa("WhatsApp da coordenação", whatsapp.get_attribute("href"), "https://wa.me/5511900000000")
@@ -340,7 +364,8 @@ def cenario_participantes(t, ctx):
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
 	page.wait_for_selector('#atv-participantes [data-acao="gerar"]')
 	vazio = page.locator("#atv-participantes").inner_text()
-	verdade("primeira vez oferece a geração com a contagem", "4 jovens" in vazio and "3 adultos" in vazio)
+	# Elisa tem 18 anos mas é Beneficiária: conta como jovem (adulto é categoria, não idade).
+	verdade("primeira vez oferece a geração com a contagem", "5 jovens" in vazio and "2 adultos" in vazio)
 	t.foto("03-participantes-vazio")
 
 	page.locator('#atv-participantes [data-acao="gerar"]').click()
@@ -458,24 +483,45 @@ def cenario_filtro_pagamento(t, ctx):
 		frappe.db.commit()
 
 
+def cancelar_avisos_de_metodos(desde):
+	"""Gravar o Calendario pelo navegador põe o aviso aos Métodos na fila do WhatsApp, com 30 min
+	de espera (o dev.gris fala com a Evolution de produção). Sai da fila antes de sair de verdade;
+	um aviso que já tenha saído reprova o teste."""
+	import frappe
+
+	frappe.db.rollback()
+	for m in frappe.get_all(
+		"Log de Mensagem",
+		filters={"assunto": "Alteração no calendário", "creation": [">=", desde]},
+		fields=["name", "status", "conteudo"],
+	):
+		if "Exemplo" not in (m.conteudo or "") and "Outono" not in (m.conteudo or ""):
+			continue
+		# "Falhou" é a integração desligada (o normal no dev): não saiu nada.
+		if m.status not in ("Na fila", "Falhou", "Cancelada"):
+			falhas.append(f"aviso aos Métodos saiu da fila: {m.name} ({m.status})")
+		frappe.delete_doc("Log de Mensagem", m.name, force=True, ignore_permissions=True)
+	frappe.db.commit()
+
+
+def _abrir_cartao(page, cartao):
+	page.locator(f"#{cartao} [data-editar-cartao]").first.click()
+	page.wait_for_selector(f"#{cartao}[data-editando]")
+
+
+def _salvar_cartao(page, cartao):
+	page.locator(f"#{cartao} [data-cartao-salvar]").click()
+
+
+def _esperar_fechar(page, cartao):
+	page.wait_for_selector(f"#{cartao}:not([data-editando])")
+	page.wait_for_timeout(200)
+
+
 def cenario_endereco(t, ctx):
 	page = t.page
-	print("\nSó o endereço")
+	print("\nCartão Local: sugestões do endereço")
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
-	page.locator('#atv-local [data-acao="editar-endereco"]').click()
-	page.wait_for_selector("#atv-f-endereco", state="visible")
-	checa("título do diálogo", page.locator("#atv-form-titulo").inner_text().strip(), "Alterar endereço")
-	verdade("descrição escondida", page.locator("#atv-f-descricao").is_hidden())
-	verdade("saída e retorno escondida", page.locator("#atv-f-ponto").is_hidden())
-	verdade("nome do lugar à vista", page.locator("#atv-f-local").is_visible())
-	t.foto("08b-endereco", alvo="dialogo")
-	page.fill("#atv-f-endereco", "Estrada do Exemplo, km 14, Campo Largo - PR")
-	page.locator('[data-acao="revisar"]').click()
-	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
-	previa = page.locator('[data-passo="dinamico"] .atv-diff').inner_text()
-	verdade("prévia só com o endereço", "Endereço" in previa and "Descrição" not in previa)
-	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
-
 	# Escolher uma sugestão, digitar a mais e apagar de volta: o lugar do Google volta junto.
 	# O Google é falso (page.route): nada sai daqui para a API de verdade.
 	lugar = {
@@ -496,11 +542,18 @@ def cenario_endereco(t, ctx):
 		"**/gris.api.atividades.mapas.detalhar_endereco*",
 		lambda r: r.fulfill(json={"message": {"ok": True, "lugar": lugar}}),
 	)
-	page.locator('#atv-local [data-acao="editar-endereco"]').click()
-	page.wait_for_selector("#atv-f-endereco", state="visible")
+	_abrir_cartao(page, "atv-local")
+	checa(
+		"endereço preenchido",
+		page.input_value("#atv-f-endereco"),
+		"Estrada do Exemplo, km 12, Campo Largo - PR",
+	)
+	verdade("leitura do Local escondida", page.locator("#atv-local [data-leitura]").is_hidden())
 	page.fill("#atv-f-endereco", "")
 	page.type("#atv-f-endereco", "Recanto", delay=20)
-	page.locator(".atv-sugestao").first.click()
+	# A sugestão do Google (falso), não um local salvo: o dev.gris tem locais de verdade.
+	page.wait_for_selector(".atv-sugestao[data-lugar]")
+	page.locator(".atv-sugestao[data-lugar]").first.click()
 	page.wait_for_selector("#atv-f-endereco-escolhido", state="visible")
 	page.type("#atv-f-endereco", "Mus", delay=20)
 	verdade("digitar a mais tira do mapa", page.locator("#atv-f-endereco-escolhido").is_hidden())
@@ -508,26 +561,166 @@ def cenario_endereco(t, ctx):
 		page.keyboard.press("Backspace")
 	verdade("apagar de volta põe no mapa", page.locator("#atv-f-endereco-escolhido").is_visible())
 	page.wait_for_timeout(500)  # as sugestões do texto apagado abrem; um clique fora fecha
-	page.locator("#atv-form-titulo").click()
-	page.locator('[data-acao="revisar"]').click()
-	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
-	previa = page.locator('[data-passo="dinamico"] .atv-diff').inner_text()
-	verdade("prévia diz que vai para o mapa", "Ponto no mapa" in previa)
-	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+	page.locator("#atv-local-titulo").click()
+	t.foto("08b-cartao-local", alvo="#atv-local")
+	# Sem gravar: as coordenadas novas mandariam calcular a rota no Google de verdade.
+	page.locator("#atv-local [data-cartao-cancelar]").click()
+	_esperar_fechar(page, "atv-local")
+	verdade("Cancelar volta à leitura", page.locator("#atv-local [data-leitura]").is_visible())
 	page.unroute("**/gris.api.atividades.mapas.*")
 
-	page.locator('.atv-prep [data-acao="editar-endereco"]').click()
-	page.wait_for_selector("#atv-f-endereco", state="visible")
-	verdade("Preparação abre o mesmo diálogo", page.locator("#atv-f-descricao").is_hidden())
-	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
-	page.locator('.atv-cabeca [data-acao="editar"]').click()
-	page.wait_for_selector("#atv-f-descricao", state="visible")
+
+def cenario_cartoes(t, ctx):
+	"""Edição no próprio cartão, gravando de verdade (os avisos aos Métodos saem da fila)."""
+	import frappe
+
+	page = t.page
+	print("\nDados gerais: edição no cartão")
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
+	checa("capa sem 'Editar dados gerais'", page.locator('.atv-cabeca [data-acao="editar"]').count(), 0)
+	page.evaluate("() => (window.__semRecarregar = 1)")
+
+	_abrir_cartao(page, "atv-c-sobre")
+	verdade("descrição preenchida", page.input_value("#atv-f-descricao").startswith("Três dias"))
+	page.wait_for_function("() => document.activeElement && document.activeElement.id", timeout=3000)
+	checa("foco no primeiro campo", page.evaluate("() => document.activeElement.id"), "atv-f-nome")
+	t.foto("08-cartao-sobre", alvo="#atv-c-sobre")
+
+	_abrir_cartao(page, "atv-c-quando")
+	verdade("um cartão por vez", page.locator("#atv-c-sobre[data-editando]").count() == 0)
+	page.locator("#atv-f-dia-inteiro").click()
+	verdade("dia inteiro esconde os horários", page.locator("#atv-f-horas").is_hidden())
+	page.locator("#atv-f-dia-inteiro").focus()
+	page.keyboard.press("Escape")
+	_esperar_fechar(page, "atv-c-quando")
 	checa(
-		"Editar dados gerais volta completo",
-		page.locator("#atv-form-titulo").inner_text().strip(),
-		"Editar dados gerais",
+		"Esc devolve o foco ao lápis",
+		page.evaluate("() => document.activeElement.dataset.editarCartao"),
+		"quando",
 	)
-	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+
+	# Descrição não avisa os Métodos: grava direto, sem recarregar a página.
+	_abrir_cartao(page, "atv-c-sobre")
+	page.fill(
+		"#atv-f-descricao",
+		"Três dias de acampamento. Trazer saco de dormir, lanterna, cantil e capa de chuva.",
+	)
+	_salvar_cartao(page, "atv-c-sobre")
+	_esperar_fechar(page, "atv-c-sobre")
+	verdade("leitura com a descrição nova", "capa de chuva" in page.locator("#atv-c-sobre").inner_text())
+	verdade("sem recarregar a página", page.evaluate("() => window.__semRecarregar === 1"))
+
+	# Tirar uma seção avisa os Métodos: o cartão mostra o que muda e pede confirmação.
+	_abrir_cartao(page, "atv-c-quem")
+	page.locator('[data-secao-chip="Clã Exemplo"]').click()
+	page.locator("#atv-f-responsaveis").click()
+	_salvar_cartao(page, "atv-c-quem")
+	page.wait_for_selector("#atv-c-quem [data-cartao-aviso]:not([hidden])")
+	aviso = page.locator("#atv-c-quem [data-cartao-aviso]").inner_text()
+	verdade("aviso diz que a seção sai", "Clã Exemplo sai" in aviso)
+	verdade("aviso lembra quem já está na lista", "remova à mão" in aviso)
+	verdade("aviso fala dos Métodos", "Métodos" in aviso)
+	checa(
+		"botão vira confirmar",
+		page.locator("#atv-c-quem [data-cartao-salvar]").inner_text().strip(),
+		"Confirmar e salvar",
+	)
+	t.foto("09-cartao-quem-aviso", alvo="#atv-c-quem")
+	_salvar_cartao(page, "atv-c-quem")
+	_esperar_fechar(page, "atv-c-quem")
+	leitura = page.locator("#atv-c-quem [data-leitura]").inner_text()
+	verdade("Clã Exemplo saiu", "Clã Exemplo" not in leitura and "Tropa Exemplo" in leitura)
+	verdade("responsáveis participam", "Participam" in leitura)
+	verdade("ainda sem recarregar", page.evaluate("() => window.__semRecarregar === 1"))
+	frappe.db.rollback()
+	checa(
+		"responsáveis gravados na atividade",
+		frappe.db.get_value("Calendario", ctx["acampamento"], "responsaveis_participam"),
+		1,
+	)
+	t.foto("10-dados-gerais-salvo")
+
+	# Alguém gravou enquanto o cartão estava aberto: ninguém sobrescreve o outro.
+	_abrir_cartao(page, "atv-c-sobre")
+	frappe.db.set_value("Calendario", ctx["acampamento"], "descricao", "Mudada por outra pessoa.")
+	frappe.db.commit()
+	page.fill("#atv-f-descricao", "Minha versão.")
+	_salvar_cartao(page, "atv-c-sobre")
+	page.wait_for_selector('#atv-dlg [data-acao="recarregar"]', state="visible")
+	verdade("diálogo de conflito", "Esta atividade mudou" in page.locator("#atv-dlg").inner_text())
+	page.locator('#atv-dlg [data-acao="recarregar"]').click()
+	page.wait_for_load_state("networkidle")
+	verdade(
+		"a versão da outra pessoa fica",
+		"Mudada por outra pessoa." in page.locator("#atv-c-sobre").inner_text(),
+	)
+
+	# "Nesta atividade": ligar a cobrança recarrega com a aba Pagamentos.
+	with page.expect_navigation(wait_until="networkidle"):
+		page.locator("#atv-f-cobranca").click()
+	checa("aba Pagamentos aparece", "Pagamentos" in abas(page), True)
+	page.locator("#atv-aba-pagamentos").click()
+	page.wait_for_function("() => (document.querySelector('#pg-quem-resumo') || {}).textContent")
+	checa(
+		"Pagamentos só resume quem participa",
+		page.locator("#pg-quem-resumo").inner_text().strip(),
+		"Tropa Exemplo · responsáveis participam",
+	)
+	page.locator('#atv-painel-pagamentos [data-editar-cartao="quem"]').click()
+	page.wait_for_selector("#atv-c-quem[data-editando]")
+	verdade("o link abre o cartão em Dados gerais", page.locator("#atv-painel-dados").is_visible())
+	page.locator("#atv-c-quem [data-cartao-cancelar]").click()
+
+	# Desligar pede confirmação.
+	page.locator("#atv-f-cobranca").click()
+	page.wait_for_selector('#atv-dlg [data-acao="confirmar-desligar"]', state="visible")
+	verdade("switch fica ligado até confirmar", page.locator("#atv-f-cobranca input").is_checked())
+	t.foto("11-desligar-cobranca", alvo="dialogo")
+	with page.expect_navigation(wait_until="networkidle"):
+		page.locator('#atv-dlg [data-acao="confirmar-desligar"]').click()
+	checa("aba Pagamentos some", "Pagamentos" in abas(page), False)
+
+
+def cenario_endereco_novo(t, ctx):
+	"""Atividade sem endereço: o vazio do Local abre o cartão; texto livre grava sem o Google."""
+	import frappe
+
+	page = t.page
+	print("\nCartão Local: adicionar endereço")
+	t.abrir(f"/calendario/atividades/{ctx['excursao']}")
+	page.locator('#atv-local .empty [data-editar-cartao="local"]').click()
+	page.wait_for_selector("#atv-local[data-editando]")
+	page.fill("#atv-f-endereco", "Rua do Parque Exemplo, 100, Curitiba - PR")
+	page.locator("#atv-f-local").fill("Parque Exemplo")
+	page.keyboard.press("Enter")
+	page.wait_for_selector("#atv-local [data-cartao-aviso]:not([hidden])")
+	verdade(
+		"endereço avisa os Métodos", "Métodos" in page.locator("#atv-local [data-cartao-aviso]").inner_text()
+	)
+	page.keyboard.press("Enter")
+	_esperar_fechar(page, "atv-local")
+	verdade("leitura com o endereço", "Rua do Parque Exemplo" in page.locator("#atv-local").inner_text())
+	verdade(
+		"lápis aparece no Local",
+		page.locator("#atv-local .atv-card__cabeca [data-editar-cartao]").count() == 1,
+	)
+	frappe.db.rollback()
+	checa(
+		"endereço gravado",
+		frappe.db.get_value("Calendario", ctx["excursao"], "local"),
+		"Parque Exemplo",
+	)
+
+
+def cenario_cartoes_celular(t, ctx):
+	page = t.page
+	print("\nCartão no celular")
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
+	_abrir_cartao(page, "atv-c-quem")
+	t.foto("09b-cartao-quem", alvo="#atv-c-quem")
+	_abrir_cartao(page, "atv-c-quando")
+	t.foto("09c-cartao-quando", alvo="#atv-c-quando")
+	page.locator("#atv-c-quando [data-cartao-cancelar]").click()
 
 
 def cenario_participantes_celular(t, ctx):
@@ -543,31 +736,6 @@ def cenario_participantes_celular(t, ctx):
 	page.locator('#atv-dlg footer [data-acao="fechar"]').first.click()
 
 
-def cenario_editar(t, ctx):
-	page = t.page
-	print("\nEditar dados gerais (até a prévia)")
-	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
-	page.locator('.atv-cabeca [data-acao="editar"]').click()
-	page.wait_for_selector("#atv-f-descricao", state="visible")
-	checa(
-		"endereço preenchido",
-		page.input_value("#atv-f-endereco"),
-		"Estrada do Exemplo, km 12, Campo Largo - PR",
-	)
-	page.locator("#atv-f-cobranca input").check()
-	page.evaluate(
-		"() => document.querySelectorAll('#atv-dlg *').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })"
-	)
-	t.foto("08-form", alvo="dialogo")
-	page.fill("#atv-f-descricao", "Três dias de acampamento. Trazer saco de dormir, lanterna e cantil.")
-	page.locator('[data-acao="revisar"]').click()
-	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
-	previa = page.locator('[data-passo="dinamico"]').inner_text()
-	verdade("prévia mostra a cobrança ligando", "Cobrança pelo Gris" in previa and "ligada" in previa)
-	verdade("prévia mostra a descrição", "Descrição" in previa)
-	t.foto("09-previa", alvo="dialogo")
-
-
 def cenario_abertura(t, ctx):
 	print("\nAbertura geral")
 	t.abrir(f"/calendario/atividades/{ctx['abertura']}")
@@ -578,7 +746,7 @@ def cenario_visualizador(t, ctx):
 	print("\nVisualizador")
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
 	checa("abas do visualizador", abas(t.page), ["Dados gerais", "Segurança"])
-	checa("sem Editar", t.page.locator('[data-acao="editar"], [data-acao="editar-endereco"]').count(), 0)
+	checa("sem Editar", t.page.locator('[data-editar-cartao], [data-acao="editar-endereco"]').count(), 0)
 	checa("sem Preparação", t.page.locator(".atv-prep").count(), 0)
 	checa("sem WhatsApp nem telefone", t.page.locator('.atv-whatsapp, a[href^="tel:"]').count(), 0)
 	t.foto("10-visualizador")
@@ -595,7 +763,16 @@ def cenario_coordenadora(t, ctx):
 	)
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}?aba=participantes")
 	t.page.wait_for_selector("#atv-participantes .atv-tabela tbody tr")
-	checa("abas da coordenadora", abas(t.page), ["Dados gerais", "Participantes", "Segurança"])
+	checa("abas da coordenadora", abas(t.page), ["Dados gerais", "Participantes", "Segurança", "Ofícios"])
+	# Sem papel do calendário, grava pelo vínculo de coordenadora (o servidor junta o resto).
+	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
+	_abrir_cartao(t.page, "atv-c-sobre")
+	t.page.fill("#atv-f-ponto", "Sede, sáb 7h · retorno dom 16h")
+	_salvar_cartao(t.page, "atv-c-sobre")
+	t.page.wait_for_selector("#atv-c-sobre [data-cartao-aviso]:not([hidden])")
+	_salvar_cartao(t.page, "atv-c-sobre")
+	_esperar_fechar(t.page, "atv-c-sobre")
+	verdade("coordenadora grava no cartão", "sáb 7h ·" in t.page.locator("#atv-c-sobre").inner_text())
 	resposta = t.page.goto(f"{BASE}/calendario/atividades/{ctx['excursao']}")
 	checa("outra atividade é recusada", resposta.status, 403)
 
@@ -631,7 +808,8 @@ def rodar(ctx, prints):
 		cenario_participantes(t, ctx)
 		cenario_filtro_pagamento(t, ctx)
 		cenario_endereco(t, ctx)
-		cenario_editar(t, ctx)
+		cenario_cartoes(t, ctx)
+		cenario_endereco_novo(t, ctx)
 		cenario_abertura(t, ctx)
 		cenario_calendario(t, ctx)
 		t.fechar()
@@ -640,7 +818,7 @@ def rodar(ctx, prints):
 		cenario_lista(t, ctx)
 		cenario_pagina(t, ctx)
 		cenario_participantes_celular(t, ctx)
-		cenario_editar(t, ctx)
+		cenario_cartoes_celular(t, ctx)
 		t.fechar()
 
 		for viewport in (DESKTOP, CELULAR):
@@ -665,11 +843,15 @@ def main():
 	frappe.init(site=SITE, sites_path="/workspace/frappe-bench/sites")
 	frappe.connect()
 	frappe.set_user("Administrator")
+	from frappe.utils import now_datetime
+
+	desde = now_datetime()
 	try:
 		limpar()
 		ctx = semear()
 		rodar(ctx, prints)
 	finally:
+		cancelar_avisos_de_metodos(desde)
 		limpar()
 		frappe.destroy()
 

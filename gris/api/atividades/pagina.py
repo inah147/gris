@@ -188,6 +188,17 @@ def mapa_embutido(endereco: dict, chave: str, sede: tuple | None) -> dict | None
 	return saida
 
 
+def texto_da_duracao(ini: str, fim: str) -> str:
+	"""'2 dias · 1 noite fora' para quem passa a noite; vazio quando é num dia só."""
+	if not ini or not fim:
+		return ""
+	dias = (getdate(fim) - getdate(ini)).days + 1
+	if dias <= 1:
+		return ""
+	noites = dias - 1
+	return f"{dias} dias · {noites} {'noite' if noites == 1 else 'noites'} fora"
+
+
 def texto_da_rota(rota: dict | None) -> str:
 	"""'38 km · 52 min' ou '4,2 km · 1h10'."""
 	if not rota or not rota.get("km"):
@@ -446,4 +457,5 @@ def contexto_da_atividade(nome: str, aba: str | None = None, user: str | None = 
 		"rota_texto": texto_da_rota(atividade["rota"]),
 		"oficios": _aba_oficios(nome) if "oficios" in abas else None,
 		"km_texto": texto_da_rota(atividade["rota"]).split(" · ")[0],
+		"duracao": texto_da_duracao(atividade["ini"], atividade["fim"]),
 	}

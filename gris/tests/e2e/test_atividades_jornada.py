@@ -270,7 +270,9 @@ def _associado(nome, categoria, nascimento, usuario=None, telefone="11 90000-009
 			"data_de_nascimento": nascimento,
 			"categoria": categoria,
 			"secao": secao,
-			"ramo": "Escoteiro" if secao else "",
+			# Jovem sem ramo: a seção fictícia não ganha ramo, e os escotistas reais do ramo
+			# (que entram em atividade de jovens pelo ramo) ficam fora da lista do teste.
+			"ramo": "Escoteiro" if secao and categoria != "Beneficiário" else "",
 			"telefone": telefone,
 			"validade_registro": "2027-12-31",
 			"historico_no_grupo": [{"data_de_ingresso": "2020-01-01"}],
@@ -863,6 +865,29 @@ def _esperar(page, metodo, acao, timeout=30000):
 	return resposta, corpo.get("message")
 
 
+def _abrir_cartao(page, cartao):
+	page.locator(f"#{cartao} [data-editar-cartao]").first.click()
+	page.wait_for_selector(f"#{cartao}[data-editando]")
+
+
+def _salvar_confirmando(page, cartao):
+	"""Salva o cartão; se a prévia trouxer avisos (Métodos, feriado...), confirma no próprio cartão."""
+	page.locator(f"#{cartao} [data-cartao-salvar]").click()
+	page.wait_for_function(
+		"""(id) => {
+			const c = document.getElementById(id);
+			const aviso = c.querySelector('[data-cartao-aviso]');
+			return !c.hasAttribute('data-editando') || (aviso && !aviso.hidden && c.getAttribute('aria-busy') !== 'true');
+		}""",
+		arg=cartao,
+		timeout=20000,
+	)
+	if page.locator(f"#{cartao}[data-editando]").count():
+		page.locator(f"#{cartao} [data-cartao-salvar]").click()
+	page.wait_for_selector(f"#{cartao}:not([data-editando])", timeout=20000)
+	page.wait_for_timeout(200)
+
+
 def _texto(page, seletor):
 	return " ".join(page.locator(seletor).first.inner_text().split())
 
@@ -934,8 +959,8 @@ def endereco_coordenacao_cobranca(t, ctx):
 	etapa("1b. página da atividade: endereço (Google de verdade), coordenação e cobrança")
 	page = t.page
 	t.abrir(f"/calendario/atividades/{ctx['atividade']}")
-	page.locator('.atv-cabeca [data-acao="editar"]').first.click()
-	page.wait_for_selector("#atv-f-endereco", state="visible")
+	# Cada cartão de Dados gerais tem o próprio lápis e grava sozinho, sem recarregar.
+	_abrir_cartao(page, "atv-local")
 	campo = page.locator("#atv-f-endereco")
 	campo.fill("")
 	with page.expect_response(lambda r: "sugerir_enderecos" in r.url, timeout=20000) as info:
@@ -959,26 +984,30 @@ def endereco_coordenacao_cobranca(t, ctx):
 	for real in (page.locator("#atv-f-endereco").input_value(), page.locator("#atv-f-local").input_value()):
 		if real and "Exemplo" not in real:
 			trocas.setdefault(real, "Parque Exemplo")
+	t.foto("02-editar-dados-gerais", "#atv-local")
+	_salvar_confirmando(page, "atv-local")
 
+	_abrir_cartao(page, "atv-c-coord")
 	page.locator("#atv-f-coord-trigger").click()
 	busca = page.locator("#atv-f-coord-popover input[type=text]")
 	busca.fill("Marina Exemplo")
 	page.locator("#atv-f-coord [role=option]", has_text="Marina Exemplo").first.click()
 	page.keyboard.press("Escape")
 	page.wait_for_timeout(200)
+	_salvar_confirmando(page, "atv-c-coord")
+
+	_abrir_cartao(page, "atv-c-sobre")
 	page.fill("#atv-f-ponto", "Sede Exemplo, sáb 7h · retorno seg 16h")
 	page.fill("#atv-f-descricao", "Três dias de acampamento. Trazer saco de dormir, lanterna e cantil.")
+	_salvar_confirmando(page, "atv-c-sobre")
+
+	# "Nesta atividade": ligar grava na hora e recarrega a página (as abas mudam).
 	if not page.locator("#atv-f-participantes input").is_checked():
-		page.locator("#atv-f-participantes input").check(force=True)
-	page.locator("#atv-f-cobranca input").check(force=True)
-	page.locator("#atv-f-endereco").scroll_into_view_if_needed()
-	t.foto("02-editar-dados-gerais", "#atv-dlg .atv-dlg__caixa")
-	_esperar(page, "salvar_atividade", lambda: page.locator('#atv-dlg [data-acao="revisar"]').click())
-	page.wait_for_selector('#atv-dlg [data-acao="confirmar"]', state="visible", timeout=15000)
-	previa = _texto(page, '#atv-dlg [data-passo="dinamico"]')
-	verdade("prévia: cobrança desligada → ligada", "cobrança" in previa.lower())
+		with page.expect_navigation(timeout=30000):
+			page.locator("#atv-f-participantes").click()
+		page.wait_for_load_state("networkidle")
 	with page.expect_navigation(timeout=30000):
-		page.locator('#atv-dlg [data-acao="confirmar"]').click()
+		page.locator("#atv-f-cobranca").click()
 	page.wait_for_load_state("networkidle")
 
 	frappe = _banco()
@@ -1611,7 +1640,7 @@ def visualizador_calendario(t, ctx):
 	checa("visualizador: só Dados gerais e Segurança", abas, ["Dados gerais", "Segurança"])
 	checa(
 		"visualizador: sem Editar",
-		page.locator('[data-acao="editar"], [data-acao="editar-endereco"]').count(),
+		page.locator('[data-editar-cartao], [data-acao="editar-endereco"]').count(),
 		0,
 	)
 	checa("visualizador: sem telefone", page.locator('.atv-whatsapp, a[href^="tel:"]').count(), 0)

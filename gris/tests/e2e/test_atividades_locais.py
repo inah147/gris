@@ -113,6 +113,8 @@ def semear():
 		"excursao": excursao,
 		"visu_user": _usuario(f"visualizador@{DOMINIO}", ("Visualizador Calendario",)),
 		"sem_papel": _usuario(f"sem-papel@{DOMINIO}"),
+		# Locais de verdade já cadastrados no site: as contagens são relativas a eles.
+		"locais_antes": frappe.db.count("Local de Atividade"),
 	}
 	frappe.db.commit()
 	return ctx
@@ -265,7 +267,14 @@ def cenario_novo_local(t, ctx):
 	page = t.page
 	print("\nNovo local (formulário)")
 	t.abrir("/calendario/locais")
-	verdade("lista vazia com mascote", page.locator("#lcls-lista img").count() >= 1)
+	if ctx["locais_antes"]:
+		checa(
+			"lista com os locais do site",
+			page.locator("#lcls-lista .lcls-linha").count(),
+			ctx["locais_antes"],
+		)
+	else:
+		verdade("lista vazia com mascote", page.locator("#lcls-lista img").count() >= 1)
 	page.locator('[data-acao="novo"]').first.click()
 	page.wait_for_selector("#lcl-f-nome", state="visible")
 	page.fill("#lcl-f-nome", NOME_LOCAL)
@@ -357,6 +366,8 @@ def cenario_primeira_visita(t, ctx):
 	t.contexto.set_offline(False)
 	page.evaluate("() => window.dispatchEvent(new Event('online'))")
 	esperar_salvo(page)
+	# O "Connection lost" do Frappe fica por cima do rodapé depois da queda.
+	page.evaluate("() => document.querySelectorAll('#toaster .toast').forEach((e) => e.remove())")
 	proximo(page)
 
 	# Passo 3 · Segurança
@@ -470,7 +481,7 @@ def cenario_atividade(t, ctx):
 		"**/gris.api.atividades.mapas.sugerir_enderecos*",
 		lambda r: r.fulfill(json={"message": {"ok": True, "sugestoes": []}}),
 	)
-	page.locator('#atv-local [data-acao="editar-endereco"]').click()
+	page.locator("#atv-local [data-editar-cartao]").first.click()
 	page.wait_for_selector("#atv-f-endereco", state="visible")
 	page.fill("#atv-f-endereco", "")
 	page.type("#atv-f-endereco", "Recanto", delay=20)
@@ -480,10 +491,13 @@ def cenario_atividade(t, ctx):
 	page.locator("[data-local]").first.click()
 	page.wait_for_selector("#atv-f-endereco-escolhido", state="visible")
 	verdade("escolhido diz Local salvo", NOME_LOCAL in page.locator("#atv-f-endereco-escolhido").inner_text())
-	page.locator('[data-acao="revisar"]').click()
-	page.wait_for_selector('[data-acao="confirmar"]', state="visible")
-	verdade("prévia mostra o local salvo", NOME_LOCAL in page.locator('[data-passo="dinamico"]').inner_text())
-	page.locator('#atv-dlg [data-acao="fechar"]').first.click()
+	with page.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
+		page.locator("#atv-local [data-cartao-salvar]").click()
+	mudancas = resp.value.json()["message"]["plano"]["mudancas"]
+	verdade("prévia mostra o local salvo", any(NOME_LOCAL in str(m["depois"]) for m in mudancas))
+	# O endereço avisa os Métodos: o cartão pede confirmação e o teste para aqui.
+	page.wait_for_selector("#atv-local [data-cartao-aviso]:not([hidden])")
+	page.locator("#atv-local [data-cartao-cancelar]").click()
 	page.unroute("**/gris.api.atividades.mapas.*")
 
 	# Confirmar pelo navegador avisaria Métodos no WhatsApp: grava em processo, com o aviso desligado.
@@ -526,7 +540,11 @@ def cenario_atividade(t, ctx):
 	t.foto("16-local-atividades", pagina_toda=True)
 
 	t.abrir("/calendario/locais")
-	checa("dois locais na lista", page.locator("#lcls-lista .lcls-linha").count(), 2)
+	checa(
+		"dois locais novos na lista",
+		page.locator("#lcls-lista .lcls-linha").count() - ctx["locais_antes"],
+		2,
+	)
 	t.foto("17-lista", pagina_toda=True)
 	page.locator("#lcls-chips button", has_text="Precisa de visita").click()
 	checa("só o parque precisa de visita", page.locator("#lcls-lista .lcls-linha").count(), 1)

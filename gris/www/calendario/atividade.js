@@ -1,8 +1,9 @@
-/* Página da atividade: abas na URL, mapa, "Editar dados gerais" com prévia e a aba
+/* Página da atividade: abas na URL, mapa, Dados gerais com edição no próprio cartão e a aba
    Participantes.
 
-   Toda gravação passa pelo servidor, que confere quem pode o quê. O formulário usa o mesmo
-   `salvar_atividade` do /calendario: prévia (`previa=1`) → confirmação → gravação. */
+   Toda gravação passa pelo servidor, que confere quem pode o quê. Os cartões usam o mesmo
+   `salvar_atividade` do /calendario: prévia (`previa=1`) → aviso no cartão, se houver →
+   gravação. */
 (() => {
 	const fonte = document.getElementById("atv-dados");
 	if (!fonte) return;
@@ -155,14 +156,18 @@
 
 	/* ---------------------------------------------------------------- dados gerais */
 
-	$$("#atv-secoes [data-secao]").forEach((li) => {
-		const b = $(".atv-bolinha", li);
-		if (b) b.style.setProperty("--cor", corDaSecao(li.dataset.secao));
-	});
+	function pintarSecoes() {
+		$$("#atv-secoes [data-secao]").forEach((li) => {
+			const b = $(".atv-bolinha", li);
+			if (b) b.style.setProperty("--cor", corDaSecao(li.dataset.secao));
+		});
+	}
+	pintarSecoes();
 
-	const iframeMapa = $("#atv-mapa");
+	// O mapa é trocado quando o endereço muda: a busca é sempre pelo iframe da vez.
 	document.addEventListener("click", (ev) => {
 		const b = ev.target.closest("[data-mapa]");
+		const iframeMapa = $("#atv-mapa");
 		if (!b || !iframeMapa || !dados.mapa) return;
 		const modo = b.dataset.mapa === "rota" ? "rota" : "lugar";
 		if (!dados.mapa[modo]) return;
@@ -217,53 +222,12 @@
 
 	/* ---------------------------------------------------------------- diálogo */
 
+	// Confirmações e os passos que os módulos montam (participantes, segurança, pagamentos).
 	const dlg = $("#atv-dlg");
-	const passoForm = dlg && $('[data-passo="form"]', dlg);
-	if (passoForm) {
-		passoForm.addEventListener("click", (ev) => {
-			const b = ev.target.closest("[data-publico]");
-			if (b) return marcarPublico(b.dataset.publico);
-			const chip = ev.target.closest("[data-secao-chip]");
-			if (!chip || !estado.quem) return;
-			const q = estado.quem,
-				nome = chip.dataset.secaoChip;
-			const i = q.secoes.findIndex((s) => s.secao === nome);
-			if (i >= 0) q.secoes.splice(i, 1);
-			else q.secoes.push({ secao: nome, visita: 0 });
-			const ordem = dados.secoes.map((s) => s.secao);
-			q.secoes.sort((x, y) => ordem.indexOf(x.secao) - ordem.indexOf(y.secao));
-			$("#atv-f-erro-secoes").hidden = true;
-			atualizarQuem();
-			const mesmo = $(`[data-secao-chip="${CSS.escape(nome)}"]`, passoForm);
-			if (mesmo) mesmo.focus();
-		});
-		passoForm.addEventListener("change", (ev) => {
-			const t = ev.target;
-			if (!estado.quem) return;
-			if (t.closest("#atv-f-ini")) return limitarData();
-			if (t.closest("#atv-f-fim") || t.closest("#atv-f-hi") || t.closest("#atv-f-hf"))
-				return limitarHorario();
-			if (t.closest("#atv-f-dia-inteiro")) return atualizarQuem();
-			if (t.closest("#atv-f-todo")) {
-				estado.quem.todo_o_grupo = t.checked ? 1 : 0;
-				$("#atv-f-erro-secoes").hidden = true;
-				return atualizarQuem();
-			}
-			if (t.dataset.visita === "todo") estado.quem.todo_visita = t.checked ? 1 : 0;
-			else if (t.dataset.visita !== undefined)
-				estado.quem.secoes[Number(t.dataset.visita)].visita = t.checked ? 1 : 0;
-		});
-		passoForm.addEventListener("input", (ev) => {
-			if (ev.target.id === "atv-f-nome") ev.target.removeAttribute("aria-invalid");
-		});
-	}
 	const passoDinamico = dlg && $('[data-passo="dinamico"]', dlg);
 
-	function abrirPasso(qual, direcao = "entra") {
-		const alvo = qual === "form" ? passoForm : passoDinamico;
-		[passoForm, passoDinamico].forEach((p) => {
-			if (p && p !== alvo) p.hidden = true;
-		});
+	function abrirPasso(_qual, direcao = "entra") {
+		const alvo = passoDinamico;
 		alvo.hidden = false;
 		alvo.classList.remove("atv-entra", "atv-volta");
 		void alvo.offsetWidth;
@@ -306,10 +270,46 @@
 		</div>`;
 	}
 
-	/* ---- formulário "Editar dados gerais" ---- */
+	function mostrarFalha(resp) {
+		if (resp.tipo === "TimestampMismatchError") return abrirConflito(resp.erro);
+		aviso("error", resp.erro);
+	}
 
-	// `lugar`: o último lugar do Google escolhido (ou o gravado), enquanto o diálogo está aberto.
-	const estado = { rascunho: null, lugar: null };
+	function abrirConflito(texto) {
+		passoDinamico.innerHTML = `
+			${cabecalho("Esta atividade mudou")}
+			<section>${caixaAviso(
+				"perigo",
+				"triangle-alert",
+				`<b>${esc(
+					texto
+				)}</b> Ninguém sobrescreve o trabalho do outro: recarregue e refaça a sua alteração.`
+			)}</section>
+			<footer>
+				<button type="button" class="btn-outline" data-acao="fechar">Fechar</button>
+				<button type="button" class="btn-primary" data-acao="recarregar" data-foco>${icone(
+					"refresh-cw"
+				)} Recarregar a página</button>
+			</footer>`;
+		abrirPasso("dinamico");
+	}
+
+	/* ---------------------------------------------------------------- dados gerais: edição no cartão */
+
+	/* Cada cartão de Dados gerais tem a leitura ([data-leitura]) e a edição ([data-edicao]). O
+	   lápis abre a edição no próprio cartão, um por vez: abrir outro descarta o aberto. Esc
+	   cancela e Enter (num campo de texto) salva.
+
+	   Salvar manda só os campos do cartão, junto com a atividade gravada (`paraOServidor`), pelo
+	   mesmo `salvar_atividade` do /calendario. Primeiro a prévia: com aviso (feriado, outra
+	   atividade, data passada, recado aos Métodos), ele aparece no cartão e o botão vira
+	   "Confirmar e salvar"; sem aviso, grava direto. Depois de gravar, a leitura dos cartões, a
+	   capa e a Preparação são trocadas pelo HTML novo da própria rota (o Jinja continua sendo a
+	   única fonte do HTML) e a `versao` acompanha. */
+	const SALVAR = "gris.api.calendario.atividades.salvar_atividade";
+	const painelDados = $("#atv-painel-dados");
+	// `lugar`: o último lugar do Google escolhido (ou o gravado), enquanto o cartão Local edita.
+	const estado = { rascunho: null, lugar: null, quem: null, confirmar: null };
 	const enderecoVazio = (texto = "") => ({
 		texto,
 		cidade: "",
@@ -333,41 +333,38 @@
 		return i ? (i.checked ? 1 : 0) : 0;
 	};
 
-	function atualizarSwitches() {
-		const item = $("#atv-f-cobranca-item");
-		if (!item) return;
-		const comLista = !!lerSwitch("atv-f-participantes");
-		const cobranca = $("#atv-f-cobranca input");
-		if (!comLista) cobranca.checked = false;
-		cobranca.disabled = !comLista;
-		item.classList.toggle("atv-usa--off", !comLista);
-	}
+	const cartao = (chave) => $(`[data-cartao="${CSS.escape(chave)}"]`);
+	const cartaoAberto = () => $("[data-cartao][data-editando]");
 
-	// Modo "endereco": o mesmo formulário, só com Endereço e Nome do lugar à vista. Os outros
-	// campos continuam preenchidos com o valor atual, então a prévia só mostra o endereço.
-	function aplicarModo(modo) {
-		const soEndereco = modo === "endereco";
-		$$('[data-grupo="geral"]', passoForm).forEach((el) => {
-			el.hidden = soEndereco;
-		});
-		const titulo = $("#atv-form-titulo");
-		if (titulo)
-			titulo.textContent = soEndereco
-				? titulo.dataset.tituloEndereco
-				: titulo.dataset.tituloGeral;
-		passoForm.classList.toggle("atv-passo--endereco", soEndereco);
-	}
+	/* ---- Sobre a atividade ---- */
 
-	/* Nome, datas, seções e nível. Quem gere a atividade (papel do calendário ou coordenação)
-	   muda tudo pela página; só o tipo do dia fica no /calendario. */
-	const temCalendario = () => !!$("#atv-f-ini");
-
-	function preencherCalendario() {
+	function preencherSobre() {
 		const nome = $("#atv-f-nome");
 		if (nome) {
 			nome.value = atv.titulo || "";
 			nome.removeAttribute("aria-invalid");
 		}
+		$("#atv-f-descricao").value = atv.descricao || "";
+		const ponto = $("#atv-f-ponto");
+		if (ponto) ponto.value = atv.ponto_de_encontro || "";
+		const nivel = $("#atv-f-nivel");
+		if (nivel && "value" in nivel) nivel.value = atv.nivel || "";
+	}
+
+	function lerSobre() {
+		const campos = { descricao: $("#atv-f-descricao").value.trim() };
+		const nome = $("#atv-f-nome");
+		if (nome) campos.titulo = nome.value.trim();
+		const ponto = $("#atv-f-ponto");
+		if (ponto) campos.ponto_de_encontro = ponto.value.trim();
+		const nivel = $("#atv-f-nivel");
+		if (nivel) campos.nivel = ("value" in nivel && nivel.value) || "";
+		return campos;
+	}
+
+	/* ---- Quando ---- */
+
+	function preencherQuando() {
 		const ini = $("#atv-f-ini"),
 			fim = $("#atv-f-fim");
 		if ("value" in ini) ini.value = atv.ini;
@@ -377,70 +374,12 @@
 		$("#atv-f-hi").value = atv.hi || "09:00";
 		$("#atv-f-hf").value = atv.hf || "12:00";
 		limitarHorario();
-		const nivel = $("#atv-f-nivel");
-		if (nivel && "value" in nivel) nivel.value = atv.nivel || "";
-		estado.quem = {
-			todo_o_grupo: atv.todo_o_grupo ? 1 : 0,
-			todo_visita: atv.todo_visita ? 1 : 0,
-			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
-		};
-		const todo = $("#atv-f-todo input");
-		if (todo) todo.checked = !!estado.quem.todo_o_grupo;
-		const erro = $("#atv-f-erro-secoes");
-		if (erro) erro.hidden = true;
-		atualizarQuem();
+		atualizarHoras();
 	}
 
-	function atualizarQuem() {
+	const atualizarHoras = () => {
 		$("#atv-f-horas").hidden = $("#atv-f-dia-inteiro input").checked;
-		const chips = $("#atv-f-chips");
-		if (!chips) return;
-		const q = estado.quem;
-		const escolhidas = new Set(q.secoes.map((s) => s.secao));
-		const grupos = [];
-		for (const s of dados.secoes) {
-			const rotulo = s.ramo || (s.secao === "Diretoria" ? "Adultos" : "Outras");
-			let g = grupos.find((x) => x.rotulo === rotulo);
-			if (!g) grupos.push((g = { rotulo, itens: [] }));
-			g.itens.push(s);
-		}
-		chips.innerHTML = grupos
-			.map(
-				(g) =>
-					`<div class="atv-chips__linha"><span>${esc(g.rotulo)}</span><div>${g.itens
-						.map(
-							(s) =>
-								`<button type="button" class="atv-chip" data-secao-chip="${esc(
-									s.secao
-								)}" aria-pressed="${escolhidas.has(
-									s.secao
-								)}"><span class="atv-bolinha" style="--cor:${corDoRamo(
-									s.ramo_slug
-								)}"></span>${esc(s.secao)}${icone("check")}</button>`
-						)
-						.join("")}</div></div>`
-			)
-			.join("");
-		chips.classList.toggle("atv-chips--off", !!q.todo_o_grupo);
-		const bloco = $("#atv-f-visitas-bloco");
-		if (!bloco) return;
-		const comVisitas = !!(q.todo_o_grupo || q.secoes.length);
-		bloco.hidden = !comVisitas;
-		$("#atv-f-visitas").innerHTML = !comVisitas
-			? ""
-			: q.todo_o_grupo
-			? `<label class="label atv-visita"><input type="checkbox" class="input" data-visita="todo" ${
-					q.todo_visita ? "checked" : ""
-			  }>Todo o grupo recebe novas famílias</label>`
-			: q.secoes
-					.map(
-						(s, i) =>
-							`<label class="label atv-visita"><input type="checkbox" class="input" data-visita="${i}" ${
-								s.visita ? "checked" : ""
-							}>${esc(s.secao)}</label>`
-					)
-					.join("");
-	}
+	};
 
 	// Término nunca antes do início; no mesmo dia, o horário final não fica antes do inicial.
 	function limitarData() {
@@ -467,57 +406,135 @@
 		} else delete hf.dataset.min;
 	}
 
-	function lerCalendario() {
-		const q = estado.quem;
+	function lerQuando() {
 		const diaInteiro = $("#atv-f-dia-inteiro input").checked;
 		const ini = String($("#atv-f-ini").value || atv.ini).slice(0, 10);
 		const fim = String($("#atv-f-fim").value || atv.fim).slice(0, 10);
-		const nome = $("#atv-f-nome");
-		const nivel = $("#atv-f-nivel");
-		const todo = $("#atv-f-todo input");
-		const todoDoGrupo = todo ? (todo.checked ? 1 : 0) : atv.todo_o_grupo;
 		return {
-			titulo: nome ? nome.value.trim() : atv.titulo,
 			ini,
 			fim: fim < ini ? ini : fim,
 			dia_inteiro: diaInteiro ? 1 : 0,
 			hi: diaInteiro ? "00:00" : $("#atv-f-hi").value || "09:00",
 			hf: diaInteiro ? "23:59" : $("#atv-f-hf").value || "12:00",
-			nivel: nivel ? nivel.value || "" : atv.nivel,
-			todo_o_grupo: todoDoGrupo,
-			todo_visita: todoDoGrupo && q.todo_visita ? 1 : 0,
-			secoes: todoDoGrupo
-				? []
-				: q.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
 		};
 	}
 
-	// O servidor também recusa; aqui é só para apontar o campo antes da prévia.
-	function conferirCalendario(campos) {
-		const nome = $("#atv-f-nome");
-		if (nome && !campos.titulo) {
-			nome.setAttribute("aria-invalid", "true");
-			nome.focus();
-			return false;
-		}
-		const erro = $("#atv-f-erro-secoes");
-		if (erro && !campos.todo_o_grupo && !campos.secoes.length) {
-			erro.hidden = false;
-			erro.scrollIntoView({ block: "nearest" });
-			return false;
-		}
-		return true;
+	/* ---- Quem participa ---- */
+
+	function preencherQuem() {
+		estado.quem = {
+			todo_o_grupo: atv.todo_o_grupo ? 1 : 0,
+			todo_visita: atv.todo_visita ? 1 : 0,
+			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
+		};
+		const todo = $("#atv-f-todo input");
+		if (todo) todo.checked = !!estado.quem.todo_o_grupo;
+		setSwitch("atv-f-responsaveis", atv.responsaveis_participam);
+		$("#atv-f-erro-secoes").hidden = true;
+		marcarPublico(atv.publico);
 	}
 
 	function marcarPublico(valor) {
 		$$("#atv-f-publico [data-publico]").forEach((b) =>
 			b.setAttribute("aria-pressed", String(b.dataset.publico === (valor || "Jovens")))
 		);
+		atualizarQuem();
 	}
 
-	function abrirForm({ foco, cobranca, modo } = {}) {
-		if (!dlg) return;
-		aplicarModo(modo);
+	const publicoEscolhido = () => {
+		const b = $("#atv-f-publico [aria-pressed=true]");
+		return b ? b.dataset.publico : atv.publico;
+	};
+
+	function atualizarQuem() {
+		const chips = $("#atv-f-chips");
+		const q = estado.quem;
+		if (!chips || !q) return;
+		const escolhidas = new Set(q.secoes.map((s) => s.secao));
+		const grupos = [];
+		for (const s of dados.secoes) {
+			const rotulo = s.ramo || (s.secao === "Diretoria" ? "Adultos" : "Outras");
+			let g = grupos.find((x) => x.rotulo === rotulo);
+			if (!g) grupos.push((g = { rotulo, itens: [] }));
+			g.itens.push(s);
+		}
+		chips.innerHTML = grupos
+			.map(
+				(g) =>
+					`<div class="atv-chips__linha"><span>${esc(g.rotulo)}</span><div>${g.itens
+						.map(
+							(s) =>
+								`<button type="button" class="atv-chip" data-secao-chip="${esc(
+									s.secao
+								)}" aria-pressed="${escolhidas.has(
+									s.secao
+								)}"><span class="atv-bolinha" style="--cor:${corDoRamo(
+									s.ramo_slug
+								)}"></span>${esc(s.secao)}${icone("check")}</button>`
+						)
+						.join("")}</div></div>`
+			)
+			.join("");
+		chips.classList.toggle("atv-chips--off", !!q.todo_o_grupo);
+		// Atividade para adultos não leva os responsáveis dos jovens.
+		const responsaveis = $("#atv-f-responsaveis-item");
+		if (responsaveis) responsaveis.hidden = publicoEscolhido() === "Adultos";
+		const bloco = $("#atv-f-visitas-bloco");
+		if (!bloco) return;
+		const comVisitas = !!(q.todo_o_grupo || q.secoes.length);
+		bloco.hidden = !comVisitas;
+		$("#atv-f-visitas").innerHTML = !comVisitas
+			? ""
+			: q.todo_o_grupo
+			? `<label class="label atv-visita"><input type="checkbox" class="input" data-visita="todo" ${
+					q.todo_visita ? "checked" : ""
+			  }>Todo o grupo recebe novas famílias</label>`
+			: q.secoes
+					.map(
+						(s, i) =>
+							`<label class="label atv-visita"><input type="checkbox" class="input" data-visita="${i}" ${
+								s.visita ? "checked" : ""
+							}>${esc(s.secao)}</label>`
+					)
+					.join("");
+	}
+
+	function alternarSecao(nome) {
+		const q = estado.quem;
+		const i = q.secoes.findIndex((s) => s.secao === nome);
+		if (i >= 0) q.secoes.splice(i, 1);
+		else q.secoes.push({ secao: nome, visita: 0 });
+		const ordem = dados.secoes.map((s) => s.secao);
+		q.secoes.sort((x, y) => ordem.indexOf(x.secao) - ordem.indexOf(y.secao));
+		$("#atv-f-erro-secoes").hidden = true;
+		atualizarQuem();
+		const mesmo = $(`[data-secao-chip="${CSS.escape(nome)}"]`, painelDados);
+		if (mesmo) mesmo.focus();
+	}
+
+	function lerQuem() {
+		const q = estado.quem;
+		const todo = q.todo_o_grupo ? 1 : 0;
+		const campos = {
+			todo_o_grupo: todo,
+			todo_visita: todo && q.todo_visita ? 1 : 0,
+			secoes: todo
+				? []
+				: q.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
+		};
+		if ($("#atv-f-publico")) campos.publico = publicoEscolhido();
+		if ($("#atv-f-responsaveis"))
+			campos.responsaveis_participam =
+				campos.publico === "Adultos" ? 0 : lerSwitch("atv-f-responsaveis");
+		return campos;
+	}
+
+	/* ---- Local ---- */
+
+	const campoEndereco = $("#atv-f-endereco");
+	const listaEnderecos = $("#atv-f-endereco-lista");
+
+	function preencherLocal() {
 		const e = atv.endereco || {};
 		const salvo = dados.local_salvo;
 		estado.lugar =
@@ -531,207 +548,17 @@
 		estado.rascunho = {
 			endereco: estado.lugar ? { ...estado.lugar } : enderecoVazio(e.texto || ""),
 		};
-		const campo = $("#atv-f-endereco");
-		if (campo) campo.value = e.texto || "";
-		const local = $("#atv-f-local");
-		if (local) local.value = atv.local || "";
-		const ponto = $("#atv-f-ponto");
-		if (ponto) ponto.value = atv.ponto_de_encontro || "";
-		$("#atv-f-descricao").value = atv.descricao || "";
-		const coord = $("#atv-f-coord");
-		if (coord && "value" in coord) coord.value = atv.coordenadores.map((c) => c.associado);
-		marcarPublico(atv.publico);
-		if (temCalendario()) preencherCalendario();
-		setSwitch("atv-f-participantes", atv.tem_participantes || cobranca);
-		setSwitch("atv-f-cobranca", atv.tem_cobranca || cobranca);
-		atualizarSwitches();
+		campoEndereco.value = e.texto || "";
+		$("#atv-f-local").value = atv.local || "";
 		mostrarEnderecoEscolhido();
-		abrirPasso("form");
-		const alvo =
-			foco === "coordenacao"
-				? $("#atv-f-coord button, #atv-f-coord [role=combobox]")
-				: foco === "cobranca"
-				? $("#atv-f-cobranca input")
-				: campo || $("#atv-f-descricao");
-		if (alvo) setTimeout(() => alvo.focus(), 40);
 	}
 
-	function lerForm() {
+	function lerLocal() {
 		const r = estado.rascunho;
-		const campo = $("#atv-f-endereco");
-		const dadosForm = { descricao: $("#atv-f-descricao").value.trim() };
-		if (campo) {
-			const texto = campo.value.trim();
-			if (r.endereco.texto !== texto) r.endereco = enderecoDoTexto(texto);
-			dadosForm.endereco = r.endereco;
-			dadosForm.local = $("#atv-f-local").value.trim();
-			dadosForm.ponto_de_encontro = $("#atv-f-ponto").value.trim();
-			const coord = $("#atv-f-coord");
-			const v = coord && "value" in coord ? coord.value : [];
-			dadosForm.coordenadores = Array.isArray(v) ? v : v ? [v] : [];
-		}
-		if (temCalendario()) Object.assign(dadosForm, lerCalendario());
-		const publico = $("#atv-f-publico [aria-pressed=true]");
-		if (publico) dadosForm.publico = publico.dataset.publico;
-		if ($("#atv-f-participantes")) {
-			dadosForm.tem_participantes = lerSwitch("atv-f-participantes");
-			dadosForm.tem_cobranca = lerSwitch("atv-f-cobranca");
-		}
-		return dadosForm;
+		const texto = campoEndereco.value.trim();
+		if (r.endereco.texto !== texto) r.endereco = enderecoDoTexto(texto);
+		return { endereco: r.endereco, local: $("#atv-f-local").value.trim() };
 	}
-
-	// Manda a atividade inteira (o servidor regrava tudo). Do coordenador, o servidor ignora
-	// só o tipo do dia.
-	function paraOServidor(campos) {
-		return {
-			name: atv.name,
-			tipo: atv.tipo,
-			titulo: atv.titulo,
-			ini: atv.ini,
-			fim: atv.fim,
-			dia_inteiro: atv.hi ? 0 : 1,
-			hi: atv.hi || "00:00",
-			hf: atv.hf || "23:59",
-			local: atv.local,
-			nivel: atv.nivel,
-			publico: atv.publico,
-			todo_o_grupo: atv.todo_o_grupo,
-			todo_visita: atv.todo_visita,
-			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
-			...campos,
-		};
-	}
-
-	async function revisar(botao) {
-		fecharSugestoes();
-		const campos = lerForm();
-		if (temCalendario() && !conferirCalendario(campos)) return;
-		estado.enviar = paraOServidor(campos);
-		botao.disabled = true;
-		const resp = await chamar("gris.api.calendario.atividades.salvar_atividade", {
-			dados: estado.enviar,
-			previa: 1,
-			versao: atv.versao,
-		});
-		botao.disabled = false;
-		if (!resp.ok) return mostrarFalha(resp);
-		abrirConfirmar(resp.dados.plano, resp.dados.sem_mudanca);
-	}
-
-	function mostrarFalha(resp) {
-		if (resp.tipo === "TimestampMismatchError") return abrirConflito(resp.erro);
-		aviso("error", resp.erro);
-	}
-
-	function abrirConflito(texto) {
-		passoDinamico.innerHTML = `
-			${cabecalho("Esta atividade mudou")}
-			<section>${caixaAviso(
-				"perigo",
-				"triangle-alert",
-				`<b>${esc(
-					texto
-				)}</b> Ninguém sobrescreve o trabalho do outro: recarregue e refaça a sua alteração.`
-			)}</section>
-			<footer>
-				<button type="button" class="btn-outline" data-acao="fechar">Fechar</button>
-				<button type="button" class="btn-primary" data-acao="recarregar" data-foco>${icone(
-					"refresh-cw"
-				)} Recarregar a página</button>
-			</footer>`;
-		abrirPasso("dinamico");
-	}
-
-	function abrirConfirmar(plano, semMudanca) {
-		const mudancas = plano.mudancas.length
-			? `<div class="atv-bloco"><h3>O que muda</h3><dl class="atv-diff">${plano.mudancas
-					.map(
-						(m) =>
-							`<div><dt>${esc(m.rotulo)}</dt><dd><s>${esc(
-								m.antes
-							)}</s><span aria-label="passa para"> → </span><strong>${esc(
-								m.depois
-							)}</strong></dd></div>`
-					)
-					.join("")}</dl></div>`
-			: "";
-		// O servidor chama o grupo inteiro de "Todo o grupo", como uma seção.
-		const grupo = plano.todo_o_grupo
-			? "Passa a ser todo o grupo"
-			: "Deixa de ser todo o grupo";
-		const linhaDaSecao = (s, verbo) => (s === "Todo o grupo" ? grupo : `${s} ${verbo}`);
-		const linhasDeQuem = [
-			...plano.secoes_incluidas.map((s) => linhaDaSecao(s, "entra")),
-			...plano.secoes_removidas.map((s) => linhaDaSecao(s, "sai")),
-			...plano.visitas_incluidas.map((s) => `${s} passa a receber visitas`),
-			...plano.visitas_removidas.map((s) => `${s} deixa de receber visitas`),
-		];
-		const quem = linhasDeQuem.length
-			? `<div class="atv-bloco"><h3>Quem participa</h3><ul class="atv-quem-muda">${linhasDeQuem
-					.map((t) => `<li>${esc(t)}</li>`)
-					.join("")}</ul></div>`
-			: "";
-		passoDinamico.innerHTML = `
-			${cabecalho(
-				"Confirmar alteração",
-				"Nada muda até você confirmar.",
-				`<div class="atv-etapas" aria-hidden="true"><i class="on"></i><i class="on"></i><span>Confirmar</span></div>`
-			)}
-			<section>
-				<div class="atv-resumo"><b>${esc(plano.resumo.titulo)}</b><small>${esc(
-			plano.resumo.quando
-		)}</small></div>
-				${semMudanca ? caixaAviso("info", "info", "Você não mudou nada. Volte e edite, ou feche.") : ""}
-				${mudancas}
-				${quem}
-				${plano.avisos
-					.filter((a) => a.tipo !== "feriado")
-					.map((a) => caixaAviso("atencao", "triangle-alert", esc(a.texto)))
-					.join("")}
-				${
-					semMudanca || plano.avisa_metodos === false
-						? ""
-						: caixaAviso(
-								"info",
-								"message-circle",
-								"A equipe de Métodos recebe um aviso no WhatsApp com o que mudou."
-						  )
-				}
-			</section>
-			<footer>
-				<button type="button" class="btn-outline atv-esquerda" data-acao="voltar-form">${icone(
-					"chevron-left"
-				)} Voltar e editar</button>
-				<button type="button" class="btn-primary" data-acao="confirmar" ${
-					semMudanca ? "disabled" : "data-foco"
-				}>${icone("check")} Confirmar alteração</button>
-			</footer>`;
-		abrirPasso("dinamico");
-	}
-
-	async function confirmar(botao) {
-		botao.disabled = true;
-		const resp = await chamar("gris.api.calendario.atividades.salvar_atividade", {
-			dados: estado.enviar,
-			previa: 0,
-			versao: atv.versao,
-		});
-		if (!resp.ok) {
-			botao.disabled = false;
-			return mostrarFalha(resp);
-		}
-		try {
-			sessionStorage.setItem("atv-salvo", "1");
-		} catch (_) {
-			/* sem sessionStorage: só não mostra o aviso */
-		}
-		window.location.reload();
-	}
-
-	/* ---- endereço: locais salvos e sugestões do Google (módulo compartilhado) ---- */
-
-	const campoEndereco = $("#atv-f-endereco");
-	const listaEnderecos = $("#atv-f-endereco-lista");
 
 	function mostrarEnderecoEscolhido() {
 		const alvo = $("#atv-f-endereco-escolhido");
@@ -754,13 +581,18 @@
 				: "";
 	}
 
+	// A lista de sugestões fica na top layer e acompanha o campo quando a página rola; some
+	// quando o campo sai da tela.
+	const telaVisivel = {
+		getBoundingClientRect: () => ({ top: 0, bottom: window.innerHeight }),
+	};
 	const endereco =
 		listaEnderecos && window.GrisEndereco
 			? window.GrisEndereco.montar({
 					campo: campoEndereco,
 					lista: listaEnderecos,
-					rolavel: dlg,
-					caixa: dlg && $(".atv-dlg__caixa", dlg),
+					rolavel: window,
+					caixa: telaVisivel,
 					google: !!dados.busca_de_endereco,
 					locais: !!dados.locais_no_endereco,
 					aviso,
@@ -791,18 +623,441 @@
 			: null;
 	const fecharSugestoes = () => endereco && endereco.fechar();
 
-	if (dlg) {
-		dlg.addEventListener("close", fecharSugestoes);
-		// Esc com a lista de sugestões ou um select aberto fecha só ela, não o diálogo.
-		dlg.addEventListener("cancel", (ev) => {
-			if (endereco && endereco.aberta()) {
-				ev.preventDefault();
-				fecharSugestoes();
-				campoEndereco.focus();
+	/* ---- Coordenação ---- */
+
+	function preencherCoord() {
+		const coord = $("#atv-f-coord");
+		if (coord && "value" in coord) coord.value = atv.coordenadores.map((c) => c.associado);
+	}
+
+	function lerCoord() {
+		const coord = $("#atv-f-coord");
+		const v = coord && "value" in coord ? coord.value : [];
+		return { coordenadores: Array.isArray(v) ? v : v ? [v] : [] };
+	}
+
+	const PREENCHER = {
+		sobre: preencherSobre,
+		quando: preencherQuando,
+		quem: preencherQuem,
+		local: preencherLocal,
+		coord: preencherCoord,
+	};
+	const LER = {
+		sobre: lerSobre,
+		quando: lerQuando,
+		quem: lerQuem,
+		local: lerLocal,
+		coord: lerCoord,
+	};
+
+	// O servidor também recusa; aqui é só para apontar o campo antes da prévia.
+	function conferir(chave, campos) {
+		if (chave === "sobre" && "titulo" in campos && !campos.titulo) {
+			const nome = $("#atv-f-nome");
+			nome.setAttribute("aria-invalid", "true");
+			nome.focus();
+			return false;
+		}
+		if (chave === "quem" && !campos.todo_o_grupo && !campos.secoes.length) {
+			const erro = $("#atv-f-erro-secoes");
+			erro.hidden = false;
+			erro.scrollIntoView({ block: "nearest" });
+			return false;
+		}
+		return true;
+	}
+
+	/* ---- abrir, fechar e salvar ---- */
+
+	// O primeiro controle do cartão, na ordem da página. No Quando é o botão do calendário: o
+	// campo de hora abre a lista de horários ao ganhar o foco e cobriria o cartão.
+	function focarEdicao(el) {
+		const edicao = $("[data-edicao]", el);
+		const alvo = $(
+			"input:not([type=hidden]):not([type=checkbox]), textarea, button:not([data-cartao-cancelar]):not([data-cartao-salvar])",
+			edicao
+		);
+		if (alvo) setTimeout(() => alvo.focus(), 30);
+	}
+
+	function abrirCartao(chave) {
+		const el = cartao(chave);
+		if (!el || !$("[data-edicao]", el) || !PREENCHER[chave]) return;
+		const aberto = cartaoAberto();
+		if (aberto === el) return focarEdicao(el);
+		if (aberto) fecharCartao(aberto);
+		PREENCHER[chave]();
+		limparAviso(el);
+		el.setAttribute("data-editando", "");
+		$("[data-leitura]", el).hidden = true;
+		$("[data-edicao]", el).hidden = false;
+		$$("[data-editar-cartao]", el).forEach((b) => b.setAttribute("aria-expanded", "true"));
+		el.scrollIntoView({ block: "nearest" });
+		focarEdicao(el);
+	}
+
+	function fecharCartao(el, { focar = false } = {}) {
+		if (!el) return;
+		if (el.dataset.cartao === "local") fecharSugestoes();
+		limparAviso(el);
+		el.removeAttribute("data-editando");
+		el.removeAttribute("aria-busy");
+		$("[data-leitura]", el).hidden = false;
+		$("[data-edicao]", el).hidden = true;
+		$$("[data-editar-cartao]", el).forEach((b) => b.setAttribute("aria-expanded", "false"));
+		const lapis = $("[data-editar-cartao]", el);
+		if (focar && lapis) lapis.focus();
+	}
+
+	// O botão nunca é refeito: o `change` do campo que perde o foco chega entre o mousedown e o
+	// click do Salvar, e trocar o nó sob o ponteiro faz o navegador engolir o clique.
+	function rotuloDoSalvar(el, texto) {
+		const rotulo = $("[data-cartao-salvar] span", el);
+		if (rotulo && rotulo.textContent !== texto) rotulo.textContent = texto;
+	}
+
+	function limparAviso(el) {
+		estado.confirmar = null;
+		const caixa = $("[data-cartao-aviso]", el);
+		if (caixa && !caixa.hidden) {
+			caixa.hidden = true;
+			caixa.innerHTML = "";
+		}
+		rotuloDoSalvar(el, "Salvar");
+	}
+
+	function mostrarAviso(el, html) {
+		const caixa = $("[data-cartao-aviso]", el);
+		caixa.innerHTML = html;
+		caixa.hidden = false;
+	}
+
+	function ocupado(el, sim) {
+		if (sim) el.setAttribute("aria-busy", "true");
+		else el.removeAttribute("aria-busy");
+		$$("[data-cartao-salvar], [data-cartao-cancelar]", el).forEach((b) => {
+			b.disabled = sim;
+		});
+	}
+
+	// O que a prévia pede para conferir antes de gravar; vazio = grava direto.
+	function avisosDoPlano(plano) {
+		const partes = plano.avisos.map((a) =>
+			caixaAviso("atencao", "triangle-alert", esc(a.texto))
+		);
+		const grupo = plano.todo_o_grupo
+			? "Passa a ser todo o grupo"
+			: "Deixa de ser todo o grupo";
+		const linhaDaSecao = (s, verbo) => (s === "Todo o grupo" ? grupo : `${s} ${verbo}`);
+		const quem = [
+			...plano.secoes_incluidas.map((s) => linhaDaSecao(s, "entra")),
+			...plano.secoes_removidas.map((s) => linhaDaSecao(s, "sai")),
+			...plano.visitas_incluidas.map((s) => `${s} passa a receber visitas`),
+			...plano.visitas_removidas.map((s) => `${s} deixa de receber visitas`),
+		];
+		if (quem.length)
+			partes.push(
+				caixaAviso(
+					"info",
+					"users",
+					`<ul class="atv-quem-muda">${quem
+						.map((t) => `<li>${esc(t)}</li>`)
+						.join("")}</ul>${
+						plano.secoes_removidas.length &&
+						dados.participantes &&
+						dados.participantes.total
+							? "<p>Quem já está na lista continua: remova à mão na aba Participantes quem não vai.</p>"
+							: ""
+					}`
+				)
+			);
+		if (plano.avisa_metodos)
+			partes.push(
+				caixaAviso(
+					"info",
+					"message-circle",
+					"Ao salvar, a equipe de Métodos recebe um aviso no WhatsApp com o que mudou."
+				)
+			);
+		return partes.join("");
+	}
+
+	// Manda a atividade inteira (o servidor regrava tudo). Do coordenador, o servidor ignora
+	// só o tipo do dia. O que não está aqui (descrição, endereço, coordenação, os switches) o
+	// servidor mantém quando a chave não vem.
+	function paraOServidor(campos) {
+		return {
+			name: atv.name,
+			tipo: atv.tipo,
+			titulo: atv.titulo,
+			ini: atv.ini,
+			fim: atv.fim,
+			dia_inteiro: atv.hi ? 0 : 1,
+			hi: atv.hi || "00:00",
+			hf: atv.hf || "23:59",
+			local: atv.local,
+			nivel: atv.nivel,
+			publico: atv.publico,
+			todo_o_grupo: atv.todo_o_grupo,
+			todo_visita: atv.todo_visita,
+			secoes: atv.secoes.map((s) => ({ secao: s.secao, visita: s.visita ? 1 : 0 })),
+			...campos,
+		};
+	}
+
+	function falhaNoCartao(el, resp) {
+		if (resp.tipo === "TimestampMismatchError") return abrirConflito(resp.erro);
+		mostrarAviso(el, caixaAviso("perigo", "circle-alert", esc(resp.erro)));
+	}
+
+	async function salvarCartao(el) {
+		const chave = el.dataset.cartao;
+		if (el.getAttribute("aria-busy") === "true") return;
+		if (chave === "local") fecharSugestoes();
+		const campos = LER[chave]();
+		if (!conferir(chave, campos)) return;
+		const enviar = paraOServidor(campos);
+		const texto = JSON.stringify(enviar);
+		const jaConferido = estado.confirmar && estado.confirmar.texto === texto;
+		ocupado(el, true);
+		if (!jaConferido) {
+			const r = await chamar(SALVAR, { dados: enviar, previa: 1, versao: atv.versao });
+			if (!r.ok) {
+				ocupado(el, false);
+				return falhaNoCartao(el, r);
+			}
+			if (r.dados.sem_mudanca) {
+				ocupado(el, false);
+				fecharCartao(el, { focar: true });
+				return aviso("info", "Nada mudou.");
+			}
+			const html = avisosDoPlano(r.dados.plano);
+			if (html) {
+				ocupado(el, false);
+				mostrarAviso(el, html);
+				estado.confirmar = { texto };
+				rotuloDoSalvar(el, "Confirmar e salvar");
+				$("[data-cartao-salvar]", el).focus();
+				return;
+			}
+		}
+		const r = await chamar(SALVAR, { dados: enviar, previa: 0, versao: atv.versao });
+		if (!r.ok) {
+			ocupado(el, false);
+			return falhaNoCartao(el, r);
+		}
+		estado.confirmar = null;
+		const novos = r.dados.novos_na_lista || 0;
+		if (!(await atualizarPagina())) return recarregarComAviso();
+		ocupado(el, false);
+		fecharCartao(el, { focar: true });
+		participantes.invalidar();
+		if (pagamentos) pagamentos.invalidar();
+		aviso("success", "Alteração salva.");
+		if (novos)
+			aviso(
+				"info",
+				`${plural(
+					novos,
+					"pessoa ainda não está",
+					"pessoas ainda não estão"
+				)} na lista. Use "Atualizar lista" na aba Participantes.`
+			);
+	}
+
+	function recarregarComAviso() {
+		try {
+			sessionStorage.setItem("atv-salvo", "1");
+		} catch (_) {
+			/* sem sessionStorage: só não mostra o aviso */
+		}
+		window.location.reload();
+	}
+
+	// Troca a leitura dos cartões, a capa e a Preparação pelo HTML novo da rota. Com as abas
+	// diferentes (lista ou cobrança ligada/desligada), devolve false: a página recarrega.
+	async function atualizarPagina() {
+		let html;
+		try {
+			const r = await fetch(window.location.href, { credentials: "same-origin" });
+			if (!r.ok) return false;
+			html = await r.text();
+		} catch (_) {
+			return false;
+		}
+		const doc = new DOMParser().parseFromString(html, "text/html");
+		const fonteNova = doc.getElementById("atv-dados");
+		if (!fonteNova) return false;
+		const novos = JSON.parse(fonteNova.textContent);
+		const chaves = (d) => d.abas.map((a) => a.chave).join();
+		if (chaves(novos) !== chaves(dados)) return false;
+		Object.keys(novos).forEach((k) => {
+			if (k !== "atividade") dados[k] = novos[k];
+		});
+		Object.assign(atv, novos.atividade);
+		fonte.textContent = fonteNova.textContent;
+		const trocar = (sel) => {
+			const velho = $(sel),
+				novo = doc.querySelector(sel);
+			if (velho && novo) velho.replaceWith(document.importNode(novo, true));
+			else if (velho) velho.remove();
+		};
+		trocar(".atv-cabeca");
+		// A Preparação pode aparecer (atividade que passou a ser Atividade) só no recarregar.
+		if ($(".atv-prep") || !doc.querySelector(".atv-prep")) trocar(".atv-prep");
+		$$("[data-cartao]").forEach((el) => {
+			const novo = doc.querySelector(`[data-cartao="${CSS.escape(el.dataset.cartao)}"]`);
+			if (!novo) return;
+			const leitura = $("[data-leitura]", el),
+				leituraNova = $("[data-leitura]", novo);
+			if (leitura && leituraNova) leitura.innerHTML = leituraNova.innerHTML;
+			const cabeca = $(".atv-card__cabeca", el),
+				cabecaNova = $(".atv-card__cabeca", novo);
+			if (cabeca && cabecaNova) cabeca.replaceWith(document.importNode(cabecaNova, true));
+		});
+		document.title = doc.title || document.title;
+		pintarSecoes();
+		return true;
+	}
+
+	/* ---- "Nesta atividade": lista e cobrança ligam na hora; desligar pede confirmação ---- */
+
+	function atualizarSwitches() {
+		const item = $("#atv-f-cobranca-item");
+		if (!item) return;
+		const comLista = !!lerSwitch("atv-f-participantes");
+		$("#atv-f-cobranca input").disabled = !comLista;
+		item.classList.toggle("atv-usa--off", !comLista);
+	}
+	atualizarSwitches();
+
+	async function mudarUso(campo, valor) {
+		const campos =
+			campo === "tem_participantes"
+				? { tem_participantes: valor, ...(valor ? {} : { tem_cobranca: 0 }) }
+				: { tem_cobranca: valor, ...(valor ? { tem_participantes: 1 } : {}) };
+		const chaves = $$("#atv-f-usa input");
+		chaves.forEach((i) => (i.disabled = true));
+		const r = await chamar(SALVAR, {
+			dados: paraOServidor(campos),
+			previa: 0,
+			versao: atv.versao,
+		});
+		if (!r.ok) {
+			setSwitch("atv-f-participantes", atv.tem_participantes);
+			setSwitch("atv-f-cobranca", atv.tem_cobranca);
+			chaves.forEach((i) => (i.disabled = false));
+			atualizarSwitches();
+			return mostrarFalha(r);
+		}
+		// As abas mudam (Participantes, Pagamentos): recarrega com o aviso.
+		recarregarComAviso();
+	}
+
+	function perguntarDesligar(campo) {
+		const lista = campo === "tem_participantes";
+		const texto = lista
+			? `A aba Participantes some desta atividade. Quem já está na lista fica guardado e volta se você ligar de novo.${
+					atv.tem_cobranca
+						? " A cobrança pelo Gris desliga junto: os links de pagamento pendentes deixam de valer."
+						: ""
+			  }`
+			: "A cobrança volta ao rascunho e os links de pagamento pendentes deixam de valer. Se alguém já pagou, o Gris não deixa desligar.";
+		passoDinamico.innerHTML = `
+			${cabecalho(lista ? "Desligar a lista de participantes?" : "Desligar a cobrança pelo Gris?")}
+			<section>${caixaAviso("atencao", "triangle-alert", esc(texto))}</section>
+			<footer>
+				<button type="button" class="btn-outline" data-acao="fechar" data-foco>Cancelar</button>
+				<button type="button" class="btn-destructive" data-acao="confirmar-desligar" data-campo="${campo}">${icone(
+			"power"
+		)} Desligar</button>
+			</footer>`;
+		abrirPasso("dinamico");
+	}
+
+	const usa = $("#atv-f-usa");
+	if (usa)
+		usa.addEventListener("change", (ev) => {
+			const t = ev.target;
+			const campo = t.closest("#atv-f-participantes")
+				? "tem_participantes"
+				: t.closest("#atv-f-cobranca")
+				? "tem_cobranca"
+				: null;
+			if (!campo) return;
+			if (t.checked) return mudarUso(campo, 1);
+			// Só desliga depois de confirmar.
+			t.checked = true;
+			perguntarDesligar(campo);
+		});
+
+	/* ---- eventos dos cartões ---- */
+
+	if (painelDados) {
+		painelDados.addEventListener("click", (ev) => {
+			const el = ev.target.closest("[data-cartao][data-editando]");
+			if (!el) return;
+			if (ev.target.closest("[data-cartao-cancelar]"))
+				return fecharCartao(el, { focar: true });
+			if (ev.target.closest("[data-cartao-salvar]")) return salvarCartao(el);
+			const publico = ev.target.closest("[data-publico]");
+			if (publico) {
+				limparAviso(el);
+				return marcarPublico(publico.dataset.publico);
+			}
+			const chip = ev.target.closest("[data-secao-chip]");
+			if (chip && estado.quem) {
+				limparAviso(el);
+				alternarSecao(chip.dataset.secaoChip);
 			}
 		});
-		dlg.addEventListener("change", (ev) => {
-			if (ev.target.closest("#atv-f-participantes")) atualizarSwitches();
+		painelDados.addEventListener("change", (ev) => {
+			const el = ev.target.closest("[data-cartao][data-editando]");
+			if (!el) return;
+			limparAviso(el);
+			const t = ev.target;
+			if (t.closest("#atv-f-ini")) return limitarData();
+			if (t.closest("#atv-f-fim") || t.closest("#atv-f-hi") || t.closest("#atv-f-hf"))
+				return limitarHorario();
+			if (t.closest("#atv-f-dia-inteiro")) return atualizarHoras();
+			if (!estado.quem) return;
+			if (t.closest("#atv-f-todo")) {
+				estado.quem.todo_o_grupo = t.checked ? 1 : 0;
+				$("#atv-f-erro-secoes").hidden = true;
+				return atualizarQuem();
+			}
+			if (t.dataset.visita === "todo") estado.quem.todo_visita = t.checked ? 1 : 0;
+			else if (t.dataset.visita !== undefined)
+				estado.quem.secoes[Number(t.dataset.visita)].visita = t.checked ? 1 : 0;
+		});
+		painelDados.addEventListener("input", (ev) => {
+			const el = ev.target.closest("[data-cartao][data-editando]");
+			if (!el) return;
+			if (estado.confirmar) limparAviso(el);
+			if (ev.target.id === "atv-f-nome") ev.target.removeAttribute("aria-invalid");
+		});
+		// Enter num campo de texto salva; Esc cancela (menos quando fecha um seletor aberto).
+		painelDados.addEventListener("keydown", (ev) => {
+			const el = ev.target.closest("[data-cartao][data-editando]");
+			if (!el || ev.defaultPrevented) return;
+			const listaAberta = endereco && endereco.aberta();
+			if (
+				ev.key === "Enter" &&
+				ev.target.matches('input.input[type="text"]') &&
+				!listaAberta
+			) {
+				ev.preventDefault();
+				return salvarCartao(el);
+			}
+			if (
+				ev.key === "Escape" &&
+				!listaAberta &&
+				!ev.target.closest('[aria-expanded="true"], [popover], [data-popover]')
+			) {
+				ev.preventDefault();
+				fecharCartao(el, { focar: true });
+			}
 		});
 	}
 
@@ -1879,16 +2134,24 @@
 	/* ---------------------------------------------------------------- eventos */
 
 	document.addEventListener("click", (ev) => {
+		// O lápis de um cartão; de outra aba (Pagamentos), leva antes para Dados gerais.
+		const lapis = ev.target.closest("[data-editar-cartao]");
+		if (lapis) {
+			if (lapis.dataset.irAba) irParaAba(lapis.dataset.irAba);
+			return abrirCartao(lapis.dataset.editarCartao);
+		}
 		const el = ev.target.closest("[data-acao],[data-ir-aba]");
 		if (!el) return;
 		if (el.dataset.irAba) return irParaAba(el.dataset.irAba);
 		switch (el.dataset.acao) {
-			case "editar":
-				return abrirForm({ foco: el.dataset.focoCampo });
 			case "editar-endereco":
-				return abrirForm({ modo: "endereco" });
+				if (abaAtual() !== "dados") irParaAba("dados");
+				return abrirCartao("local");
 			case "ativar-cobranca":
-				return abrirForm({ foco: "cobranca", cobranca: true });
+				return mudarUso("tem_cobranca", 1);
+			case "confirmar-desligar":
+				if (dlg) dlg.close();
+				return mudarUso(el.dataset.campo, 0);
 			case "copiar-endereco":
 				return copiarEndereco();
 			case "salvar-como-local":
@@ -1897,12 +2160,6 @@
 				return salvarComoLocal(el);
 			case "fechar":
 				return dlg && dlg.close();
-			case "revisar":
-				return revisar(el);
-			case "voltar-form":
-				return abrirPasso("form", "volta");
-			case "confirmar":
-				return confirmar(el);
 			case "recarregar":
 				return window.location.reload();
 			case "so-nao-autorizados":

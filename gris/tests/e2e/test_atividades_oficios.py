@@ -189,7 +189,8 @@ def semear():
 		("Bruno Exemplo", "2013-07-21"),
 		("Carla Exemplo", "2015-01-30"),
 	):
-		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo", "Escoteiro")
+		# Sem ramo: senão os escotistas reais do ramo entram na lista pelo ramo.
+		_associado(nome, "Beneficiário", nascimento, "Tropa Exemplo")
 	_presidente_exemplo()
 
 	with patch("gris.api.calendario_notificacoes.notificar_alteracao_calendario"):
@@ -428,17 +429,28 @@ def _valor(page, chave):
 
 
 def da_pagina_da_atividade(t, ctx):
-	print("\n[coordenadora, computador] página da atividade → Gerar ofício")
+	print("\n[coordenadora, computador] página da atividade → aba Ofícios → Novo ofício")
 	page = t.page
 	t.abrir(f"/calendario/atividades/{ctx['acampamento']}")
+	verdade("capa sem Gerar ofício", page.locator(".atv-cabeca", has_text="Gerar ofício").count() == 0)
 	item = page.locator(".atv-prep__item", has_text="Ofícios")
 	checa("Preparação: item Ofícios", item.locator(".atv-prep__estado").inner_text().strip(), "Nenhum gerado")
-	verdade(
-		"item leva à lista da atividade",
-		(item.get_attribute("href") or "").endswith(f"/administracao/oficios?atividade={ctx['acampamento']}"),
-	)
+	checa("item abre a aba Ofícios", item.get_attribute("data-ir-aba"), "oficios")
 	t.foto("preparacao", ".atv-prep")
-	page.locator("a", has_text="Gerar ofício").click()
+	item.click()
+	page.wait_for_selector("#atv-oficios", state="visible", timeout=10000)
+	verdade("aba vazia com o mascote", page.locator("#atv-oficios .empty img").count() == 1)
+	verdade(
+		"link para a lista geral",
+		page.locator('#atv-oficios a[href="/administracao/oficios"]').count() == 1,
+	)
+	t.foto("aba-oficios-vazia", "#atv-oficios")
+	novo = page.locator("#atv-oficios .empty-actions").get_by_text("Novo ofício")
+	if page.locator("#atv-oficios .empty-actions [role=menu], #atv-oficios .empty-actions [popover]").count():
+		novo.click()
+		page.locator("#atv-oficios [role=menuitem]", has_text="Acampamento").first.click()
+	else:
+		novo.click()
 	page.wait_for_selector("#ofc-automaticos [data-campo]", timeout=15000)
 	checa(
 		"atividade já escolhida",

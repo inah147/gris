@@ -13,12 +13,13 @@ Cobre, num celular de 390 px e no desktop:
   - lista de atividades sem "Abertura geral" nem "Sem atividade", com os selos "Para adultos"
     e "Distrital";
   - formulário do /calendario com Nível Distrital e "Para quem" (só para Atividade), até a prévia;
-  - página da atividade para adultos: selo, "Para quem" e o aviso na lista de participantes;
-  - "Editar dados gerais" com tudo (nome, datas, horário, seções, visitas e nível) para quem
-    edita o calendário, até a prévia.
+  - página da atividade para adultos: selo, "Para quem" (gravado no cartão e desfeito) e o
+    aviso na lista de participantes;
+  - os cartões Sobre, Quando e Quem participa com tudo (nome, datas, horário, seções, visitas e
+    nível) para quem edita o calendário, até o aviso no cartão.
 
-Nada é gravado pelo navegador no Calendario (avisaria Métodos no WhatsApp): o formulário vai só
-até a prévia. Dados fictícios ("Exemplo"), apagados no fim.
+No Calendario, o navegador só grava o "Para quem", que não avisa os Métodos; o resto vai até o
+aviso no cartão (confirmar mandaria o WhatsApp). Dados fictícios ("Exemplo"), apagados no fim.
 """
 
 import io
@@ -470,6 +471,24 @@ def cenario_formulario(t, ctx):
 	verdade("prévia mostra Para adultos", p.get_by_text("Para adultos").first.is_visible())
 
 
+def _cartao(p, cartao):
+	p.locator(f"#{cartao} [data-editar-cartao]").first.click()
+	p.wait_for_selector(f"#{cartao}[data-editando]")
+	p.wait_for_timeout(150)
+
+
+def _trocar_publico(p, valor):
+	"""Grava o "Para quem" pelo cartão Quem participa (não avisa os Métodos: grava direto)."""
+	_cartao(p, "atv-c-quem")
+	p.locator(f'#atv-f-publico [data-publico="{valor}"]').click()
+	with p.expect_response(
+		lambda r: "salvar_atividade" in r.url and '"previa":0' in (r.request.post_data or "")
+	) as resp:
+		p.locator("#atv-c-quem [data-cartao-salvar]").click()
+	p.wait_for_selector("#atv-c-quem:not([data-editando])")
+	return resp.value.json()["message"]
+
+
 def cenario_atividade(t, ctx):
 	print("página da atividade para adultos" + (" (celular)" if t.celular else " (desktop)"))
 	p = t.page
@@ -477,32 +496,37 @@ def cenario_atividade(t, ctx):
 	selos = [s.strip() for s in p.locator(".atv-selos .atv-selo").all_inner_texts()]
 	verdade("selo Para adultos", "Para adultos" in selos)
 	verdade("selo Nível distrital", "Nível distrital" in selos)
-	verdade("Para quem: Adultos", p.locator(".atv-kv dd", has_text="Adultos").count() == 1)
+	verdade("Para quem: Adultos", p.locator("#atv-c-quem .atv-kv dd", has_text="Adultos").count() == 1)
+	verdade(
+		"sem 'Responsáveis' na atividade para adultos",
+		"Responsáveis" not in p.locator("#atv-c-quem [data-leitura]").inner_text(),
+	)
 	if t.celular:
 		t.foto("atividade-cabeca", ".atv-cabeca")
 
-	p.locator('.atv-cabeca [data-acao="editar"]').first.click()
-	p.wait_for_selector("#atv-dlg[open]", state="attached")
-	p.wait_for_timeout(350)
+	_cartao(p, "atv-c-quem")
 	checa(
-		"form abre com Adultos",
+		"cartão abre com Adultos",
 		p.locator('#atv-f-publico [data-publico="Adultos"]').get_attribute("aria-pressed"),
 		"true",
 	)
+	verdade("sem o switch dos responsáveis", p.locator("#atv-f-responsaveis-item").is_hidden())
 	p.locator('#atv-f-publico [data-publico="Jovens"]').click()
+	verdade("Jovens mostra o switch dos responsáveis", p.locator("#atv-f-responsaveis-item").is_visible())
+	p.locator("#atv-c-quem [data-cartao-cancelar]").click()
+
+	# Para quem não avisa os Métodos: grava direto e a leitura e os selos acompanham.
+	salvo = _trocar_publico(p, "Jovens")
 	checa(
-		"troca para Jovens",
-		p.locator('#atv-f-publico [data-publico="Jovens"]').get_attribute("aria-pressed"),
-		"true",
+		"plano da página",
+		[(m["rotulo"], m["depois"]) for m in salvo["plano"]["mudancas"]],
+		[("Para quem", "Para jovens")],
 	)
-	with p.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
-		p.locator('#atv-dlg [data-acao="revisar"]').click()
-	mudancas = resp.value.json()["message"]["plano"]["mudancas"]
-	checa("prévia da página", [(m["rotulo"], m["depois"]) for m in mudancas], [("Para quem", "Para jovens")])
-	p.wait_for_timeout(300)
+	verdade("selo Para adultos some", "Para adultos" not in p.locator(".atv-selos").inner_text())
 	if t.celular:
-		t.foto("atividade-previa", "tela")
-	p.keyboard.press("Escape")
+		t.foto("atividade-quem-jovens", "#atv-c-quem")
+	_trocar_publico(p, "Adultos")
+	verdade("selo Para adultos volta", "Para adultos" in p.locator(".atv-selos").inner_text())
 
 	t.abrir(f"/calendario/atividades/{ctx['adultos']}?aba=participantes")
 	vazio = p.locator("#atv-participantes .atv-vazio")
@@ -517,14 +541,34 @@ def cenario_atividade(t, ctx):
 
 
 def cenario_editar_tudo(t, ctx):
+	"""Nome, datas, nível e seções avisam os Métodos: o cartão mostra o aviso e pede
+	confirmação. Aqui só até o aviso (confirmar mandaria o WhatsApp)."""
 	print("editar tudo na página da atividade" + (" (celular)" if t.celular else " (desktop)"))
 	p = t.page
 	t.abrir(f"/calendario/atividades/{ctx['jovens']}")
-	p.locator('.atv-cabeca [data-acao="editar"]').first.click()
-	p.wait_for_selector("#atv-dlg[open]", state="attached")
-	p.wait_for_timeout(400)
-	verdade("sem o aviso de 'muda no calendário'", p.get_by_text("Nome, datas, seções e nível").count() == 0)
+
+	_cartao(p, "atv-c-sobre")
 	checa("nome preenchido", p.locator("#atv-f-nome").input_value(), "Acampamento de Verão Exemplo")
+	checa("nível", p.evaluate("() => document.querySelector('#atv-f-nivel').value"), "Local")
+	# Nome vazio é apontado antes da prévia.
+	p.locator("#atv-f-nome").fill("")
+	p.locator("#atv-c-sobre [data-cartao-salvar]").click()
+	checa("nome vazio fica inválido", p.locator("#atv-f-nome").get_attribute("aria-invalid"), "true")
+	p.locator("#atv-f-nome").fill("Acampamento de Verão Exemplo II")
+	p.locator("#atv-f-nivel button").first.click()
+	p.locator("#atv-f-nivel [role=option]", has_text="Regional").click()
+	p.wait_for_timeout(150)
+	with p.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
+		p.locator("#atv-c-sobre [data-cartao-salvar]").click()
+	plano = resp.value.json()["message"]["plano"]
+	verdade("prévia muda nome e nível", {"Nome", "Nível"} <= {m["rotulo"] for m in plano["mudancas"]})
+	p.wait_for_selector("#atv-c-sobre [data-cartao-aviso]:not([hidden])")
+	verdade(
+		"aviso dos Métodos no cartão", "Métodos" in p.locator("#atv-c-sobre [data-cartao-aviso]").inner_text()
+	)
+	p.locator("#atv-c-sobre [data-cartao-cancelar]").click()
+
+	_cartao(p, "atv-c-quando")
 	checa(
 		"começa",
 		p.evaluate("() => String(document.querySelector('#atv-f-ini').value).slice(0, 10)"),
@@ -536,18 +580,21 @@ def cenario_editar_tudo(t, ctx):
 		"2027-02-14",
 	)
 	checa("horário de início", p.evaluate("() => document.querySelector('#atv-f-hi').value"), "07:30")
+	p.locator("#atv-f-dia-inteiro input").check()
+	verdade("dia inteiro esconde os horários", not p.locator("#atv-f-horas").is_visible())
+	if t.prints:
+		t.foto("atividade-cartao-quando", "#atv-c-quando")
+	with p.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
+		p.locator("#atv-c-quando [data-cartao-salvar]").click()
+	plano = resp.value.json()["message"]["plano"]
+	checa("prévia muda o Quando", [m["rotulo"] for m in plano["mudancas"]], ["Quando"])
+	p.locator("#atv-c-quando [data-cartao-cancelar]").click()
+
+	_cartao(p, "atv-c-quem")
 	checa("todo o grupo ligado", p.locator("#atv-f-todo input").is_checked(), True)
-	checa("nível", p.evaluate("() => document.querySelector('#atv-f-nivel').value"), "Local")
-
-	# Nome vazio é apontado antes da prévia.
-	p.locator("#atv-f-nome").fill("")
-	p.locator('#atv-dlg [data-acao="revisar"]').click()
-	checa("nome vazio fica inválido", p.locator("#atv-f-nome").get_attribute("aria-invalid"), "true")
-	p.locator("#atv-f-nome").fill("Acampamento de Verão Exemplo II")
-
 	# Sem "Todo o grupo" e sem seção: erro; com uma seção, a visita aparece.
 	p.locator("#atv-f-todo input").uncheck()
-	p.locator('#atv-dlg [data-acao="revisar"]').click()
+	p.locator("#atv-c-quem [data-cartao-salvar]").click()
 	verdade("pede uma seção", p.locator("#atv-f-erro-secoes").is_visible())
 	chip = p.locator("#atv-f-chips [data-secao-chip]").first
 	secao = chip.get_attribute("data-secao-chip")
@@ -555,32 +602,23 @@ def cenario_editar_tudo(t, ctx):
 	checa("seção escolhida", chip.get_attribute("aria-pressed"), "true")
 	verdade("erro some", not p.locator("#atv-f-erro-secoes").is_visible())
 	p.locator('#atv-f-visitas [data-visita="0"]').check()
-
-	p.locator("#atv-f-dia-inteiro input").check()
-	verdade("dia inteiro esconde os horários", not p.locator("#atv-f-horas").is_visible())
-	p.locator("#atv-f-nivel button").first.click()
-	p.locator("#atv-f-nivel [role=option]", has_text="Regional").click()
-	p.wait_for_timeout(150)
 	if t.prints:
-		p.locator("#atv-f-nome").scroll_into_view_if_needed()
-		t.foto("atividade-editar-tudo", "#atv-dlg .atv-dlg__caixa")
-
+		t.foto("atividade-editar-quem", "#atv-c-quem")
 	with p.expect_response(lambda r: "salvar_atividade" in r.url) as resp:
-		p.locator('#atv-dlg [data-acao="revisar"]').click()
+		p.locator("#atv-c-quem [data-cartao-salvar]").click()
 	plano = resp.value.json()["message"]["plano"]
-	rotulos = [m["rotulo"] for m in plano["mudancas"]]
-	verdade("prévia muda nome, quando e nível", {"Nome", "Quando", "Nível"} <= set(rotulos))
 	checa(
 		"seção entra e o grupo sai",
 		(plano["secoes_incluidas"], plano["secoes_removidas"]),
 		([secao], ["Todo o grupo"]),
 	)
 	checa("visita incluída", plano["visitas_incluidas"], [secao])
-	p.wait_for_timeout(300)
-	verdade("prévia lista quem participa", p.locator(".atv-quem-muda li").count() >= 2)
+	p.wait_for_selector("#atv-c-quem [data-cartao-aviso]:not([hidden])")
+	verdade("aviso lista quem participa", p.locator("#atv-c-quem .atv-quem-muda li").count() >= 2)
 	if t.prints:
-		t.foto("atividade-editar-tudo-previa", "#atv-dlg .atv-dlg__caixa")
+		t.foto("atividade-editar-quem-aviso", "#atv-c-quem")
 	p.keyboard.press("Escape")
+	p.wait_for_selector("#atv-c-quem:not([data-editando])")
 
 
 def rodar(ctx, prints):

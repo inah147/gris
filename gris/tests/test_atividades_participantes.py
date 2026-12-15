@@ -409,6 +409,12 @@ class TestRegrasDaPagina(TestCase):
 		self.assertEqual(pagina.texto_da_rota({"km": 4.25, "min": 70}), "4,2 km · 1h10")
 		self.assertEqual(pagina.texto_da_rota(None), "")
 
+	def test_texto_da_duracao(self):
+		self.assertEqual(pagina.texto_da_duracao("2026-05-02", "2026-05-02"), "")
+		self.assertEqual(pagina.texto_da_duracao("2026-05-02", "2026-05-03"), "2 dias · 1 noite fora")
+		self.assertEqual(pagina.texto_da_duracao("2026-05-01", "2026-05-03"), "3 dias · 2 noites fora")
+		self.assertEqual(pagina.texto_da_duracao("2026-05-02", None), "")
+
 
 def _usuario(email: str, papeis: tuple[str, ...] = ()) -> str:
 	if not frappe.db.exists("User", email):

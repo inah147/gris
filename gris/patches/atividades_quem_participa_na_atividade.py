@@ -28,13 +28,13 @@ def execute():
 	if frappe.db.exists("DocType", ANTIGA):
 		frappe.delete_doc("DocType", ANTIGA, ignore_missing=True, force=True)
 	# O delete_doc do DocType não apaga a tabela.
-	frappe.db.sql_ddl(f"DROP TABLE IF EXISTS `tab{ANTIGA}`")
+	frappe.db.sql_ddl("DROP TABLE IF EXISTS `tabSecao Elegivel da Atividade`")
 
 
 def _copiar_secoes(ligadas: set[str]) -> None:
 	da_cobranca: dict[str, list[str]] = {}
 	for linha in frappe.db.sql(
-		f"""SELECT parent, secao FROM `tab{ANTIGA}`
+		"""SELECT parent, secao FROM `tabSecao Elegivel da Atividade`
 		WHERE parenttype = 'Financeiro da Atividade' ORDER BY parent, idx""",
 		as_dict=True,
 	):

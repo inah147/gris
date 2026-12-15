@@ -41,7 +41,7 @@
 | Grupo do financeiro | `Configuracoes de Atividades.grupo_financeiro_whatsapp` (Select com `listar_grupos_whatsapp_para_select`), lido com `get_singles_dict` (memória: Check de Single lê 0) |
 | Interruptores | `msg_abertura_pagamento`, `msg_participante_incluido` e `msg_encerramento_financeiro` (Check, padrão 1) + modelos de texto com `{variáveis}` substituídas por `re.sub(r"\{(\w+)\}")` num dicionário fechado (padrão das assembleias) |
 | PDF | WeasyPrint, com `_url_fetcher` restrito (padrão `api/calendario/exportar.py`): `templates/pages/plano_seguranca_pdf.html` e `oficio_pdf.html`. O cabeçalho usa logo e dados da UEL (`_dados_da_uel`) |
-| Google Docs | `api/google_workspace/oficio_drive.py`: copia o timbrado (`Configuracoes de Comunicacao.link_papel_timbrado`) e aplica `docs_conteudo.markdown_para_requests` na pasta `Configuracoes de Atividades.pasta_oficios_drive`. Mesmo padrão de `assembleia_drive.py` |
+| Google Docs | `api/google_workspace/oficio_drive.py`: copia o timbrado (`Configuracoes de Comunicacao.link_papel_timbrado`) e aplica `docs_conteudo.markdown_para_requests` na pasta `Configuracoes de Oficios.pasta_drive` (até 12/2026, `Configuracoes de Atividades.pasta_oficios_drive`). Mesmo padrão de `assembleia_drive.py` |
 | Ofício — modelo | `Modelo de Oficio.corpo` em markdown restrito com `{variáveis}` (o mesmo substituidor), nada de Jinja do usuário. As variáveis permitidas são um dicionário fechado em `oficios.VARIAVEIS` |
 | Ofício — número | `Oficio.numero` atribuído no primeiro export: `SELECT MAX` do ano com `FOR UPDATE` dentro da transação |
 | Fotos da visita | `file-upload` do design system, com `is_private=1`, anexadas à `Visita Tecnica`. Conteúdo servido só a quem vê locais |
@@ -83,7 +83,7 @@ Workspace, outra credencial).
 `raio_busca_km` (Int, 15, de 1 a 50: serviços próximos do plano de segurança), `grupo_financeiro_whatsapp` (Select),
 `msg_abertura_pagamento`, `msg_participante_incluido`, `msg_encerramento_financeiro` (Check, 1), `modelo_msg_abertura`,
 `modelo_msg_incluido`, `modelo_msg_encerramento` (Long Text), `carteira_recebimento` (Link Carteira),
-`categoria_credito_atividade` e `categoria_repasse_atividade` (Link Categoria de Transacao), `pasta_oficios_drive` (Data).
+`categoria_credito_atividade` e `categoria_repasse_atividade` (Link Categoria de Transacao), `pasta_oficios_drive` (Data; em 12/2026 foi para `Configuracoes de Oficios.pasta_drive`).
 
 ### 3.3 `Participante da Atividade` (módulo Gris)
 

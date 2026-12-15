@@ -13,7 +13,9 @@
   "apresentacao_resumida",
   "encerramento_padrao",
   "signatarios_section",
-  "signatarios_padrao"
+  "signatarios_padrao",
+  "google_docs_section",
+  "pasta_drive"
  ],
  "fields": [
   {
@@ -73,6 +75,17 @@
    "fieldtype": "Table",
    "label": "Signatários padrão",
    "options": "Signatario do Oficio"
+  },
+  {
+   "fieldname": "google_docs_section",
+   "fieldtype": "Section Break",
+   "label": "Google Docs"
+  },
+  {
+   "fieldname": "pasta_drive",
+   "fieldtype": "Data",
+   "label": "Pasta dos ofícios no Google Drive",
+   "description": "Onde o botão \"Google Docs\" cria a cópia editável de cada ofício. Cole o link da pasta ou só o ID e compartilhe a pasta com a service account."
   }
  ],
  "grid_page_length": 50,

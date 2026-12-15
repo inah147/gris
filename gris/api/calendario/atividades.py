@@ -47,6 +47,7 @@ ROTULOS = {
 	"coordenadores": "Coordenação",
 	"tem_participantes": "Lista de participantes",
 	"tem_cobranca": "Cobrança pelo Gris",
+	"responsaveis_participam": "Responsáveis participam",
 }
 # Campos da atividade que a página do calendário mostra além dos de `consulta`.
 CAMPOS_DE_DETALHE = (
@@ -64,6 +65,7 @@ CAMPOS_DE_DETALHE = (
 	"duracao_sede_min",
 	"tem_participantes",
 	"tem_cobranca",
+	"responsaveis_participam",
 )
 
 _SEMANA = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
@@ -197,6 +199,7 @@ def serializar(atividade) -> dict:
 		],
 		"tem_participantes": cint(atividade.get("tem_participantes")),
 		"tem_cobranca": cint(atividade.get("tem_cobranca")),
+		"responsaveis_participam": cint(atividade.get("responsaveis_participam")),
 		"versao": cstr(atividade.get("modified")),
 	}
 
@@ -308,6 +311,7 @@ def _foto(doc) -> dict:
 		),
 		"tem_participantes": cint(doc.get("tem_participantes")),
 		"tem_cobranca": cint(doc.get("tem_cobranca")),
+		"responsaveis_participam": cint(doc.get("responsaveis_participam")),
 		"tipo": _tipo(doc),
 		"titulo": doc.atividade or "",
 		"quando": quando(doc.inicio, doc.termino) if doc.inicio else "",
@@ -454,7 +458,7 @@ def _aplicar_detalhes(doc, dados: dict, tipo: str, tipo_antes: str | None = None
 		doc.ponto_de_encontro = ""
 		_aplicar_endereco(doc, {})
 		doc.set("coordenadores", [])
-		doc.tem_participantes = doc.tem_cobranca = 0
+		doc.tem_participantes = doc.tem_cobranca = doc.responsaveis_participam = 0
 		return
 	if "ponto_de_encontro" in dados:
 		doc.ponto_de_encontro = _texto(dados.get("ponto_de_encontro"), 140)
@@ -463,7 +467,7 @@ def _aplicar_detalhes(doc, dados: dict, tipo: str, tipo_antes: str | None = None
 	if "coordenadores" in dados:
 		_aplicar_coordenadores(doc, dados.get("coordenadores"))
 	if tipo != "atv":
-		doc.tem_participantes = doc.tem_cobranca = 0
+		doc.tem_participantes = doc.tem_cobranca = doc.responsaveis_participam = 0
 		return
 	if tipo_antes != "atv" and "tem_participantes" not in dados:
 		# Atividade nova, ou que era Abertura geral / Sem atividade: nasce com lista.
@@ -472,6 +476,11 @@ def _aplicar_detalhes(doc, dados: dict, tipo: str, tipo_antes: str | None = None
 		doc.tem_participantes = 1 if cint(dados.get("tem_participantes")) else 0
 	if "tem_cobranca" in dados:
 		doc.tem_cobranca = 1 if cint(dados.get("tem_cobranca")) else 0
+	if "responsaveis_participam" in dados:
+		doc.responsaveis_participam = 1 if cint(dados.get("responsaveis_participam")) else 0
+	if doc.publico == "Adultos":
+		# Atividade para adultos não leva os responsáveis dos jovens (nem os jovens).
+		doc.responsaveis_participam = 0
 
 
 def _avisos(doc, nome_atual: str | None) -> list[dict]:
@@ -534,6 +543,7 @@ def _plano(antes: dict | None, depois: dict, doc, nome_atual: str | None) -> dic
 		"coordenadores": depois["coordenadores"],
 		"tem_participantes": depois["tem_participantes"],
 		"tem_cobranca": depois["tem_cobranca"],
+		"responsaveis_participam": depois["responsaveis_participam"],
 		"avisos": _avisos(doc, nome_atual),
 	}
 	plano["avisa_metodos"] = True
@@ -585,6 +595,7 @@ CAMPOS_DA_PREVIA = (
 	"coordenadores",
 	"tem_participantes",
 	"tem_cobranca",
+	"responsaveis_participam",
 )
 
 
@@ -602,6 +613,7 @@ _FORMATO_DA_PREVIA = {
 	"descricao": _resumo_do_texto,
 	"tem_participantes": lambda v: "ligada" if v else "desligada",
 	"tem_cobranca": lambda v: "ligada" if v else "desligada",
+	"responsaveis_participam": lambda v: "sim" if v else "não",
 	"no_mapa": lambda v: "sim" if v else "não, só o texto",
 }
 
@@ -648,6 +660,7 @@ CAMPOS_DA_PAGINA = (
 	"coordenadores",
 	"tem_participantes",
 	"tem_cobranca",
+	"responsaveis_participam",
 )
 
 
@@ -708,7 +721,19 @@ def salvar_atividade(dados: str | dict, previa: int | str = 1, versao: str | Non
 	else:
 		doc.insert()
 
-	return {"plano": plano, "atividade": serializar(doc)}
+	saida = {"plano": plano, "atividade": serializar(doc)}
+	if nome and _mudou_quem_participa(plano):
+		from gris.api.atividades.participantes import novos_na_lista
+
+		# A lista já montada não muda sozinha: a página oferece "Atualizar lista".
+		saida["novos_na_lista"] = novos_na_lista(nome)
+	return saida
+
+
+def _mudou_quem_participa(plano: dict) -> bool:
+	return bool(plano["secoes_incluidas"]) or any(
+		m["campo"] in ("publico", "responsaveis_participam") for m in plano["mudancas"]
+	)
 
 
 @frappe.whitelist(methods=["POST"])

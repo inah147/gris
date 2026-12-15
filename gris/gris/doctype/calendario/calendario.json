@@ -37,6 +37,7 @@
   "secoes_section",
   "todo_o_grupo",
   "todo_grupo_recebe_visita",
+  "responsaveis_participam",
   "secoes"
  ],
  "fields": [
@@ -113,6 +114,14 @@
    "fieldname": "todo_grupo_recebe_visita",
    "fieldtype": "Check",
    "label": "Recebe visita de novos associados"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.publico != \"Adultos\" && !doc.abertura_geral && !doc.sem_atividade",
+   "description": "Inclui o primeiro responsável de cada jovem na lista de participantes, na categoria Responsável. Ignorado em atividade para adultos.",
+   "fieldname": "responsaveis_participam",
+   "fieldtype": "Check",
+   "label": "Responsáveis também participam"
   },
   {
    "depends_on": "eval:!doc.todo_o_grupo",
@@ -242,7 +251,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 01:22:03.282101",
+ "modified": "2026-12-15 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Calendario",

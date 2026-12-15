@@ -169,12 +169,9 @@
 			$("#pg-cobrar input").checked = true;
 			preencherData("inicio", a.config.inicio_pagamento);
 			preencherData("limite", a.config.limite_vendas);
-			$("#pg-responsaveis-item").hidden = !!a.so_adultos;
+			$("#pg-quem-resumo").textContent = a.quem_participa || "";
 			$("#pg-adultos-nota").hidden = !a.so_adultos;
-			$("#pg-responsaveis input").checked = !!a.config.responsaveis_participam;
 			desenharMensagens();
-			$("#pg-secoes-item").hidden = !!(a.todo_o_grupo || a.so_adultos);
-			$("#pg-todo-nota").hidden = !a.todo_o_grupo || !!a.so_adultos;
 			const rascunho = a.status === "Rascunho";
 			$("#pg-salvar-rascunho").hidden = !rascunho;
 			$("#pg-cancelar-edicao").hidden = rascunho;
@@ -182,7 +179,6 @@
 				rascunho ? "Revisar e agendar" : "Revisar e salvar"
 			}`;
 			desenharCategorias();
-			desenharSecoes();
 			mostrar("form");
 			pedirPrevia(0);
 		}
@@ -274,45 +270,6 @@
 				.join("");
 		}
 
-		function gruposDeSecoes() {
-			const grupos = [];
-			const nomes = dados.secoes.map((s) => s.secao);
-			const todas = dados.secoes.concat(
-				nomes.includes("Diretoria") ? [] : [{ secao: "Diretoria", ramo: "Adultos" }]
-			);
-			for (const s of todas) {
-				const rotulo = s.ramo || (s.secao === "Diretoria" ? "Adultos" : "Outras");
-				let g = grupos.find((x) => x.rotulo === rotulo);
-				if (!g) grupos.push((g = { rotulo, itens: [] }));
-				g.itens.push(s);
-			}
-			// Seção configurada que saiu do catálogo continua visível (e desmarcável).
-			const conhecidas = new Set(todas.map((s) => s.secao));
-			const orfas = st.config.secoes_elegiveis.filter((s) => !conhecidas.has(s));
-			if (orfas.length)
-				grupos.push({ rotulo: "Outras", itens: orfas.map((secao) => ({ secao })) });
-			return grupos;
-		}
-
-		function desenharSecoes() {
-			const escolhidas = new Set(st.config.secoes_elegiveis);
-			$("#pg-secoes").innerHTML = gruposDeSecoes()
-				.map(
-					(g) =>
-						`<div class="atv-chips__linha"><span>${esc(g.rotulo)}</span><div>${g.itens
-							.map(
-								(s) =>
-									`<button type="button" class="atv-chip" data-pg-secao="${esc(
-										s.secao
-									)}" aria-pressed="${escolhidas.has(s.secao)}">${esc(
-										s.secao
-									)}${icone("check")}</button>`
-							)
-							.join("")}</div></div>`
-				)
-				.join("");
-		}
-
 		function lerConfig() {
 			const c = st.config;
 			return {
@@ -322,8 +279,6 @@
 				})),
 				inicio_pagamento: lerData("inicio"),
 				limite_vendas: lerData("limite"),
-				secoes_elegiveis: c.secoes_elegiveis,
-				responsaveis_participam: $("#pg-responsaveis input").checked ? 1 : 0,
 				...Object.fromEntries(
 					Array.from(document.querySelectorAll("#pg-msgs [data-pg-msg]")).map((el) => [
 						el.dataset.pgMsg,
@@ -453,36 +408,6 @@
 		function removerCategoria(i) {
 			st.config.categorias.splice(i, 1);
 			desenharCategorias();
-			pedirPrevia();
-		}
-
-		function alternarSecao(nome) {
-			const lista = st.config.secoes_elegiveis;
-			const i = lista.indexOf(nome);
-			if (i >= 0) lista.splice(i, 1);
-			else lista.push(nome);
-			const ordem = gruposDeSecoes().flatMap((g) => g.itens.map((s) => s.secao));
-			lista.sort((x, y) => ordem.indexOf(x) - ordem.indexOf(y));
-			desenharSecoes();
-			const mesmo = $(`[data-pg-secao="${CSS.escape(nome)}"]`);
-			if (mesmo) mesmo.focus();
-			pedirPrevia();
-		}
-
-		// Com "responsáveis participam", a categoria Responsável aparece (o servidor também a cria).
-		function aoMudarResponsaveis(ligado) {
-			const existe = st.config.categorias.some(
-				(c) => c.nome.toLowerCase() === "responsável"
-			);
-			if (ligado && !existe) {
-				st.config.categorias.push({
-					nome: "Responsável",
-					valor: 0,
-					pessoas: 0,
-					salva: true,
-				});
-				desenharCategorias();
-			}
 			pedirPrevia();
 		}
 
@@ -684,9 +609,7 @@
 						)}</span><span class="pg-num">${esc(moeda(c.valor))}</span></div>`
 				)
 				.join("");
-			const secoes = a.todo_o_grupo
-				? "Todo o grupo"
-				: a.config.secoes_elegiveis.join(", ") || "Nenhuma seção";
+			const secoes = a.quem_participa || "";
 			const comFechamento = financeiro && COM_FECHAMENTO.includes(a.status);
 			vista.innerHTML = `
 				<section class="card atv-card">${linhaDoTempo(a.linha_do_tempo)}</section>
@@ -733,7 +656,7 @@
 							<div class="pg-linha"><span>Período</span><span>${esc(a.quando.inicio)} → ${esc(
 				a.quando.limite
 			)}</span></div>
-							<div class="pg-linha"><span>Seções</span><span>${esc(secoes)}</span></div>
+							<div class="pg-linha"><span>Quem participa</span><span>${esc(secoes)}</span></div>
 							<div class="pg-linha"><span>Mensagens</span><span>${esc(resumoDasMensagens(a))}</span></div>
 						</div>
 						${
@@ -891,9 +814,8 @@
 
 		if (form) {
 			form.addEventListener("click", (ev) => {
-				const el = ev.target.closest("[data-pg-secao],[data-pg-remover-cat]");
+				const el = ev.target.closest("[data-pg-remover-cat]");
 				if (!el) return;
-				if (el.dataset.pgSecao !== undefined) return alternarSecao(el.dataset.pgSecao);
 				if (el.dataset.pgRemoverCat !== undefined)
 					return removerCategoria(Number(el.dataset.pgRemoverCat));
 			});
@@ -923,7 +845,6 @@
 					}
 					return;
 				}
-				if (t.closest("#pg-responsaveis")) return aoMudarResponsaveis(t.checked);
 				if (
 					t.closest("#pg-msgs") ||
 					t.closest("#pg-inicio-dia") ||

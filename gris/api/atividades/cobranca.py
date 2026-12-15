@@ -3,10 +3,10 @@
 O ciclo:
 
 1. Ligar "Cobrança pelo Gris" na atividade cria o ``Financeiro da Atividade`` em Rascunho, com
-   as categorias padrão (Beneficiário e Escotista, mais as que a lista já usa) e as seções da
-   atividade como elegíveis.
-2. A coordenação configura valores, janela de pagamento, seções, responsáveis e mensagens na
-   aba Pagamentos e agenda. O status sai da janela: **Agendado** antes do início,
+   as categorias padrão (Beneficiário e Escotista, mais Responsável quando os responsáveis
+   participam e as que a lista já usa). Quem participa é da atividade (Dados gerais).
+2. A coordenação configura valores, janela de pagamento e mensagens na aba Pagamentos e
+   agenda. O status sai da janela: **Agendado** antes do início,
    **Recebendo** dentro dela, **Encerrado** depois da data-limite. ``atualizar_pelo_relogio``
    faz essa virada quando alguém abre a aba ou pede um link; o job da fase 7 faz o mesmo de
    hora em hora e manda as mensagens.
@@ -379,19 +379,10 @@ def normalizar_configuracao(dados: dict, em_uso: dict[str, int] | None = None) -
 	if inicio and limite and limite <= inicio:
 		frappe.throw(_("A data-limite precisa ser depois do início do pagamento."))
 
-	secoes, vistas_secoes = [], set()
-	for bruta in dados.get("secoes_elegiveis") or []:
-		secao = " ".join(cstr(bruta).split())
-		if secao and secao.casefold() not in vistas_secoes:
-			vistas_secoes.add(secao.casefold())
-			secoes.append(secao)
-
 	return {
 		"categorias": categorias,
 		"inicio_pagamento": inicio,
 		"limite_vendas": limite,
-		"secoes_elegiveis": secoes,
-		"responsaveis_participam": 1 if cint(dados.get("responsaveis_participam")) else 0,
 		# Interruptor de cada mensagem nesta atividade; ausente no pedido vale ligado.
 		**{campo: 1 if cint(dados.get(campo, 1)) else 0 for campo in CAMPOS_DAS_MENSAGENS},
 	}
@@ -473,15 +464,6 @@ def validar_documento(doc) -> None:
 		if flt(linha.valor) < 0:
 			frappe.throw(_("O valor de {0} não pode ser negativo.").format(linha.nome))
 		vistas.add(linha.nome.casefold())
-	secoes, vistas = [], set()
-	for linha in doc.get("secoes_elegiveis") or []:
-		linha.secao = " ".join(cstr(linha.secao).split())
-		if linha.secao and linha.secao.casefold() not in vistas:
-			vistas.add(linha.secao.casefold())
-			secoes.append(linha)
-	doc.set("secoes_elegiveis", secoes)
-	for i, linha in enumerate(secoes, start=1):
-		linha.idx = i
 	if (
 		doc.inicio_pagamento
 		and doc.limite_vendas
@@ -497,7 +479,16 @@ def _atividade(nome: str) -> frappe._dict:
 	dados = frappe.db.get_value(
 		"Calendario",
 		nome,
-		["name", "atividade", "inicio", "tem_cobranca", "tem_participantes", "publico", "todo_o_grupo"],
+		[
+			"name",
+			"atividade",
+			"inicio",
+			"tem_cobranca",
+			"tem_participantes",
+			"publico",
+			"todo_o_grupo",
+			"responsaveis_participam",
+		],
 		as_dict=True,
 	)
 	if not dados:
@@ -522,7 +513,6 @@ def financeiro(atividade: str, for_update: bool = False) -> frappe._dict | None:
 			"inicio_pagamento",
 			"limite_vendas",
 			*CAMPOS_DAS_MENSAGENS,
-			"responsaveis_participam",
 			"agendado_em",
 			"abertura_avisada_em",
 			"encerramento_avisado_em",
@@ -544,31 +534,6 @@ def categorias(atividade: str) -> list[frappe._dict]:
 		fields=["nome", "valor"],
 		order_by="idx asc",
 	)
-
-
-def secoes_configuradas(atividade: str) -> list[str]:
-	return frappe.get_all(
-		"Secao Elegivel da Atividade",
-		filters={"parenttype": DOCTYPE, "parent": atividade},
-		pluck="secao",
-		order_by="idx asc",
-	)
-
-
-def config_da_geracao(atividade: str) -> dict | None:
-	"""Seções elegíveis e "responsáveis participam" da cobrança, para a lista de participantes.
-
-	None quando a atividade não cobra pelo Gris: a lista usa as seções da atividade.
-	"""
-	if not cint(frappe.db.get_value("Calendario", atividade, "tem_cobranca")):
-		return None
-	fin = frappe.db.get_value(DOCTYPE, atividade, ["responsaveis_participam"], as_dict=True)
-	if not fin:
-		return None
-	return {
-		"secoes": secoes_configuradas(atividade),
-		"responsaveis_participam": cint(fin.responsaveis_participam),
-	}
 
 
 def nomes_das_categorias(atividade: str) -> list[str] | None:
@@ -632,7 +597,11 @@ def garantir_financeiro(atividade: str) -> str:
 	"""Cria o ``Financeiro da Atividade`` em Rascunho, se ainda não existe."""
 	if frappe.db.exists(DOCTYPE, atividade):
 		return atividade
-	from gris.api.atividades.participantes import CATEGORIA_BENEFICIARIO, CATEGORIA_ESCOTISTA
+	from gris.api.atividades.participantes import (
+		CATEGORIA_BENEFICIARIO,
+		CATEGORIA_ESCOTISTA,
+		CATEGORIA_RESPONSAVEL,
+	)
 
 	atv = _atividade(atividade)
 	em_uso = frappe.get_all(
@@ -642,17 +611,9 @@ def garantir_financeiro(atividade: str) -> str:
 		distinct=True,
 	)
 	nomes = [CATEGORIA_BENEFICIARIO, CATEGORIA_ESCOTISTA]
+	if cint(atv.responsaveis_participam) and not _so_adultos(atv):
+		nomes.append(CATEGORIA_RESPONSAVEL)
 	nomes += [c for c in sorted(em_uso) if c not in nomes]
-	secoes = (
-		[]
-		if cint(atv.todo_o_grupo)
-		else frappe.get_all(
-			"Calendario Secao",
-			filters={"parenttype": "Calendario", "parent": atividade},
-			pluck="secao",
-			order_by="idx asc",
-		)
-	)
 	doc = frappe.get_doc(
 		{
 			"doctype": DOCTYPE,
@@ -660,7 +621,6 @@ def garantir_financeiro(atividade: str) -> str:
 			"status": RASCUNHO,
 			"cobrar": cint(atv.tem_cobranca),
 			"categorias": [{"nome": n, "valor": 0} for n in nomes],
-			"secoes_elegiveis": [{"secao": s} for s in secoes],
 		}
 	)
 	# Criado pelo hook da atividade, que já passou pela permissão de quem a edita.
@@ -1215,17 +1175,15 @@ def _config_atual(atividade: str, fin: frappe._dict) -> dict:
 		"categorias": [{"nome": c.nome, "valor": arredondar(c.valor)} for c in categorias(atividade)],
 		"inicio_pagamento": fin.inicio_pagamento,
 		"limite_vendas": fin.limite_vendas,
-		"secoes_elegiveis": secoes_configuradas(atividade),
-		"responsaveis_participam": cint(fin.responsaveis_participam),
 		**{campo: cint(fin.get(campo)) for campo in CAMPOS_DAS_MENSAGENS},
 	}
 
 
-def _com_responsavel(config: dict, so_adultos: int) -> dict:
-	"""Com "responsáveis participam", a categoria Responsável existe (sem valor, se nova)."""
+def _com_responsavel(config: dict, atv: frappe._dict) -> dict:
+	"""Com "responsáveis participam" na atividade, a categoria Responsável existe (sem valor, se nova)."""
 	from gris.api.atividades.participantes import CATEGORIA_RESPONSAVEL
 
-	if config["responsaveis_participam"] and not so_adultos:
+	if cint(atv.responsaveis_participam) and not _so_adultos(atv):
 		if not any(c["nome"].casefold() == CATEGORIA_RESPONSAVEL.casefold() for c in config["categorias"]):
 			config["categorias"].append({"nome": CATEGORIA_RESPONSAVEL, "valor": 0.0})
 	return config
@@ -1260,10 +1218,10 @@ def _linha_nova(item: dict) -> frappe._dict:
 	)
 
 
-def _novos_da_lista(atividade: str, config: dict) -> list[dict]:
-	from gris.api.atividades.participantes import novos_com_config
+def _novos_da_lista(atividade: str) -> list[dict]:
+	from gris.api.atividades.participantes import novos_da_atividade
 
-	return novos_com_config(atividade, config["secoes_elegiveis"], config["responsaveis_participam"])
+	return novos_da_atividade(atividade)
 
 
 def _o_que_vai_acontecer(
@@ -1275,7 +1233,6 @@ def _o_que_vai_acontecer(
 	simulados,
 	novos: list[dict],
 	destinatarios: dict,
-	todo_o_grupo: int,
 ) -> list[dict]:
 	"""Consequências da gravação, na ordem em que acontecem. Cada item: ícone, título, texto."""
 	itens = []
@@ -1357,19 +1314,10 @@ def _o_que_vai_acontecer(
 				"icone": "user-plus",
 				"titulo": f"{_plural(len(novos), 'pessoa entra', 'pessoas entram')} na lista",
 				"texto": (
-					f"Das seções escolhidas{' e os responsáveis dos jovens' if responsaveis else ''}. "
+					f"Das seções da atividade{' e os responsáveis dos jovens' if responsaveis else ''}, "
+					"que ainda não estavam na lista. "
 					"Quem foi removido continua fora."
 				),
-			}
-		)
-	secoes_antes = {s.casefold() for s in atual["secoes_elegiveis"]}
-	secoes_depois = {s.casefold() for s in novo["secoes_elegiveis"]}
-	if not todo_o_grupo and secoes_antes - secoes_depois:
-		itens.append(
-			{
-				"icone": "users",
-				"titulo": "Seção tirada",
-				"texto": "Quem já está na lista continua. Remova à mão na aba Participantes quem não vai.",
 			}
 		)
 	if (
@@ -1405,8 +1353,6 @@ def _serializar_config(config: dict, em_uso: dict[str, int]) -> dict:
 		"categorias": [{**c, "pessoas": em_uso.get(c["nome"], 0)} for c in config["categorias"]],
 		"inicio_pagamento": str(config["inicio_pagamento"] or "")[:16],
 		"limite_vendas": str(config["limite_vendas"] or "")[:16],
-		"secoes_elegiveis": config["secoes_elegiveis"],
-		"responsaveis_participam": config["responsaveis_participam"],
 		**{campo: config[campo] for campo in CAMPOS_DAS_MENSAGENS},
 	}
 
@@ -1423,7 +1369,7 @@ def abrir_cobranca(atividade: str) -> dict:
 	linhas = _participantes(atividade)
 	so_adultos = _so_adultos(atv)
 	em_uso = _em_uso(linhas)
-	config = _config_atual(atividade, fin)
+	config = _com_responsavel(_config_atual(atividade, fin), atv)
 	pode_gerir = permissoes.pode_gerir_atividade(atividade)
 	return {
 		"ok": True,
@@ -1432,6 +1378,7 @@ def abrir_cobranca(atividade: str) -> dict:
 		"pode_configurar": pode_gerir and fin.status != FINALIZADO,
 		"so_adultos": so_adultos,
 		"todo_o_grupo": cint(atv.todo_o_grupo),
+		"quem_participa": _quem_participa(atv, so_adultos),
 		"config": _serializar_config(config, em_uso),
 		"linha_do_tempo": linha_do_tempo(
 			fin.status, fin.inicio_pagamento, fin.limite_vendas, fin.agendado_em, fin.finalizado_em
@@ -1443,6 +1390,18 @@ def abrir_cobranca(atividade: str) -> dict:
 		"mensagens": _mensagens_da_aba(fin),
 		"quando": {"inicio": quando(fin.inicio_pagamento), "limite": quando(fin.limite_vendas)},
 	}
+
+
+def _quem_participa(atv: frappe._dict, so_adultos: int) -> str:
+	"""Uma linha com quem participa, como Dados gerais define. A aba Pagamentos só mostra."""
+	from gris.api.atividades.participantes import secoes_elegiveis
+
+	if so_adultos:
+		return "Adultos do grupo"
+	quem = "Todo o grupo" if cint(atv.todo_o_grupo) else ", ".join(secoes_elegiveis(atv.name))
+	if cint(atv.responsaveis_participam):
+		quem = f"{quem or 'Nenhuma seção'} · responsáveis participam"
+	return quem or "Nenhuma seção escolhida"
 
 
 def _gravar_configuracao(atividade: str, config: dict, status_novo: str, fin: frappe._dict) -> None:
@@ -1462,12 +1421,10 @@ def _gravar_configuracao(atividade: str, config: dict, status_novo: str, fin: fr
 	for i, linha in enumerate(linhas, start=1):
 		linha.idx = i
 		doc.append("categorias", linha)
-	doc.set("secoes_elegiveis", [{"secao": s} for s in config["secoes_elegiveis"]])
 	doc.update(
 		{
 			"inicio_pagamento": config["inicio_pagamento"],
 			"limite_vendas": config["limite_vendas"],
-			"responsaveis_participam": config["responsaveis_participam"],
 			**{campo: config[campo] for campo in CAMPOS_DAS_MENSAGENS},
 		}
 	)
@@ -1518,16 +1475,15 @@ def salvar_cobranca(
 	if isinstance(dados, str):
 		dados = frappe.parse_json(dados) or {}
 	linhas = _participantes(atividade)
-	so_adultos = _so_adultos(atv)
 	em_uso = _em_uso(linhas)
-	novo = _com_responsavel(normalizar_configuracao(dados, em_uso), so_adultos)
+	novo = _com_responsavel(normalizar_configuracao(dados, em_uso), atv)
 	agora = now_datetime()
 	vai_agendar = cint(agendar) or fin.status != RASCUNHO
 	if vai_agendar:
 		exigir_pronta_para_agendar(novo, agora)
 	status = _status_depois(fin, novo, bool(cint(agendar)), agora)
 	atual = _config_atual(atividade, fin)
-	novos = _novos_da_lista(atividade, novo)
+	novos = _novos_da_lista(atividade)
 	# Quem vai entrar na lista conta no resumo e nas mensagens como se já estivesse nela.
 	todos = linhas + [_linha_nova(n) for n in novos]
 	# No rascunho, o resumo mostra como fica depois de agendar.
@@ -1549,7 +1505,6 @@ def salvar_cobranca(
 			simulados[: len(linhas)],
 			novos,
 			destinatarios,
-			cint(atv.todo_o_grupo),
 		),
 		"config": _serializar_config(novo, em_uso),
 	}

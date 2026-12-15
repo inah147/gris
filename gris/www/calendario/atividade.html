@@ -422,23 +422,17 @@
 									</div>
 								</div>
 							</section>
-							<section class="card atv-card" aria-labelledby="pg-quem-titulo">
+							<section class="card atv-card pg-quem" aria-labelledby="pg-quem-titulo">
 								<header class="atv-card__cabeca">
 									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("users", size="sm") }}</span>
-									<div><h2 id="pg-quem-titulo">Quem participa</h2></div>
+									<div>
+										<h2 id="pg-quem-titulo">Quem participa</h2>
+										<p id="pg-quem-resumo"></p>
+									</div>
+									<div class="atv-card__acoes"><button type="button" class="btn-sm-ghost" data-ir-aba="dados" data-editar-cartao="quem">{{ lucide_icon("pencil", size="sm") }} Editar em Dados gerais</button></div>
 								</header>
-								<div class="pg-item" id="pg-secoes-item">
-									<span class="label" id="pg-secoes-rotulo">Seções que participam</span>
-									<div class="atv-chips" id="pg-secoes" role="group" aria-labelledby="pg-secoes-rotulo" aria-describedby="pg-secoes-ajuda"></div>
-									<p class="atv-ajuda" id="pg-secoes-ajuda">Por padrão, as seções da atividade. Inclua Diretoria para cobrar a diretoria também. Quem é das seções escolhidas entra na lista ao salvar.</p>
-								</div>
-								<p class="atv-ajuda pg-item" id="pg-todo-nota" hidden>Atividade de todo o grupo: todas as seções e a diretoria.</p>
-								<div class="pg-item" id="pg-responsaveis-item">
-									{{ switch(name="pg-responsaveis", label="Responsáveis também participam", attrs={"id": "pg-responsaveis", "aria-describedby": "pg-responsaveis-ajuda"}) }}
-									<p class="atv-ajuda" id="pg-responsaveis-ajuda">Inclui o primeiro responsável de cada jovem, na categoria Responsável.</p>
-								</div>
 								<div class="pg-item" id="pg-adultos-nota" hidden>
-									<div class="atv-aviso atv-aviso--info">{{ lucide_icon("users-round", size="sm") }}<div>Atividade para adultos: entram todos os adultos ativos do grupo, com ou sem seção. O link e as mensagens vão para a própria pessoa, nunca para um responsável.</div></div>
+									<div class="atv-aviso atv-aviso--info">{{ lucide_icon("users-round", size="sm") }}<div>Atividade para adultos: o link e as mensagens vão para a própria pessoa, nunca para um responsável.</div></div>
 								</div>
 							</section>
 							<section class="card atv-card" aria-labelledby="pg-msgs-titulo">

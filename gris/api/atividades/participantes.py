@@ -12,10 +12,10 @@ A geração parte das **seções elegíveis** (por padrão, as seções da ativi
   dela) entra nessa seção. "Não se aplica" não casa;
 - a pseudo-seção "Diretoria" são os Associados ativos da categoria Dirigente;
 - "Todo o grupo" são todos os Associados ativos com seção, mais a Diretoria e os adultos com ramo;
-- com "responsáveis participam" (configurado na cobrança), entra também o primeiro
-  responsável de cada beneficiário participante, na categoria "Responsável";
-- com a cobrança ligada, as seções elegíveis, "responsáveis participam" e as categorias vêm do
-  ``Financeiro da Atividade`` (``cobranca.config_da_geracao``); sem ela, das seções da atividade;
+- com "responsáveis participam" (``Calendario.responsaveis_participam``), entra também o
+  primeiro responsável de cada beneficiário participante, na categoria "Responsável";
+- quem participa (seções, "Todo o grupo", "responsáveis participam", para quem) é sempre o da
+  atividade, editado em Dados gerais. A cobrança só põe as categorias e os valores;
 - atividade "Para adultos" (``publico = "Adultos"``) gera **todos os adultos ativos**, sem olhar
   seção (a maioria dos adultos não tem seção no cadastro): beneficiário não entra, e o
   responsável dele também não. Incluir um jovem à mão continua possível.
@@ -354,6 +354,7 @@ def _atividade(nome: str) -> frappe._dict:
 			"tem_participantes",
 			"tem_cobranca",
 			"publico",
+			"responsaveis_participam",
 		],
 		as_dict=True,
 	)
@@ -379,11 +380,8 @@ def _secoes_da_atividade(nome: str) -> list[str]:
 
 
 def secoes_elegiveis(nome: str) -> list[str]:
-	"""Seções escolhidas na cobrança, quando a atividade cobra pelo Gris; senão, as da atividade."""
-	from gris.api.atividades.cobranca import config_da_geracao
-
-	config = config_da_geracao(nome)
-	return (config and config["secoes"]) or _secoes_da_atividade(nome)
+	"""As seções da atividade: é delas que a geração da lista tira os participantes."""
+	return _secoes_da_atividade(nome)
 
 
 def _associados_ativos() -> list:
@@ -447,19 +445,10 @@ def _config_da_geracao(atividade: frappe._dict, responsaveis_participam=0) -> di
 	}
 
 
-def _esperados(
-	atividade: frappe._dict, secoes: list[str] | None = None, responsaveis_participam=None
-) -> tuple[list[str], list[dict]]:
-	"""Quem a geração põe na lista. ``secoes`` e ``responsaveis_participam`` substituem os da
-	cobrança gravada (a prévia da aba Pagamentos simula a configuração que ainda vai salvar)."""
-	from gris.api.atividades.cobranca import config_da_geracao
-
-	cobranca = config_da_geracao(atividade.name) or {}
-	if responsaveis_participam is None:
-		responsaveis_participam = cobranca.get("responsaveis_participam", 0)
-	if not secoes:
-		secoes = cobranca.get("secoes") or _secoes_da_atividade(atividade.name)
-	config = _config_da_geracao(atividade, responsaveis_participam)
+def _esperados(atividade: frappe._dict) -> tuple[list[str], list[dict]]:
+	"""Quem a geração põe na lista, pelas seções e pelo "responsáveis participam" da atividade."""
+	secoes = _secoes_da_atividade(atividade.name)
+	config = _config_da_geracao(atividade, atividade.get("responsaveis_participam"))
 	associados = _associados_ativos()
 	vinculos = {}
 	if config["responsaveis_participam"] and not config["so_adultos"]:
@@ -494,13 +483,21 @@ def contagens_por_atividade(nomes: list[str]) -> dict[str, dict]:
 	return saida
 
 
-def novos_com_config(atividade: str, secoes: list[str], responsaveis_participam) -> list[dict]:
-	"""Quem entraria na lista com estas seções e este "responsáveis participam"."""
+def novos_da_atividade(atividade: str) -> list[dict]:
+	"""Quem falta na lista, pelo que a atividade diz hoje (o mesmo que "Atualizar lista")."""
 	dados = _atividade(atividade)
 	if not cint(dados.tem_participantes):
 		return []
-	_secoes, esperados = _esperados(dados, secoes, responsaveis_participam)
+	_secoes, esperados = _esperados(dados)
 	return aplicar(_existentes(atividade), esperados)
+
+
+def novos_na_lista(atividade: str) -> int:
+	"""Quantos entrariam numa lista que já existe. Lista ainda não montada conta 0: a primeira
+	geração é um passo à parte, na aba Participantes."""
+	if not frappe.db.exists(DOCTYPE, {"atividade": atividade}):
+		return 0
+	return len(novos_da_atividade(atividade))
 
 
 def inserir_novos(atividade: str, novos: list[dict]) -> None:

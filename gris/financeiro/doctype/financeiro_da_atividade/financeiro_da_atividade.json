@@ -16,10 +16,6 @@
   "msg_abertura",
   "msg_inclusao",
   "msg_encerramento",
-  "section_quem",
-  "responsaveis_participam",
-  "column_break_quem",
-  "secoes_elegiveis",
   "section_categorias",
   "categorias",
   "section_totais",
@@ -115,29 +111,6 @@
    "fieldtype": "Check",
    "label": "Encerramento",
    "description": "Quando a data-limite passa: resumo do arrecadado para o grupo do financeiro."
-  },
-  {
-   "fieldname": "section_quem",
-   "fieldtype": "Section Break",
-   "label": "Quem participa"
-  },
-  {
-   "default": "0",
-   "description": "Inclui o primeiro responsável de cada jovem, na categoria Responsável. Ignorado em atividade para adultos.",
-   "fieldname": "responsaveis_participam",
-   "fieldtype": "Check",
-   "label": "Responsáveis também participam"
-  },
-  {
-   "fieldname": "column_break_quem",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "Vazio: as seções da atividade.",
-   "fieldname": "secoes_elegiveis",
-   "fieldtype": "Table",
-   "label": "Seções que participam",
-   "options": "Secao Elegivel da Atividade"
   },
   {
    "fieldname": "section_categorias",
@@ -243,7 +216,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 18:00:00.000000",
+ "modified": "2026-12-15 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Financeiro da Atividade",

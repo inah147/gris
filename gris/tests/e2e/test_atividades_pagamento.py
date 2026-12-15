@@ -160,7 +160,7 @@ def semear():
 		"limite_vendas": str(agora + timedelta(days=10))[:16],
 		"secoes_elegiveis": [SECAO],
 		"responsaveis_participam": 0,
-		"enviar_mensagens": 1,
+		"msg_abertura": 1,
 	}
 	frappe.set_user(coord_user)
 	with patch("frappe.enqueue"):

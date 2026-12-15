@@ -233,7 +233,7 @@ def montar_cartoes(
 					status,
 					fin or {},
 					coordenacao.get(atv.name, ""),
-					bool(cobrar and cint(fin.get("enviar_mensagens"))),
+					bool(cobrar and cint(fin.get("msg_abertura"))),
 				)
 				if cobrar
 				else "",
@@ -329,7 +329,7 @@ def _financeiros(nomes: list[str]) -> dict[str, frappe._dict]:
 		for f in frappe.get_all(
 			cobranca.DOCTYPE,
 			filters={"name": ["in", nomes]},
-			fields=["name", "status", "cobrar", "inicio_pagamento", "limite_vendas", "enviar_mensagens"],
+			fields=["name", "status", "cobrar", "inicio_pagamento", "limite_vendas", "msg_abertura"],
 		)
 	}
 

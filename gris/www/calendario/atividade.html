@@ -440,10 +440,18 @@
 								<div class="pg-item" id="pg-adultos-nota" hidden>
 									<div class="atv-aviso atv-aviso--info">{{ lucide_icon("users-round", size="sm") }}<div>Atividade para adultos: entram todos os adultos ativos do grupo, com ou sem seção. O link e as mensagens vão para a própria pessoa, nunca para um responsável.</div></div>
 								</div>
-								<div class="pg-item">
-									{{ switch(name="pg-mensagens", label="Enviar mensagens pelo WhatsApp", attrs={"id": "pg-mensagens", "aria-describedby": "pg-mensagens-ajuda"}) }}
-									<p class="atv-ajuda" id="pg-mensagens-ajuda">Aviso de abertura para as famílias e resumo de encerramento para o financeiro.</p>
-								</div>
+							</section>
+							<section class="card atv-card" aria-labelledby="pg-msgs-titulo">
+								<header class="atv-card__cabeca">
+									<span class="atv-card__icone" aria-hidden="true">{{ lucide_icon("message-circle", size="sm") }}</span>
+									<div>
+										<h2 id="pg-msgs-titulo">Mensagens pelo WhatsApp</h2>
+										<p>Desligue o que não quiser mandar nesta atividade.</p>
+									</div>
+								</header>
+								{# Uma linha por mensagem (montadas pelo pagamentos.js): quando sai, para quem, o texto. #}
+								<div class="pg-msgs" id="pg-msgs"></div>
+								<p class="pg-msgs__reenvio">{{ lucide_icon("send", size="sm") }}<span>Reenviar o link é manual, na lista de participantes, no máximo uma vez a cada 12 h por família. Segue a mensagem de abertura.</span></p>
 							</section>
 						</div>
 						<div class="atv-pilha pg-lateral">

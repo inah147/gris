@@ -42,6 +42,9 @@ DOCTYPE = "Financeiro da Atividade"
 PARTICIPANTE = "Participante da Atividade"
 COBRANCA = "Cobranca Infinitepay"
 FINALIDADE = "Atividade"
+# Interruptor de cada mensagem nesta atividade (o de todas fica em Configuracoes de Atividades).
+# Mesma ordem de ``mensagens.CAMPO_DA_ATIVIDADE``.
+CAMPOS_DAS_MENSAGENS = ("msg_abertura", "msg_inclusao", "msg_encerramento")
 
 RASCUNHO = "Rascunho"
 AGENDADO = "Agendado"
@@ -389,7 +392,8 @@ def normalizar_configuracao(dados: dict, em_uso: dict[str, int] | None = None) -
 		"limite_vendas": limite,
 		"secoes_elegiveis": secoes,
 		"responsaveis_participam": 1 if cint(dados.get("responsaveis_participam")) else 0,
-		"enviar_mensagens": 1 if cint(dados.get("enviar_mensagens")) else 0,
+		# Interruptor de cada mensagem nesta atividade; ausente no pedido vale ligado.
+		**{campo: 1 if cint(dados.get(campo, 1)) else 0 for campo in CAMPOS_DAS_MENSAGENS},
 	}
 
 
@@ -517,7 +521,7 @@ def financeiro(atividade: str, for_update: bool = False) -> frappe._dict | None:
 			"cobrar",
 			"inicio_pagamento",
 			"limite_vendas",
-			"enviar_mensagens",
+			*CAMPOS_DAS_MENSAGENS,
 			"responsaveis_participam",
 			"agendado_em",
 			"abertura_avisada_em",
@@ -655,7 +659,6 @@ def garantir_financeiro(atividade: str) -> str:
 			"atividade": atividade,
 			"status": RASCUNHO,
 			"cobrar": cint(atv.tem_cobranca),
-			"enviar_mensagens": 1,
 			"categorias": [{"nome": n, "valor": 0} for n in nomes],
 			"secoes_elegiveis": [{"secao": s} for s in secoes],
 		}
@@ -1214,7 +1217,7 @@ def _config_atual(atividade: str, fin: frappe._dict) -> dict:
 		"limite_vendas": fin.limite_vendas,
 		"secoes_elegiveis": secoes_configuradas(atividade),
 		"responsaveis_participam": cint(fin.responsaveis_participam),
-		"enviar_mensagens": cint(fin.enviar_mensagens),
+		**{campo: cint(fin.get(campo)) for campo in CAMPOS_DAS_MENSAGENS},
 	}
 
 
@@ -1293,7 +1296,7 @@ def _o_que_vai_acontecer(
 			}
 		)
 	if status in (AGENDADO, RECEBENDO) and fin.status in (RASCUNHO, AGENDADO, ENCERRADO):
-		if novo["enviar_mensagens"] and destinatarios["total"]:
+		if novo["msg_abertura"] and destinatarios["total"]:
 			itens.append(
 				{
 					"icone": "message-circle",
@@ -1309,12 +1312,12 @@ def _o_que_vai_acontecer(
 					else f"Uma para cada adulto da lista, com o link do Gris ({destinatarios['adultos']}).",
 				}
 			)
-		elif not novo["enviar_mensagens"]:
+		elif not novo["msg_abertura"]:
 			itens.append(
 				{
 					"icone": "message-circle-off",
-					"titulo": "Nenhuma mensagem",
-					"texto": "As mensagens estão desligadas: avise as famílias por fora.",
+					"titulo": "Nenhuma mensagem de abertura",
+					"texto": "A mensagem de abertura está desligada: avise as famílias por fora.",
 				}
 			)
 	if status in (AGENDADO, RECEBENDO):
@@ -1404,7 +1407,7 @@ def _serializar_config(config: dict, em_uso: dict[str, int]) -> dict:
 		"limite_vendas": str(config["limite_vendas"] or "")[:16],
 		"secoes_elegiveis": config["secoes_elegiveis"],
 		"responsaveis_participam": config["responsaveis_participam"],
-		"enviar_mensagens": config["enviar_mensagens"],
+		**{campo: config[campo] for campo in CAMPOS_DAS_MENSAGENS},
 	}
 
 
@@ -1437,6 +1440,7 @@ def abrir_cobranca(atividade: str) -> dict:
 		"destinatarios": contar_destinatarios(linhas, _vinculos(linhas)),
 		"pendentes": _pendentes(linhas) if pode_gerir or permissoes.eh_do_financeiro() else [],
 		"pode_reenviar": pode_gerir and mensagens_ligadas(fin),
+		"mensagens": _mensagens_da_aba(fin),
 		"quando": {"inicio": quando(fin.inicio_pagamento), "limite": quando(fin.limite_vendas)},
 	}
 
@@ -1464,7 +1468,7 @@ def _gravar_configuracao(atividade: str, config: dict, status_novo: str, fin: fr
 			"inicio_pagamento": config["inicio_pagamento"],
 			"limite_vendas": config["limite_vendas"],
 			"responsaveis_participam": config["responsaveis_participam"],
-			"enviar_mensagens": config["enviar_mensagens"],
+			**{campo: config[campo] for campo in CAMPOS_DAS_MENSAGENS},
 		}
 	)
 	if fin.status == RASCUNHO and status_novo != RASCUNHO:
@@ -1635,12 +1639,56 @@ def ajustar_valor(
 
 
 def mensagens_ligadas(fin: frappe._dict | None) -> bool:
-	"""Recebendo, com "Enviar mensagens" na atividade e a abertura ligada para todas."""
-	if not fin or fin.status != RECEBENDO or not cint(fin.enviar_mensagens):
-		return False
-	from gris.api.atividades.mensagens import ABERTURA, configuracoes, ligada
+	"""Recebendo, com a abertura ligada na atividade e para todas (o reenvio segue a abertura)."""
+	from gris.api.atividades.mensagens import ABERTURA, configuracoes, ligada, ligada_na_atividade
 
+	if not fin or fin.status != RECEBENDO or not ligada_na_atividade(fin, ABERTURA):
+		return False
 	return ligada(configuracoes(), ABERTURA)
+
+
+def _mensagens_da_aba(fin: frappe._dict) -> list[dict]:
+	"""As mensagens do cartão da aba: se estão ligadas para todas (senão o switch trava) e
+	quando saem nesta atividade."""
+	from gris.api.atividades.mensagens import (
+		CAMPO_DA_ATIVIDADE,
+		configuracoes,
+		ligada,
+		textos_de_exemplo,
+	)
+
+	config = configuracoes()
+	exemplos = textos_de_exemplo(fin.name, config)
+	inicio, limite = quando(fin.inicio_pagamento), quando(fin.limite_vendas)
+	textos = {
+		"abertura": (
+			"Abertura do pagamento",
+			f"Sai quando o pagamento abre{f' ({inicio})' if inicio else ''}, uma por família, com o link",
+			"responsáveis e adultos",
+		),
+		"inclusao": (
+			"Participante incluído depois",
+			"Sai quando alguém é incluído à mão com o pagamento já aberto",
+			"quem paga por ele",
+		),
+		"encerramento": (
+			"Encerramento",
+			f"Sai quando a data-limite passa{f' ({limite})' if limite else ''}, com o total arrecadado",
+			"grupo do financeiro",
+		),
+	}
+	return [
+		{
+			"tipo": tipo,
+			"campo": campo,
+			"titulo": textos[tipo][0],
+			"quando": textos[tipo][1],
+			"para": textos[tipo][2],
+			"global": ligada(config, tipo),
+			"texto": exemplos[tipo],
+		}
+		for tipo, campo in CAMPO_DA_ATIVIDADE.items()
+	]
 
 
 def situacao_para_preparacao(atividade: str) -> dict:

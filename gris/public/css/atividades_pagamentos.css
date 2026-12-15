@@ -397,3 +397,84 @@
 .atv-tabela th {
 	white-space: normal;
 }
+
+/* ---- mensagens pelo WhatsApp: uma linha por mensagem, switch à direita ---- */
+.pg-msgs {
+	display: flex;
+	flex-direction: column;
+}
+.pg-msg {
+	display: flex;
+	align-items: flex-start;
+	gap: 1rem;
+	padding-block: 0.875rem;
+	border-top: 1px solid var(--card-line);
+}
+.pg-msg:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+.pg-msg__texto {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+.pg-msg__texto > b {
+	font-weight: 600;
+}
+.pg-msg--off .pg-msg__texto > b {
+	color: var(--muted-foreground);
+}
+.pg-msg__quando,
+.pg-msgs__reenvio {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.375rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.pg-msg__quando b {
+	font-weight: 500;
+}
+.pg-msg__quando .ds-lucide,
+.pg-msgs__reenvio .ds-lucide {
+	flex: none;
+	margin-top: 0.125rem;
+}
+.pg-msg__switch {
+	flex: none;
+}
+.pg-msg__exemplo summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2.75rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	cursor: pointer;
+	list-style: none;
+}
+.pg-msg__exemplo summary::-webkit-details-marker {
+	display: none;
+}
+.pg-msg__exemplo summary:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
+}
+.pg-msg__exemplo p {
+	margin: 0.25rem 0 0;
+	padding: 0.75rem 0.875rem;
+	border-radius: var(--radius-lg);
+	background: var(--muted);
+	font-size: 0.875rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.pg-msgs__reenvio {
+	padding-top: 0.875rem;
+	border-top: 1px solid var(--card-line);
+}

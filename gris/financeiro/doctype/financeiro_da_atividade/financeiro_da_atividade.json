@@ -12,8 +12,11 @@
   "column_break_janela",
   "inicio_pagamento",
   "limite_vendas",
+  "section_mensagens",
+  "msg_abertura",
+  "msg_inclusao",
+  "msg_encerramento",
   "section_quem",
-  "enviar_mensagens",
   "responsaveis_participam",
   "column_break_quem",
   "secoes_elegiveis",
@@ -88,15 +91,35 @@
    "label": "Data-limite"
   },
   {
-   "fieldname": "section_quem",
+   "fieldname": "section_mensagens",
    "fieldtype": "Section Break",
-   "label": "Quem participa"
+   "label": "Mensagens pelo WhatsApp"
   },
   {
    "default": "1",
-   "fieldname": "enviar_mensagens",
+   "fieldname": "msg_abertura",
    "fieldtype": "Check",
-   "label": "Enviar mensagens pelo WhatsApp"
+   "label": "Abertura do pagamento",
+   "description": "Quando o pagamento abre: uma mensagem por família (ou para o próprio adulto), com o link. Também liga o \"Reenviar link\"."
+  },
+  {
+   "default": "1",
+   "fieldname": "msg_inclusao",
+   "fieldtype": "Check",
+   "label": "Participante incluído depois",
+   "description": "Quando alguém é incluído à mão com o pagamento já aberto: aviso para quem paga por ele."
+  },
+  {
+   "default": "1",
+   "fieldname": "msg_encerramento",
+   "fieldtype": "Check",
+   "label": "Encerramento",
+   "description": "Quando a data-limite passa: resumo do arrecadado para o grupo do financeiro."
+  },
+  {
+   "fieldname": "section_quem",
+   "fieldtype": "Section Break",
+   "label": "Quem participa"
   },
   {
    "default": "0",
@@ -220,7 +243,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 12:00:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Financeiro da Atividade",

@@ -646,7 +646,7 @@ class TestRepasse(_Base):
 			doc.save(ignore_permissions=True)
 		# Sem mexer nos repasses, salvar pelo Desk continua possível.
 		doc = frappe.get_doc("Financeiro da Atividade", self.atividade)
-		doc.enviar_mensagens = 0
+		doc.msg_inclusao = 0
 		doc.save(ignore_permissions=True)
 
 	def test_so_repassa_depois_que_o_pagamento_abre(self):

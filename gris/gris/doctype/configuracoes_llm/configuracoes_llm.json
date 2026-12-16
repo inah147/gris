@@ -41,6 +41,7 @@
   "axon_assistant_avaliacao_projeto",
   "axon_assistant_entrevista",
   "axon_assistant_ata",
+  "axon_assistant_oficio",
   "secao_axon_reserva",
   "axon_fallback_openrouter",
   "secao_axon_chat",
@@ -274,13 +275,20 @@
    "options": "Assistant Axon"
   },
   {
+   "description": "Assistente de redação da tela de ofícios. Vazio: os botões de IA não aparecem.",
+   "fieldname": "axon_assistant_oficio",
+   "fieldtype": "Link",
+   "label": "Ofício",
+   "options": "Assistant Axon"
+  },
+  {
    "fieldname": "secao_axon_reserva",
    "fieldtype": "Section Break",
    "label": "Reserva"
   },
   {
    "default": "0",
-   "description": "Se o Axon estiver fora do ar (conexão, 5xx ou 424), os resumos e a ata usam o OpenRouter. O chat nunca usa a reserva.",
+   "description": "Se o Axon estiver fora do ar (conexão, 5xx ou 424), os resumos, a ata e o assistente dos ofícios usam o OpenRouter. O chat nunca usa a reserva.",
    "fieldname": "axon_fallback_openrouter",
    "fieldtype": "Check",
    "label": "Usar OpenRouter quando o Axon falhar"
@@ -324,7 +332,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-02 20:00:00.000000",
+ "modified": "2026-12-16 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gris",
  "name": "Configuracoes LLM",

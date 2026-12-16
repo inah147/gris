@@ -140,6 +140,21 @@ def remover_anexo(oficio: str, arquivo: str) -> dict:
 	return _estado_do(ciclo.remover_anexo(oficio, arquivo))
 
 
+@frappe.whitelist(methods=["POST"])
+def assistir(acao: str, dados: str | dict, trecho: str = "") -> dict:
+	"""Pede uma sugestão ao assistente de redação; a tela acompanha por `status_da_sugestao`."""
+	from gris.api.oficios import assistente
+
+	return assistente.assistir(acao, _dados(dados), trecho or "")
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def status_da_sugestao(nome: str) -> dict:
+	from gris.api.oficios import assistente
+
+	return assistente.status(nome)
+
+
 @frappe.whitelist(methods=["GET"])
 def baixar_anexo(oficio: str, arquivo: str) -> None:
 	nome, conteudo = ciclo.conteudo_do_anexo(oficio, arquivo)

@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-16 10:00:00.000000",
+ "description": "Pedidos ao assistente de redação dos ofícios: o que foi enviado ao modelo e o que voltou. A tela dos ofícios lê pela API, só o dono.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "usuario",
+  "oficio",
+  "acao",
+  "alvo",
+  "coluna_principal",
+  "situacao",
+  "duracao",
+  "erro",
+  "aviso",
+  "secao_envio",
+  "trecho",
+  "contexto",
+  "mascaras",
+  "secao_resultado",
+  "resultado"
+ ],
+ "fields": [
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Usuário",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "oficio",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Ofício",
+   "options": "Oficio",
+   "read_only": 1
+  },
+  {
+   "fieldname": "acao",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ação",
+   "options": "melhorar\ncorrigir\nformal\nsimplificar\nresumir\nexpandir\nadaptar\ntransformar\nassunto\nfaltando",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Trecho selecionado ou o texto inteiro.",
+   "fieldname": "alvo",
+   "fieldtype": "Select",
+   "label": "Sobre",
+   "options": "Texto inteiro\nTrecho",
+   "read_only": 1
+  },
+  {
+   "fieldname": "coluna_principal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Gerando",
+   "fieldname": "situacao",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Situação",
+   "options": "Gerando\nPronta\nFalhou",
+   "read_only": 1
+  },
+  {
+   "description": "Segundos entre o pedido e a resposta do modelo.",
+   "fieldname": "duracao",
+   "fieldtype": "Int",
+   "label": "Duração (s)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "erro",
+   "fieldtype": "Small Text",
+   "label": "Erro mostrado na tela",
+   "read_only": 1
+  },
+  {
+   "fieldname": "aviso",
+   "fieldtype": "Small Text",
+   "label": "Aviso mostrado na tela",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_envio",
+   "fieldtype": "Section Break",
+   "label": "Enviado ao modelo"
+  },
+  {
+   "description": "Telefone, e-mail e CPF saem trocados por marcadores ⟦D1⟧.",
+   "fieldname": "trecho",
+   "fieldtype": "Long Text",
+   "label": "Trecho enviado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contexto",
+   "fieldtype": "Long Text",
+   "label": "Contexto enviado",
+   "read_only": 1
+  },
+  {
+   "description": "Valores dos marcadores, para devolvê-los à sugestão. Apagado quando a sugestão fica pronta ou falha.",
+   "fieldname": "mascaras",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Marcadores",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_resultado",
+   "fieldtype": "Section Break",
+   "label": "Resultado"
+  },
+  {
+   "description": "Markdown da folha; em \"O que está faltando\", a lista em JSON.",
+   "fieldname": "resultado",
+   "fieldtype": "Long Text",
+   "label": "Resultado",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-16 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Sugestao de Oficio",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "acao"
+}

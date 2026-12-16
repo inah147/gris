@@ -4,7 +4,7 @@ Roda contra o site vivo, com navegador de verdade — não entra na suíte do `b
 Uso:
 
     cd /workspace/frappe-bench && env/bin/python apps/gris/gris/tests/e2e/test_oficios.py \
-        [--prints DIR] [--pdf ARQUIVO]
+        [--prints DIR] [--pdf ARQUIVO] [--so cenario1,cenario2]
 
 Cobre, com uma coordenadora sem papel do calendário:
   - aba Ofícios da atividade vazia → "Novo ofício" → escolha do modelo com o vínculo marcado,
@@ -22,8 +22,20 @@ Cobre, com uma coordenadora sem papel do calendário:
     pedindo confirmação, troca de modelo mantendo o texto e gerando o do novo modelo (com
     "Desfazer"), emissão com o texto editado congelado; `selecao()`/`substituirSelecao()`
     do `gris.editor`;
+  - assistente de IA (desktop e celular), com Axon falso: pedido sobre o texto inteiro com o
+    ofício orientado (aplicar passa para Livre e oferece "Desfazer"), descartar, melhorar um
+    trecho selecionado e aplicar (Ctrl+Z desfaz), trecho que mudou antes da sugestão chegar,
+    "O que está faltando" com atalho para o campo, sugerir assunto; nada de telefone ou e-mail
+    no que vai para o modelo; sem acesso à IA o botão não aparece;
   - papel Ofícios cria ofício sem atividade; a coordenadora não tem essa opção;
   - quem não pode: sem papel recebe 403; outra coordenadora não abre nem baixa o ofício.
+
+O assistente nunca chama o Axon real: os workers do dev.gris estão de pé e rodariam o job com a
+configuração real, então o navegador não chega ao `assistir` do servidor. O roteiro atende
+esse pedido no próprio processo (o mesmo `api.assistir`, com o enqueue desligado) e roda o job
+com o `_post` do Axon simulado; `status_da_sugestao` vai ao servidor de verdade. Da
+configuração real só muda `axon_assistant_oficio` (apontado para um assistant de teste) e
+volta ao que era no fim; o uso de LLM e as sugestões apagados são só os deste roteiro.
 
 Nada vai para o Google, o WhatsApp ou o e-mail. Dados fictícios ("Exemplo"), apagados no fim;
 o contador de números do ano volta ao que era. Os dados reais da UEL que a folha mostra são
@@ -46,6 +58,8 @@ MARCA = "e2eofc"
 SECOES = (("Tropa Exemplo", "Escoteiro"), ("Clã Exemplo", "Pioneiro"))
 
 PRESIDENTE = "Diretora Presidente Exemplo"
+ASSISTANT_E2E = "e2e-oficio-assistente"
+PAPEL_IA = "Usuário Assistente IA"
 
 CELULAR = {"width": 390, "height": 844}
 DESKTOP = {"width": 1360, "height": 960}
@@ -190,7 +204,17 @@ def semear():
 	from gris.api.atividades import participantes
 
 	frappe.set_user("Administrator")
-	coord_user = _usuario(f"coordenadora@{DOMINIO}", "Marina")
+	papel_ia = frappe.db.get_single_value("Configuracoes LLM", "axon_papel_usuarios") or PAPEL_IA
+	# Com o papel de IA, o hook do User enfileiraria a conta no Axon real (os workers do
+	# dev.gris rodam): a sincronização fica desligada só aqui.
+	with patch("gris.api.llm.contas.agendar_sincronizacao"):
+		coord_user = _usuario(f"coordenadora@{DOMINIO}", "Marina", (papel_ia,))
+	# O assistente só aparece com o assistant "oficio" configurado: um de teste, nunca chamado
+	# de verdade (ver `AtenderAssistir`).
+	frappe.get_doc({"doctype": "Assistant Axon", "assistant": ASSISTANT_E2E, "ativo": 1}).insert(
+		ignore_permissions=True
+	)
+	frappe.db.set_single_value("Configuracoes LLM", "axon_assistant_oficio", ASSISTANT_E2E)
 	outra_user = _usuario(f"outra@{DOMINIO}")
 	sem_papel = _usuario(f"sem-papel@{DOMINIO}")
 	dos_oficios = _usuario(f"oficios@{DOMINIO}", "Rafaela", ("Oficios",))
@@ -252,6 +276,10 @@ def guardar_estado_inicial():
 	chave = f"OFICIO-{getdate().year}"
 	linha = frappe.db.sql("select `current` from `tabSeries` where name = %s", (chave,))
 	estado_inicial["serie"] = (chave, linha[0][0] if linha else None)
+	estado_inicial["assistant_oficio"] = frappe.db.get_single_value(
+		"Configuracoes LLM", "axon_assistant_oficio"
+	)
+	estado_inicial["usos"] = frappe.db.count("Uso de LLM", {"usuario": ["not like", f"%@{DOMINIO}"]})
 
 
 def limpar():
@@ -281,6 +309,17 @@ def limpar():
 		frappe.db.delete("Participante da Atividade", {"pessoa": nome})
 		frappe.db.delete("Funcao do Associado", {"parent": nome, "parenttype": "Associado"})
 		frappe.delete_doc("Associado", nome, force=True, ignore_permissions=True)
+	# Só o que este roteiro criou: o dev.gris usa o Axon real, com uso real de outras pessoas.
+	frappe.db.delete("Sugestao de Oficio", {"usuario": ["like", f"%@{DOMINIO}"]})
+	frappe.db.delete("Uso de LLM", {"usuario": ["like", f"%@{DOMINIO}"]})
+	if "assistant_oficio" in estado_inicial:
+		frappe.db.set_single_value(
+			"Configuracoes LLM", "axon_assistant_oficio", estado_inicial["assistant_oficio"] or ""
+		)
+	elif frappe.db.get_single_value("Configuracoes LLM", "axon_assistant_oficio") == ASSISTANT_E2E:
+		frappe.db.set_single_value("Configuracoes LLM", "axon_assistant_oficio", "")
+	if frappe.db.exists("Assistant Axon", ASSISTANT_E2E):
+		frappe.delete_doc("Assistant Axon", ASSISTANT_E2E, force=True, ignore_permissions=True)
 	for email in frappe.get_all("User", filters={"name": ["like", f"%@{DOMINIO}"]}, pluck="name"):
 		frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 	if "serie" in estado_inicial:
@@ -809,6 +848,335 @@ def selecao_do_editor(t, ctx):
 	checa("substituir: desfaz", r["desfeito"], "Primeira frase do texto.\n\nSegunda frase aqui.")
 
 
+# ---------------------------------------------------------------------------
+# Assistente de IA (Axon falso)
+# ---------------------------------------------------------------------------
+
+FRASE_DO_TRECHO = "contaremos com dois extintores"
+
+RESPOSTAS_DO_AXON = {
+	"formal": (
+		"Comunicamos a Vossa Senhoria a realização do Acampamento de Outono, de 13 a 15 de março "
+		"de 2027, no Sítio Recanto Exemplo.\n\nA chegada do grupo está prevista para "
+		"[completar: horário de chegada], e o local dispõe de área de camping gramada e açude."
+	),
+	"simplificar": "Faremos um acampamento de 13 a 15 de março de 2027.",
+	"resumir": "Acampamento de Outono, de 13 a 15 de março de 2027, no Sítio Recanto Exemplo.",
+	"melhorar": "a estrutura de segurança contará com dois extintores de incêndio",
+	"corrigir": "contaremos com dois extintores, revisados",
+	"faltando": (
+		"- **Horário de chegada e de saída** — Os bombeiros costumam pedir; o calendário não traz. "
+		"(campo: quando)\n"
+		"- Contato no local durante a atividade — Nenhum telefone aparece no texto.\n"
+		"- Como a fogueira será controlada — O texto cita a fogueira sem dizer como. "
+		"(campo: condicoes_local)"
+	),
+	"assunto": "Assunto: Comunicação de acampamento e pedido de orientação técnica.",
+}
+
+
+class AxonFalso:
+	"""Responde no lugar do Axon e guarda o que o Gris mandou."""
+
+	def __init__(self):
+		self.pedidos = []
+
+	def __call__(self, cfg, caminho, *, chave, payload, extras=None, stream=False, timeout=None):
+		from gris.api.oficios import assistente
+		from gris.tests.llm_apoio import resposta_axon
+
+		self.pedidos.append({"caminho": caminho, "payload": payload})
+		mensagens = "\n".join(m["content"] for m in payload["messages"])
+		acao = next(
+			(chave for chave, a in assistente.ACOES.items() if f"PEDIDO:\n{a.instrucao}" in mensagens),
+			"melhorar",
+		)
+		return resposta_axon(RESPOSTAS_DO_AXON.get(acao, "Texto do assistente."))
+
+
+class AtenderAssistir:
+	"""O navegador pede `assistir`; quem atende é este processo, com o enqueue desligado.
+
+	O handler da rota roda num greenlet do Playwright, sem o `frappe.local` do roteiro: ele só
+	guarda o pedido, e `proximo` o atende no fluxo principal (a requisição espera até lá).
+	"""
+
+	def __init__(self, page, usuario):
+		self.usuario = usuario
+		self.pendentes = []
+		self.nomes = []
+		self.page = page
+		page.route("**/api/method/gris.api.oficios.api.assistir", lambda route: self.pendentes.append(route))
+
+	def proximo(self):
+		from gris.api.oficios import api as api_oficios
+
+		for _ in range(150):
+			if self.pendentes:
+				break
+			self.page.wait_for_timeout(100)
+		else:
+			raise AssertionError("o navegador não pediu a sugestão")
+		route = self.pendentes.pop(0)
+		corpo = route.request.post_data_json or {}
+		frappe = _banco()
+		try:
+			frappe.set_user(self.usuario)
+			with patch("frappe.enqueue"):
+				r = api_oficios.assistir(
+					corpo.get("acao"), corpo.get("dados") or {}, corpo.get("trecho") or ""
+				)
+			frappe.db.commit()
+		except Exception as erro:
+			frappe.db.rollback()
+			mensagem = json.dumps([json.dumps({"message": str(erro)})])
+			route.fulfill(
+				status=417, content_type="application/json", body=json.dumps({"_server_messages": mensagem})
+			)
+			raise
+		finally:
+			frappe.set_user("Administrator")
+		route.fulfill(status=200, content_type="application/json", body=json.dumps({"message": r}))
+		self.nomes.append(r["nome"])
+		return r["nome"]
+
+
+def _gerar(axon, nome):
+	"""O job da sugestão, como o worker rodaria, com o Axon falso."""
+	from gris.api.oficios import assistente
+
+	frappe = _banco()
+	with patch("gris.api.llm.providers.axon._post", side_effect=axon):
+		assistente.gerar_sugestao(nome)
+	frappe.db.commit()
+
+
+def _pedir_e_gerar(page, fila, axon, acao, foto_espera=None):
+	page.locator(f'#ofp-ia [data-ia-acao="{acao}"]').click()
+	nome = fila.proximo()
+	page.wait_for_selector("#ofp-ia-espera:not([hidden])", timeout=10000)
+	if foto_espera:
+		foto_espera()
+	_gerar(axon, nome)
+	page.wait_for_selector(
+		"#ofp-ia-sugestao:not([hidden]), #ofp-ia-lista:not([hidden]), #ofp-ia-aviso:not([hidden])",
+		timeout=20000,
+	)
+	page.wait_for_timeout(200)
+	return nome
+
+
+def _selecionar_no_editor(page, frase):
+	"""Seleciona a frase no corpo da folha pelo Quill, como um arrastar do mouse."""
+	return page.evaluate(
+		"""(frase) => {
+			const q = grisEditorLibs.Quill.find(document.querySelector('#ofp-moldura .ofp-editor-corpo .ql-container'));
+			const i = q.getText().indexOf(frase);
+			if (i < 0) return -1;
+			q.focus();
+			q.setSelection(i, frase.length, 'user');
+			return i;
+		}""",
+		frase,
+	)
+
+
+def _abrir_painel(page):
+	if page.locator("#ofp-ia[hidden]").count():
+		page.locator("[data-ia=abrir]").click()
+	page.wait_for_selector("#ofp-ia:not([hidden])", timeout=10000)
+
+
+def assistente_ia(t, ctx):
+	celular = t.celular
+	print(f"\n[coordenadora] assistente de IA ({'celular' if celular else 'desktop'})")
+	page = t.page
+	fila, axon = AtenderAssistir(page, ctx["coord_user"]), AxonFalso()
+	t.abrir(f"/administracao/oficios/novo?modelo=corpo_de_bombeiros&atividade={ctx['acampamento']}")
+	page.wait_for_selector("#ofp-form [data-campo=qtd_jovens]", timeout=20000)
+	_montou(page, lambda: page.fill("#ofp-d-nome", "Paula Exemplo"))
+	page.locator("summary", has_text="E-mail e endereço").click()
+	_montou(page, lambda: page.fill("#ofp-d-email", "paula@bombeiros.exemplo.teste"))
+	_montou(page, lambda: page.fill("#ofp-d-entidade", "Grupamento de Bombeiros Exemplo"))
+	_montou(page, lambda: _campo(page, "condicoes_local").fill("área de camping gramada e açude"))
+	if celular:
+		page.locator("[data-ver=previa]").click()
+	verdade("botão Assistente na barra da folha", page.locator("[data-ia=abrir]").is_visible())
+
+	# Texto inteiro com o ofício orientado: a sugestão entra e o ofício passa para Livre.
+	page.locator("[data-ia=abrir]").click()
+	page.wait_for_selector("#ofp-ia:not([hidden])", timeout=10000)
+	verdade("painel no lugar do formulário", not page.locator("#ofp-form").is_visible())
+	checa("painel: sobre o texto inteiro", page.inner_text("#ofp-ia-alvo"), "Sobre o texto inteiro")
+	if celular:
+		checa(
+			"celular: painel sem rolagem lateral",
+			page.evaluate("document.documentElement.scrollWidth"),
+			CELULAR["width"],
+		)
+	acao = "resumir" if celular else "formal"
+	_pedir_e_gerar(
+		page, fila, axon, acao, foto_espera=None if celular else (lambda: t.foto("14-ia-esperando", "tela"))
+	)
+	sugestao = page.inner_text("#ofp-ia-sugestao")
+	verdade("sugestão no painel", "13 a 15 de março" in sugestao)
+	if not celular:
+		verdade(
+			"aviso do [completar]", "só é emitido depois de completar" in page.inner_text("#ofp-ia-aviso")
+		)
+		t.foto("15-ia-texto-inteiro", "tela")
+	else:
+		checa(
+			"celular: sugestão sem rolagem lateral",
+			page.evaluate("document.documentElement.scrollWidth"),
+			CELULAR["width"],
+		)
+		t.foto("18-ia", "tela")
+	with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+		page.locator("[data-ia=aplicar]").click()
+	page.wait_for_selector("#ofp-moldura .ofp-editor-corpo .ql-editor", timeout=20000)
+	page.wait_for_timeout(500)
+	if celular:
+		checa(
+			"celular: aplicar mostra a prévia",
+			page.locator(".ofp-pagina").get_attribute("data-vista"),
+			"previa",
+		)
+	corpo = _corpo_da_folha(page)
+	verdade("aplicado no texto inteiro", RESPOSTAS_DO_AXON[acao][:40] in corpo.replace("\n", " "))
+	verdade("aplicar passou para Livre", page.locator("#ofp-faixa-livre:not([hidden])").count())
+	verdade("aplicar oferece Desfazer", page.locator("#ofp-desfazer:not([hidden])").count())
+	if celular:
+		return
+
+	# Descartar: nada muda.
+	_abrir_painel(page)
+	_pedir_e_gerar(page, fila, axon, "simplificar")
+	page.locator("[data-ia=descartar]").click()
+	verdade("descartar esconde a sugestão", page.locator("#ofp-ia-resultado[hidden]").count())
+	verdade("descartar não mexe no texto", _corpo_da_folha(page) == corpo)
+
+	# Trecho selecionado: escreve a frase, seleciona e pede pelo botão sobre o trecho.
+	page.locator("[data-ia=fechar]").click()
+	_digitar_no_fim(page, f"Como estrutura de segurança, {FRASE_DO_TRECHO} e kit de primeiros socorros")
+	verdade("frase no editor", _selecionar_no_editor(page, FRASE_DO_TRECHO) >= 0)
+	page.wait_for_selector(".ofp-ia-trecho:not([hidden])", timeout=5000)
+	page.locator(".ofp-ia-trecho").click()
+	page.wait_for_selector("#ofp-ia:not([hidden])", timeout=10000)
+	checa("painel: sobre o trecho", page.inner_text("#ofp-ia-alvo"), "Sobre o trecho selecionado")
+	checa("painel: trecho atual", page.inner_text("#ofp-ia-atual"), FRASE_DO_TRECHO)
+	_pedir_e_gerar(page, fila, axon, "melhorar")
+	t.foto("16-ia-trecho", "tela")
+	page.locator("[data-ia=aplicar]").click()
+	page.wait_for_timeout(400)
+	corpo = _corpo_da_folha(page)
+	verdade("trecho substituído", RESPOSTAS_DO_AXON["melhorar"] in corpo)
+	verdade("resto do texto intacto", "kit de primeiros socorros" in corpo and "13 a 15 de março" in corpo)
+	page.keyboard.press("Control+z")
+	page.wait_for_timeout(300)
+	verdade("Ctrl+Z desfaz o trecho", FRASE_DO_TRECHO in _corpo_da_folha(page))
+	page.keyboard.press("Control+Shift+z")
+	page.wait_for_timeout(300)
+	verdade("refazer volta a sugestão", RESPOSTAS_DO_AXON["melhorar"] in _corpo_da_folha(page))
+
+	# O que está faltando: lista com atalho para o campo.
+	page.locator("[data-ia=inteiro]").click()
+	_pedir_e_gerar(page, fila, axon, "faltando")
+	checa("faltando: três pontos", page.locator("#ofp-ia-lista li").count(), 3)
+	verdade(
+		"faltando: atalho para o campo",
+		page.locator('#ofp-ia-lista [data-ia-campo="condicoes_local"]').count(),
+	)
+	verdade("faltando: nota", page.locator("#ofp-ia-nota-lista:not([hidden])").count())
+	t.foto("17-ia-faltando", "tela")
+	page.locator('#ofp-ia-lista [data-ia-campo="condicoes_local"]').click()
+	page.wait_for_timeout(300)
+	verdade("ir para o campo fecha o painel", page.locator("#ofp-ia[hidden]").count())
+	verdade(
+		"ir para o campo foca o campo",
+		page.evaluate("document.activeElement.closest('[data-campo]')?.dataset.campo") == "condicoes_local",
+	)
+
+	# Sugerir assunto: vai para o campo assunto, personalizado.
+	_abrir_painel(page)
+	_pedir_e_gerar(page, fila, axon, "assunto")
+	checa(
+		"assunto sugerido",
+		page.inner_text("#ofp-ia-sugestao"),
+		"Comunicação de acampamento e pedido de orientação técnica",
+	)
+	with page.expect_response(lambda r: "oficios.api.montar" in r.url, timeout=15000):
+		page.locator("[data-ia=aplicar]").click()
+	page.wait_for_timeout(300)
+	checa(
+		"assunto aplicado",
+		page.input_value("#ofp-assunto"),
+		"Comunicação de acampamento e pedido de orientação técnica",
+	)
+	verdade("assunto na folha", "orientação técnica" in page.inner_text("#ofp-folha"))
+
+	# O trecho muda antes da sugestão chegar: não substitui por cima.
+	page.locator("[data-ia=fechar]").click()
+	_digitar_no_fim(page, f"Reforçamos que {FRASE_DO_TRECHO} na cozinha")
+	_selecionar_no_editor(page, FRASE_DO_TRECHO)
+	page.wait_for_selector(".ofp-ia-trecho:not([hidden])", timeout=5000)
+	page.locator(".ofp-ia-trecho").click()
+	page.wait_for_selector("#ofp-ia:not([hidden])", timeout=10000)
+	page.locator('#ofp-ia [data-ia-acao="corrigir"]').click()
+	nome = fila.proximo()
+	page.evaluate(
+		"""(frase) => {
+			const q = grisEditorLibs.Quill.find(document.querySelector('#ofp-moldura .ofp-editor-corpo .ql-container'));
+			const i = q.getText().indexOf(frase);
+			q.insertText(i + 3, 'XX', 'user');
+		}""",
+		FRASE_DO_TRECHO,
+	)
+	_gerar(axon, nome)
+	page.wait_for_selector("#ofp-ia-sugestao:not([hidden])", timeout=20000)
+	page.locator("[data-ia=aplicar]").click()
+	page.wait_for_timeout(300)
+	verdade("trecho mudado: aviso", "O trecho mudou" in page.inner_text("#ofp-ia-aviso"))
+	verdade("trecho mudado: não substituiu", RESPOSTAS_DO_AXON["corrigir"] not in _corpo_da_folha(page))
+	page.locator("[data-ia=descartar]").click()
+
+	# O que foi para o modelo: nunca telefone nem e-mail.
+	enviado = json.dumps([p["payload"] for p in axon.pedidos], ensure_ascii=False)
+	checa("Axon falso: assistant de teste", {p["payload"]["model"] for p in axon.pedidos}, {ASSISTANT_E2E})
+	verdade("sem o telefone da coordenadora", "90000-0001" not in enviado)
+	verdade("sem o e-mail do destinatário", "paula@bombeiros" not in enviado)
+	verdade("contexto com a atividade", "Acampamento de Outono" in enviado)
+	frappe = _banco()
+	checa(
+		"sugestões gravadas",
+		frappe.db.count("Sugestao de Oficio", {"usuario": ctx["coord_user"], "situacao": "Pronta"}),
+		len(fila.nomes),
+	)
+
+
+def sem_ia(browser, sids, ctx):
+	print("\n[outra coordenadora, sem acesso à IA] assistente")
+	t = Tela(browser, sids["outra"], DESKTOP, None)
+	try:
+		t.abrir(f"/administracao/oficios/novo?modelo=corpo_de_bombeiros&atividade={ctx['alheia']}")
+		t.page.wait_for_selector("#ofp-form", timeout=20000)
+		checa("sem IA: sem botão", t.page.locator("[data-ia=abrir]").count(), 0)
+		checa("sem IA: sem painel", t.page.locator("#ofp-ia").count(), 0)
+		r = t.page.request.post(
+			f"{BASE}/api/method/gris.api.oficios.api.assistir",
+			data=json.dumps(
+				{"acao": "melhorar", "dados": {"modelo": "corpo_de_bombeiros", "atividade": ctx["alheia"]}}
+			),
+			headers={
+				"Content-Type": "application/json",
+				"X-Frappe-CSRF-Token": t.page.evaluate("window.frappe && frappe.csrf_token") or "",
+			},
+		)
+		checa("sem IA: assistir recusado", r.status, 403)
+	finally:
+		t.fechar()
+
+
 def sem_atividade(browser, sids, ctx):
 	print("\n[papel Ofícios e coordenadora] ofício sem atividade")
 	t = Tela(browser, sids["oficios"], DESKTOP, None)
@@ -890,8 +1258,13 @@ def cenarios(ctx, prints):
 			(DESKTOP, edicao_livre),
 			(DESKTOP, selecao_do_editor),
 			(CELULAR, edicao_livre),
+			(DESKTOP, assistente_ia),
+			(CELULAR, assistente_ia),
 		)
+		so = set(sys.argv[sys.argv.index("--so") + 1].split(",")) if "--so" in sys.argv else None
 		for viewport, cenario in roteiro:
+			if so and cenario.__name__ not in so:
+				continue
 			if viewport is None:
 				try:
 					cenario(ctx)
@@ -907,9 +1280,11 @@ def cenarios(ctx, prints):
 					t.page.screenshot(path=str(prints / f"falha-{cenario.__name__}.png"), full_page=True)
 			finally:
 				t.fechar()
-			if "numero" not in ctx:
+			if "numero" not in ctx and not so:
 				break  # sem ofício emitido, o resto não tem o que conferir
-		for cenario in (sem_atividade, sem_acesso):
+		for cenario in (sem_atividade, sem_acesso, sem_ia):
+			if so and cenario.__name__ not in so:
+				continue
 			if cenario is sem_acesso and "oficio" not in ctx:
 				continue
 			try:
@@ -973,6 +1348,12 @@ def main():
 			pdf_de_exemplo(ctx, pdf)
 	finally:
 		limpar()
+		if "usos" in estado_inicial:
+			checa(
+				"uso de LLM real intacto",
+				frappe.db.count("Uso de LLM", {"usuario": ["not like", f"%@{DOMINIO}"]}),
+				estado_inicial["usos"],
+			)
 		frappe.destroy()
 	if falhas:
 		print("\nFALHAS:")

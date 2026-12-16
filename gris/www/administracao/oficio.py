@@ -12,7 +12,7 @@ from urllib.parse import quote
 import frappe
 from frappe.utils import cint, cstr, escape_html
 
-from gris.api.oficios import ciclo, permissoes
+from gris.api.oficios import assistente, ciclo, permissoes
 from gris.api.oficios.destinatario import OPCOES_DE_TRATAMENTO
 from gris.api.oficios.modelos import APRESENTACOES, POR_CHAVE
 from gris.api.portal_access import enrich_context
@@ -113,6 +113,10 @@ def get_context(context):
 			),
 		]
 		context.exigir_revisao = cint(config.get("exigir_revisao"))
+		# Assistente de IA: só com acesso à IA e o assistant "oficio" configurado; sem isso,
+		# o menu nem entra na página. Não é `assistente`: esse nome é do chat do portal, que o
+		# update_website_context grava depois do get_context.
+		context.assistente_oficio = assistente.para_a_tela()
 		# Tudo o que o oficio.js precisa para redesenhar a tela a cada `montar`.
 		context.dados = {
 			# Sem a folha: ela já vem no HTML, e o JS só a troca pelas respostas da API.
@@ -124,6 +128,7 @@ def get_context(context):
 			"limite_signatarios": ciclo.LIMITE_SIGNATARIOS,
 			"limite_anexo": ciclo.LIMITE_ANEXO,
 			"extensoes": sorted(ciclo.EXTENSOES_DE_ANEXO),
+			"assistente": context.assistente_oficio,
 		}
 	elif vista == "emitido":
 		context.dados = {

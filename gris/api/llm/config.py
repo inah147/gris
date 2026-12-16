@@ -40,6 +40,7 @@ FUNCIONALIDADES: dict[str, tuple[str, str]] = {
 	"avaliacao_projeto": ("Avaliação de projeto", "axon_assistant_avaliacao_projeto"),
 	"entrevista": ("Entrevista por competências", "axon_assistant_entrevista"),
 	"ata": ("Ata de assembleia", "axon_assistant_ata"),
+	"oficio": ("Ofício", "axon_assistant_oficio"),
 }
 
 # O chat não tem um assistant só: a pessoa escolhe a opção na tela, e cada opção aponta para

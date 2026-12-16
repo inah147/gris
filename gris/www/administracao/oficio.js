@@ -236,6 +236,7 @@
 		// Editores da folha no modo Livre e o quadro que os envolve.
 		const livre = { corpo: null, encerramento: null, moldura: null, abrindo: null };
 		let desfazer = null; // estado do texto antes da última troca, para "Desfazer"
+		let ia = null; // assistente de IA (só quando o servidor o pôs na página)
 
 		/* ---------------------------------------------------------- desenho */
 
@@ -654,6 +655,9 @@
 				encerramento.setTexto(estado.partes.encerramento || "");
 				const barra = hostCorpo.querySelector(".ql-toolbar");
 				if (barra) $("#ofp-barra-editor").replaceChildren(barra);
+				// O botão do assistente vai para a mesma caixa da barra (prancheta 8).
+				const botaoIa = $('[data-ia="abrir"]');
+				if (botaoIa) $("#ofp-barra-editor").append(botaoIa);
 				corpo.on("change", () => {
 					rascunho.corpo = corpo.getMarkdown();
 					esquecerDesfazer();
@@ -669,6 +673,7 @@
 				});
 				livre.corpo = corpo;
 				livre.encerramento = encerramento;
+				if (ia) ia.ligarEditor();
 			})();
 			try {
 				await livre.abrindo;
@@ -685,6 +690,8 @@
 			livre.encerramento = null;
 			if (livre.moldura) livre.moldura.remove();
 			livre.moldura = null;
+			const botaoIa = $('#ofp-barra-editor [data-ia="abrir"]');
+			if (botaoIa) $("#ofp-barra-editor").after(botaoIa);
 			$("#ofp-barra-editor").replaceChildren();
 		}
 
@@ -865,6 +872,596 @@
 			pintarFolha(r);
 			aviso("success", "Rascunho salvo.");
 			return r;
+		}
+
+		/* ---------------------------------------------------------- assistente de IA */
+
+		/* Só existe quando o servidor pôs o painel na página (acesso à IA + assistant
+		   configurado). Nunca aplica sozinho: a sugestão aparece ao lado do texto atual e a
+		   pessoa decide. A consulta é periódica (sem socket.io no dev) e dá para parar de
+		   esperar a qualquer momento; a edição nunca trava. Tudo o que vem da IA entra na
+		   página por textContent. */
+		function iniciarAssistente() {
+			const painel = $("#ofp-ia");
+			if (!painel || !dados.assistente || !dados.assistente.acoes) return null;
+			const pagina = $(".ofp-pagina");
+			const abrir = $('[data-ia="abrir"]');
+			const el = {
+				alvo: $("#ofp-ia-alvo"),
+				inteiro: $('[data-ia="inteiro"]', painel),
+				atual: $("#ofp-ia-atual"),
+				resultado: $("#ofp-ia-resultado"),
+				sobre: $("#ofp-ia-sobre"),
+				tempo: $("#ofp-ia-tempo"),
+				espera: $("#ofp-ia-espera"),
+				sugestao: $("#ofp-ia-sugestao"),
+				lista: $("#ofp-ia-lista"),
+				nota: $("#ofp-ia-nota-lista"),
+				aviso: $("#ofp-ia-aviso"),
+				botoes: $("#ofp-ia-botoes"),
+				aplicar: $('[data-ia="aplicar"]', painel),
+			};
+			const acoes = Object.fromEntries(dados.assistente.acoes.map((a) => [a.chave, a]));
+			const celular = window.matchMedia("(max-width: 900px)");
+			const ESPERA_MAXIMA = 10 * 60 * 1000;
+			let selecao = null; // trecho do editor ({indice, tamanho, texto, markdown}) ou null = texto inteiro
+			let atual = null; // pedido em andamento ou sugestão pronta
+			let consulta = null;
+			let relogio = null;
+			let confirmarSubstituicao = false;
+			let botaoDoTrecho = null;
+
+			const aberto = () => !painel.hidden;
+			const planificar = (md) =>
+				String(md || "")
+					.replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, "")
+					.replace(/[*_`\\]/g, "")
+					.replace(/\s+/g, " ")
+					.trim();
+
+			/* ------------------------------------------ desenho */
+
+			// Markdown restrito da folha (parágrafos, listas, **negrito**, _itálico_) em nós
+			// DOM: nada do que a IA escreveu vira HTML.
+			function inline(pai, texto) {
+				String(texto)
+					.split(/(\*\*[^*]+\*\*|_[^_\s][^_]*_)/)
+					.forEach((parte) => {
+						if (!parte) return;
+						if (/^\*\*[^*]+\*\*$/.test(parte)) {
+							const forte = document.createElement("strong");
+							inline(forte, parte.slice(2, -2));
+							pai.append(forte);
+						} else if (/^_[^_\s][^_]*_$/.test(parte)) {
+							const enfase = document.createElement("em");
+							enfase.textContent = parte.slice(1, -1);
+							pai.append(enfase);
+						} else {
+							pai.append(document.createTextNode(parte));
+						}
+					});
+			}
+
+			function pintarMarkdown(alvo, md) {
+				alvo.replaceChildren();
+				const item = /^\s*(?:[-*•]|\d+[.)])\s+/;
+				String(md || "")
+					.split(/\n\s*\n/)
+					.forEach((bloco) => {
+						let lista = null;
+						let paragrafo = [];
+						const fecharParagrafo = () => {
+							if (!paragrafo.length) return;
+							const p = document.createElement("p");
+							inline(p, paragrafo.join(" "));
+							alvo.append(p);
+							paragrafo = [];
+						};
+						bloco
+							.split("\n")
+							.filter((l) => l.trim())
+							.forEach((linha) => {
+								if (item.test(linha)) {
+									fecharParagrafo();
+									const numerada = /^\s*\d/.test(linha);
+									if (!lista || (lista.tagName === "OL") !== numerada) {
+										lista = document.createElement(numerada ? "ol" : "ul");
+										alvo.append(lista);
+									}
+									const li = document.createElement("li");
+									inline(li, linha.replace(item, ""));
+									lista.append(li);
+								} else {
+									lista = null;
+									paragrafo.push(linha.trim());
+								}
+							});
+						fecharParagrafo();
+					});
+			}
+
+			function desenharAlvo() {
+				const temTrecho = !!selecao;
+				el.alvo.textContent = temTrecho
+					? "Sobre o trecho selecionado"
+					: "Sobre o texto inteiro";
+				el.inteiro.hidden = !temTrecho;
+				el.atual.hidden = !temTrecho;
+				el.atual.textContent = temTrecho ? selecao.texto.trim() : "";
+			}
+
+			function marcarAcao(acao) {
+				$$("[data-ia-acao]", painel).forEach((b) =>
+					b.setAttribute("aria-pressed", String(b.dataset.iaAcao === acao))
+				);
+			}
+
+			function avisoNoPainel(texto) {
+				el.aviso.hidden = !texto;
+				$("span", el.aviso).textContent = texto || "";
+			}
+
+			function pararConsulta() {
+				clearTimeout(consulta);
+				clearInterval(relogio);
+				consulta = null;
+				relogio = null;
+			}
+
+			function limparResultado() {
+				el.resultado.hidden = true;
+				el.espera.hidden = true;
+				el.sugestao.hidden = true;
+				el.sugestao.replaceChildren();
+				el.lista.hidden = true;
+				el.lista.replaceChildren();
+				el.nota.hidden = true;
+				el.botoes.hidden = true;
+				el.tempo.textContent = "";
+				avisoNoPainel("");
+				confirmarSubstituicao = false;
+				$("span", el.aplicar).textContent = "Aplicar";
+				marcarAcao(null);
+				if (abrir) abrir.classList.remove("ofp-ia-abrir--pronta");
+			}
+
+			function mostrarEspera(acao) {
+				limparResultado();
+				marcarAcao(acao);
+				el.resultado.hidden = false;
+				el.espera.hidden = false;
+				el.sobre.textContent = `Sugestão · ${acoes[acao].rotulo}`;
+				el.tempo.textContent = "0 s";
+			}
+
+			function mostrarErro(texto) {
+				pararConsulta();
+				el.espera.hidden = true;
+				el.resultado.hidden = false;
+				avisoNoPainel(texto);
+				el.botoes.hidden = false;
+				el.aplicar.hidden = true;
+			}
+
+			function botaoIrPara(chave) {
+				const rotulos = {
+					destinatario: ["#ofp-d-nome", "Destinatário"],
+					assunto: ["#ofp-assunto", "Assunto"],
+					informacoes_adicionais: ["#ofp-adicionais", "Informações adicionais"],
+				};
+				let rotulo = rotulos[chave] && rotulos[chave][1];
+				if (!rotulo) {
+					const caixa = form.querySelector(`[data-campo="${CSS.escape(chave)}"]`);
+					if (!caixa || caixa.hidden) return null;
+					rotulo = ($(".label", caixa) || {}).textContent || "";
+				}
+				if (!rotulo) return null;
+				const botao = document.createElement("button");
+				botao.type = "button";
+				botao.className = "ofp-link";
+				botao.dataset.iaCampo = chave;
+				botao.textContent = `Ir para ${rotulo.trim()}`;
+				return botao;
+			}
+
+			// No celular a sugestão fica abaixo das ações: a tela desce até ela quando chega.
+			function mostrarResultadoNaTela() {
+				if (!aberto()) return;
+				requestAnimationFrame(() =>
+					el.resultado.scrollIntoView({ block: celular.matches ? "start" : "nearest" })
+				);
+			}
+
+			function mostrarSugestao(r) {
+				el.espera.hidden = true;
+				el.resultado.hidden = false;
+				avisoNoPainel(r.aviso || "");
+				el.aplicar.hidden = r.tipo === "lista";
+				el.botoes.hidden = false;
+				if (r.tipo === "lista") {
+					const itens = Array.isArray(r.resultado) ? r.resultado : [];
+					el.sobre.textContent = "O que pode estar faltando";
+					el.tempo.textContent = itens.length
+						? `${itens.length} ${itens.length === 1 ? "ponto" : "pontos"}`
+						: "";
+					itens.forEach((x) => {
+						const li = document.createElement("li");
+						li.insertAdjacentHTML("afterbegin", icone("circle-alert"));
+						const textos = document.createElement("div");
+						const titulo = document.createElement("b");
+						titulo.textContent = x.titulo || "";
+						textos.append(titulo);
+						if (x.detalhe) {
+							const detalhe = document.createElement("span");
+							detalhe.textContent = x.detalhe;
+							textos.append(detalhe);
+						}
+						const ir = x.campo ? botaoIrPara(x.campo) : null;
+						if (ir) textos.append(ir);
+						li.append(textos);
+						el.lista.append(li);
+					});
+					if (!itens.length) {
+						const li = document.createElement("li");
+						li.insertAdjacentHTML("afterbegin", icone("circle-check"));
+						const texto = document.createElement("span");
+						texto.textContent = "O assistente não achou nada importante faltando.";
+						li.append(texto);
+						el.lista.append(li);
+					}
+					el.lista.hidden = false;
+					el.nota.hidden = false;
+					mostrarResultadoNaTela();
+					return;
+				}
+				mostrarResultadoNaTela();
+				el.tempo.textContent = `pronta em ${r.duracao || 1} s`;
+				el.sugestao.classList.toggle("ofp-ia__sugestao--assunto", r.tipo === "assunto");
+				if (r.tipo === "assunto") el.sugestao.textContent = r.resultado;
+				else pintarMarkdown(el.sugestao, r.resultado);
+				el.sugestao.hidden = false;
+			}
+
+			/* ------------------------------------------ painel */
+
+			function abrirPainel(trecho) {
+				selecao = trecho && trecho.tamanho ? trecho : null;
+				pagina.dataset.assistente = "aberto";
+				painel.hidden = false;
+				if (abrir) {
+					abrir.setAttribute("aria-expanded", "true");
+					abrir.classList.remove("ofp-ia-abrir--pronta");
+				}
+				if (celular.matches) verParte("preencher");
+				desenharAlvo();
+				painel.scrollIntoView({ block: "nearest" });
+				($("[data-ia-acao]", painel) || painel).focus({ preventScroll: true });
+			}
+
+			// Fechar só esconde: o pedido segue e a sugestão espera a volta.
+			function fecharPainel() {
+				delete pagina.dataset.assistente;
+				painel.hidden = true;
+				if (abrir) abrir.setAttribute("aria-expanded", "false");
+			}
+
+			/* ------------------------------------------ trecho no editor */
+
+			// O intervalo onde o trecho está agora (pode ter andado com edições antes dele);
+			// null se ele já não está lá como era.
+			function localizarTrecho(alvo) {
+				if (!alvo || !livre.corpo) return null;
+				const quill = livre.corpo.quill;
+				if (quill.getText(alvo.indice, alvo.tamanho) === alvo.texto) {
+					return { indice: alvo.indice, tamanho: alvo.tamanho };
+				}
+				const tudo = quill.getText();
+				const i = tudo.indexOf(alvo.texto);
+				if (i >= 0 && tudo.indexOf(alvo.texto, i + 1) < 0) {
+					return { indice: i, tamanho: alvo.tamanho };
+				}
+				return null;
+			}
+
+			function posicionarBotao(intervalo) {
+				const quill = livre.corpo && livre.corpo.quill;
+				const moldura = livre.moldura;
+				if (!quill || !moldura || !botaoDoTrecho) return;
+				const limites = quill.getBounds(intervalo.index, intervalo.length);
+				if (!limites) return;
+				const base = quill.container.getBoundingClientRect();
+				const quadro = moldura.getBoundingClientRect();
+				botaoDoTrecho.hidden = false;
+				const alto = botaoDoTrecho.offsetHeight;
+				const largo = botaoDoTrecho.offsetWidth;
+				let topo = base.top - quadro.top + limites.top - alto - 6;
+				if (topo < 0) topo = base.top - quadro.top + limites.bottom + 6;
+				const esquerda = Math.min(
+					Math.max(0, base.left - quadro.left + limites.left),
+					Math.max(0, quadro.width - largo)
+				);
+				botaoDoTrecho.style.top = `${topo}px`;
+				botaoDoTrecho.style.left = `${esquerda}px`;
+			}
+
+			// Chamado a cada vez que o editor da folha abre (o quadro é recriado).
+			function ligarEditor() {
+				const corpo = livre.corpo;
+				if (!corpo || !livre.moldura) return;
+				botaoDoTrecho = document.createElement("button");
+				botaoDoTrecho.type = "button";
+				botaoDoTrecho.className = "ofp-ia-trecho";
+				botaoDoTrecho.hidden = true;
+				botaoDoTrecho.setAttribute(
+					"aria-label",
+					"Pedir ao assistente sobre o trecho selecionado"
+				);
+				botaoDoTrecho.innerHTML = `${icone("sparkles")}<span>Assistente</span>`;
+				// Sem tirar o foco do editor: a seleção continua lá.
+				botaoDoTrecho.addEventListener("mousedown", (ev) => ev.preventDefault());
+				botaoDoTrecho.addEventListener("click", () => {
+					botaoDoTrecho.hidden = true;
+					abrirPainel(corpo.selecao());
+				});
+				livre.moldura.append(botaoDoTrecho);
+				const botao = botaoDoTrecho;
+				corpo.quill.on("selection-change", (intervalo) => {
+					if (botao !== botaoDoTrecho) return;
+					if (intervalo && intervalo.length) posicionarBotao(intervalo);
+					else if (intervalo) botao.hidden = true;
+					else
+						setTimeout(() => {
+							if (document.activeElement !== botao) botao.hidden = true;
+						}, 150);
+				});
+			}
+
+			/* ------------------------------------------ pedido e espera */
+
+			async function pedir(acao, botao) {
+				const definicao = acoes[acao];
+				if (!definicao) return;
+				let trecho = "";
+				if (selecao && definicao.tipo === "texto") {
+					const onde = localizarTrecho(selecao);
+					if (!onde) {
+						selecao = null;
+						desenharAlvo();
+						aviso(
+							"info",
+							"O trecho selecionado mudou. Selecione de novo ou peça sobre o texto inteiro."
+						);
+						return;
+					}
+					selecao = { ...selecao, ...onde };
+					trecho = selecao.markdown;
+				}
+				pararConsulta();
+				atual = null;
+				mostrarEspera(acao);
+				const r = await comBotao(botao, () =>
+					chamar("assistir", { acao, trecho, dados: { ...rascunho, oficio } })
+				);
+				if (!r.ok) {
+					mostrarErro(r.erro);
+					return;
+				}
+				atual = {
+					nome: r.nome,
+					acao,
+					tipo: r.tipo,
+					alvo: trecho ? { ...selecao } : null,
+					textoBase: r.texto_base || "",
+					inicio: Date.now(),
+					resposta: null,
+				};
+				acompanhar(atual);
+			}
+
+			function acompanhar(pedido) {
+				const tique = () => {
+					el.tempo.textContent = `${Math.round((Date.now() - pedido.inicio) / 1000)} s`;
+				};
+				relogio = setInterval(tique, 1000);
+				const passo = async () => {
+					if (atual !== pedido) return;
+					const r = await chamar("status_da_sugestao", { nome: pedido.nome });
+					if (atual !== pedido) return;
+					if (!r.ok) {
+						mostrarErro(r.erro);
+						return;
+					}
+					if (r.situacao === "Gerando") {
+						if (Date.now() - pedido.inicio > ESPERA_MAXIMA) {
+							mostrarErro(
+								"O assistente demorou demais. Tente de novo daqui a pouco."
+							);
+							return;
+						}
+						consulta = setTimeout(
+							passo,
+							Date.now() - pedido.inicio < 20000 ? 2000 : 4000
+						);
+						return;
+					}
+					pararConsulta();
+					if (r.situacao !== "Pronta") {
+						mostrarErro(r.erro || "Não foi possível gerar a sugestão agora.");
+						return;
+					}
+					pedido.resposta = r;
+					mostrarSugestao(r);
+					if (!aberto()) {
+						if (abrir) abrir.classList.add("ofp-ia-abrir--pronta");
+						aviso(
+							"info",
+							"A sugestão do assistente está pronta: abra o Assistente para ver."
+						);
+					}
+				};
+				consulta = setTimeout(passo, 1500);
+			}
+
+			function pararDeEsperar() {
+				pararConsulta();
+				atual = null;
+				limparResultado();
+				aviso("info", "O assistente parou de esperar. O seu texto não mudou.");
+			}
+
+			/* ------------------------------------------ aplicar */
+
+			function aplicado(texto) {
+				aviso("success", texto);
+				atual = null;
+				limparResultado();
+				if (celular.matches) verParte("previa");
+			}
+
+			function aplicarAssunto(linha) {
+				const campo = $("#ofp-assunto");
+				if (campo) campo.value = linha;
+				rascunho.assunto = linha;
+				rascunho.assunto_personalizado = 1;
+				desenharPartes();
+				mudou();
+				aplicado("Assunto aplicado.");
+			}
+
+			function aplicarNoTrecho(pedido, md) {
+				const onde = localizarTrecho(pedido.alvo);
+				if (!onde) {
+					avisoNoPainel(
+						"O trecho mudou depois do pedido, e a sugestão não entra por cima de um texto diferente. Selecione de novo e peça outra sugestão."
+					);
+					el.aplicar.hidden = true;
+					return;
+				}
+				// Entra como edição da pessoa: o "change" do editor atualiza o rascunho e o
+				// Ctrl+Z desfaz.
+				const novo = livre.corpo.substituirSelecao(md, onde);
+				if (novo) {
+					selecao = {
+						...novo,
+						texto: livre.corpo.quill.getText(novo.indice, novo.tamanho),
+						markdown: md,
+					};
+					desenharAlvo();
+				}
+				aplicado("Sugestão aplicada no trecho. Ctrl+Z desfaz.");
+			}
+
+			async function aplicarNoTexto(pedido, md) {
+				const r = await montar();
+				if (!r || !r.ok) return;
+				if (
+					planificar(estado.corpo) !== planificar(pedido.textoBase) &&
+					!confirmarSubstituicao
+				) {
+					confirmarSubstituicao = true;
+					avisoNoPainel(
+						"O texto mudou depois do pedido. Aplicar troca o texto inteiro pela sugestão, inclusive o que você mudou."
+					);
+					$("span", el.aplicar).textContent = "Substituir mesmo assim";
+					return;
+				}
+				const foto = fotoDoTexto();
+				if (!emLivre()) {
+					// Orientado: passa para Livre com o texto do modelo e só então substitui.
+					const feito = await acaoNoTexto("editar");
+					if (!feito.ok) return;
+				}
+				await abrirEditores();
+				if (!livre.corpo) return;
+				const quill = livre.corpo.quill;
+				livre.corpo.substituirSelecao(md, { indice: 0, tamanho: quill.getLength() - 1 });
+				rascunho.corpo = livre.corpo.getMarkdown();
+				selecao = null;
+				desenharAlvo();
+				oferecerDesfazer(foto, "A sugestão do assistente entrou no lugar do texto.");
+				aplicado("Sugestão aplicada no texto inteiro.");
+			}
+
+			async function aplicar() {
+				const pedido = atual;
+				if (!pedido || !pedido.resposta) return;
+				const resultado = pedido.resposta.resultado;
+				if (pedido.tipo === "assunto") aplicarAssunto(resultado);
+				else if (pedido.tipo !== "texto") return;
+				else if (pedido.alvo) aplicarNoTrecho(pedido, resultado);
+				else await comBotao(el.aplicar, () => aplicarNoTexto(pedido, resultado));
+			}
+
+			function irParaCampo(chave) {
+				const fixos = {
+					destinatario: "#ofp-d-nome",
+					assunto: "#ofp-assunto",
+					informacoes_adicionais: "#ofp-adicionais",
+				};
+				const caixa = fixos[chave]
+					? null
+					: form.querySelector(`[data-campo="${CSS.escape(chave)}"]`);
+				const campo = fixos[chave]
+					? $(fixos[chave])
+					: caixa && $("input:not([type=hidden]), textarea, button", caixa);
+				if (!campo) return;
+				fecharPainel();
+				const bloco = campo.closest("details");
+				if (bloco) bloco.open = true;
+				campo.scrollIntoView({ block: "center" });
+				campo.focus({ preventScroll: true });
+			}
+
+			/* ------------------------------------------ eventos */
+
+			document.addEventListener("click", async (ev) => {
+				const acao = ev.target.closest("[data-ia-acao]");
+				if (acao && painel.contains(acao)) {
+					await pedir(acao.dataset.iaAcao, acao);
+					return;
+				}
+				const campo = ev.target.closest("[data-ia-campo]");
+				if (campo && painel.contains(campo)) {
+					irParaCampo(campo.dataset.iaCampo);
+					return;
+				}
+				const botao = ev.target.closest("[data-ia]");
+				if (!botao) return;
+				const qual = botao.dataset.ia;
+				if (qual === "abrir") {
+					if (aberto()) fecharPainel();
+					else abrirPainel(livre.corpo ? livre.corpo.selecao() : null);
+				} else if (qual === "fechar") {
+					fecharPainel();
+					if (abrir) abrir.focus();
+				} else if (qual === "inteiro") {
+					selecao = null;
+					desenharAlvo();
+				} else if (qual === "parar") {
+					pararDeEsperar();
+				} else if (qual === "descartar") {
+					pararConsulta();
+					atual = null;
+					limparResultado();
+					($("[data-ia-acao]", painel) || painel).focus();
+				} else if (qual === "de-novo") {
+					const anterior = atual
+						? atual.acao
+						: $('[data-ia-acao][aria-pressed="true"]', painel)?.dataset.iaAcao;
+					if (anterior) await pedir(anterior, botao);
+				} else if (qual === "aplicar") {
+					await aplicar();
+				}
+			});
+
+			painel.addEventListener("keydown", (ev) => {
+				if (ev.key === "Escape") {
+					fecharPainel();
+					if (abrir) abrir.focus();
+				}
+			});
+
+			return { ligarEditor };
 		}
 
 		/* ---------------------------------------------------------- eventos */
@@ -1155,6 +1752,7 @@
 			}
 		});
 
+		ia = iniciarAssistente();
 		desenhar();
 		if (emLivre()) abrirEditores();
 	}

@@ -157,6 +157,54 @@
 	</div>
 
 	<div class="ofp-colunas">
+		{% if assistente_oficio %}
+		{# Assistente de IA: ocupa o lugar do formulário enquanto aberto. Tudo o que vem da IA é
+		   desenhado pelo oficio.js com textContent, nunca como HTML. #}
+		<section class="card ofp-ia" id="ofp-ia" aria-labelledby="ofp-ia-titulo" hidden>
+			<header class="ofp-ia__cabeca">
+				<span class="ofp-ia__marca" aria-hidden="true">{{ lucide_icon("sparkles") }}</span>
+				<div class="ofp-ia__textos">
+					<h2 id="ofp-ia-titulo">Assistente de redação</h2>
+					<p>Sugere; você decide se aplica.</p>
+				</div>
+				<button type="button" class="btn-sm-icon-ghost" data-ia="fechar" aria-label="Fechar o assistente">{{ lucide_icon("x", size="sm") }}</button>
+			</header>
+			<div class="ofp-ia__bloco">
+				<p class="ofp-ia__rotulo"><span id="ofp-ia-alvo">Sobre o texto inteiro</span><button type="button" class="ofp-link" data-ia="inteiro" hidden>usar o texto inteiro</button></p>
+				<p class="ofp-ia__atual" id="ofp-ia-atual" hidden></p>
+			</div>
+			<div class="ofp-ia__acoes" role="group" aria-label="O que o assistente faz">
+				{% for a in assistente_oficio.acoes[:assistente_oficio.na_grade] %}
+				<button type="button" class="ofp-ia__acao" data-ia-acao="{{ a.chave }}" aria-pressed="false">{{ lucide_icon(a.icone, size="sm") }} <span>{{ a.rotulo }}</span></button>
+				{% endfor %}
+			</div>
+			<div class="ofp-ia__extras" role="group" aria-label="Mais">
+				{% for a in assistente_oficio.acoes[assistente_oficio.na_grade:] %}
+				<button type="button" class="btn-sm-outline ofp-ia__extra" data-ia-acao="{{ a.chave }}" aria-pressed="false">{{ lucide_icon(a.icone, size="sm") }} <span>{{ a.rotulo }}</span></button>
+				{% endfor %}
+			</div>
+			<div class="ofp-ia__resultado" id="ofp-ia-resultado" hidden>
+				<div class="ofp-ia__linha">
+					<p class="ofp-ia__rotulo" id="ofp-ia-sobre"></p>
+					<span class="ofp-ia__tempo" id="ofp-ia-tempo" aria-live="off"></span>
+				</div>
+				<div class="ofp-ia__espera" id="ofp-ia-espera" role="status" hidden>
+					<span class="ofp-ia__girando" aria-hidden="true">{{ lucide_icon("loader-circle", size="sm") }}</span>
+					<span>O assistente está escrevendo. Pode continuar editando enquanto isso.</span>
+					<button type="button" class="ofp-link" data-ia="parar">Parar de esperar</button>
+				</div>
+				<div class="ofp-ia__sugestao" id="ofp-ia-sugestao" aria-live="polite" hidden></div>
+				<ul class="ofp-ia__lista" id="ofp-ia-lista" aria-live="polite" hidden></ul>
+				<p class="ofp-ia__nota" id="ofp-ia-nota-lista" hidden>{{ lucide_icon("info", size="sm") }} <span>A lista aponta lacunas; o assistente não preenche dados que o Gris não tem.</span></p>
+				<p class="ofp-ia__aviso" id="ofp-ia-aviso" role="status" hidden>{{ lucide_icon("circle-alert", size="sm") }} <span></span></p>
+				<div class="ofp-ia__botoes" id="ofp-ia-botoes" hidden>
+					<button type="button" class="btn-primary" data-ia="aplicar">{{ lucide_icon("check", size="sm") }} <span>Aplicar</span></button>
+					<button type="button" class="btn-outline" data-ia="de-novo">{{ lucide_icon("rotate-ccw", size="sm") }} <span>Tentar de novo</span></button>
+					<button type="button" class="btn-ghost" data-ia="descartar"><span>Descartar</span></button>
+				</div>
+			</div>
+		</section>
+		{% endif %}
 		<form class="card ofp-form" id="ofp-form" novalidate onsubmit="return false">
 			<div class="ofp-topo">
 				<div class="ofp-campo">
@@ -315,6 +363,9 @@
 				</p>
 				<button type="button" class="btn-sm-outline ofp-folha-barra__orientado" data-texto="editar">{{ lucide_icon("pencil", size="sm") }} <span>Editar o texto</span></button>
 				<div class="gris-editor ofp-barra-editor ofp-folha-barra__livre" id="ofp-barra-editor"></div>
+				{% if assistente_oficio %}
+				<button type="button" class="btn-sm-outline ofp-ia-abrir" data-ia="abrir" aria-controls="ofp-ia" aria-expanded="false">{{ lucide_icon("sparkles", size="sm") }} <span>Assistente</span></button>
+				{% endif %}
 				<button type="button" class="btn-sm-ghost ofp-folha-barra__livre" data-texto="restaurar">{{ lucide_icon("rotate-ccw", size="sm") }} <span>Restaurar sugerido</span></button>
 			</div>
 			<p class="ofp-desfazer" id="ofp-desfazer" role="status" hidden>

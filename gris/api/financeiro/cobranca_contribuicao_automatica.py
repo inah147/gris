@@ -146,6 +146,19 @@ def executar_cobrancas_automaticas(
 	return {"executado": True, "emissao": emissao, "lembretes": lembretes}
 
 
+def _associados_ativos(associados: set[str]) -> set[str]:
+	"""Dos associados dados, os que seguem ativos no grupo: quem saiu não recebe mensagem."""
+	if not associados:
+		return set()
+	return set(
+		frappe.get_all(
+			"Associado",
+			filters={"name": ["in", list(associados)], "status_no_grupo": "Ativo"},
+			pluck="name",
+		)
+	)
+
+
 def _commit() -> None:
 	# Commit por associado: a cobrança emitida já tem link na InfinitePay e a
 	# mensagem já pode ter saído. A falha do associado seguinte não pode desfazer
@@ -187,8 +200,11 @@ def emitir_cobrancas_do_mes(
 
 	# Cobrança do mês emitida mas cuja mensagem não saiu (sem telefone, WhatsApp
 	# fora do ar): tenta de novo a cada execução até sair ou até ser paga.
+	ativos = _associados_ativos({c.associado for c in do_mes})
 	for cobranca in do_mes:
 		if cobranca.status != STATUS_COBRANCA_PENDENTE or cobranca.ultimo_envio_whatsapp:
+			continue
+		if cobranca.associado not in ativos:
 			continue
 		resultado["reenvios"] += 1
 		if _enviar(cobranca.name, hoje=hoje):
@@ -320,8 +336,11 @@ def enviar_lembretes(
 			"ultimo_envio_whatsapp",
 		],
 	)
+	ativos = _associados_ativos({c.associado for c in cobrancas})
 	elegiveis = []
 	for cobranca in cobrancas:
+		if cobranca.associado not in ativos:
+			continue
 		if cobranca.ultimo_envio_whatsapp and getdate(cobranca.ultimo_envio_whatsapp) == hoje:
 			continue
 		tipo = tipo_do_lembrete(config, cobranca, dias_apos_vencimento)

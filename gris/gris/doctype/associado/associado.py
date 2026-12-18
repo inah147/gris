@@ -280,6 +280,9 @@ class Associado(Document):
 		self.flags.old_funcao = getattr(old_doc, "funcao", None) if old_doc else None
 		self.flags.old_status_no_grupo = getattr(old_doc, "status_no_grupo", None) if old_doc else None
 		self.flags.status_no_grupo_changed = self.flags.old_status_no_grupo != self.status_no_grupo
+		# Quem sai do grupo deixa de ser cobrado; o resto do encerramento fica no on_update.
+		if self.flags.status_no_grupo_changed and self.status_no_grupo == "Inativo":
+			self.status_cobranca = "Inativo"
 
 		# --- Detecta alteração no child table historico_no_grupo ---
 		old_hist = self._serialize_hist(getattr(old_doc, "historico_no_grupo", []) if old_doc else [])
@@ -352,6 +355,10 @@ class Associado(Document):
 			)
 
 		if self.flags.get("status_no_grupo_changed") and self.status_no_grupo == "Inativo":
+			from gris.api.financeiro.desligamento_contribuicao import encerrar_contribuicao
+
+			encerrar_contribuicao(self.name)
+
 			frappe.enqueue(
 				"gris.api.google_workspace.access_manager.revoke_all_access_for_associate",
 				job_name=f"revoke_google_workspace_access:{self.name}",

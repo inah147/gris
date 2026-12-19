@@ -5,7 +5,7 @@ import io
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 from typing import Optional
 
@@ -13,6 +13,7 @@ import dateparser
 import frappe
 import numpy as np
 import pandas as pd
+from frappe.utils import convert_utc_to_system_timezone
 from ofxparse import OfxParser
 
 # ----------------------------------------------------------
@@ -337,12 +338,103 @@ def _bank_statement_rows_from_html(file_path: str) -> list[dict]:
 	return transactions
 
 
-def _bank_statement_rows_from_ofx(file_path: str) -> list[dict]:
+# Fuso declarado no fim de uma data OFX: "[-3:BRT]", "[0:GMT]" ou só "[-3]".
+_RE_FUSO_OFX = re.compile(r"\[(?P<horas>[-+]?\d+(?:\.\d+)?)(?::[^\]]*)?\]\s*$")
+_RE_DATA_HORA_OFX = re.compile(r"^\d{14}")
+_RE_DTPOSTED_COM_FUSO = re.compile(r"<DTPOSTED>[^<\r\n]*\[[-+]?\d", re.IGNORECASE)
+
+# O extrato registra o lançamento alguns segundos depois da venda (e a venda vem
+# truncada no minuto): a tolerância cobre essa diferença sem casar vendas de
+# horários distintos.
+_TOLERANCIA_EXTRATO_VENDA = pd.Timedelta(minutes=2)
+
+
+def _utc_para_hora_local(data: datetime) -> datetime:
+	return convert_utc_to_system_timezone(data).replace(tzinfo=None)
+
+
+class _OfxParserHoraLocal(OfxParser):
+	"""`OfxParser` que devolve na hora local do site as datas com fuso declarado.
+
+	O `ofxparse` desconta o fuso declarado e devolve UTC sem `tzinfo`; sem fuso no
+	arquivo, devolve o horário como está escrito, e os dois casos chegam iguais a
+	quem chama.
+	"""
+
+	@classmethod
+	def parseOfxDateTime(cls, ofxDateTime):
+		fuso = _RE_FUSO_OFX.search(ofxDateTime)
+		if not fuso:
+			return super().parseOfxDateTime(ofxDateTime)
+
+		data = super().parseOfxDateTime(ofxDateTime[: fuso.start()].strip())
+		# Data sem hora não tem o que converter: mudar o fuso só trocaria o dia.
+		if data is None or not _RE_DATA_HORA_OFX.match(ofxDateTime):
+			return data
+		return _utc_para_hora_local(data - timedelta(hours=float(fuso["horas"])))
+
+
+def _creditos_com_venda(transactions: list[dict], df_sales: pd.DataFrame) -> int:
+	"""Conta os créditos do extrato que têm uma venda de mesmo valor líquido e horário."""
+	creditos = pd.DataFrame(
+		[
+			{"linha": i, "data": t["date"], "centavos": round(float(t["value"]) * 100)}
+			for i, t in enumerate(transactions)
+			if t["value"] > 0
+		],
+		columns=["linha", "data", "centavos"],
+	)
+	vendas = df_sales[["data_hora", "valor_liquido"]].dropna()
+	if creditos.empty or vendas.empty:
+		return 0
+	vendas = pd.DataFrame(
+		{
+			"data_hora": pd.to_datetime(vendas["data_hora"]),
+			"centavos": (vendas["valor_liquido"].astype(float) * 100).round().astype("int64"),
+		}
+	)
+	pares = creditos.merge(vendas, on="centavos")
+	proximos = (pares["data"] - pares["data_hora"]).abs() <= _TOLERANCIA_EXTRATO_VENDA
+	return pares.loc[proximos, "linha"].nunique()
+
+
+def _ofx_sem_fuso_esta_em_utc(
+	transactions: list[dict], em_hora_local: list[dict], gerado_em: datetime | None, df_sales
+) -> bool | None:
+	"""Descobre se um OFX sem fuso declarado está em UTC; `None` quando não há como saber.
+
+	Entre novembro e dezembro de 2026 a Infinitepay passou a exportar o mesmo OFX em
+	UTC em vez de hora local, sem declarar o fuso nem mudar nada mais no arquivo (o
+	mesmo FITID sai exatamente 3 h à frente). O relatório de vendas continua em hora
+	local, então vale a leitura em que mais créditos casam com uma venda.
+	"""
+	if df_sales is not None:
+		como_escrito = _creditos_com_venda(transactions, df_sales)
+		convertido = _creditos_com_venda(em_hora_local, df_sales)
+		if como_escrito != convertido:
+			return convertido > como_escrito
+
+	# Sem vendas que decidam: o DTSERVER sempre veio em UTC, e nenhum lançamento pode
+	# ser posterior à geração do arquivo. Se lido como hora local ele seria, é UTC.
+	if gerado_em and transactions:
+		if max(t["date"] for t in transactions) > _utc_para_hora_local(gerado_em):
+			return True
+	return None
+
+
+def _bank_statement_rows_from_ofx(
+	file_path: str, df_sales: pd.DataFrame | None = None
+) -> tuple[list[dict], bool]:
+	"""Lê o extrato OFX com as datas na hora local do site.
+
+	Devolve também se o fuso ficou indeterminado, caso em que os horários saem como
+	estão escritos no arquivo.
+	"""
 	# Helper privado: só recebe caminhos resolvidos no servidor a partir de um File.
 	with open(file_path) as f:  # nosemgrep
-		ofx = OfxParser.parse(f)
+		ofx = _OfxParserHoraLocal.parse(f)
 
-	return [
+	transactions = [
 		{
 			"type": t.type,  # TRNTYPE
 			"date": t.date,  # DTPOSTED (datetime)
@@ -354,19 +446,40 @@ def _bank_statement_rows_from_ofx(file_path: str) -> list[dict]:
 		}
 		for t in ofx.account.statement.transactions
 	]
+	if not transactions or _RE_DTPOSTED_COM_FUSO.search(_read_text(file_path)):
+		return transactions, False
+
+	signon = getattr(ofx, "signon", None)
+	dtserver = getattr(signon, "dtserver", None)
+	gerado_em = (
+		datetime.strptime(dtserver[:14], "%Y%m%d%H%M%S")
+		if dtserver and _RE_DATA_HORA_OFX.match(dtserver) and not _RE_FUSO_OFX.search(dtserver)
+		else None
+	)
+	em_hora_local = [{**t, "date": _utc_para_hora_local(t["date"])} for t in transactions]
+	em_utc = _ofx_sem_fuso_esta_em_utc(transactions, em_hora_local, gerado_em, df_sales)
+	return (em_hora_local if em_utc else transactions), em_utc is None
 
 
 # Sem @frappe.whitelist(): esta função abre um caminho de arquivo do servidor
 # e só é chamada pelos controladores das páginas de /financeiro, que resolvem o
 # caminho a partir de um File já validado. Exposta como endpoint, qualquer
 # usuário logado poderia ler arquivo arbitrário do site.
-def get_infinitepay_bank_statement_df(file: str, filter_dt: str | None = None) -> pd.DataFrame:
-	"""Extrato bancário Infinitepay: aceita o OFX antigo e o relatório HTML atual."""
+def get_infinitepay_bank_statement_df(
+	file: str, filter_dt: str | None = None, df_sales: pd.DataFrame | None = None
+) -> pd.DataFrame:
+	"""Extrato bancário Infinitepay (OFX ou relatório HTML), com datas em hora local.
+
+	`df_sales` é o relatório de vendas do mesmo período (`get_infinitepay_sales_df`):
+	é ele que revela se um OFX sem fuso declarado está em UTC ou em hora local. Quando
+	nem assim dá para saber, `df.attrs["fuso_indeterminado"]` sai verdadeiro.
+	"""
 	formato = _detect_format(file)
+	fuso_indeterminado = False
 	if formato == FORMATO_HTML:
 		transactions = _bank_statement_rows_from_html(file)
 	elif formato == FORMATO_OFX:
-		transactions = _bank_statement_rows_from_ofx(file)
+		transactions, fuso_indeterminado = _bank_statement_rows_from_ofx(file, df_sales)
 	else:
 		raise ValueError(
 			f"Formato de extrato Infinitepay não reconhecido ({formato}). "
@@ -379,6 +492,7 @@ def get_infinitepay_bank_statement_df(file: str, filter_dt: str | None = None) -
 
 	if filter_dt:
 		df = df[df["date"] >= filter_dt]
+	df.attrs["fuso_indeterminado"] = fuso_indeterminado
 	return df
 
 
@@ -741,12 +855,6 @@ def get_infinitepay_receipts_df(file_path: str, filter_dt: str | None = None) ->
 # Bank Reconcilliation helper methods
 
 
-# O extrato registra o Pix alguns segundos depois da venda (e a venda vem
-# truncada no minuto): a tolerância cobre essa diferença sem casar vendas de
-# horários distintos.
-_TOLERANCIA_PIX_VENDA = pd.Timedelta(minutes=2)
-
-
 def _nome_comparavel(nome) -> str:
 	nome = re.sub(r"^Pix ", "", str(nome or "")).strip()
 	nome = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode("ascii")
@@ -779,7 +887,7 @@ def _origem_venda_dos_pix(df_pix_extrato: pd.DataFrame, df_sales: pd.DataFrame) 
 		data = pd.Timestamp(linha["date"])
 		candidatas = vendas[
 			(vendas["valor"] == round(float(linha["value"]), 2))
-			& ((vendas["data_hora"] - data).abs() <= _TOLERANCIA_PIX_VENDA)
+			& ((vendas["data_hora"] - data).abs() <= _TOLERANCIA_EXTRATO_VENDA)
 			& ~vendas.index.isin(usadas)
 		]
 		if candidatas.empty:

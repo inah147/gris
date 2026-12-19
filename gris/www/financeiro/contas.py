@@ -95,8 +95,9 @@ def reconciliar_e_inserir_infinitepay(extrato_path: str, vendas_path: str, receb
 
 	try:
 		# Extrai dataframes dos arquivos
-		df_extrato = get_infinitepay_bank_statement_df(extrato_path)
 		df_vendas = get_infinitepay_sales_df(vendas_path)
+		# As vendas revelam o fuso do extrato OFX, que o arquivo não declara
+		df_extrato = get_infinitepay_bank_statement_df(extrato_path, df_sales=df_vendas)
 		df_recebimentos = get_infinitepay_receipts_df(recebimentos_path)
 		# Ordem correta: extrato (bank_statement), recebimentos (receipts), vendas (sales)
 		df_geral = bank_reconcilliation(df_extrato, df_recebimentos, df_vendas)
@@ -341,6 +342,12 @@ def reconciliar_e_inserir_infinitepay(extrato_path: str, vendas_path: str, receb
 			),
 			"(Detalhes adicionais em: Error Log)",
 		]
+		if df_extrato.attrs.get("fuso_indeterminado"):
+			resumo.insert(
+				1,
+				"- Atenção: não deu para saber se os horários do extrato estão em UTC ou em hora local; "
+				"foram gravados como no arquivo. Confira o horário dos Pix.",
+			)
 		return {
 			"summary_text": "\n".join(resumo),
 			"stats": stats,

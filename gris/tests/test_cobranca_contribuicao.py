@@ -667,7 +667,9 @@ class TestBaixaDaCobranca(FrappeTestCase):
 				ignore_permissions=True
 			)
 
-	def _venda_importada(self, id_venda: str, valor: float, data: datetime.date | None = None) -> str:
+	def _venda_importada(
+		self, id_venda: str, valor: float, data: datetime.date | None = None, **campos
+	) -> str:
 		"""A mesma venda como o fechamento da InfinitePay a grava: fonte Sistema, sem dono."""
 		from gris.financeiro.doctype.transacao_extrato_geral.transacao_extrato_geral import (
 			criar_transacao_de_sistema,
@@ -684,8 +686,43 @@ class TestBaixaDaCobranca(FrappeTestCase):
 				"data_transacao": data or getdate(),
 				"instituicao": "Infinitepay",
 				"categoria": CATEGORIA_CONTRIBUICAO,
+				**campos,
 			}
 		).name
+
+	def _pix_importado(self, id_venda: str, horario: str) -> str:
+		"""PIX de R$ 60 vindo do extrato bancário, com o horário gravado na importação.
+
+		Os testes usam datas de 2031 para não achar lançamento real do site.
+		"""
+		return self._venda_importada(
+			f"pix-teste-{id_venda}", 60.0, getdate(horario), timestamp_transacao=horario, metodo="Pix"
+		)
+
+	def _baixa_pix(self, sufixo: str, dia: str) -> str:
+		"""Baixa de R$ 60 paga por PIX no dia informado.
+
+		O NSU do webhook é preenchido e não bate com o `id` da venda, como acontece
+		com todo PIX: a venda importada traz o identificador do extrato bancário.
+		"""
+		cobranca = self._criar_cobranca(
+			"2026-06",
+			status="Pago",
+			paid_amount=6000,
+			sufixo=f"-{sufixo}",
+			preco=60.0,
+			transaction_nsu=f"nsu-webhook-{sufixo}",
+			capture_method="pix",
+		)
+		baixa = lancar_baixa(cobranca)
+		frappe.db.set_value("Transacao Extrato Geral", baixa, "data_transacao", dia)
+		return baixa
+
+	def _fuso_de_sao_paulo(self):
+		return mock.patch("frappe.utils.data.get_system_timezone", return_value="America/Sao_Paulo")
+
+	def _par(self, venda: str) -> str | None:
+		return frappe.db.get_value("Transacao Extrato Geral", venda, "transacao_conciliada")
 
 	def _baixa_paga(self, competencias: str, sufixo: str, transaction_nsu: str = "") -> str:
 		cobranca = self._criar_cobranca(
@@ -743,6 +780,103 @@ class TestBaixaDaCobranca(FrappeTestCase):
 		self.assertEqual(self._situacao(baixa), ("Conciliada", 0))
 		self.assertEqual(self._situacao(venda), ("Conciliada", 1))
 		self.assertEqual(self._situacao(outra), ("Não conciliada", 0))
+
+	def test_concilia_pix_de_mesmo_valor_em_dias_vizinhos(self):
+		"""O caso de dezembro/2026: vários PIX de R$ 60 por dia, vários dias seguidos."""
+		por_dia = {"2031-08-03": 2, "2031-08-04": 1, "2031-08-05": 3, "2031-08-06": 1}
+		baixas, vendas = {}, {}
+		for dia, quantidade in por_dia.items():
+			baixas[dia] = {self._baixa_pix(f"viz-{dia}-{i}", dia) for i in range(quantidade)}
+			vendas[dia] = [
+				self._pix_importado(f"viz-venda-{dia}-{i}", f"{dia} 1{i}:20:00") for i in range(quantidade)
+			]
+
+		conciliar_baixas_de_cobranca()
+
+		for dia in por_dia:
+			self.assertEqual({self._par(venda) for venda in vendas[dia]}, baixas[dia])
+			self.assertEqual({self._situacao(venda) for venda in vendas[dia]}, {("Conciliada", 1)})
+			self.assertEqual({self._situacao(baixa) for baixa in baixas[dia]}, {("Conciliada", 0)})
+
+	def test_pix_da_noite_gravado_em_utc_casa_com_a_baixa_da_vespera(self):
+		"""Pago às 22h15 de 03/08, o PIX em UTC aparece à 1h15 de 04/08."""
+		baixa_noite = self._baixa_pix("utc-noite", "2031-08-03")
+		baixa_dia_seguinte = self._baixa_pix("utc-dia", "2031-08-04")
+		venda_noite = self._pix_importado("utc-venda-noite", "2031-08-04 01:15:00")
+		venda_dia_seguinte = self._pix_importado("utc-venda-dia", "2031-08-04 18:00:00")
+
+		with self._fuso_de_sao_paulo():
+			conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._par(venda_noite), baixa_noite)
+		self.assertEqual(self._par(venda_dia_seguinte), baixa_dia_seguinte)
+
+	def test_pix_da_madrugada_gravado_em_hora_local_casa_no_proprio_dia(self):
+		"""Nem toda importação grava em UTC: a data gravada também vale."""
+		baixa = self._baixa_pix("local", "2031-08-04")
+		venda = self._pix_importado("local-venda", "2031-08-04 00:40:00")
+
+		with self._fuso_de_sao_paulo():
+			conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._par(venda), baixa)
+
+	def test_dia_ambiguo_fica_na_fila_sem_travar_os_vizinhos(self):
+		"""Um PIX avulso de mesmo valor só deixa em dúvida o dia em que caiu."""
+		baixa_certa = self._baixa_pix("amb-certa", "2031-08-03")
+		venda_certa = self._pix_importado("amb-venda-certa", "2031-08-03 12:00:00")
+		baixa_duvida = self._baixa_pix("amb-duvida", "2031-08-04")
+		vendas_duvida = [
+			self._pix_importado(f"amb-venda-duvida-{i}", f"2031-08-04 1{i}:00:00") for i in range(2)
+		]
+
+		conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._par(venda_certa), baixa_certa)
+		for nome in (baixa_duvida, *vendas_duvida):
+			self.assertEqual(self._situacao(nome), ("Não conciliada", 0))
+
+	def test_webhook_atrasado_casa_pela_janela_de_dias(self):
+		baixa = self._baixa_pix("atraso", "2031-08-05")
+		venda = self._pix_importado("atraso-venda", "2031-08-03 12:00:00")
+		# Outra venda qualquer: mostra que a importação já chegou até o dia da baixa.
+		self._venda_importada("pix-teste-atraso-outra", 15.0, getdate("2031-08-05"))
+
+		conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._par(venda), baixa)
+
+	def test_bloco_com_mais_vendas_que_baixas_fica_na_fila(self):
+		"""Baixa sem venda no dia e duas candidatas na janela: não há como escolher."""
+		baixa = self._baixa_pix("bloco", "2031-08-05")
+		vendas = [
+			self._pix_importado("bloco-venda-1", "2031-08-04 12:00:00"),
+			self._pix_importado("bloco-venda-2", "2031-08-06 12:00:00"),
+		]
+
+		conciliar_baixas_de_cobranca()
+
+		for nome in (baixa, *vendas):
+			self.assertEqual(self._situacao(nome), ("Não conciliada", 0))
+
+	def test_baixa_posterior_a_importacao_nao_toma_pix_de_outra_pessoa(self):
+		"""A venda dela ainda não foi importada; a candidata é um PIX avulso da véspera."""
+		baixa = self._baixa_pix("futura", "2031-08-05")
+		avulso = self._pix_importado("futura-avulso", "2031-08-04 12:00:00")
+
+		conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._situacao(baixa), ("Não conciliada", 0))
+		self.assertEqual(self._situacao(avulso), ("Não conciliada", 0))
+
+	def test_baixa_pix_nao_casa_com_venda_de_cartao(self):
+		baixa = self._baixa_pix("cartao", "2031-08-04")
+		cartao = self._venda_importada("pix-teste-cartao", 57.5, getdate("2031-08-04"), metodo="Cartão")
+
+		conciliar_baixas_de_cobranca()
+
+		self.assertEqual(self._situacao(baixa), ("Não conciliada", 0))
+		self.assertEqual(self._situacao(cartao), ("Não conciliada", 0))
 
 	def test_conciliacao_roda_todo_dia(self):
 		"""A baixa que chega depois da importação não pode esperar a próxima importação."""

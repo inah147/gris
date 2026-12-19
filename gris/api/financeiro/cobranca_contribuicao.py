@@ -37,7 +37,14 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, getdate, now_datetime
+from frappe.utils import (
+	add_days,
+	cint,
+	convert_utc_to_system_timezone,
+	get_datetime,
+	getdate,
+	now_datetime,
+)
 
 from gris.api.financeiro.contribuicao_token import url_publica
 from gris.api.financeiro.contribuicoes import (
@@ -1146,11 +1153,13 @@ def conciliar_baixas_de_cobranca(hoje: datetime.date | None = None) -> dict:
 
 	A baixa é mantida e a importada sai dos totais, porque é a baixa que diz de
 	quem é o dinheiro e que meses quita. O par é achado primeiro pelo
-	`transaction_nsu` da cobrança, que é o `id` da venda no relatório. Sem ele, vale
-	a busca por valor e data — e só quando não há dúvida: um grupo de baixas de
-	mesmo valor no mesmo dia só é conciliado se houver exatamente o mesmo número de
-	vendas candidatas (qualquer pareamento dá o mesmo total). O que sobrar fica na
-	fila de conciliação manual, como hoje.
+	`transaction_nsu` da cobrança, que no cartão é o `id` da venda no relatório. O
+	PIX importado vem do extrato bancário, com o identificador do extrato, e nunca
+	casa pelo NSU: para ele valem valor e data (ver `_parear_por_valor_e_data`).
+
+	Só concilia quando não há dúvida: tantas vendas quantas baixas de mesmo valor,
+	caso em que qualquer pareamento dá o mesmo total. O que sobrar fica na fila de
+	conciliação manual.
 	"""
 	from gris.api.financeiro.conciliacao import vincular_par
 
@@ -1179,13 +1188,13 @@ def conciliar_baixas_de_cobranca(hoje: datetime.date | None = None) -> dict:
 				"status_conciliacao": ["!=", "Conciliada"],
 				"excluir_do_total": 0,
 			},
-			fields=["name", "valor", "data_transacao"],
+			fields=["name", "valor", "data_transacao", "metodo"],
 		)
 	}
 
 	conciliadas = 0
 	usadas: set[str] = set()
-	sem_nsu: dict[tuple, list] = {}
+	sem_nsu: list[frappe._dict] = []
 
 	for cobranca in cobrancas:
 		baixa = baixas.get(cobranca.transacao_extrato)
@@ -1197,26 +1206,159 @@ def conciliar_baixas_de_cobranca(hoje: datetime.date | None = None) -> dict:
 			usadas.add(par)
 			conciliadas += 1
 			continue
-		chave = (round(float(baixa.valor or 0), 2), getdate(baixa.data_transacao))
-		sem_nsu.setdefault(chave, []).append(baixa.name)
+		sem_nsu.append(baixa)
 
-	sem_par = 0
-	for (valor, data), nomes in sem_nsu.items():
-		candidatas = [c for c in _vendas_candidatas(valor, data) if c.name not in usadas]
-		if len(candidatas) != len(nomes):
-			# A margem da taxa do cartão deixa entrar outra venda do dia (ex.: R$ 174,67
-			# da lojinha junto de uma baixa de R$ 180). PIX não tem taxa: se as vendas de
-			# valor exato fecham a conta, são elas.
-			candidatas = [c for c in candidatas if abs(float(c.valor or 0) - valor) < 0.005]
-		if len(candidatas) != len(nomes):
-			sem_par += len(nomes)
+	pares = _parear_por_valor_e_data(sem_nsu, usadas)
+	for venda, baixa in pares:
+		vincular_par(venda, baixa, manter="planilha", ignore_permissions=True)
+
+	return {"conciliadas": conciliadas + len(pares), "sem_par": len(sem_nsu) - len(pares)}
+
+
+def _parear_por_valor_e_data(baixas: list[frappe._dict], usadas: set[str]) -> list[tuple[str, str]]:
+	"""Pares `(venda, baixa)` de mesmo valor, do critério de data mais estreito ao mais largo.
+
+	Começar pelo dia exato é o que separa os vários PIX de mesmo valor pagos em dias
+	vizinhos: pela janela de dias, todos seriam candidatos de todas as baixas. Cada
+	passada só enxerga o que a anterior deixou sem par:
+
+	1. mesmo dia, lendo o horário do PIX como UTC;
+	2. mesmo dia, pela data gravada na importação;
+	3. janela de dias, para o webhook que chegou depois do pagamento.
+
+	As duas primeiras existem porque o extrato bancário da InfinitePay já foi
+	importado tanto em hora local quanto em UTC, e nada na linha diz qual é. Em UTC,
+	o PIX pago depois das 21h aparece no dia seguinte.
+	"""
+	por_valor: dict[float, dict[str, list]] = {}
+	for baixa in baixas:
+		valor = round(float(baixa.valor or 0), 2)
+		por_valor.setdefault(valor, {"baixas": [], "vendas": []})["baixas"].append(baixa)
+	for valor, grupo in por_valor.items():
+		dias = [getdate(b.data_transacao) for b in grupo["baixas"]]
+		grupo["vendas"] = [v for v in _vendas_candidatas(valor, min(dias), max(dias)) if v.name not in usadas]
+
+	passadas = [
+		lambda b, v: _parear_por_dia(b, v, _dia_da_venda_em_utc),
+		lambda b, v: _parear_por_dia(b, v, _dia_gravado_da_venda),
+	]
+	ultimo_dia = _ultimo_dia_importado()
+	if ultimo_dia:
+		passadas.append(lambda b, v: _parear_por_janela(b, v, ultimo_dia))
+
+	pares: list[tuple[str, str]] = []
+	pareadas: set[str] = set()
+	vendidas: set[str] = set()
+	for parear in passadas:
+		for baixa_serve, venda_serve in FASES_DE_VALOR:
+			for valor, grupo in por_valor.items():
+				novos = parear(
+					[b for b in grupo["baixas"] if b.name not in pareadas and baixa_serve(b)],
+					[v for v in grupo["vendas"] if v.name not in vendidas and venda_serve(v, valor)],
+				)
+				pares.extend(novos)
+				vendidas.update(venda for venda, _baixa in novos)
+				pareadas.update(baixa for _venda, baixa in novos)
+	return pares
+
+
+def _valor_exato(venda: frappe._dict, valor: float) -> bool:
+	return abs(float(venda.valor or 0) - valor) < 0.005
+
+
+# Que vendas servem a que baixas, da combinação mais segura à mais frouxa. PIX não
+# tem taxa: chega pelo valor exato e nunca casa com venda de cartão. A margem da
+# taxa fica para o fim porque deixa entrar outra venda do dia (ex.: R$ 174,67 da
+# lojinha junto de uma baixa de R$ 180). A baixa só é "Pix" quando a InfinitePay
+# informa; sem essa informação ela nasce com o método padrão, "Cartão".
+FASES_DE_VALOR = (
+	(lambda b: b.metodo == "Pix", lambda v, valor: v.metodo != "Cartão" and _valor_exato(v, valor)),
+	(lambda b: b.metodo != "Pix", _valor_exato),
+	(lambda b: b.metodo != "Pix", lambda v, valor: v.metodo != "Pix" or _valor_exato(v, valor)),
+)
+
+
+def _dia_gravado_da_venda(venda: frappe._dict) -> datetime.date:
+	return getdate(venda.data_transacao)
+
+
+def _dia_da_venda_em_utc(venda: frappe._dict) -> datetime.date:
+	"""Dia local da venda, supondo que a importação gravou o horário em UTC.
+
+	O cartão vem do relatório de vendas, sempre em hora local.
+	"""
+	if venda.metodo == "Cartão" or not venda.timestamp_transacao:
+		return _dia_gravado_da_venda(venda)
+	return convert_utc_to_system_timezone(get_datetime(venda.timestamp_transacao)).date()
+
+
+def _parear_por_dia(baixas: list, vendas: list, dia_da_venda) -> list[tuple[str, str]]:
+	"""Casa os dias que têm tantas vendas quantas baixas; os demais ficam para depois."""
+	vendas_por_dia: dict[datetime.date, list[str]] = {}
+	for venda in vendas:
+		vendas_por_dia.setdefault(dia_da_venda(venda), []).append(venda.name)
+	baixas_por_dia: dict[datetime.date, list[str]] = {}
+	for baixa in baixas:
+		baixas_por_dia.setdefault(getdate(baixa.data_transacao), []).append(baixa.name)
+
+	pares: list[tuple[str, str]] = []
+	for dia, nomes in baixas_por_dia.items():
+		do_dia = vendas_por_dia.get(dia, [])
+		if len(do_dia) == len(nomes):
+			pares.extend(zip(do_dia, sorted(nomes), strict=True))
+	return pares
+
+
+def _parear_por_janela(baixas: list, vendas: list, ultimo_dia: datetime.date) -> list[tuple[str, str]]:
+	"""Casa, dentro da janela de dias, os blocos isolados com tantas vendas quantas baixas.
+
+	Bloco é o conjunto de baixas e vendas ligadas entre si pela janela. Fora dele não
+	há outra candidata, então a contagem igual basta para não haver dúvida.
+
+	A baixa posterior ao último dia importado espera a próxima importação: a venda
+	dela ainda não chegou, e a única candidata seria o pagamento de outra pessoa.
+	"""
+	linhas = sorted(
+		[
+			(getdate(b.data_transacao), "baixa", b.name)
+			for b in baixas
+			if getdate(b.data_transacao) <= ultimo_dia
+		]
+		+ [(_dia_da_venda_em_utc(v), "venda", v.name) for v in vendas]
+	)
+	blocos: list[list[tuple]] = []
+	for linha in linhas:
+		if not blocos or (linha[0] - blocos[-1][-1][0]).days > JANELA_DIAS_CONCILIACAO:
+			blocos.append([])
+		blocos[-1].append(linha)
+
+	pares: list[tuple[str, str]] = []
+	for bloco in blocos:
+		do_bloco = {tipo: [linha for linha in bloco if linha[1] == tipo] for tipo in ("baixa", "venda")}
+		if len(do_bloco["baixa"]) != len(do_bloco["venda"]):
 			continue
-		for venda, baixa in zip((c.name for c in candidatas), sorted(nomes), strict=True):
-			vincular_par(venda, baixa, manter="planilha", ignore_permissions=True)
-			usadas.add(venda)
-			conciliadas += 1
+		# As duas listas estão em ordem de data; se esse pareamento não cabe na janela,
+		# nenhum outro cabe.
+		casados = list(zip(do_bloco["venda"], do_bloco["baixa"], strict=True))
+		if all(abs((venda[0] - baixa[0]).days) <= JANELA_DIAS_CONCILIACAO for venda, baixa in casados):
+			pares.extend((venda[2], baixa[2]) for venda, baixa in casados)
+	return pares
 
-	return {"conciliadas": conciliadas, "sem_par": sem_par}
+
+def _ultimo_dia_importado() -> datetime.date | None:
+	"""Até que dia o fechamento da InfinitePay já foi importado."""
+	ultimo = frappe.get_all(
+		"Transacao Extrato Geral",
+		filters={
+			"fonte": "Sistema",
+			"instituicao": INSTITUICAO_INFINITEPAY,
+			"data_transacao": ["is", "set"],
+		},
+		order_by="data_transacao desc",
+		limit_page_length=1,
+		pluck="data_transacao",
+	)
+	return getdate(ultimo[0]) if ultimo else None
 
 
 def _filtros_venda_importada() -> list[list]:
@@ -1248,17 +1390,18 @@ def _venda_pelo_nsu(transaction_nsu: str | None) -> str | None:
 	return encontradas[0] if encontradas else None
 
 
-def _vendas_candidatas(valor: float, data: datetime.date) -> list[frappe._dict]:
-	"""Vendas importadas que podem ser o mesmo pagamento da baixa, sem o NSU."""
+def _vendas_candidatas(valor: float, inicio: datetime.date, fim: datetime.date) -> list[frappe._dict]:
+	"""Vendas importadas que podem ser o pagamento de uma baixa do período, sem o NSU."""
 	return frappe.get_all(
 		"Transacao Extrato Geral",
 		filters=[
 			*_filtros_venda_importada(),
 			["valor", ">=", round(valor * (1 - TAXA_MAXIMA_CONCILIACAO), 2)],
 			["valor", "<=", round(valor + 0.01, 2)],
-			["data_transacao", ">=", add_days(data, -JANELA_DIAS_CONCILIACAO)],
-			["data_transacao", "<=", add_days(data, JANELA_DIAS_CONCILIACAO)],
+			["data_transacao", ">=", add_days(inicio, -JANELA_DIAS_CONCILIACAO)],
+			# Um dia a mais: em UTC, a venda da noite está gravada no dia seguinte.
+			["data_transacao", "<=", add_days(fim, JANELA_DIAS_CONCILIACAO + 1)],
 		],
 		order_by="timestamp_transacao asc, name asc",
-		fields=["name", "valor"],
+		fields=["name", "valor", "metodo", "data_transacao", "timestamp_transacao"],
 	)

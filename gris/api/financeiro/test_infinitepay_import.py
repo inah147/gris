@@ -10,6 +10,7 @@ comprovante de transferência XML) e garantem que os formatos antigos
 import os
 import tempfile
 from datetime import datetime
+from unittest.mock import patch
 
 import frappe
 import pandas as pd
@@ -181,6 +182,10 @@ COMPROVANTE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+# Fixa o fuso do site: um site de teste recém-criado não tem `time_zone` definido.
+_FUSO_DO_SITE = patch("frappe.utils.data.get_system_timezone", new=lambda: "America/Sao_Paulo")
+
+
 def _arquivo(conteudo: str, sufixo: str) -> str:
 	fd, caminho = tempfile.mkstemp(suffix=sufixo)
 	with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -256,6 +261,118 @@ class TestInfinitepayImport(FrappeTestCase):
 		self.assertEqual(list(df["fitid"]), ["FIT-1", "FIT-2", "FIT-3"])
 		self.assertEqual(list(df["transaction_type"]), ["PIX", "PIX", "Depósito de vendas"])
 		self.assertEqual(float(df.iloc[1]["value"]), -1234.56)
+
+	def _datas_do_ofx(
+		self, sufixo_fuso: str, horarios=("20260503085000", "20260503132400", "20260530173900")
+	):
+		"""Datas lidas do extrato OFX com os horários e o fuso informados."""
+		ofx = EXTRATO_OFX
+		originais = ("20260503085000", "20260503132400", "20260530173900")
+		for original, horario in zip(originais, horarios, strict=True):
+			ofx = ofx.replace(f"<DTPOSTED>{original}<", f"<DTPOSTED>{horario}{sufixo_fuso}<")
+		df = get_infinitepay_bank_statement_df(self.arquivo(ofx, ".ofx"))
+		return [str(data) for data in df["date"]]
+
+	@_FUSO_DO_SITE
+	def test_extrato_ofx_com_e_sem_fuso_declarado_sai_em_hora_local(self):
+		esperado = ["2026-05-03 08:50:00", "2026-05-03 13:24:00", "2026-05-30 17:39:00"]
+
+		# Sem fuso o arquivo já traz a hora local, e nada é convertido.
+		self.assertEqual(self._datas_do_ofx(""), esperado)
+		# Com fuso, o mesmo instante sai na hora local, qualquer que seja a grafia.
+		for fuso in ("[-3:BRT]", ".000[-3:BRT]", "[-03:BRT]", "[-3]", "[-3:America/Sao_Paulo]"):
+			with self.subTest(fuso=fuso):
+				self.assertEqual(self._datas_do_ofx(fuso), esperado)
+		em_utc = ("20260503115000", "20260503162400", "20260530203900")
+		for fuso in ("[0:GMT]", "[+0:UTC]", "[0]"):
+			with self.subTest(fuso=fuso):
+				self.assertEqual(self._datas_do_ofx(fuso, em_utc), esperado)
+
+	@_FUSO_DO_SITE
+	def test_extrato_ofx_com_fuso_nao_muda_o_dia(self):
+		# 22h30 locais são 01h30 UTC do dia seguinte: era o caso em que a própria
+		# data da transação saía errada, não só a hora.
+		noite = ("20260531013000", "20260531013000", "20260531013000")
+		self.assertEqual(self._datas_do_ofx("[0:GMT]", noite), ["2026-05-30 22:30:00"] * 3)
+		# Data sem hora não tem o que converter.
+		so_data = ("20260530",) * 3
+		for fuso in ("[0:GMT]", "[-3:BRT]"):
+			with self.subTest(fuso=fuso):
+				self.assertEqual(self._datas_do_ofx(fuso, so_data), ["2026-05-30 00:00:00"] * 3)
+
+	@_FUSO_DO_SITE
+	def test_origem_venda_do_pix_nos_formatos_do_ofx(self):
+		"""Regressão: com o Pix 3 h à frente, nenhuma venda caía na tolerância de
+		horário e `origem_venda` ficava vazia. O OFX sem fuso declarado já veio em hora
+		local (até novembro/2026) e em UTC (desde dezembro/2026)."""
+		df_vendas = get_infinitepay_sales_df(self.arquivo(VENDAS_XML, ".xml"))
+		df_recebimentos = get_infinitepay_receipts_df(self.arquivo(RECEBIMENTOS_XML, ".xml"))
+		# O Pix de R$ 26,50 e o cartão de R$ 12,50 do relatório foram às 17:49 e 17:39.
+		pix_original = "<DTPOSTED>20260503085000<TRNAMT>60.00<"
+		cartao_original = "<DTPOSTED>20260530173900<"
+		self.assertIn(pix_original, EXTRATO_OFX)
+		self.assertIn(cartao_original, EXTRATO_OFX)
+
+		for pix, cartao in (
+			("20260530174912", "20260530173900"),
+			("20260530204912", "20260530203900"),
+			("20260530174912[-3:BRT]", "20260530173900[-3:BRT]"),
+			("20260530204912[0:GMT]", "20260530203900[0:GMT]"),
+		):
+			with self.subTest(dtposted=pix):
+				ofx = EXTRATO_OFX.replace(pix_original, f"<DTPOSTED>{pix}<TRNAMT>26.50<").replace(
+					cartao_original, f"<DTPOSTED>{cartao}<"
+				)
+				df_extrato = get_infinitepay_bank_statement_df(self.arquivo(ofx, ".ofx"), df_sales=df_vendas)
+				self.assertFalse(df_extrato.attrs["fuso_indeterminado"])
+				self.assertEqual(str(df_extrato.iloc[2]["date"]), "2026-05-30 17:39:00")
+
+				df = bank_reconcilliation(df_extrato, df_recebimentos, df_vendas)
+				linha = df[df["infinite_id"] == "FIT-1"].iloc[0]
+				self.assertEqual(linha["origem_venda"], "Maquininha")
+				self.assertEqual(str(linha["data_hora"]), "2026-05-30 17:49:12")
+				self.assertEqual(str(linha["data_deposito"]), "2026-05-30 17:49:12")
+
+	@_FUSO_DO_SITE
+	def test_ofx_sem_fuso_a_maioria_das_vendas_decide(self):
+		"""Uma venda de mesmo valor 3 h antes ou depois, coincidência comum em cantina,
+		não pode virar a leitura do arquivo inteiro."""
+		vendas = pd.DataFrame(
+			[
+				("2026-05-03 08:50", 60.0),
+				("2026-05-30 17:39", 12.5),
+				("2026-05-30 14:39", 12.5),
+			],
+			columns=["data_hora", "valor_liquido"],
+		)
+		df = get_infinitepay_bank_statement_df(self.arquivo(EXTRATO_OFX, ".ofx"), df_sales=vendas)
+		self.assertEqual(str(df.iloc[0]["date"]), "2026-05-03 08:50:00")
+
+		em_utc = EXTRATO_OFX.replace("20260503085000", "20260503115000").replace(
+			"20260530173900", "20260530203900"
+		)
+		vendas.loc[2, "data_hora"] = "2026-05-30 20:39"
+		df = get_infinitepay_bank_statement_df(self.arquivo(em_utc, ".ofx"), df_sales=vendas)
+		self.assertEqual(str(df.iloc[0]["date"]), "2026-05-03 08:50:00")
+		self.assertEqual(str(df.iloc[2]["date"]), "2026-05-30 17:39:00")
+
+	@_FUSO_DO_SITE
+	def test_ofx_sem_fuso_e_sem_vendas_usa_a_hora_de_geracao(self):
+		def ler(dtserver):
+			signon = f"<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>{dtserver}<LANGUAGE>POR</SONRS></SIGNONMSGSRSV1>"
+			return get_infinitepay_bank_statement_df(
+				self.arquivo(EXTRATO_OFX.replace("<OFX>", signon), ".ofx")
+			)
+
+		# Gerado às 15h (18h UTC): um lançamento às 17h39 só existe se estiver em UTC.
+		df = ler("20260530180000")
+		self.assertEqual(str(df.iloc[2]["date"]), "2026-05-30 14:39:00")
+		self.assertFalse(df.attrs["fuso_indeterminado"])
+
+		# Gerado no dia seguinte: nada decide, e o horário fica como está no arquivo.
+		df = ler("20260531180000")
+		self.assertEqual(str(df.iloc[2]["date"]), "2026-05-30 17:39:00")
+		self.assertTrue(df.attrs["fuso_indeterminado"])
 
 	def test_get_transaction_type_reconhece_venda_nitro(self):
 		# A Infinitepay nomeia o lançamento de liquidação de cartão "Venda Nitro" no
@@ -503,6 +620,32 @@ class TestReconciliarEInserirInfinitepay(FrappeTestCase):
 		caminho = _arquivo(conteudo, sufixo)
 		self._temporarios.append(caminho)
 		return caminho
+
+	@_FUSO_DO_SITE
+	def test_ofx_em_utc_sem_fuso_grava_hora_local(self):
+		ofx = (
+			EXTRATO_OFX.replace("FIT-", "FIT-UTC-")
+			.replace("<DTPOSTED>20260503085000<TRNAMT>60.00<", "<DTPOSTED>20260530204912<TRNAMT>26.50<")
+			.replace("<DTPOSTED>20260503132400<", "<DTPOSTED>20260531013000<")
+			.replace("<DTPOSTED>20260530173900<", "<DTPOSTED>20260530203900<")
+		)
+		resultado = reconciliar_e_inserir_infinitepay(
+			self.arquivo(ofx, ".ofx"),
+			self.arquivo(VENDAS_XML, ".xml"),
+			self.arquivo(RECEBIMENTOS_XML, ".xml"),
+		)
+		self.assertNotIn("Atenção", resultado["summary_text"])
+
+		campos = ["timestamp_transacao", "data_transacao", "data_deposito", "origem_venda"]
+		pix = frappe.db.get_value("Transacao Extrato Geral", {"id": "FIT-UTC-1"}, campos, as_dict=True)
+		self.assertEqual(str(pix.timestamp_transacao), "2026-05-30 17:49:12")
+		self.assertEqual(str(pix.data_transacao), "2026-05-30")
+		self.assertTrue(str(pix.data_deposito).startswith("2026-05-30"))
+		self.assertEqual(pix.origem_venda, "Maquininha")
+		# 01h30 UTC do dia 31 ainda é dia 30 no site.
+		enviado = frappe.db.get_value("Transacao Extrato Geral", {"id": "FIT-UTC-2"}, campos, as_dict=True)
+		self.assertEqual(str(enviado.timestamp_transacao), "2026-05-30 22:30:00")
+		self.assertEqual(str(enviado.data_transacao), "2026-05-30")
 
 	def test_insere_as_tres_tabelas_de_origem_e_e_idempotente(self):
 		extrato = self.arquivo(EXTRATO_HTML, ".ofx")

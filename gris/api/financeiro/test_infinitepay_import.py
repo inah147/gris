@@ -15,6 +15,7 @@ import frappe
 import pandas as pd
 from frappe.tests.utils import FrappeTestCase
 
+from gris.api.financeiro.conciliacao import vincular_par
 from gris.api.financeiro.infinitepay import (
 	FORMATO_CSV,
 	FORMATO_HTML,
@@ -553,6 +554,40 @@ class TestReconciliarEInserirInfinitepay(FrappeTestCase):
 		self.assertEqual(
 			frappe.db.get_value("Transacao Extrato Geral", {"id": id_cartao}, "origem_venda"), "Maquininha"
 		)
+
+	def test_reimportar_leva_o_deposito_liquidado_a_baixa_conciliada(self):
+		arquivos = (
+			self.arquivo(EXTRATO_HTML, ".ofx"),
+			self.arquivo(VENDAS_XML, ".xml"),
+			self.arquivo(RECEBIMENTOS_XML, ".xml"),
+		)
+		id_cartao = "SPB1F252H7722521900320260530170009"
+		reconciliar_e_inserir_infinitepay(*arquivos)
+		# Primeira importação feita antes da liquidação: venda e recebimento sem data.
+		venda = frappe.db.get_value("Transacao Extrato Geral", {"id": id_cartao})
+		frappe.db.set_value("Transacao Extrato Geral", venda, "data_deposito", None)
+		frappe.db.set_value(
+			"Transacao Infinitepay recebimento", {"infinite_id": id_cartao}, "data_deposito", None
+		)
+		baixa = frappe.get_doc(
+			{
+				"doctype": "Transacao Extrato Geral",
+				"id": "COBIP-teste-liquidacao",
+				"debito_credito": "Crédito",
+				"valor": 13.3,
+				"data_transacao": "2026-05-30",
+			}
+		).insert(ignore_permissions=True)
+		vincular_par(venda, baixa.name, manter="planilha", ignore_permissions=True)
+		self.assertIsNone(frappe.db.get_value("Transacao Extrato Geral", baixa.name, "data_deposito"))
+
+		reconciliar_e_inserir_infinitepay(*arquivos)
+
+		for nome in (venda, baixa.name):
+			self.assertEqual(
+				str(frappe.db.get_value("Transacao Extrato Geral", nome, "data_deposito")),
+				"2026-05-30 00:00:00",
+			)
 
 	def test_formato_invalido_devolve_erro_sem_lancar_excecao(self):
 		resultado = reconciliar_e_inserir_infinitepay(

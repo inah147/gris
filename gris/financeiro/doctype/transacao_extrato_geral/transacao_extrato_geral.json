@@ -46,6 +46,7 @@
   "column_break_conc",
   "transacao_conciliada",
   "excluir_do_total",
+  "datas_herdadas",
   "repasse_atividade"
  ],
  "fields": [
@@ -273,6 +274,15 @@
    "label": "Excluir do total"
   },
   {
+   "depends_on": "eval:doc.datas_herdadas",
+   "description": "Datas que vieram do registro descartado na concilia\u00e7\u00e3o. Saem se a concilia\u00e7\u00e3o for desfeita.",
+   "fieldname": "datas_herdadas",
+   "fieldtype": "Data",
+   "label": "Datas herdadas na concilia\u00e7\u00e3o",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "description": "Atividade cujo repasse usa esta transa\u00e7\u00e3o (sa\u00edda ou chegada). Preenchido pela p\u00e1gina da atividade; mant\u00e9m a marca de repasse entre contas.",
    "fieldname": "repasse_atividade",
    "fieldtype": "Link",
@@ -285,7 +295,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-14 12:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financeiro",
  "name": "Transacao Extrato Geral",

@@ -1160,10 +1160,19 @@ def conciliar_baixas_de_cobranca(hoje: datetime.date | None = None) -> dict:
 	Só concilia quando não há dúvida: tantas vendas quantas baixas de mesmo valor,
 	caso em que qualquer pareamento dá o mesmo total. O que sobrar fica na fila de
 	conciliação manual.
+
+	No fim, repassa às baixas a data de depósito das vendas liquidadas desde então.
 	"""
+	from gris.api.financeiro.conciliacao import repassar_depositos_liquidados
+
+	resultado = _conciliar_baixas_pendentes(hoje or getdate())
+	repassar_depositos_liquidados()
+	return resultado
+
+
+def _conciliar_baixas_pendentes(hoje: datetime.date) -> dict:
 	from gris.api.financeiro.conciliacao import vincular_par
 
-	hoje = hoje or getdate()
 	cobrancas = frappe.get_all(
 		"Cobranca Infinitepay",
 		filters={

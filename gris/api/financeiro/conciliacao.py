@@ -16,6 +16,11 @@ import unicodedata
 
 import frappe
 from frappe import _
+from frappe.utils import get_datetime
+
+# Datas que os painéis e relatórios usam para achar a transação no período. A baixa de
+# cobrança nasce sem elas: se fica no lugar da venda importada, precisa herdá-las.
+CAMPOS_DATA_HERDAVEIS = ("data_deposito", "timestamp_transacao")
 
 # Campos de categorização que podem ser aplicados ao registro mantido na conciliação.
 # Mantém a mesma regra de gris.api.financeiro.transactions.batch_update_transactions.
@@ -295,10 +300,102 @@ def vincular_par(
 		if valor not in (None, ""):
 			setattr(mantido, campo, valor)
 
+	mantido.update(datas_a_herdar(mantido, excluido))
+
 	doc_sistema.save(ignore_permissions=ignore_permissions)
 	doc_planilha.save(ignore_permissions=ignore_permissions)
 
 	return mantido.name, excluido.name
+
+
+def datas_a_herdar(mantido, excluido) -> dict:
+	"""Campos a gravar no registro mantido com as datas que só o descartado tem.
+
+	Data que o mantido já tem nunca é trocada. `datas_herdadas` anota o que veio do
+	par, para `desconciliar` saber o que devolver.
+	"""
+	novas = {
+		campo: excluido.get(campo)
+		for campo in CAMPOS_DATA_HERDAVEIS
+		if excluido.get(campo) and not mantido.get(campo)
+	}
+	if novas:
+		novas["datas_herdadas"] = ",".join(sorted({*_datas_herdadas(mantido), *novas}))
+	return novas
+
+
+def _datas_herdadas(doc) -> list[str]:
+	marcadas = (doc.get("datas_herdadas") or "").split(",")
+	return [campo for campo in CAMPOS_DATA_HERDAVEIS if campo in marcadas]
+
+
+def repassar_depositos_liquidados() -> int:
+	"""Leva à transação mantida a data de depósito que chegou depois da conciliação.
+
+	A venda no cartão é importada antes de ser liquidada, sem data de depósito, e a
+	importação não volta a ela. A data aparece depois em `Transacao Infinitepay
+	recebimento`; daqui ela vai para a venda descartada e para a baixa que a substitui.
+	Idempotente. Devolve quantas transações mantidas receberam a data.
+	"""
+	vendas = frappe.get_all(
+		"Transacao Extrato Geral",
+		filters={
+			"fonte": "Sistema",
+			"status_conciliacao": "Conciliada",
+			"excluir_do_total": 1,
+			"transacao_conciliada": ["is", "set"],
+			"data_deposito": ["is", "not set"],
+		},
+		fields=["name", "id", "timestamp_transacao", "transacao_conciliada"],
+	)
+	if not vendas:
+		return 0
+
+	depositos = {
+		r.infinite_id: r
+		for r in frappe.get_all(
+			"Transacao Infinitepay recebimento",
+			filters={"infinite_id": ["in", [v.id for v in vendas]], "data_deposito": ["is", "set"]},
+			fields=[
+				"infinite_id",
+				"min(data_deposito) as data_deposito",
+				"min(numero_liquidacao) as numero_liquidacao",
+			],
+			group_by="infinite_id",
+			order_by="infinite_id",
+		)
+	}
+
+	repassados = 0
+	for venda in vendas:
+		deposito = depositos.get(venda.id)
+		if not deposito:
+			continue
+		venda.data_deposito = deposito.data_deposito
+		frappe.db.set_value(
+			"Transacao Extrato Geral",
+			venda.name,
+			{"data_deposito": deposito.data_deposito, "numero_liquidacao": deposito.numero_liquidacao},
+		)
+		if herdar_datas_do_par(venda.transacao_conciliada, venda):
+			repassados += 1
+	return repassados
+
+
+def herdar_datas_do_par(mantido_id: str, excluido: dict, update_modified: bool = True) -> bool:
+	"""Grava no mantido as datas que faltam, se o par for mesmo recíproco."""
+	mantido = frappe.db.get_value(
+		"Transacao Extrato Geral",
+		mantido_id,
+		["transacao_conciliada", "excluir_do_total", "datas_herdadas", *CAMPOS_DATA_HERDAVEIS],
+		as_dict=True,
+	)
+	if not mantido or mantido.excluir_do_total or mantido.transacao_conciliada != excluido["name"]:
+		return False
+	novas = datas_a_herdar(mantido, excluido)
+	if novas:
+		frappe.db.set_value("Transacao Extrato Geral", mantido_id, novas, update_modified=update_modified)
+	return bool(novas)
 
 
 @frappe.whitelist()
@@ -339,7 +436,11 @@ def marcar_sem_duplicata(
 
 @frappe.whitelist()
 def desconciliar(transacao_id: str):
-	"""Desfaz uma conciliação, devolvendo ambos os registros aos totais."""
+	"""Desfaz uma conciliação, devolvendo ambos os registros aos totais.
+
+	A data herdada volta a ficar vazia: com ela, os dois registros do mesmo pagamento
+	apareceriam nos painéis.
+	"""
 	_verificar_permissao()
 
 	doc = frappe.get_doc("Transacao Extrato Geral", transacao_id)
@@ -349,6 +450,9 @@ def desconciliar(transacao_id: str):
 	if par_id and frappe.db.exists("Transacao Extrato Geral", par_id):
 		docs.append(frappe.get_doc("Transacao Extrato Geral", par_id))
 
+	if len(docs) == 2:
+		_devolver_datas_herdadas(*docs)
+
 	for d in docs:
 		d.transacao_conciliada = None
 		d.status_conciliacao = "Não conciliada"
@@ -356,3 +460,16 @@ def desconciliar(transacao_id: str):
 		d.save(ignore_permissions=False)
 
 	return {"success": True, "desconciliados": [d.name for d in docs]}
+
+
+def _devolver_datas_herdadas(doc, par) -> None:
+	"""Limpa de cada registro a data que veio do outro, menos a que alguém corrigiu depois."""
+	a_limpar = [
+		(d, campo)
+		for d, outro in ((doc, par), (par, doc))
+		for campo in _datas_herdadas(d)
+		if d.get(campo) and outro.get(campo) and get_datetime(d.get(campo)) == get_datetime(outro.get(campo))
+	]
+	for d, campo in a_limpar:
+		d.set(campo, None)
+	doc.datas_herdadas = par.datas_herdadas = None

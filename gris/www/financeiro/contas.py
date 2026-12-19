@@ -198,8 +198,22 @@ def reconciliar_e_inserir_infinitepay(extrato_path: str, vendas_path: str, receb
 					}
 				elif row.get("infinite_id") is not None:
 					filters = {"infinite_id": row.get("infinite_id")}
-				if filters and frappe.db.exists("Transacao Infinitepay recebimento", filters):
+				existente = filters and frappe.db.get_value(
+					"Transacao Infinitepay recebimento", filters, ["name", "data_deposito"], as_dict=True
+				)
+				if existente:
 					stats["recebimentos"]["skipped_exist"] += 1
+					# Recebimento importado antes da liquidação: só agora a data existe.
+					if nv(row.get("data_deposito")) and not existente.data_deposito:
+						frappe.db.set_value(
+							"Transacao Infinitepay recebimento",
+							existente.name,
+							{
+								"data_deposito": nv(row.get("data_deposito")),
+								"numero_liquidacao": s(row.get("numero_liquidacao")),
+								"status": s(row.get("status")),
+							},
+						)
 				else:
 					doc = frappe.get_doc(
 						{

@@ -218,6 +218,7 @@ EXTRATO_COLUNAS = (
 	{"key": "repasse_atividade", "label": "Repasse da atividade", "tipo": "texto"},
 	{"key": "observacoes", "label": "Observações", "tipo": "texto", "largura": "lg"},
 	{"key": "transacao_conciliada", "label": "Transação conciliada", "tipo": "texto"},
+	{"key": "datas_herdadas", "label": "Datas herdadas na conciliação", "tipo": "texto"},
 )
 
 #: Ordenação com desempate por `name` para paginação estável no scroll infinito.

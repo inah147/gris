@@ -1,0 +1,57 @@
+{#- Cartão "Notificações no celular" de /preferencias (canvas: prancheta "Preferências").
+    Este aparelho (interruptor + teste), outros aparelhos (remover), os três níveis de aviso e
+    o aviso de privacidade. Estado e listas montados por notificacoes_push.js. -#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+<section class="card pref-cartao notif-pref" id="notificacoes-no-celular" aria-labelledby="notif-pref-titulo" data-notif-pref>
+	<header class="pref-cartao__topo">
+		<span class="pref-pst" aria-hidden="true">{{ lucide_icon("bell", size="sm") }}</span>
+		<div class="pref-cartao__texto">
+			<h2 id="notif-pref-titulo">Notificações no celular</h2>
+			<p>Os avisos do Gris aparecem na tela do aparelho, mesmo com o app fechado.</p>
+		</div>
+	</header>
+
+	<div class="notif-pref__este" data-notif-pref-este>
+		<span class="notif-pref__icone" aria-hidden="true" data-notif-pref-icone>{{ lucide_icon("smartphone", size="sm") }}</span>
+		<label class="notif-pref__rotulo" for="notif-pref-interruptor">
+			<span class="notif-pref__nome">Este aparelho</span>
+			<span class="notif-pref__detalhe" data-notif-pref-aparelho></span>
+		</label>
+		<button type="button" class="btn-sm-outline" data-notif-pref-teste hidden>Enviar um teste</button>
+		<label class="switch notif-pref__interruptor">
+			<input type="checkbox" role="switch" class="input" id="notif-pref-interruptor" data-notif-pref-interruptor disabled>
+		</label>
+	</div>
+	<p class="notif-pref__situacao" data-notif-pref-situacao role="status" aria-live="polite" hidden></p>
+
+	<div class="notif-pref__outros" data-notif-pref-outros hidden>
+		<h3 class="notif-pref__subtitulo">Outros aparelhos com notificações</h3>
+		<ul class="notif-pref__aparelhos" data-notif-pref-lista></ul>
+	</div>
+
+	<div class="notif-pref__niveis">
+		<div class="notif-pref__nivel">
+			<strong>Avisos informativos</strong>
+			<span>Mudança no calendário, sugestão concluída, acesso liberado. Vão para o celular e ficam na central.</span>
+		</div>
+		<div class="notif-pref__nivel">
+			<strong>Lembretes</strong>
+			<span>Visitas, dados pendentes, festas. Vão para o celular e, quando importa, também pelo WhatsApp.</span>
+		</div>
+		<div class="notif-pref__nivel notif-pref__nivel--essencial">
+			<strong>Avisos essenciais</strong>
+			<span>Contribuição, pagamento de atividade, vencimento do registro. Sempre pelo WhatsApp, mesmo com o celular desligado aqui.</span>
+		</div>
+	</div>
+
+	<details class="notif-pref__privacidade">
+		<summary>Para entregar as notificações, o Gris guarda um código do aparelho, sem telefone nem localização. <span class="notif-pref__mais">Como o Gris trata seus dados</span></summary>
+		<ul>
+			<li><b>O que fica guardado:</b> o endereço de entrega que o navegador cria para o Gris, as chaves que cifram as mensagens e um nome do aparelho (como "Android · Chrome"). Nada de telefone, localização ou lista de apps.</li>
+			<li><b>Por quanto tempo:</b> até você desligar, remover o aparelho ou sair do Gris nele. Aparelho sem uso por 60 dias é apagado sozinho.</li>
+			<li><b>Quem transporta:</b> o serviço de notificação do Google, da Apple, da Mozilla ou da Microsoft, conforme o aparelho. As mensagens viajam criptografadas de ponta a ponta: eles não leem o conteúdo.</li>
+			<li><b>O que aparece na tela bloqueada:</b> só o título e um resumo, sem valores, CPF, dados de saúde ou nome completo de criança. O detalhe fica no Gris, depois do login.</li>
+			<li><b>Base legal:</b> seu consentimento, que você retira a qualquer momento por este interruptor (LGPD, art. 8º).</li>
+		</ul>
+	</details>
+</section>

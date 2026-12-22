@@ -261,10 +261,17 @@ def inicio_da_festa(festa):
 
 
 def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
+	"""Uma notificação por destinatário; os PDFs dele saem em sequência.
+
+	A primeira mensagem (o texto do lembrete, sozinho ou como legenda do primeiro PDF) passa
+	por ``notificar`` e entra na central de quem tem login; os demais PDFs são só mais
+	mensagens do mesmo aviso, ligadas à mesma notificação pelo contexto.
+	"""
 	from gris.api.festas.convite_publico import url_convite
-	from gris.festas.doctype.convite_festa.convite_festa import DESTINATARIO_CONVIDADO, _safe_filename
-	from gris.festas.utils import convite_qr
-	from gris.utils.whatsapp import enviar_midia, enviar_texto
+	from gris.festas.doctype.convite_festa.convite_festa import DESTINATARIO_CONVIDADO
+	from gris.utils import whatsapp as transporte
+	from gris.utils.notificacoes import caminho, notificar
+	from gris.utils.notificacoes_usuarios import usuario_do_contato
 	from gris.utils.whatsapp_errors import (
 		WhatsAppConfigurationError,
 		WhatsAppDesconectadoError,
@@ -280,39 +287,86 @@ def _enviar_lembrete(festa, destinatario, convites: dict) -> None:
 	}
 	# Lembrete que não saiu até a festa começar não serve mais.
 	fila = {"expira_em": inicio_da_festa(festa)}
-	if not destinatario.anexos:
-		enviar_texto(destinatario.telefone, texto, enqueue=False, contexto=contexto, **fila)
-		return
+	anexos = destinatario.anexos or []
+	envio_whatsapp = {"numero": destinatario.telefone, "enqueue": False, "contexto": contexto, "fila": fila}
+	if anexos:
+		envio_whatsapp.update(_whatsapp_do_anexo(festa_nome, anexos[0], texto, convites))
+	else:
+		envio_whatsapp["mensagem"] = texto
 
-	for indice, linha in enumerate(destinatario.anexos):
-		legenda = texto if indice == 0 else f"🎟️ Convite de {linha.nome}"
-		if linha.convite not in convites:
-			convites[linha.convite] = frappe.get_doc("Convite Festa", linha.convite)
-		convite = convites[linha.convite]
-		convidado = next(c for c in convite.convidados if c.name == linha.convidado_row)
-		try:
-			pdf = convite_qr.gerar_pdf_convite(convite, convidado)
-			enviar_midia(
-				destinatario.telefone,
-				"document",
-				base64.b64encode(pdf).decode(),
-				caption=legenda,
-				nome_arquivo=_safe_filename(festa_nome, linha.nome),
-				mimetype="application/pdf",
-				enqueue=False,
-				contexto=contexto,
-				**fila,
-			)
-		except (WhatsAppConfigurationError, WhatsAppDesconectadoError, WhatsAppNumberNotFoundError):
-			raise
-		except Exception:
-			# Sem o PDF, vai o texto com o link do convite (como no envio do convite).
-			enviar_texto(
-				destinatario.telefone,
-				f"{legenda}\n\nVeja o QR code do convite de {linha.nome} em:\n"
-				f"{url_convite(linha.convidado_row)}\n"
-				"(confirme com os 4 últimos dígitos deste WhatsApp)",
-				enqueue=False,
-				contexto=contexto,
-				**fila,
-			)
+	unico = anexos[0] if len(anexos) == 1 else None
+	envio = notificar(
+		usuario_do_contato(anexos[0].email if anexos else None, destinatario.telefone),
+		"festas.lembrete",
+		titulo=f"A festa {festa_nome} {quando_e_a_festa(festa)}",
+		resumo=(
+			"Seus convites seguem no WhatsApp: apresente o QR code na entrada."
+			if anexos
+			else "Os convites dos seus convidados já foram enviados para eles."
+		),
+		link=caminho(url_convite(unico.convidado_row)) if unico else None,
+		rotulo_acao="Ver convite" if unico else None,
+		referencia=("Festa", festa.name),
+		whatsapp=envio_whatsapp,
+	)
+
+	contexto_dos_demais = {**contexto, "notificacao": envio.notificacao}
+	for linha in anexos[1:]:
+		extra = _whatsapp_do_anexo(festa_nome, linha, f"🎟️ Convite de {linha.nome}", convites)
+		if "midia" in extra:
+			try:
+				midia = dict(extra["midia"])
+				transporte.enviar_midia(
+					destinatario.telefone,
+					midia.pop("tipo"),
+					midia.pop("url_ou_base64"),
+					**midia,
+					enqueue=False,
+					contexto=contexto_dos_demais,
+					**fila,
+				)
+				continue
+			except (WhatsAppConfigurationError, WhatsAppDesconectadoError, WhatsAppNumberNotFoundError):
+				raise
+			except Exception:
+				# Mídia recusada: vai o texto com o link do convite, logo abaixo.
+				pass
+		transporte.enviar_texto(
+			destinatario.telefone,
+			extra.get("mensagem") or extra["texto_de_reserva"],
+			enqueue=False,
+			contexto=contexto_dos_demais,
+			**fila,
+		)
+
+
+def _whatsapp_do_anexo(festa_nome: str, linha, legenda: str, convites: dict) -> dict:
+	"""O PDF do convite de ``linha`` com ``legenda``; sem o PDF, o texto com o link do convite."""
+	from gris.api.festas.convite_publico import url_convite
+	from gris.festas.doctype.convite_festa.convite_festa import _safe_filename
+	from gris.festas.utils import convite_qr
+
+	so_o_link = (
+		f"{legenda}\n\nVeja o QR code do convite de {linha.nome} em:\n"
+		f"{url_convite(linha.convidado_row)}\n"
+		"(confirme com os 4 últimos dígitos deste WhatsApp)"
+	)
+	if linha.convite not in convites:
+		convites[linha.convite] = frappe.get_doc("Convite Festa", linha.convite)
+	convite = convites[linha.convite]
+	convidado = next(c for c in convite.convidados if c.name == linha.convidado_row)
+	try:
+		pdf = convite_qr.gerar_pdf_convite(convite, convidado)
+	except Exception:
+		# Sem o PDF, vai o texto com o link do convite (como no envio do convite).
+		return {"mensagem": so_o_link}
+	return {
+		"midia": {
+			"tipo": "document",
+			"url_ou_base64": base64.b64encode(pdf).decode(),
+			"caption": legenda,
+			"nome_arquivo": _safe_filename(festa_nome, linha.nome),
+			"mimetype": "application/pdf",
+		},
+		"texto_de_reserva": so_o_link,
+	}

@@ -1,0 +1,31 @@
+{#- Painel do sino. Computador: <dialog> não modal ancorado no sino. Celular (< 768 px):
+    folha de baixo para cima com showModal(). Itens montados por notificacoes_sino.js. -#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+<dialog id="notif-painel" class="notif-painel" aria-labelledby="notif-painel-titulo" data-notif-painel>
+	<div class="notif-painel__alca" aria-hidden="true"><span></span></div>
+	<header class="notif-painel__topo">
+		<div class="notif-painel__titulos">
+			<h2 class="notif-painel__titulo" id="notif-painel-titulo">Notificações</h2>
+		</div>
+		<div class="notif-painel__barra">
+			<span class="notif-painel__contagem" data-notif-contagem aria-live="polite"></span>
+			<button type="button" class="notif-marcar-todas" data-notif-marcar-todas hidden>
+				{{ lucide_icon("check-check", size="sm") }}
+				<span>Marcar todas como lidas</span>
+			</button>
+		</div>
+		<button type="button" class="notif-painel__fechar" data-notif-fechar aria-label="Fechar">
+			{{ lucide_icon("x", size="sm") }}
+		</button>
+	</header>
+	{% if notificacoes_push and notificacoes_push.liberado %}
+	{% include "gris/templates/includes/notificacoes_banner.html" %}
+	{% endif %}
+	<ul class="notif-painel__lista" data-notif-lista aria-labelledby="notif-painel-titulo" aria-busy="true"></ul>
+	<footer class="notif-painel__rodape">
+		<a class="notif-painel__ver-todas" href="/notificacoes">
+			Ver todas as notificações
+			{{ lucide_icon("chevron-right", size="sm") }}
+		</a>
+	</footer>
+</dialog>

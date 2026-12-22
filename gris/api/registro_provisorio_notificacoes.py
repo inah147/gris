@@ -29,7 +29,8 @@ from gris.api.recepcao_mensagens import (
 	_mensagem_habilitada,
 )
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
-from gris.utils.whatsapp import enviar_texto
+from gris.utils.notificacoes import notificar, primeiro_nome
+from gris.utils.notificacoes_usuarios import usuario_do_associado, usuario_por_telefone
 
 SETTINGS_DOCTYPE = "Configuracoes de Recepcao"
 STATUS_IGNORADOS = list(STATUS_FORA_DO_FUNIL)
@@ -132,6 +133,9 @@ def enviar_avisos_seguimento_registro_provisorio() -> None:
 		return
 
 	contatos = _buscar_contatos_responsaveis([str(na.name) for na in novos_associados])
+	usuario_administrativo = usuario_do_associado(
+		responsavel_administrativo.get("name")
+	) or usuario_por_telefone(telefone_administrativo)
 
 	enviados = 0
 	for novo_associado in novos_associados:
@@ -145,15 +149,27 @@ def enviar_avisos_seguimento_registro_provisorio() -> None:
 				contato_responsavel=contatos.get(str(novo_associado.name)),
 			)
 
-			enviar_texto(
-				telefone_administrativo,
-				mensagem,
-				contexto=_contexto_de_log(
-					assunto="Seguimento do registro provisório",
-					tipo="Responsável administrativo",
-					novo_associado=str(novo_associado.name),
-					nome=responsavel_administrativo.get("nome_completo"),
+			notificar(
+				usuario_administrativo,
+				"recepcao.seguimento_provisorio",
+				titulo="Registro provisório parado",
+				resumo=(
+					f"O registro provisório de {primeiro_nome(novo_associado.nome_completo)} está ativo há "
+					f"{date_diff(data_hoje, data_ativacao)} dia(s) sem virar definitivo."
 				),
+				link=f"/recepcao/ficha_registro?name={novo_associado.name}",
+				rotulo_acao="Abrir ficha",
+				referencia=("Novo Associado", str(novo_associado.name)),
+				whatsapp={
+					"numero": telefone_administrativo,
+					"mensagem": mensagem,
+					"contexto": _contexto_de_log(
+						assunto="Seguimento do registro provisório",
+						tipo="Responsável administrativo",
+						novo_associado=str(novo_associado.name),
+						nome=responsavel_administrativo.get("nome_completo"),
+					),
+				},
 			)
 			frappe.db.set_value(
 				"Novo Associado",

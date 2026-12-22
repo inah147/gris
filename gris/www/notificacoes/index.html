@@ -1,0 +1,53 @@
+{% extends "templates/web_sidebar_base.html" %}
+{% from "public/design_system/components/composed/basecoat-composed.html.jinja" import empty %}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+
+{% block title %}Notificações{% endblock %}
+
+{# index.js e index.css são injetados pelo Frappe (assets co-localizados): não referenciar à mão.
+   Os itens são montados no JS com textContent (window.grisNotificacoes, do notificacoes_sino.js). #}
+
+{% block page_header %}
+<header class="notif-pg-cabeca">
+	<h1>Notificações</h1>
+	<p>Tudo o que o Gris mandou para você, pelo WhatsApp ou no celular.</p>
+</header>
+{% endblock %}
+
+{% block main %}
+{% if notificacoes_pagina.ativa %}
+<div class="notif-pg" data-notif-pg>
+	<div class="notif-pg__barra">
+		<div class="notif-pg__abas" role="group" aria-label="Mostrar">
+			<button type="button" class="notif-pg__aba" data-notif-pg-aba="todas" aria-pressed="true">Todas</button>
+			<button type="button" class="notif-pg__aba" data-notif-pg-aba="nao_lidas" aria-pressed="false">
+				Não lidas <span class="notif-pg__aba-numero" data-notif-pg-numero></span>
+			</button>
+		</div>
+		<label class="notif-pg__assunto">
+			<span>Assunto</span>
+			<select class="select" data-notif-pg-categoria>
+				<option value="">Todos</option>
+			</select>
+		</label>
+		<button type="button" class="btn-sm-outline notif-pg__marcar" data-notif-pg-marcar hidden>
+			{{ lucide_icon("check-check", size="sm") }}
+			<span>Marcar todas como lidas</span>
+		</button>
+	</div>
+	<div class="notif-pg__lista" data-notif-pg-lista aria-live="polite" aria-busy="false"></div>
+	<div class="notif-pg__mais">
+		<button type="button" class="btn-outline" data-notif-pg-mais hidden>Carregar mais</button>
+	</div>
+</div>
+<script type="application/json" id="notif-pg-dados">{{ notificacoes_pagina | tojson }}</script>
+{% else %}
+{{ empty(
+	"A central de notificações está desligada",
+	description="Os avisos continuam chegando pelo WhatsApp.",
+	image="/assets/gris/images/gris-character/gris-sad.png",
+	image_alt="Personagem Gris triste",
+	image_size="md"
+) }}
+{% endif %}
+{% endblock %}

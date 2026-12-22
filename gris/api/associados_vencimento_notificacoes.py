@@ -45,10 +45,12 @@ from gris.api.associados_vencimento_modelos import (
 	renderizar,
 )
 from gris.utils import genero
+from gris.utils import notificacoes_usuarios as usuarios
 from gris.utils.chefes import contatos_chefes_dos_beneficiarios, normalizar_texto
 from gris.utils.gestores import buscar_destinatarios_gestores
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
-from gris.utils.whatsapp import enviar_para_grupo, enviar_texto
+from gris.utils.notificacoes import notificar, primeiro_nome
+from gris.utils.whatsapp import enviar_para_grupo
 
 NOME_LOGGER = "associados_vencimento_notificacoes"
 REGUA_DESLIGADA = "Régua de vencimento desligada nas configurações de associados."
@@ -310,6 +312,7 @@ def _proprio_associado(associado) -> frappe._dict | None:
 		telefone=telefone,
 		nome=associado.get("nome_completo") or "",
 		tipo=DESTINATARIO_ASSOCIADO,
+		associado=associado.get("name"),
 	)
 
 
@@ -345,6 +348,7 @@ def resolver_destinatario(
 				telefone=telefone,
 				nome=contato.get("nome_completo") or "",
 				tipo=DESTINATARIO_RESPONSAVEL,
+				responsavel=str(link.get("responsavel") or "").strip(),
 			)
 
 	telefone_responsavel = (associado.get("telefone_responsavel_1") or "").strip()
@@ -356,6 +360,47 @@ def resolver_destinatario(
 		)
 
 	return _proprio_associado(associado)
+
+
+# ─── Central de notificações ──────────────────────────────────────────────────
+
+
+def usuario_do_destinatario(destinatario) -> str | None:
+	"""Quem vê o aviso na central: o responsável, o próprio associado ou o dono do telefone."""
+	if destinatario.get("responsavel"):
+		return usuarios.usuario_do_responsavel(destinatario.responsavel) or usuarios.usuario_por_telefone(
+			destinatario.telefone
+		)
+	if destinatario.get("associado"):
+		return usuarios.usuario_do_associado(destinatario.associado) or usuarios.usuario_por_telefone(
+			destinatario.telefone
+		)
+	return usuarios.usuario_por_telefone(destinatario.get("telefone"))
+
+
+def _situacao(dias: int) -> str:
+	if dias > 1:
+		return f"vence em {dias} dias"
+	if dias == 1:
+		return "vence amanhã"
+	if dias == 0:
+		return "vence hoje"
+	return "está vencido"
+
+
+def aviso_do_associado(associado, destinatario, dias: int) -> dict:
+	"""Título, resumo e link da central para o aviso ao associado ou responsável."""
+	situacao = _situacao(dias)
+	e_responsavel = destinatario.get("tipo") == DESTINATARIO_RESPONSAVEL
+	return {
+		"titulo": f"Registro escoteiro {situacao}",
+		"resumo": (
+			f"O registro escoteiro de {primeiro_nome(associado.get('nome_completo'))} {situacao}. "
+			"A renovação é feita no Paxtu."
+		),
+		"link": "/responsavel/beneficiarios" if e_responsavel else "/meu_painel/minha_ficha",
+		"rotulo_acao": "Ver situação",
+	}
 
 
 # ─── Montagem das mensagens ───────────────────────────────────────────────────
@@ -644,16 +689,22 @@ def _avisar_associados(associados, estados, hoje, corte, intervalo, logger) -> d
 			continue
 		try:
 			mensagem = mensagem_do_associado(marco, associado, destinatario, dias=dias, comum=comum)
-			enviar_texto(
-				destinatario.telefone,
-				mensagem,
-				enqueue=False,
-				contexto=_contexto(
-					assunto=ASSUNTO_DO_MARCO[marco],
-					tipo=destinatario.tipo,
-					nome=destinatario.nome,
-					associado=associado.name,
-				),
+			notificar(
+				usuario_do_destinatario(destinatario),
+				"registro.vencimento",
+				**aviso_do_associado(associado, destinatario, dias),
+				referencia=("Associado", associado.name),
+				whatsapp={
+					"numero": destinatario.telefone,
+					"mensagem": mensagem,
+					"enqueue": False,
+					"contexto": _contexto(
+						assunto=ASSUNTO_DO_MARCO[marco],
+						tipo=destinatario.tipo,
+						nome=destinatario.nome,
+						associado=associado.name,
+					),
+				},
 			)
 		except Exception:
 			logger.exception(f"Falha no aviso de vencimento do associado {associado.name}.")
@@ -719,15 +770,28 @@ def _avisar_chefes(associados, estados, hoje, corte, logger) -> dict:
 	for entrada in por_chefe.values():
 		chefe = entrada["chefe"]
 		try:
-			enviar_texto(
-				chefe.telefone,
-				mensagem_do_chefe(chefe, entrada["blocos"], hoje),
-				enqueue=False,
-				contexto=_contexto(
-					assunto="Vencimento do registro: aviso ao chefe de seção",
-					tipo=DESTINATARIO_CHEFE,
-					nome=chefe.nome_completo,
+			quantos = sum(len(b) for b in entrada["blocos"].values())
+			notificar(
+				usuarios.usuario_do_associado(chefe.name) or usuarios.usuario_por_telefone(chefe.telefone),
+				"registro.vencimento_chefe",
+				titulo="Registros da seção vencendo",
+				resumo=(
+					"1 beneficiário da sua seção está com o registro vencendo ou vencido."
+					if quantos == 1
+					else f"{quantos} beneficiários da sua seção estão com o registro vencendo ou vencido."
 				),
+				link="/associados/lista",
+				rotulo_acao="Ver associados",
+				whatsapp={
+					"numero": chefe.telefone,
+					"mensagem": mensagem_do_chefe(chefe, entrada["blocos"], hoje),
+					"enqueue": False,
+					"contexto": _contexto(
+						assunto="Vencimento do registro: aviso ao chefe de seção",
+						tipo=DESTINATARIO_CHEFE,
+						nome=chefe.nome_completo,
+					),
+				},
 			)
 		except Exception:
 			logger.exception(f"Falha no aviso de vencimento ao chefe {chefe.name}.")
@@ -856,33 +920,51 @@ def notificar_vencimento_manual(associado_name: str) -> dict:
 
 	marco = marco_natural(dias)
 	comum = _textos_comuns()
-	enviar_texto(
-		destinatario.telefone,
-		mensagem_do_associado(marco, associado, destinatario, dias=dias, comum=comum),
-		contexto=_contexto(
-			assunto=f"{ASSUNTO_DO_MARCO[marco]} (envio manual)",
-			tipo=destinatario.tipo,
-			nome=destinatario.nome,
-			associado=associado.name,
-		),
+	notificar(
+		usuario_do_destinatario(destinatario),
+		"registro.vencimento",
+		**aviso_do_associado(associado, destinatario, dias),
+		referencia=("Associado", associado.name),
+		whatsapp={
+			"numero": destinatario.telefone,
+			"mensagem": mensagem_do_associado(marco, associado, destinatario, dias=dias, comum=comum),
+			"contexto": _contexto(
+				assunto=f"{ASSUNTO_DO_MARCO[marco]} (envio manual)",
+				tipo=destinatario.tipo,
+				nome=destinatario.nome,
+				associado=associado.name,
+			),
+		},
 	)
 
 	if dias <= 0:
 		for gestor in buscar_destinatarios_gestores():
 			try:
-				enviar_texto(
-					gestor.telefone,
-					_mensagem_ao_gestor(
-						dias_para_vencer=dias,
-						associado_nome=associado.nome_completo or associado.name,
-						gestor=gestor,
+				notificar(
+					gestor.get("usuario"),
+					"registro.vencimento_gestor",
+					titulo="Registro escoteiro vencido",
+					resumo=(
+						f"O registro de {primeiro_nome(associado.nome_completo or associado.name)} "
+						f"{_situacao(dias)}. Verifique o status."
 					),
-					contexto=_contexto(
-						assunto="Vencimento do registro: aviso ao gestor (envio manual)",
-						tipo="Não identificado",
-						nome=gestor.get("nome"),
-						associado=associado.name,
-					),
+					link=f"/associados/detalhe?name={associado.name}",
+					rotulo_acao="Ver associado",
+					referencia=("Associado", associado.name),
+					whatsapp={
+						"numero": gestor.telefone,
+						"mensagem": _mensagem_ao_gestor(
+							dias_para_vencer=dias,
+							associado_nome=associado.nome_completo or associado.name,
+							gestor=gestor,
+						),
+						"contexto": _contexto(
+							assunto="Vencimento do registro: aviso ao gestor (envio manual)",
+							tipo="Não identificado",
+							nome=gestor.get("nome"),
+							associado=associado.name,
+						),
+					},
 				)
 			except Exception:
 				frappe.log_error(

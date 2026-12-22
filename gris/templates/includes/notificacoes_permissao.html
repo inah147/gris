@@ -1,0 +1,66 @@
+{#- Convite para as notificações no celular (canvas: prancheta "Permissão").
+    Três etapas no mesmo <dialog>, trocadas por notificacoes_push.js:
+    convite (A) · passo a passo do iPhone (B) · bloqueado no aparelho (C).
+    O pedido de permissão do sistema só acontece no toque em "Ativar notificações". -#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+<dialog id="notif-convite" class="notif-convite" aria-labelledby="notif-convite-titulo" data-notif-convite>
+	<div class="notif-convite__alca" aria-hidden="true"><span></span></div>
+	<button type="button" class="notif-convite__fechar" data-notif-convite-fechar aria-label="Fechar">
+		{{ lucide_icon("x", size="sm") }}
+	</button>
+
+	<section class="notif-convite__etapa" data-notif-convite-etapa="convite">
+		<img class="notif-convite__mascote" src="/assets/gris/images/gris-character/gris-excited.png" alt="" width="104" height="104" decoding="async" />
+		<h2 id="notif-convite-titulo" class="notif-convite__titulo">Quer receber lembretes no celular?</h2>
+		<p class="notif-convite__texto">O Gris avisa aqui quando chega algo para você: contribuição, registro, atividades e pedidos de acesso.</p>
+		<p class="notif-convite__destaque">Com as notificações ativas, você recebe menos mensagens no WhatsApp.</p>
+		<ul class="notif-convite__lista">
+			<li>Sem propaganda: só avisos do seu grupo.</li>
+			<li>Avisos do dia a dia vêm só por aqui; o que é importante continua indo também pelo WhatsApp.</li>
+			<li>Você desliga quando quiser em Preferências.</li>
+		</ul>
+		<p class="notif-convite__erro" data-notif-convite-erro role="alert" hidden></p>
+		<div class="notif-convite__acoes">
+			<button type="button" class="btn-lg notif-convite__principal" data-notif-ativar>
+				<span data-notif-ativar-texto>Ativar notificações</span>
+			</button>
+			<button type="button" class="btn-lg-ghost" data-notif-agora-nao>Agora não</button>
+		</div>
+	</section>
+
+	<section class="notif-convite__etapa" data-notif-convite-etapa="iphone" hidden>
+		<h2 class="notif-convite__titulo notif-convite__titulo--esquerda">Notificações no iPhone</h2>
+		<p class="notif-convite__texto notif-convite__texto--esquerda">No iPhone, o Gris só consegue mandar notificações quando está na Tela de Início, como um app. Leva menos de um minuto:</p>
+		<ol class="notif-convite__passos">
+			<li><span class="notif-convite__numero" aria-hidden="true">1</span><span>Toque em <b>Compartilhar</b> {{ lucide_icon("share", size="sm") }} na barra do Safari.</span></li>
+			<li><span class="notif-convite__numero" aria-hidden="true">2</span><span>Escolha <b>Adicionar à Tela de Início</b>.</span></li>
+			<li><span class="notif-convite__numero" aria-hidden="true">3</span><span>Abra o Gris pelo novo ícone e toque em <b>Ativar notificações</b>.</span></li>
+		</ol>
+		<p class="notif-convite__alerta">Precisa do iOS 16.4 ou mais novo. Em versões antigas, os avisos continuam chegando pelo WhatsApp e ficam aqui na central.</p>
+		<div class="notif-convite__acoes">
+			<button type="button" class="btn-lg-outline" data-notif-convite-fechar>Entendi</button>
+		</div>
+	</section>
+
+	<section class="notif-convite__etapa" data-notif-convite-etapa="bloqueado" hidden>
+		<h2 class="notif-convite__titulo notif-convite__titulo--esquerda">Notificações bloqueadas</h2>
+		<p class="notif-convite__texto notif-convite__texto--esquerda">Este aparelho está recusando as notificações do Gris. Por segurança, só você consegue liberar, nas configurações:</p>
+		<div class="notif-convite__como" data-notif-como="Android">
+			<strong>Android</strong>
+			<span>Toque e segure o ícone do Gris › <b>Informações do app</b> › <b>Notificações</b> › ative. No navegador: toque no cadeado ao lado do endereço › <b>Permissões</b> › <b>Notificações</b>.</span>
+		</div>
+		<div class="notif-convite__como" data-notif-como="iOS">
+			<strong>iPhone</strong>
+			<span><b>Ajustes</b> › <b>Notificações</b> › <b>Gris</b> › <b>Permitir Notificações</b>.</span>
+		</div>
+		<div class="notif-convite__como" data-notif-como="Computador">
+			<strong>Computador</strong>
+			<span>Clique no cadeado ao lado do endereço do site › <b>Notificações</b> › <b>Permitir</b>.</span>
+		</div>
+		<p class="notif-convite__nota">Enquanto isso, nada se perde: os avisos continuam na central de notificações e o que é importante chega pelo WhatsApp.</p>
+		<p class="notif-convite__erro" data-notif-verificar-resultado role="status" hidden></p>
+		<div class="notif-convite__acoes">
+			<button type="button" class="btn-lg" data-notif-verificar>Já liberei, verificar de novo</button>
+		</div>
+	</section>
+</dialog>

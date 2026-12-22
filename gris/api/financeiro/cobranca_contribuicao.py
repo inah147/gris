@@ -816,7 +816,9 @@ def enviar_cobranca(
 	mensagem = montar_mensagem(
 		dados, nome, tipo=tipo, contexto=contexto_da_mensagem(cobranca.associado, hoje)
 	)
-	resultado = _enviar_whatsapp(dados, cobranca.associado, mensagem, manual=manual, retorno=True)
+	resultado = _enviar_whatsapp(
+		dados, cobranca.associado, mensagem, manual=manual, retorno=True, aviso=_aviso(tipo, nome)
+	)
 
 	if resultado["enviado"]:
 		valores: dict = {
@@ -842,6 +844,26 @@ def enviar_cobranca(
 VALIDADE_DA_COBRANCA_NA_FILA_DIAS = 10
 
 
+def _aviso(tipo: str, nome_associado: str) -> dict:
+	"""Título e resumo da central para cada mensagem da cobrança (sem valor: tela bloqueada)."""
+	from gris.utils.notificacoes import primeiro_nome
+
+	quem = primeiro_nome(nome_associado)
+	if tipo == MENSAGEM_CONFIRMACAO:
+		return {
+			"tipo": "contribuicao.confirmacao",
+			"titulo": "Pagamento recebido",
+			"resumo": f"Recebemos a contribuição mensal de {quem}. Obrigado!",
+			"rotulo_acao": "Ver comprovante",
+		}
+	titulo, resumo = {
+		MENSAGEM_VENCIMENTO: ("A contribuição vence hoje", f"A contribuição mensal de {quem} vence hoje."),
+		MENSAGEM_ATRASO: ("Contribuição em aberto", f"A contribuição mensal de {quem} venceu ontem."),
+		MENSAGEM_SEMANAL: ("Lembrete da contribuição", f"A contribuição mensal de {quem} segue em aberto."),
+	}.get(tipo, ("Contribuição disponível", f"A contribuição mensal de {quem} já pode ser paga."))
+	return {"tipo": "contribuicao.cobranca", "titulo": titulo, "resumo": resumo, "rotulo_acao": "Pagar"}
+
+
 def _enviar_whatsapp(
 	cobranca: dict,
 	associado: str,
@@ -849,6 +871,7 @@ def _enviar_whatsapp(
 	*,
 	manual: bool = False,
 	retorno: bool = False,
+	aviso: dict | None = None,
 ) -> dict:
 	"""Põe o link na fila do WhatsApp e devolve o que aconteceu, sem derrubar a cobrança.
 
@@ -858,7 +881,9 @@ def _enviar_whatsapp(
 	`retorno_whatsapp_cobranca`. A falha volta como resultado, não como exceção: a cobrança e
 	o link continuam válidos e a tela oferece o envio manual.
 	"""
-	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_texto
+	from gris.utils.notificacoes import caminho, notificar
+	from gris.utils.notificacoes_usuarios import usuario_do_contato
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL
 	from gris.utils.whatsapp_errors import (
 		WhatsAppConfigurationError,
 		WhatsAppNumberNotFoundError,
@@ -881,17 +906,29 @@ def _enviar_whatsapp(
 	}
 	if retorno and cobranca.get("name"):
 		fila.update(retorno="cobranca", referencia=("Cobranca Infinitepay", cobranca["name"]))
+	aviso = aviso or _aviso(MENSAGEM_MES, nome)
 	try:
-		enviar_texto(
-			telefone,
-			mensagem or montar_mensagem(cobranca, nome),
-			enqueue=False,
-			contexto={
-				"assunto": "Cobrança de contribuição mensal",
-				"destinatario_tipo": "Responsável",
-				"destinatario_nome": nome,
+		# A central é de quem recebe o link: o contato de cobrança (responsável ou o próprio
+		# associado adulto), achado pelo e-mail de login ou pelo telefone de dono único.
+		notificar(
+			usuario_do_contato(dados.get("email_cobranca") or dados.get("email"), telefone),
+			aviso["tipo"],
+			titulo=aviso["titulo"],
+			resumo=aviso["resumo"],
+			link=caminho(cobranca.get("link_pagina")),
+			rotulo_acao=aviso["rotulo_acao"],
+			referencia=("Associado", associado),
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem or montar_mensagem(cobranca, nome),
+				"enqueue": False,
+				"contexto": {
+					"assunto": "Cobrança de contribuição mensal",
+					"destinatario_tipo": "Responsável",
+					"destinatario_nome": nome,
+				},
+				"fila": fila,
 			},
-			**fila,
 		)
 	except (
 		WhatsAppConfigurationError,
@@ -991,7 +1028,7 @@ def enviar_confirmacao(cobranca: str) -> dict:
 	nome = frappe.db.get_value("Associado", doc.associado, "nome_completo") or doc.associado
 	dados = _dados_da_cobranca(doc)
 	mensagem = montar_mensagem(dados, nome, tipo=MENSAGEM_CONFIRMACAO)
-	resultado = _enviar_whatsapp(dados, doc.associado, mensagem)
+	resultado = _enviar_whatsapp(dados, doc.associado, mensagem, aviso=_aviso(MENSAGEM_CONFIRMACAO, nome))
 	if resultado["enviado"]:
 		frappe.db.set_value("Cobranca Infinitepay", doc.name, "comprovante_enviado_em", now_datetime())
 	return resultado

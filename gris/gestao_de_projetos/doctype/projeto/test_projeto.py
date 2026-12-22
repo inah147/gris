@@ -442,12 +442,15 @@ class TestProjeto(FrappeTestCase):
 		def fake_get_url(*args, **kwargs):
 			return "https://gris.local"
 
-		def fake_send_whatsapp(numero: str, mensagem: str, *, contexto: str) -> bool:
+		def fake_send_whatsapp(
+			numero: str, mensagem: str, *, contexto: str, usuario=None, aviso=None
+		) -> bool:
 			enviados_whatsapp.append(
 				{
 					"numero": numero,
 					"mensagem": mensagem,
 					"contexto": contexto,
+					"aviso": aviso,
 				}
 			)
 			return True
@@ -481,6 +484,11 @@ class TestProjeto(FrappeTestCase):
 			self.assertEqual(enviados_whatsapp[0]["numero"], "11999990000")
 			self.assertIn("mesmo link enviado por e-mail", enviados_whatsapp[0]["mensagem"])
 			self.assertIn("tok-123", enviados_whatsapp[0]["mensagem"])
+			# Na central: o convite com o mesmo link, só o caminho (o token fica no servidor).
+			aviso = enviados_whatsapp[0]["aviso"]
+			self.assertEqual(aviso["tipo"], "projetos.avaliacao")
+			self.assertEqual(aviso["link"], "/projetos/avaliacao_individual?token=tok-123")
+			self.assertEqual(aviso["referencia"], ("Projeto", projeto_doc.name))
 		finally:
 			projeto_module.frappe.sendmail = original_sendmail
 			projeto_module.frappe.utils.get_url = original_get_url
@@ -501,12 +509,15 @@ class TestProjeto(FrappeTestCase):
 		def fake_get_url(*args, **kwargs):
 			return "https://gris.local"
 
-		def fake_send_whatsapp(numero: str, mensagem: str, *, contexto: str) -> bool:
+		def fake_send_whatsapp(
+			numero: str, mensagem: str, *, contexto: str, usuario=None, aviso=None
+		) -> bool:
 			enviados_whatsapp.append(
 				{
 					"numero": numero,
 					"mensagem": mensagem,
 					"contexto": contexto,
+					"aviso": aviso,
 				}
 			)
 			return True
@@ -590,6 +601,8 @@ class TestProjeto(FrappeTestCase):
 			descricao: str,
 			link: str,
 			contexto: str,
+			usuario=None,
+			aviso=None,
 		) -> bool:
 			enviados.append(
 				{
@@ -614,8 +627,9 @@ class TestProjeto(FrappeTestCase):
 
 		try:
 			projeto_module.enviar_notificacao_whatsapp_entrada_aprovacao("PROJ-0002")
-			self.assertEqual(len(enviados), 1)
-			self.assertEqual(enviados[0]["numero"], "11988887777")
+			# Quem não tem telefone também é chamado: o aviso vai só para a central (sem
+			# número, `_send_whatsapp_notification` não põe nada na fila do WhatsApp).
+			self.assertEqual([e["numero"] for e in enviados], ["11988887777", ""])
 			self.assertEqual(enviados[0]["titulo"], "*Aprovacao de Projeto*")
 			self.assertIn("Oi, Aprovador!", enviados[0]["descricao"])
 			self.assertIn("Um novo projeto foi enviado para aprovação", enviados[0]["descricao"])

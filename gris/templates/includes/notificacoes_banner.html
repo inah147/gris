@@ -1,0 +1,13 @@
+{#- Banner de ativação no topo do painel do sino. notificacoes_push.js mostra só quando o push
+    é possível e ainda não foi ativado nem dispensado ("Agora não" esconde por 30 dias). -#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+<div class="notif-banner" data-notif-banner hidden>
+	<span class="notif-banner__icone" aria-hidden="true">{{ lucide_icon("bell-ring", size="sm") }}</span>
+	<p class="notif-banner__texto">Ative as notificações neste aparelho e receba menos mensagens no WhatsApp.</p>
+	<div class="notif-banner__acoes">
+		<button type="button" class="btn-sm" data-notif-banner-ativar>Ativar</button>
+		<button type="button" class="notif-banner__dispensar" data-notif-banner-dispensar aria-label="Agora não">
+			{{ lucide_icon("x", size="sm") }}
+		</button>
+	</div>
+</div>

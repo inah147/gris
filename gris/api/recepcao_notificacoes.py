@@ -21,7 +21,9 @@ from gris.api.recepcao_mensagens import (
 	_mensagem_habilitada,
 )
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
-from gris.utils.whatsapp import enviar_para_grupo, enviar_texto
+from gris.utils.notificacoes import notificar
+from gris.utils.notificacoes_usuarios import usuario_do_responsavel_do_jovem
+from gris.utils.whatsapp import enviar_para_grupo
 
 
 def _buscar_telefone_responsavel(novo_associado_name: str) -> str | None:
@@ -201,14 +203,21 @@ def notificar_visita_agendada(novo_associado_name: str, data_visita: str, remarc
 	)
 
 	try:
-		enviar_texto(
-			telefone,
-			mensagem,
-			contexto=_contexto_de_log(
-				assunto="Visita remarcada" if remarcada else "Visita agendada",
-				tipo=DESTINATARIO_RESPONSAVEL,
-				novo_associado=novo_associado_name,
-			),
+		notificar(
+			usuario_do_responsavel_do_jovem(novo_associado_name, telefone),
+			"recepcao.visita_agendada",
+			titulo="Visita remarcada" if remarcada else "Visita agendada",
+			resumo=f"A visita ao grupo {verbo.replace('foi ', 'ficou ')} {data_formatada}.",
+			referencia=("Novo Associado", novo_associado_name),
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem,
+				"contexto": _contexto_de_log(
+					assunto="Visita remarcada" if remarcada else "Visita agendada",
+					tipo=DESTINATARIO_RESPONSAVEL,
+					novo_associado=novo_associado_name,
+				),
+			},
 		)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), f"Notificação de agendamento: {novo_associado_name}")
@@ -266,14 +275,21 @@ def enviar_lembretes_visita() -> None:
 			except Exception:
 				data_formatada = str(visita.data_da_visita)
 
-			enviar_texto(
-				telefone,
-				montar_mensagem_lembrete_visita(nome, data_formatada),
-				contexto=_contexto_de_log(
-					assunto="Lembrete de visita",
-					tipo=DESTINATARIO_RESPONSAVEL,
-					novo_associado=str(visita.jovem),
-				),
+			notificar(
+				usuario_do_responsavel_do_jovem(str(visita.jovem), telefone),
+				"recepcao.lembrete_visita",
+				titulo="Lembrete da visita",
+				resumo=f"A visita ao grupo está marcada para {data_formatada}. Confirme pelo WhatsApp.",
+				referencia=("Novo Associado", str(visita.jovem)),
+				whatsapp={
+					"numero": telefone,
+					"mensagem": montar_mensagem_lembrete_visita(nome, data_formatada),
+					"contexto": _contexto_de_log(
+						assunto="Lembrete de visita",
+						tipo=DESTINATARIO_RESPONSAVEL,
+						novo_associado=str(visita.jovem),
+					),
+				},
 			)
 			enviados += 1
 			logger.info(f"Lembrete de visita enviado para {nome} ({visita.name}).")

@@ -60,18 +60,19 @@
 		document.body.classList.add("gris-login-page");
 	}
 
-	// Verifica se o browser suporta Service Workers
+	// Service worker na raiz (/sw.js, escopo "/"): só assim ele controla as páginas e recebe
+	// o push das notificações. O registro antigo, em /assets/gris/js/, não controlava nada.
 	if ("serviceWorker" in navigator) {
 		window.addEventListener("load", () => {
-			navigator.serviceWorker
-				.register("/assets/gris/js/service-worker.js")
-				.then((registration) => {
-					console.log(
-						"[PWA] Service Worker registrado com sucesso:",
-						registration.scope
-					);
+			navigator.serviceWorker.getRegistrations().then((registros) => {
+				registros
+					.filter((r) => new URL(r.scope).pathname.startsWith("/assets/"))
+					.forEach((r) => r.unregister());
+			});
 
-					// Verifica atualizações
+			navigator.serviceWorker
+				.register("/sw.js", { scope: "/" })
+				.then((registration) => {
 					registration.addEventListener("updatefound", () => {
 						const newWorker = registration.installing;
 						newWorker.addEventListener("statechange", () => {
@@ -79,9 +80,6 @@
 								newWorker.state === "installed" &&
 								navigator.serviceWorker.controller
 							) {
-								// Nova versão disponível
-								console.log("[PWA] Nova versão disponível!");
-								// Você pode adicionar uma notificação para o usuário aqui
 								showUpdateNotification();
 							}
 						});
@@ -90,6 +88,18 @@
 				.catch((error) => {
 					console.error("[PWA] Erro ao registrar Service Worker:", error);
 				});
+		});
+
+		// Mensagens do service worker: push chegou (o sino recontabiliza) ou abrir um aviso.
+		navigator.serviceWorker.addEventListener("message", (event) => {
+			const dados = event.data || {};
+			if (dados.tipo === "gris:push") {
+				document.dispatchEvent(new CustomEvent("gris:push", { detail: dados }));
+			} else if (dados.tipo === "gris:abrir" && dados.url) {
+				const destino = new URL(dados.url, window.location.origin);
+				if (destino.origin === window.location.origin)
+					window.location.assign(destino.href);
+			}
 		});
 	}
 

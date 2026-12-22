@@ -38,12 +38,13 @@ from gris.api.recepcao_funil import (
 	id_escoteiros_obrigatorio,
 )
 from gris.utils import genero
+from gris.utils import notificacoes_usuarios as usuarios
 from gris.utils.chefes import buscar_contatos_chefes_por_ramo
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
+from gris.utils.notificacoes import notificar
 from gris.utils.whatsapp import (
 	adicionar_participantes_no_grupo,
 	enviar_para_grupo,
-	enviar_texto,
 )
 
 SETTINGS_DOCTYPE = "Configuracoes de Recepcao"
@@ -172,6 +173,7 @@ def _buscar_contatos_responsaveis(novo_associado_names: list[str]) -> dict[str, 
 					"nome": (responsavel.get("nome_completo") or "").strip(),
 					"sexo": (responsavel.get("sexo") or "").strip(),
 					"telefone": telefone,
+					"responsavel": str(responsavel.get("name")),
 				}
 			)
 
@@ -870,6 +872,38 @@ def _avisar_chefes_da_recepcao(
 		)
 
 
+def avisar_responsavel(
+	contato: dict,
+	novo_associado: str,
+	tipo: str,
+	*,
+	titulo: str,
+	resumo: str,
+	mensagem: str,
+	contexto: dict,
+	link: str | None = None,
+	rotulo_acao: str | None = None,
+) -> None:
+	"""Mensagem pessoal ao responsável do jovem do funil, pela central de notificações.
+
+	A notificação é do ``Novo Associado``: sai com ele do funil (``on_trash``), como o Log.
+	"""
+	telefone = contato.get("telefone")
+	usuario = usuarios.usuario_do_responsavel(contato.get("responsavel")) or usuarios.usuario_por_telefone(
+		telefone
+	)
+	notificar(
+		usuario,
+		tipo,
+		titulo=titulo,
+		resumo=resumo,
+		link=link,
+		rotulo_acao=rotulo_acao,
+		referencia=("Novo Associado", novo_associado),
+		whatsapp={"numero": telefone, "mensagem": mensagem, "contexto": contexto},
+	)
+
+
 def notificar_orientacao_pos_visita(novo_associado_name: str) -> None:
 	"""Orienta o responsável, logo após a visita, sobre o preenchimento dos dados.
 
@@ -897,9 +931,16 @@ def notificar_orientacao_pos_visita(novo_associado_name: str) -> None:
 		return
 
 	try:
-		enviar_texto(
-			telefone,
-			_montar_orientacao_pos_visita(
+		avisar_responsavel(
+			contato,
+			novo_associado_name,
+			"recepcao.orientacao_pos_visita",
+			titulo="Próximos passos depois da visita",
+			resumo=(
+				f"Veja como preencher os dados de {_extrair_primeiro_nome(jovem.get('nome_completo'))} "
+				"para o registro."
+			),
+			mensagem=_montar_orientacao_pos_visita(
 				primeiro_nome_responsavel=_extrair_primeiro_nome(contato.get("nome")),
 				primeiro_nome_jovem=_extrair_primeiro_nome(jovem.get("nome_completo")),
 				sexo_jovem=jovem.get("sexo"),
@@ -1027,9 +1068,16 @@ def notificar_registro_criado(associado_name: str) -> None:
 		return
 
 	try:
-		enviar_texto(
-			telefone,
-			_montar_registro_criado(
+		avisar_responsavel(
+			contato,
+			associado_name,
+			"recepcao.registro_criado",
+			titulo="Registro escoteiro criado",
+			resumo=(
+				f"O registro de {_extrair_primeiro_nome(jovem.get('nome_completo'))} foi criado. "
+				"Veja os próximos passos na mensagem."
+			),
+			mensagem=_montar_registro_criado(
 				primeiro_nome_responsavel=_extrair_primeiro_nome(contato.get("nome")),
 				primeiro_nome_jovem=_extrair_primeiro_nome(jovem.get("nome_completo")),
 				sexo_jovem=jovem.get("sexo"),
@@ -1043,6 +1091,8 @@ def notificar_registro_criado(associado_name: str) -> None:
 				novo_associado=associado_name,
 				nome=contato.get("nome"),
 			),
+			link="/responsavel/beneficiarios",
+			rotulo_acao="Ver beneficiários",
 		)
 		_carimbar(associado_name, "data_mensagem_registro_criado", getdate(today()))
 	except Exception:
@@ -1236,9 +1286,16 @@ def enviar_lembretes_dados_registro() -> None:
 				metrica("sem_telefone")
 				continue
 
-			enviar_texto(
-				telefone,
-				_montar_lembrete_dados(
+			avisar_responsavel(
+				contato,
+				str(jovem.name),
+				"recepcao.pendencia",
+				titulo="Faltam os dados para o registro",
+				resumo=(
+					f"Os dados de {_extrair_primeiro_nome(jovem.nome_completo)} ainda não foram "
+					"preenchidos. O link está na mensagem."
+				),
+				mensagem=_montar_lembrete_dados(
 					primeiro_nome_responsavel=_extrair_primeiro_nome(contato.get("nome")),
 					primeiro_nome_jovem=_extrair_primeiro_nome(jovem.nome_completo),
 					sexo_jovem=jovem.get("sexo"),
@@ -1324,9 +1381,18 @@ def _enviar_lembretes_para_responsavel(
 				metrica("sem_telefone")
 				continue
 
-			enviar_texto(
-				telefone,
-				montar_mensagem(jovem, contato),
+			avisar_responsavel(
+				contato,
+				str(jovem.name),
+				"recepcao.pendencia",
+				# Genérico de propósito: o rótulo pode ser "ficha médica", e o título vai para a
+				# tela bloqueada.
+				titulo="Pendência no cadastro",
+				resumo=(
+					f"Falta um passo no cadastro de {_extrair_primeiro_nome(jovem.nome_completo)}. "
+					"Os detalhes estão na mensagem."
+				),
+				mensagem=montar_mensagem(jovem, contato),
 				contexto=_contexto_de_log(
 					assunto=f"Lembrete de {rotulo}",
 					tipo=DESTINATARIO_RESPONSAVEL,

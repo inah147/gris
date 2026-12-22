@@ -30,7 +30,8 @@ from frappe.utils import get_fullname, get_url, now_datetime, strip_html
 
 from gris.api.sugestoes.constantes import COLUNA_CONCLUIDO
 from gris.utils.contato import telefone_do_usuario
-from gris.utils.whatsapp import enviar_para_grupo, enviar_texto
+from gris.utils.notificacoes import notificar
+from gris.utils.whatsapp import enviar_para_grupo
 
 DOCTYPE = "Sugestao ou Problema"
 SETTINGS_DOCTYPE = "Configuracoes de Desenvolvimento"
@@ -88,6 +89,10 @@ def _descricao_em_texto(html: str | None) -> str:
 		texto = texto[:DESCRICAO_RESUMO_MAX].rstrip() + "..."
 
 	return texto or "(sem descricao)"
+
+
+def _caminho_do_card(name: str) -> str:
+	return f"/sugestoes/acompanhamento?item={name}"
 
 
 def _link_do_card(name: str) -> str:
@@ -197,21 +202,35 @@ def notificar_conclusao(doc) -> None:
 	if getattr(doc, "aviso_conclusao_enviado_em", None):
 		return
 
-	if not doc.avisar_por_whatsapp:
-		return
-
 	if not _avisos_habilitados():
 		return
 
-	telefone = telefone_do_usuario(doc.solicitante) or (getattr(doc, "telefone_aviso", "") or "").strip()
-	if not telefone:
-		_logger().warning(
-			f"Aviso de conclusão não enviado ({doc.name}): nenhum telefone encontrado para {doc.solicitante}."
-		)
-		return
+	# A central sempre recebe; o WhatsApp só sai para quem marcou a opção no formulário.
+	telefone = None
+	if doc.avisar_por_whatsapp:
+		telefone = telefone_do_usuario(doc.solicitante) or (getattr(doc, "telefone_aviso", "") or "").strip()
+		if not telefone:
+			_logger().warning(
+				f"Aviso de conclusão sem WhatsApp ({doc.name}): nenhum telefone encontrado para {doc.solicitante}."
+			)
 
 	try:
-		enviar_texto(telefone, _montar_mensagem_conclusao(doc))
+		notificar(
+			doc.solicitante,
+			"sugestoes.concluida",
+			titulo="Sua solicitação foi concluída",
+			resumo=doc.titulo,
+			link=_caminho_do_card(doc.name),
+			rotulo_acao="Ver no quadro",
+			referencia=("Sugestao ou Problema", doc.name),
+			whatsapp={
+				"numero": telefone,
+				"mensagem": _montar_mensagem_conclusao(doc),
+				"contexto": {"assunto": "Sugestão concluída"},
+			}
+			if telefone
+			else None,
+		)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), f"Aviso de conclusão: {doc.name}")
 		return
@@ -220,18 +239,33 @@ def notificar_conclusao(doc) -> None:
 	_logger().info(f"Aviso de conclusão enfileirado para {doc.solicitante} ({doc.name}).")
 
 
-def _avisar_por_texto(destinatario: str, papel: str, mensagem: str, nome_do_card: str) -> None:
-	"""Resolve o telefone e envia, sem deixar uma falha isolada quebrar o resto."""
+def _avisar_por_texto(destinatario: str, papel: str, mensagem: str, sugestao) -> None:
+	"""Avisa na central e pelo WhatsApp, sem deixar uma falha isolada quebrar o resto."""
+	nome_do_card = sugestao.name
 	telefone = telefone_do_usuario(destinatario)
 	if not telefone:
 		_logger().warning(
-			f"Aviso de comentário não enviado ({nome_do_card}, {papel}): "
+			f"Aviso de comentário só na central ({nome_do_card}, {papel}): "
 			f"nenhum telefone encontrado para {destinatario}."
 		)
-		return
 
 	try:
-		enviar_texto(telefone, mensagem)
+		notificar(
+			destinatario,
+			"sugestoes.comentario",
+			titulo="Comentário novo numa solicitação",
+			resumo=sugestao.titulo,
+			link=_caminho_do_card(nome_do_card),
+			rotulo_acao="Ver comentário",
+			referencia=("Sugestao ou Problema", nome_do_card),
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem,
+				"contexto": {"assunto": f"Comentário em sugestão ({papel})"},
+			}
+			if telefone
+			else None,
+		)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), f"Aviso de comentário ({papel}): {nome_do_card}")
 		return
@@ -263,7 +297,7 @@ def notificar_comentario(comment) -> None:
 			sugestao.solicitante,
 			"solicitante",
 			_montar_mensagem_comentario_solicitante(sugestao, texto),
-			sugestao.name,
+			sugestao,
 		)
 
 	if (
@@ -275,7 +309,7 @@ def notificar_comentario(comment) -> None:
 			sugestao.responsavel,
 			"responsável",
 			_montar_mensagem_comentario_responsavel(sugestao, texto),
-			sugestao.name,
+			sugestao,
 		)
 
 

@@ -15,6 +15,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from gris.api import associados_vencimento_modelos as modelos
 from gris.api import associados_vencimento_notificacoes as regua
+from gris.tests.dubles_notificacao import notificar_como_enviar_texto
 
 HOJE = datetime.date(2026, 11, 20)
 CORTE = datetime.date(2026, 11, 1)
@@ -94,6 +95,7 @@ class _Ambiente:
 		self.gravacoes: list[tuple] = []
 		self.singles: dict = {}
 		self.resumos: list[str] = []
+		self.avisos: list[dict] = []
 		self.filtros: list[dict] = []
 
 	def _get_all(self, doctype, filters=None, fields=None, **_kwargs):
@@ -144,7 +146,13 @@ class _Ambiente:
 			pilha.enter_context(patch(f"{alvo}._commit"))
 			pilha.enter_context(patch(f"{alvo}.metrica"))
 			pilha.enter_context(patch(f"{alvo}.definir_resumo", side_effect=self.resumos.append))
-			pilha.enter_context(patch(f"{alvo}.enviar_texto", side_effect=self._enviar_texto))
+			pilha.enter_context(
+				patch(
+					f"{alvo}.notificar",
+					side_effect=notificar_como_enviar_texto(self._enviar_texto, self.avisos),
+				)
+			)
+			pilha.enter_context(patch(f"{alvo}.usuarios"))
 			pilha.enter_context(patch(f"{alvo}.enviar_para_grupo", side_effect=self._enviar_para_grupo))
 			pilha.enter_context(
 				patch(f"{alvo}._buscar_links_responsavel", side_effect=lambda nomes: self.links)
@@ -620,9 +628,12 @@ class TestAvisoManual(FrappeTestCase):
 			patch.object(regua.frappe.db, "set_value") as set_value,
 			patch.object(
 				regua,
-				"enviar_texto",
-				side_effect=lambda numero, mensagem, **kw: enviados.append((numero, mensagem)),
+				"notificar",
+				side_effect=notificar_como_enviar_texto(
+					lambda numero, mensagem, **kw: enviados.append((numero, mensagem))
+				),
 			),
+			patch.object(regua, "usuario_do_destinatario", return_value=None),
 		):
 			resultado = regua.notificar_vencimento_manual("A1")
 		set_value.assert_not_called()

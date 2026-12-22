@@ -8,7 +8,8 @@ from __future__ import annotations
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
-from gris.utils.whatsapp import _normalize_phone, enviar_texto
+from gris.utils.notificacoes import notificar
+from gris.utils.whatsapp import _normalize_phone
 
 _ROLES_METODOS = ("Gestor de Metodos", "Equipe de Metodos")
 ESPERA_PARA_AGRUPAR_MINUTOS = 30
@@ -53,11 +54,13 @@ def _buscar_telefones_por_roles(roles: tuple[str, ...]) -> list[dict]:
 	associados = frappe.get_all(
 		"Associado",
 		filters={"id_escoteiros": ["in", emails]},
-		fields=["nome_completo", "telefone"],
+		fields=["nome_completo", "telefone", "id_escoteiros"],
 	)
 
 	return [
-		{"nome": a.nome_completo, "telefone": a.telefone} for a in associados if (a.telefone or "").strip()
+		{"nome": a.nome_completo, "telefone": a.telefone, "usuario": a.id_escoteiros}
+		for a in associados
+		if (a.telefone or "").strip()
 	]
 
 
@@ -151,14 +154,39 @@ def notificar_alteracao_calendario(
 		# e sai junto com os outros da mesma pessoa, numa mensagem só.
 		nao_antes_de = add_to_date(now_datetime(), minutes=ESPERA_PARA_AGRUPAR_MINUTOS)
 
+		verbo = {"criado": "entrou no", "excluido": "saiu do"}.get(tipo_alteracao, "mudou no")
+		titulo = f"{atividade or 'Atividade'} {verbo} calendário"
+		removida = tipo_alteracao == "excluido"
 		for dest in destinatarios:
 			try:
-				enviar_texto(
-					dest["telefone"],
-					mensagem,
-					contexto={"assunto": "Alteração no calendário", "destinatario_nome": dest.get("nome")},
-					chave_agrupamento=f"calendario:{_normalize_phone(dest['telefone'])}",
-					nao_antes_de=nao_antes_de,
+				notificar(
+					dest.get("usuario"),
+					"calendario.alteracao",
+					titulo=titulo,
+					resumo=" · ".join(x for x in (inicio, local) if x),
+					link=None if removida else f"/calendario/atividades/{evento_name}",
+					rotulo_acao=None if removida else "Ver atividade",
+					referencia=("Calendario", evento_name),
+					# Edição em lote: a central junta os avisos da mesma hora num só, como a fila
+					# do WhatsApp junta as mensagens.
+					agrupar={
+						"titulo": "Mudanças no calendário",
+						"resumo": "{n} atividades mudaram na última hora.",
+						"link": "/calendario/atividades",
+						"rotulo_acao": "Ver calendário",
+					},
+					whatsapp={
+						"numero": dest["telefone"],
+						"mensagem": mensagem,
+						"contexto": {
+							"assunto": "Alteração no calendário",
+							"destinatario_nome": dest.get("nome"),
+						},
+						"fila": {
+							"chave_agrupamento": f"calendario:{_normalize_phone(dest['telefone'])}",
+							"nao_antes_de": nao_antes_de,
+						},
+					},
 				)
 			except Exception:
 				frappe.log_error(

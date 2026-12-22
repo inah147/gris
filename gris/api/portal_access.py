@@ -414,6 +414,8 @@ PAGE_ROLES: dict[str, list[str]] = {
 	"/acessos/gestao": ["Gestor de Acessos"],
 	# Atalhos da barra inferior e da página inicial: cada um escolhe os seus.
 	"/preferencias": ["All"],
+	# Central de notificações: cada um vê só as próprias (as APIs filtram pela sessão).
+	"/notificacoes": ["All"],
 }
 
 # Páginas marcadas como "estritas": mesmo System Manager deve ter uma das roles listadas.

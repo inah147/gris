@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import datetime
 import json
 import mimetypes
 from typing import Any
@@ -29,6 +30,7 @@ from gris.gris.doctype.gestao_de_tarefas.gestao_de_tarefas import (
 	TASK_FIELDS,
 	TASK_STATUS_OPTIONS,
 )
+from gris.utils import notificacoes_usuarios as _usuarios
 from gris.utils.chefes import buscar_chefes_de_secao as _get_section_chief_associados
 from gris.utils.chefes import eh_funcao_chefe_de_secao as _is_section_chief_function
 from gris.utils.chefes import normalizar_texto as _normalize_text
@@ -38,7 +40,8 @@ from gris.utils.contato import (
 )
 from gris.utils.contato import get_contato_pessoa as _shared_get_contato_pessoa
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
-from gris.utils.whatsapp import enviar_texto
+from gris.utils.notificacoes import caminho as _caminho
+from gris.utils.notificacoes import notificar as _notificar
 
 __all__ = ["_get_section_chief_associados", "_is_section_chief_function", "_normalize_text"]
 
@@ -1509,20 +1512,71 @@ def _registrar_evento(doc: Document, tipo: str, texto: str) -> None:
 	comentario.insert(ignore_permissions=True)
 
 
+def _usuario_da_pessoa(pessoa: dict) -> str | None:
+	"""Usuário de um aprovador, avaliador ou coordenador (associado, responsável ou contato)."""
+	if pessoa.get("associado"):
+		usuario = _usuarios.usuario_do_associado(pessoa["associado"])
+		if usuario:
+			return usuario
+	if pessoa.get("responsavel"):
+		usuario = _usuarios.usuario_do_responsavel(pessoa["responsavel"])
+		if usuario:
+			return usuario
+	return _usuarios.usuario_do_contato(pessoa.get("email"), pessoa.get("telefone"))
+
+
+def _aviso_de_projeto(
+	tipo: str, titulo: str, resumo: str, link: str, rotulo_acao: str, projeto: str, **extra
+) -> dict:
+	"""O que vai para a central junto com a mensagem de projeto (ver `notificar`)."""
+	return {
+		"tipo": tipo,
+		"titulo": titulo,
+		"resumo": resumo,
+		"link": _caminho(link),
+		"rotulo_acao": rotulo_acao,
+		"referencia": ("Projeto", projeto),
+		**extra,
+	}
+
+
 def _send_whatsapp_notification(
 	numero: str,
 	mensagem: str,
 	*,
 	contexto: str,
 	enqueue: bool = True,
+	usuario: str | None,
+	aviso: dict,
 ) -> bool:
+	"""Mensagem pessoal de projeto: central de notificações (``aviso``) + WhatsApp.
+
+	``True`` se o WhatsApp entrou na fila. Sem telefone, o aviso fica só na central.
+	"""
 	telefone = (numero or "").strip()
-	if not telefone or not mensagem:
+	if not mensagem or not (telefone or usuario):
 		return False
 
 	try:
-		enviar_texto(telefone, mensagem, enqueue=enqueue)
-		return True
+		aviso = dict(aviso)
+		_notificar(
+			usuario,
+			aviso.pop("tipo"),
+			titulo=aviso.pop("titulo"),
+			resumo=aviso.pop("resumo"),
+			link=aviso.pop("link"),
+			rotulo_acao=aviso.pop("rotulo_acao"),
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem,
+				"enqueue": enqueue,
+				"contexto": {"assunto": contexto[:140]},
+			}
+			if telefone
+			else None,
+			**aviso,
+		)
+		return bool(telefone)
 	except Exception:
 		frappe.log_error(
 			message=frappe.get_traceback(),
@@ -1538,9 +1592,11 @@ def _send_whatsapp_project_button_notification(
 	descricao: str,
 	link: str,
 	contexto: str,
+	usuario: str | None,
+	aviso: dict,
 ) -> bool:
 	telefone = (numero or "").strip()
-	if not telefone or not titulo or not descricao or not link:
+	if not titulo or not descricao or not link:
 		return False
 
 	# Ia com botão de link (`sendButtons`), mas a chamada passava um `footer` que o transporte
@@ -1548,7 +1604,9 @@ def _send_whatsapp_project_button_notification(
 	# API oficial do WhatsApp: o texto com o link é o que de fato chega.
 	button_label = "Clique para abrir projeto"
 	mensagem = f"{titulo}\n\n{descricao}\n\n{button_label}: {link}"
-	return _send_whatsapp_notification(telefone, mensagem, contexto=contexto, enqueue=False)
+	return _send_whatsapp_notification(
+		telefone, mensagem, contexto=contexto, enqueue=False, usuario=usuario, aviso=aviso
+	)
 
 
 def _enqueue_project_whatsapp_job(method: str, **kwargs) -> None:
@@ -1665,6 +1723,7 @@ def _get_coordinator_notification_contact(doc: Document) -> dict[str, str] | Non
 	return {
 		"nome": primeiro_nome,
 		"telefone": telefone,
+		"associado": coordenador,
 	}
 
 
@@ -1702,6 +1761,27 @@ def _build_approval_request_description(primeiro_nome: str, projeto_titulo: str,
 	)
 
 
+def _aviso_de_aprovacao(projeto: str, projeto_titulo: str, etapa_label: str, link: str) -> dict:
+	# Entrada, avanço de etapa e o lembrete diário viram uma notificação só por projeto, que
+	# sobe para o topo a cada aviso enquanto a pessoa não a lê.
+	titulo = f"Aprovar: {projeto_titulo}"
+	resumo = f"O projeto espera a sua aprovação na etapa {etapa_label}."
+	return _aviso_de_projeto(
+		"projetos.aprovacao_pendente",
+		titulo,
+		resumo,
+		link,
+		"Revisar projeto",
+		projeto,
+		agrupar={
+			"titulo": titulo,
+			"resumo": resumo,
+			"mesma_referencia": True,
+			"janela": datetime.timedelta(days=60),
+		},
+	)
+
+
 def enviar_notificacao_whatsapp_entrada_aprovacao(projeto_name: str) -> None:
 	if not projeto_name:
 		return
@@ -1720,9 +1800,8 @@ def enviar_notificacao_whatsapp_entrada_aprovacao(projeto_name: str) -> None:
 	etapa_label = (current_stage.get("label") or "").strip() or _("Etapa atual")
 
 	for approver in pending_approvers:
+		# Sem telefone o aviso ainda vai para a central de notificações.
 		numero = (approver.get("telefone") or "").strip()
-		if not numero:
-			continue
 
 		nome = (
 			approver.get("nome") or approver.get("associado") or approver.get("responsavel") or ""
@@ -1735,6 +1814,8 @@ def enviar_notificacao_whatsapp_entrada_aprovacao(projeto_name: str) -> None:
 			descricao=descricao,
 			link=link,
 			contexto=f"entrada_aprovacao:{doc.name}",
+			usuario=_usuario_da_pessoa(approver),
+			aviso=_aviso_de_aprovacao(doc.name, projeto_titulo, etapa_label, link),
 		)
 
 
@@ -1756,9 +1837,8 @@ def enviar_notificacao_whatsapp_avanco_etapa_aprovacao(projeto_name: str) -> Non
 	etapa_label = (current_stage.get("label") or "").strip() or _("Etapa atual")
 
 	for approver in pending_approvers:
+		# Sem telefone o aviso ainda vai para a central de notificações.
 		numero = (approver.get("telefone") or "").strip()
-		if not numero:
-			continue
 
 		nome = (
 			approver.get("nome") or approver.get("associado") or approver.get("responsavel") or ""
@@ -1771,6 +1851,8 @@ def enviar_notificacao_whatsapp_avanco_etapa_aprovacao(projeto_name: str) -> Non
 			descricao=descricao,
 			link=link,
 			contexto=f"avanco_etapa_aprovacao:{doc.name}",
+			usuario=_usuario_da_pessoa(approver),
+			aviso=_aviso_de_aprovacao(doc.name, projeto_titulo, etapa_label, link),
 		)
 
 
@@ -1788,7 +1870,20 @@ def enviar_notificacao_whatsapp_projeto_aprovado(projeto_name: str) -> None:
 	mensagem = (
 		f"Oi, {contact['nome']}!\n\nO projeto *{projeto_titulo}* foi aprovado.\n\nAcesse os detalhes: {link}"
 	)
-	_send_whatsapp_notification(contact["telefone"], mensagem, contexto=f"projeto_aprovado:{doc.name}")
+	_send_whatsapp_notification(
+		contact["telefone"],
+		mensagem,
+		contexto=f"projeto_aprovado:{doc.name}",
+		usuario=_usuario_da_pessoa(contact),
+		aviso=_aviso_de_projeto(
+			"projetos.aprovado",
+			"Projeto aprovado",
+			f"O projeto {projeto_titulo} foi aprovado.",
+			link,
+			"Ver projeto",
+			doc.name,
+		),
+	)
 
 
 def enviar_notificacao_whatsapp_alteracoes_solicitadas(projeto_name: str, comentarios: str = "") -> None:
@@ -1816,6 +1911,15 @@ def enviar_notificacao_whatsapp_alteracoes_solicitadas(projeto_name: str, coment
 		contact["telefone"],
 		mensagem,
 		contexto=f"alteracoes_solicitadas:{doc.name}",
+		usuario=_usuario_da_pessoa(contact),
+		aviso=_aviso_de_projeto(
+			"projetos.alteracoes_solicitadas",
+			"Alterações pedidas no projeto",
+			f"Pediram alterações no projeto {projeto_titulo}.",
+			link,
+			"Ver projeto",
+			doc.name,
+		),
 	)
 
 
@@ -1863,7 +1967,6 @@ def enviar_lembretes_whatsapp_aprovacao_projetos() -> None:
 						f"{approver.get('nome') or approver.get('associado') or '—'}."
 					)
 					metrica("aprovadores_sem_telefone")
-					continue
 
 				nome = (
 					approver.get("nome") or approver.get("associado") or approver.get("responsavel") or ""
@@ -1881,6 +1984,8 @@ def enviar_lembretes_whatsapp_aprovacao_projetos() -> None:
 					descricao=descricao,
 					link=link,
 					contexto=f"lembrete_aprovacao:{doc.name}",
+					usuario=_usuario_da_pessoa(approver),
+					aviso=_aviso_de_aprovacao(doc.name, projeto_titulo, etapa_label, link),
 				):
 					total_enviadas += 1
 					logger.info(
@@ -3868,6 +3973,15 @@ def _enviar_emails_avaliacao(
 				telefone,
 				whatsapp_message,
 				contexto=f"avaliacao_projeto:{projeto_doc.name}:{email}",
+				usuario=_usuarios.usuario_do_contato(email, telefone),
+				aviso=_aviso_de_projeto(
+					"projetos.avaliacao",
+					"Avalie um projeto",
+					f"Chegou a hora de avaliar o projeto {projeto_titulo}.",
+					link,
+					"Avaliar",
+					projeto_doc.name,
+				),
 			)
 
 
@@ -3929,6 +4043,15 @@ def _enviar_email_avaliacao_individual(projeto_doc, row) -> dict[str, bool]:
 		telefone,
 		whatsapp_message,
 		contexto=f"reenviar_avaliacao_projeto:{projeto_doc.name}:{email}",
+		usuario=_usuarios.usuario_do_contato(email, telefone),
+		aviso=_aviso_de_projeto(
+			"projetos.avaliacao",
+			"Lembrete: avalie o projeto",
+			f"Sua avaliação do projeto {projeto_titulo} está pendente.",
+			link,
+			"Avaliar",
+			projeto_doc.name,
+		),
 	)
 
 	return {"email_sent": True, "whatsapp_sent": bool(whatsapp_sent)}

@@ -222,6 +222,10 @@ class NovoAssociado(Document):
 		# funil (desistência ou recepção finalizada) apaga o jovem; o histórico das mensagens
 		# dele não pode sobreviver a isso.
 		frappe.db.delete("Log de Mensagem", {"novo_associado": self.name})
+		# E as notificações da central (do responsável) que falam deste jovem.
+		from gris.utils.notificacoes import apagar_notificacoes_de
+
+		apagar_notificacoes_de("Novo Associado", self.name)
 
 
 def obter_faixas_de_ramo():

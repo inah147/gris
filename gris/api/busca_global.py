@@ -49,12 +49,19 @@ PAGINAS_FORA_DO_MENU: list[dict[str, str]] = [
 		"grupo": "Sua conta",
 		"icone": "sliders-horizontal",
 	},
+	{
+		"label": "Notificações",
+		"path": "/notificacoes",
+		"grupo": "Sua conta",
+		"icone": "bell",
+	},
 ]
 
 # Sinônimos: o nome que a pessoa procura nem sempre é o rótulo do menu.
 PALAVRAS_CHAVE: dict[str, str] = {
 	"/inicio": "home painel começo",
 	"/preferencias": "atalhos configurações ajustes personalizar barra inferior favoritos fixar",
+	"/notificacoes": "avisos mensagens recebidas whatsapp alertas lembretes sino push",
 	"/meu_painel": "meus dados perfil conta",
 	"/meu_painel/minha_ficha": "meus dados cadastro registro perfil",
 	"/meu_painel/contribuicao": "mensalidade pagar pagamento pix boleto",

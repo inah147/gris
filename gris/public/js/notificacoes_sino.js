@@ -78,13 +78,32 @@
 		return svg;
 	}
 
+	// Ícones de categoria (ICONE_DA_CATEGORIA em gris/utils/notificacoes_tipos.py). O nome vem
+	// nos dados da página; no href do <use> só entra o valor deste mapa, nunca o texto recebido.
+	const ICONES_DE_CATEGORIA = {
+		wallet: "wallet",
+		"id-card": "id-card",
+		"key-round": "key-round",
+		tent: "tent",
+		calendar: "calendar",
+		lightbulb: "lightbulb",
+		"party-popper": "party-popper",
+		"folder-kanban": "folder-kanban",
+		"hand-heart": "hand-heart",
+		users: "users",
+		bell: "bell",
+	};
+
 	function iconeDaCategoria(item, tamanho) {
 		const circulo = el(
 			"span",
 			"notif-icone notif-cat notif-cat--" + (item.classe || "sistema")
 		);
 		circulo.setAttribute("aria-hidden", "true");
-		circulo.appendChild(icone(item.icone || "bell", tamanho || "sm"));
+		const nome = Object.prototype.hasOwnProperty.call(ICONES_DE_CATEGORIA, item.icone)
+			? ICONES_DE_CATEGORIA[item.icone]
+			: "bell";
+		circulo.appendChild(icone(nome, tamanho || "sm"));
 		return circulo;
 	}
 

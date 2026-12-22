@@ -2,6 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from gris.api import registro_provisorio_notificacoes
+from gris.tests.dubles_notificacao import notificar_como_enviar_texto
 
 
 class _FakeLogger:
@@ -36,7 +37,9 @@ class TestRegistroProvisorioNotificacoes(FrappeTestCase):
 		orig_logger = modulo.frappe.logger
 		orig_today = modulo.today
 		orig_get_url = modulo.get_url
-		orig_enviar_texto = modulo.enviar_texto
+		orig_notificar = modulo.notificar
+		orig_usuario_do_associado = modulo.usuario_do_associado
+		orig_usuario_por_telefone = modulo.usuario_por_telefone
 
 		enviadas = []
 		atualizacoes = []
@@ -95,7 +98,9 @@ class TestRegistroProvisorioNotificacoes(FrappeTestCase):
 			modulo.frappe.logger = lambda *args, **kwargs: _FakeLogger()
 			modulo.today = lambda: data_hoje
 			modulo.get_url = lambda path="": f"https://gris.test{path}"
-			modulo.enviar_texto = _fake_enviar_texto
+			modulo.notificar = notificar_como_enviar_texto(_fake_enviar_texto)
+			modulo.usuario_do_associado = lambda *_a: None
+			modulo.usuario_por_telefone = lambda *_a: None
 
 			modulo.enviar_avisos_seguimento_registro_provisorio()
 		finally:
@@ -106,7 +111,9 @@ class TestRegistroProvisorioNotificacoes(FrappeTestCase):
 			modulo.frappe.logger = orig_logger
 			modulo.today = orig_today
 			modulo.get_url = orig_get_url
-			modulo.enviar_texto = orig_enviar_texto
+			modulo.notificar = orig_notificar
+			modulo.usuario_do_associado = orig_usuario_do_associado
+			modulo.usuario_por_telefone = orig_usuario_por_telefone
 
 		return enviadas, atualizacoes, filtros_usados
 

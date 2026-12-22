@@ -7,6 +7,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from gris.utils.notificacoes import caminho, notificar
+from gris.utils.notificacoes_usuarios import usuario_do_contato
 from gris.utils.whatsapp import enviar_texto
 
 ALLOWED_ROLES = {"Gestor de festas", "System Manager"}
@@ -233,7 +235,7 @@ def _enviar_convite_individual(
 		)
 
 	telefone = (telefone or "").strip()
-	whatsapp_sent = False
+	whatsapp_message = ""
 	if telefone:
 		primeiro_nome = _first_name(nome, fallback="avaliador")
 		if lembrete:
@@ -252,11 +254,60 @@ def _enviar_convite_individual(
 				"em responder duas vezes, combinado?\n\n"
 				"Obrigado por contribuir para melhorar nossas festas!"
 			)
-		whatsapp_sent = _send_whatsapp(
-			telefone, whatsapp_message, contexto=f"avaliacao_festa:{festa_titulo}:{email}"
-		)
+	whatsapp_sent = _avisar_avaliador(
+		usuario_do_contato(email, telefone),
+		festa_titulo,
+		link,
+		telefone,
+		whatsapp_message,
+		nome=nome,
+		lembrete=lembrete,
+	)
 
 	return {"email_sent": email_sent, "whatsapp_sent": whatsapp_sent}
+
+
+def _avisar_avaliador(
+	usuario: str | None,
+	festa_titulo: str,
+	link: str,
+	telefone: str,
+	mensagem: str,
+	*,
+	nome: str,
+	lembrete: bool,
+) -> bool:
+	"""Central de quem tem login (mesmo sem telefone) e WhatsApp de quem tem telefone.
+
+	Devolve se o WhatsApp saiu, como antes.
+	"""
+	if not usuario and not telefone:
+		return False
+	try:
+		notificar(
+			usuario,
+			"festas.avaliacao",
+			titulo=(
+				f"Lembrete: avalie a festa {festa_titulo}" if lembrete else f"Avalie a festa {festa_titulo}"
+			),
+			resumo="Sua opinião ajuda a melhorar as próximas festas. Leva poucos minutos.",
+			link=caminho(link),
+			rotulo_acao="Avaliar a festa",
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem,
+				"contexto": {"assunto": f"Avaliação da festa {festa_titulo}", "destinatario_nome": nome},
+			}
+			if telefone
+			else None,
+		)
+	except Exception:
+		frappe.log_error(
+			message=frappe.get_traceback(), title=f"Falha ao enviar WhatsApp (avaliacao_festa:{festa_titulo})"
+		)
+		return False
+	# Como antes: saiu se o WhatsApp não levantou erro (com a fila, ele sai depois).
+	return bool(telefone)
 
 
 # ---------------------------------------------------------------------------

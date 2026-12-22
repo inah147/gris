@@ -384,3 +384,7 @@ class Associado(Document):
 		# O log guarda o texto das mensagens da régua de vencimento, com nome e telefone de
 		# quem recebeu; e o Link ``associado`` travaria a exclusão com LinkExistsError.
 		frappe.db.delete("Log de Mensagem", {"associado": self.name})
+		# Pelo mesmo motivo, as notificações da central que falam deste associado.
+		from gris.utils.notificacoes import apagar_notificacoes_de
+
+		apagar_notificacoes_de("Associado", self.name)

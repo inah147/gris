@@ -9,7 +9,7 @@ ROLE_GESTOR_DE_ASSOCIADOS = "Gestor de Associados"
 
 
 def buscar_destinatarios_gestores() -> list[frappe._dict]:
-	"""Retorna lista de {nome, telefone} de usuários habilitados com role 'Gestor de Associados'.
+	"""Retorna lista de {nome, telefone, usuario} de usuários habilitados com role 'Gestor de Associados'.
 
 	Resolve telefone via User.mobile_no; para usuários sem número, busca fallback em
 	Associado.telefone pelo campo id_escoteiros.
@@ -55,6 +55,7 @@ def buscar_destinatarios_gestores() -> list[frappe._dict]:
 				{
 					"nome": (user.get("full_name") or str(user.name)).strip(),
 					"telefone": telefone,
+					"usuario": user.name,
 				}
 			)
 		)

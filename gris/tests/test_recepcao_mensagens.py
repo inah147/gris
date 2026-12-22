@@ -14,6 +14,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from gris.api import recepcao_mensagens
+from gris.tests.dubles_notificacao import notificar_como_enviar_texto
 
 
 class _FakeLogger:
@@ -70,7 +71,7 @@ class _AmbienteDeTeste:
 			"set_value": modulo.frappe.db.set_value,
 			"logger": modulo.frappe.logger,
 			"today": modulo.today,
-			"enviar_texto": modulo.enviar_texto,
+			"notificar": modulo.notificar,
 			"enviar_para_grupo": modulo.enviar_para_grupo,
 			"obter_logger": modulo.obter_logger,
 			"definir_resumo": modulo.definir_resumo,
@@ -105,8 +106,10 @@ class _AmbienteDeTeste:
 		)
 		modulo.frappe.logger = lambda *_a, **_k: _FakeLogger()
 		modulo.today = lambda: self.data_hoje
-		modulo.enviar_texto = lambda numero, mensagem, **_k: self.textos.append(
-			{"numero": numero, "mensagem": mensagem}
+		self.avisos = []
+		modulo.notificar = notificar_como_enviar_texto(
+			lambda numero, mensagem, **_k: self.textos.append({"numero": numero, "mensagem": mensagem}),
+			self.avisos,
 		)
 		modulo.enviar_para_grupo = lambda jid, mensagem, **kwargs: self.grupos.append(
 			{"jid": jid, "mensagem": mensagem, **kwargs}
@@ -125,7 +128,7 @@ class _AmbienteDeTeste:
 		modulo.frappe.db.set_value = self._originais["set_value"]
 		modulo.frappe.logger = self._originais["logger"]
 		modulo.today = self._originais["today"]
-		modulo.enviar_texto = self._originais["enviar_texto"]
+		modulo.notificar = self._originais["notificar"]
 		modulo.enviar_para_grupo = self._originais["enviar_para_grupo"]
 		modulo.obter_logger = self._originais["obter_logger"]
 		modulo.definir_resumo = self._originais["definir_resumo"]

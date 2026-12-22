@@ -103,6 +103,39 @@ As skills de terceiros complementam `gris-brand-guide` e o Basecoat; em conflito
 - Sanitizar entradas e validar dados antes de persistir
 - Controle de acesso por roles via `PAGE_ROLES` para portais
 
+## Comunicações com o usuário (WhatsApp, push e central)
+
+Spec: `docs/specs/central-de-notificacoes/`.
+
+- **Mensagem pessoal passa por `gris.utils.notificacoes.notificar`**, nunca direto por
+  `enviar_texto`/`enviar_midia`: é ela que registra na central de notificações da pessoa e
+  escolhe os canais. Mensagem para **grupo** usa `enviar_para_grupo` e nunca vira notificação
+  (o `notificar` recusa destino `@g.us`).
+- Todo tipo de notificação entra no registro `gris/utils/notificacoes_tipos.py`, com a
+  criticidade justificada. A criticidade é do tipo, não de quem chama:
+  - **Essencial** (cobrança, pagamento, vencimento do registro, convite/ingresso, instruções da
+    recepção): **sempre pelo WhatsApp**. O push pode ser desligado pela pessoa a qualquer
+    momento, então **nunca é usado sozinho para comunicação essencial**; entra só como
+    redundância (ex.: contribuição mensal vai pelo WhatsApp e também por push). O `notificar`
+    recusa tipo essencial sem WhatsApp.
+  - **Lembrete**: push, com WhatsApp quando o fluxo depende de a pessoa agir.
+  - **Informativa** (o que não faz mal se a pessoa não vir: calendário mudou, sugestão
+    concluída, acesso liberado): **o push é o meio preferido**; o WhatsApp só sai de reserva
+    para quem não tem aparelho com push ativo. Cada informativo a menos no WhatsApp reduz o
+    risco de o número ser bloqueado.
+- Título e resumo de notificação aparecem na **tela bloqueada** do celular: sem valores, CPF,
+  dado de saúde ou nome completo de criança. O detalhe fica atrás do login, no `link`.
+- `link` é sempre caminho interno do portal. Link com token (contribuição, pagamento de
+  atividade, convite) fica só no servidor: o push leva `/notificacoes/abrir/<id>`.
+- Sem push de propaganda, campanha ou captação.
+- Push só sai pelo `notificar` (que enfileira `gris.utils.push.entregar` depois do commit).
+  Não chame serviço de push direto nem amplie `SERVICOS_DE_PUSH` sem motivo: a lista fechada
+  impede que um endpoint forjado faça o servidor chamar outro host. O push nasce desligado
+  (`Configuracoes de Notificacoes.habilitar_push`) e pode ser liberado aos poucos por papel
+  (`push_somente_papeis`).
+- O pedido de permissão do navegador só acontece no toque em "Ativar" e é a primeira instrução
+  do clique (o Safari descarta o gesto depois de um `await`). Nunca pedir no carregamento.
+
 ## Qualidade
 
 - **Antes de commitar, rode `gris-lint`.** Ele reproduz o job "Frappe Linter" do

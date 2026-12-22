@@ -120,6 +120,8 @@ website_route_rules = [
 	{"from_route": "/administracao/oficios/<oficio>", "to_route": "administracao/oficio"},
 	# Pagamento de atividades sem login: o link que o WhatsApp leva, um código por família.
 	{"from_route": "/atividade/pagar/<token>", "to_route": "atividade_pagar"},
+	# Abrir uma notificação: marca como lida e leva ao link dela (o push aponta para cá).
+	{"from_route": "/notificacoes/abrir/<name>", "to_route": "notificacoes/abrir"},
 ]
 
 # Generators
@@ -218,10 +220,16 @@ doc_events = {
 		"after_insert": [
 			"gris.gestao_de_tarefas.user_board.criar_board_pessoal",
 		],
+		# A central de notificações da pessoa vai junto com o usuário (LGPD).
+		"on_trash": [
+			"gris.utils.notificacoes.ao_apagar_usuario",
+		],
 		"on_update": [
 			"gris.gestao_de_tarefas.board_sync_sugestoes.on_user_update",
 			# Perdeu o papel do assistente ou foi desativado: revoga a chave no Axon.
 			"gris.api.llm.contas.ao_atualizar_usuario",
+			# Desativado: os aparelhos dele param de receber push (inscrições apagadas).
+			"gris.utils.push.ao_atualizar_usuario",
 		],
 	},
 	"Projeto": {
@@ -366,6 +374,10 @@ scheduler_events = {
 	# 	"gris.tasks.all"
 	# ],
 	"daily": [
+		# Central de notificações: apaga o que passou da retenção (padrão 12 meses).
+		"gris.utils.notificacoes.limpar_antigas",
+		# Aparelhos de push desativados ou sem contato há 60 dias (LGPD).
+		"gris.utils.push.limpar_inscricoes_ociosas",
 		"gris.api.financeiro.infinitepay_email_import.enqueue_infinitepay_email_import",
 		# A baixa do webhook pode chegar depois da importação que trouxe a mesma venda;
 		# sem uma nova passada, as duas ficam contando até a próxima importação.
@@ -576,7 +588,12 @@ fixtures = [
 # 	]
 # }
 
+# Service worker na raiz (/sw.js): escopo "/" para o push das notificações.
+page_renderer = ["gris.utils.service_worker.ServiceWorkerPage"]
+
 update_website_context = [
 	"gris.api.gestao_de_tarefas.minhas_tarefas.context_inject",
+	# Contagem inicial do sino de notificações (uma consulta indexada).
+	"gris.api.notificacoes.central.contexto_do_sino",
 	"gris.api.assistente.chat.contexto_portal",
 ]

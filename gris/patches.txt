@@ -78,3 +78,4 @@ gris.patches.oficios_reformulacao
 gris.patches.semear_acesso_oficios
 gris.patches.oficios_pasta_do_drive
 gris.patches.preencher_datas_das_baixas_conciliadas
+gris.patches.notificacoes_backfill_log

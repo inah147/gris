@@ -34,6 +34,9 @@
 
 {% block main %}
 <div class="pref">
+	{% if notificacoes_push and notificacoes_push.liberado %}
+	{% include "gris/templates/includes/notificacoes_preferencias.html" %}
+	{% endif %}
 	{% if prefs.modulos %}
 	{{ cartao(
 		"barra",

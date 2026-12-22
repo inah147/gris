@@ -1,0 +1,18 @@
+{#- Sino da central de notificações (topbar do portal). Contagem inicial vem de
+    gris.api.notificacoes.central.contexto_do_sino; o resto é montado por notificacoes_sino.js.
+    O painel (<dialog>) fica fora do header: ver notificacoes_painel.html. -#}
+{% from "public/design_system/components/composed/lucide.html.jinja" import lucide_icon %}
+{%- set _nao_lidas = notificacoes_nao_lidas or 0 -%}
+<button
+	type="button"
+	class="portal-tarefas-trigger btn-ghost portal-sino"
+	data-notif-sino
+	aria-haspopup="dialog"
+	aria-controls="notif-painel"
+	aria-expanded="false"
+	aria-label="Notificações{% if _nao_lidas %}, {{ _nao_lidas }} não {{ 'lida' if _nao_lidas == 1 else 'lidas' }}{% endif %}"
+	title="Notificações"
+>
+	<span class="portal-tarefas-trigger__icon">{{ lucide_icon("bell", size="sm") }}</span>
+	<span class="portal-sino__contador" data-notif-contador aria-hidden="true"{% if not _nao_lidas %} hidden{% endif %}>{{ "9+" if _nao_lidas > 9 else _nao_lidas }}</span>
+</button>

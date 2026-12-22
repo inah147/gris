@@ -1,0 +1,169 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-22 18:00:00.000000",
+ "description": "Um aparelho em que a pessoa ativou as notificações do Gris (Web Push). Consentimento por aparelho, revogável a qualquer momento.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "usuario",
+  "dispositivo",
+  "plataforma",
+  "ativa",
+  "column_break_aparelho",
+  "criada_em",
+  "ultimo_contato_em",
+  "ultimo_sucesso_em",
+  "secao_saude",
+  "falhas_consecutivas",
+  "column_break_saude",
+  "pushes_sem_recibo",
+  "secao_chaves",
+  "endpoint",
+  "endpoint_hash",
+  "p256dh",
+  "auth"
+ ],
+ "fields": [
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Usuário",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "dispositivo",
+   "fieldtype": "Data",
+   "label": "Aparelho",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Rótulo derivado do navegador (ex.: \"Android · Chrome\"); o user agent não é guardado."
+  },
+  {
+   "fieldname": "plataforma",
+   "fieldtype": "Select",
+   "label": "Plataforma",
+   "options": "Android\niOS\nComputador",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ativa",
+   "fieldtype": "Check",
+   "label": "Ativa",
+   "default": "1",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_aparelho",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "criada_em",
+   "fieldtype": "Datetime",
+   "label": "Ativada em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ultimo_contato_em",
+   "fieldtype": "Datetime",
+   "label": "Último contato",
+   "read_only": 1,
+   "description": "Atualizado quando o app abre neste aparelho ou um push é confirmado."
+  },
+  {
+   "fieldname": "ultimo_sucesso_em",
+   "fieldtype": "Datetime",
+   "label": "Último push aceito",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_saude",
+   "fieldtype": "Section Break",
+   "label": "Entrega"
+  },
+  {
+   "fieldname": "falhas_consecutivas",
+   "fieldtype": "Int",
+   "label": "Falhas seguidas",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_saude",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pushes_sem_recibo",
+   "fieldtype": "Int",
+   "label": "Pushes sem recibo",
+   "default": "0",
+   "read_only": 1,
+   "description": "O iPhone pode aceitar push de inscrição morta: 3 sem recibo e o aparelho deixa de ser confiável para avisos informativos."
+  },
+  {
+   "fieldname": "secao_chaves",
+   "fieldtype": "Section Break",
+   "label": "Inscrição",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "endpoint",
+   "fieldtype": "Small Text",
+   "label": "Endpoint",
+   "read_only": 1
+  },
+  {
+   "fieldname": "endpoint_hash",
+   "fieldtype": "Data",
+   "label": "Hash do endpoint",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "p256dh",
+   "fieldtype": "Password",
+   "label": "Chave p256dh",
+   "read_only": 1,
+   "length": 255
+  },
+  {
+   "fieldname": "auth",
+   "fieldtype": "Password",
+   "label": "Segredo auth",
+   "read_only": 1,
+   "length": 255
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Inscricao Push",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "dispositivo",
+ "track_changes": 0
+}

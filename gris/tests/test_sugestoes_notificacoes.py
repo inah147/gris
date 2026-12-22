@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -12,6 +14,7 @@ from gris.api.sugestoes import constantes as c
 from gris.api.sugestoes import notificacoes
 from gris.api.sugestoes.portal import submeter_solicitacao
 from gris.gestao_de_tarefas.board_sync_sugestoes import ensure_board_desenvolvimento
+from gris.utils import whatsapp
 from gris.utils.contato import telefone_do_usuario
 
 GRUPO_JID = "120363408543428156@g.us"
@@ -69,13 +72,15 @@ class TestSugestoesNotificacoes(FrappeTestCase):
 
 		self._originais = {
 			"enviar_para_grupo": notificacoes.enviar_para_grupo,
-			"enviar_texto": notificacoes.enviar_texto,
 			"_avisos_habilitados": notificacoes._avisos_habilitados,
 			"_grupo_desenvolvimento": notificacoes._grupo_desenvolvimento,
 		}
 
 		notificacoes.enviar_para_grupo = self._fake_grupo
-		notificacoes.enviar_texto = self._fake_texto
+		# O envio pessoal passa pela central (notificar) e chega ao transporte do WhatsApp.
+		transporte = patch.object(whatsapp, "enviar_texto", side_effect=self._fake_texto)
+		transporte.start()
+		self.addCleanup(transporte.stop)
 		notificacoes._avisos_habilitados = lambda: True
 		notificacoes._grupo_desenvolvimento = lambda: GRUPO_JID
 
@@ -90,7 +95,7 @@ class TestSugestoesNotificacoes(FrappeTestCase):
 	def _fake_grupo(self, grupo_jid, mensagem, *, mencionar_todos=False, mencionar=None, enqueue=True):
 		self.grupos.append({"grupo_jid": grupo_jid, "mensagem": mensagem, "mencionar_todos": mencionar_todos})
 
-	def _fake_texto(self, numero, mensagem, *, enqueue=True):
+	def _fake_texto(self, numero, mensagem, *, enqueue=True, contexto=None, **_fila):
 		self.textos.append({"numero": numero, "mensagem": mensagem})
 
 	def _nova(self, **kwargs):
@@ -186,6 +191,22 @@ class TestSugestoesNotificacoes(FrappeTestCase):
 		self._concluir(doc)
 
 		self.assertEqual(self.textos, [])
+
+	def test_conclusao_entra_na_central_mesmo_sem_whatsapp(self):
+		# A opção do formulário é sobre o WhatsApp; a central de notificações sempre recebe.
+		doc = self._nova(avisar_por_whatsapp=0)
+		self._concluir(doc)
+
+		aviso = frappe.get_all(
+			"Notificacao",
+			filters={"usuario": self.solicitante, "referencia_name": doc.name},
+			fields=["tipo", "titulo", "resumo", "link", "log_whatsapp"],
+		)
+		self.assertEqual(len(aviso), 1)
+		self.assertEqual(aviso[0].tipo, "sugestoes.concluida")
+		self.assertEqual(aviso[0].resumo, "Erro ao salvar contribuição")
+		self.assertEqual(aviso[0].link, f"/sugestoes/acompanhamento?item={doc.name}")
+		self.assertFalse(aviso[0].log_whatsapp)
 
 	def test_solicitante_sem_telefone_nao_recebe_e_nao_quebra(self):
 		doc = self._nova(solicitante=self.sem_telefone)

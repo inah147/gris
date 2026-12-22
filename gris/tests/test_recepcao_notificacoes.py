@@ -2,6 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from gris.api import recepcao_notificacoes
+from gris.tests.dubles_notificacao import notificar_como_enviar_texto
 
 
 def _configuracoes(**valores):
@@ -128,7 +129,7 @@ class TestLembreteDeVisita(FrappeTestCase):
 	"""O lembrete vai em texto: com botões (`sendButtons`) um terço nunca teve confirmação de entrega."""
 
 	def test_vai_em_texto_e_pede_resposta(self):
-		from unittest.mock import patch
+		from unittest.mock import MagicMock, patch
 
 		visita = frappe._dict(name="AV-1", jovem="NA-1", data_da_visita="2026-11-11")
 		get_value = frappe.db.get_value
@@ -139,12 +140,16 @@ class TestLembreteDeVisita(FrappeTestCase):
 				return "Jovem Teste"
 			return get_value(doctype, *args, **kwargs)
 
+		enviar_texto = MagicMock()
 		with (
 			patch.object(recepcao_notificacoes, "_mensagem_habilitada", return_value=True),
 			patch.object(recepcao_notificacoes.frappe, "get_all", return_value=[visita]),
 			patch.object(recepcao_notificacoes, "_buscar_telefone_responsavel", return_value="11999998888"),
 			patch.object(recepcao_notificacoes.frappe.db, "get_value", side_effect=nome_do_jovem),
-			patch.object(recepcao_notificacoes, "enviar_texto") as enviar_texto,
+			patch.object(
+				recepcao_notificacoes, "notificar", side_effect=notificar_como_enviar_texto(enviar_texto)
+			),
+			patch.object(recepcao_notificacoes, "usuario_do_responsavel_do_jovem", return_value=None),
 		):
 			recepcao_notificacoes.enviar_lembretes_visita()
 

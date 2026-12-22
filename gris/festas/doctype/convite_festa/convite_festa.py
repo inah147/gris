@@ -4,6 +4,7 @@
 import base64
 import re
 import uuid
+from urllib.parse import quote
 
 import frappe
 from frappe import _
@@ -422,7 +423,6 @@ def enviar_qr_codes(
 	"""
 	from gris.festas.utils.convite_qr import gerar_pdf_convite
 	from gris.festas.utils.portaria import get_coordenador_portaria
-	from gris.utils.whatsapp import enviar_texto
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
 	if doc.status_pagamento != STATUS_PAGAMENTO_PAGO:
@@ -523,12 +523,37 @@ def enviar_qr_codes(
 	frappe.db.commit()  # nosemgrep
 
 	if falhas:
+		from gris.utils.notificacoes import notificar
+		from gris.utils.notificacoes_usuarios import usuario_do_contato
+
 		coordenador = get_coordenador_portaria(doc.festa)
 		numero = coordenador.get("telefone")
-		if numero:
+		usuario = usuario_do_contato(coordenador.get("email"), numero)
+		if numero or usuario:
 			mensagem = _mensagem_whatsapp_erro(doc.name, festa.nome_festa, falhas)
 			try:
-				enviar_texto(numero, mensagem)
+				notificar(
+					usuario,
+					"festas.falha_envio_convites",
+					titulo=f"Convites não enviados: {festa.nome_festa or doc.festa}",
+					resumo=(
+						f"{len(falhas)} convite(s) do pedido {doc.name} não saíram por e-mail. "
+						"Confira os contatos e reenvie."
+					),
+					link=f"/festas/festa?name={quote(doc.festa)}",
+					rotulo_acao="Abrir a festa",
+					referencia=("Convite Festa", doc.name),
+					whatsapp={
+						"numero": numero,
+						"mensagem": mensagem,
+						"contexto": {
+							"assunto": f"Falha no envio de convites ({festa.nome_festa or doc.festa})",
+							"destinatario_nome": coordenador.get("nome"),
+						},
+					}
+					if numero
+					else None,
+				)
 			except Exception:
 				frappe.log_error(
 					message=frappe.get_traceback(),
@@ -610,7 +635,8 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 		_build_redirect_url,
 		_mask_email,
 	)
-	from gris.utils.whatsapp import enviar_texto
+	from gris.utils.notificacoes import caminho, notificar
+	from gris.utils.notificacoes_usuarios import usuario_do_contato
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
 	if doc.status_pagamento != STATUS_PAGAMENTO_PAGO:
@@ -646,13 +672,26 @@ def enviar_whatsapp_confirmacao_convite(convite_name: str) -> None:
 		try:
 			# Entra na fila antes dos PDFs (enfileirados pelo job logo abaixo), e a fila manda
 			# na ordem em que as mensagens chegaram: o pagador lê o texto primeiro.
-			enviar_texto(
-				doc.telefone_pagador,
-				mensagem_pagador,
-				enqueue=False,
-				contexto={
-					"assunto": f"Compra de convites confirmada ({festa_nome})",
-					"destinatario_nome": doc.nome_pagador,
+			notificar(
+				usuario_do_contato(doc.email_pagador, doc.telefone_pagador),
+				"festas.compra_confirmada",
+				titulo=f"Compra confirmada: {festa_nome}",
+				resumo=(
+					"Os convites em PDF chegam em seguida no seu WhatsApp e no e-mail."
+					if pagador_recebe_tudo
+					else "Cada convidado recebe o próprio convite no WhatsApp e no e-mail."
+				),
+				link=caminho(link_assinado),
+				rotulo_acao="Ver a compra",
+				referencia=("Convite Festa", doc.name),
+				whatsapp={
+					"numero": doc.telefone_pagador,
+					"mensagem": mensagem_pagador,
+					"enqueue": False,
+					"contexto": {
+						"assunto": f"Compra de convites confirmada ({festa_nome})",
+						"destinatario_nome": doc.nome_pagador,
+					},
 				},
 			)
 		except Exception:
@@ -710,7 +749,9 @@ def enviar_convites_whatsapp(
 	"""
 	from gris.api.festas.convite_publico import url_convite
 	from gris.festas.utils import convite_qr
-	from gris.utils.whatsapp import PRIORIDADE_MANUAL, enviar_midia, enviar_texto
+	from gris.utils.notificacoes import caminho, notificar, primeiro_nome
+	from gris.utils.notificacoes_usuarios import usuario_do_contato
+	from gris.utils.whatsapp import PRIORIDADE_MANUAL
 	from gris.utils.whatsapp_errors import WhatsAppConfigurationError, WhatsAppNumberNotFoundError
 
 	doc = frappe.get_doc("Convite Festa", convite_name)
@@ -756,21 +797,42 @@ def enviar_convites_whatsapp(
 			"referencia": ("Convidado Convite Festa", convidado.name),
 			"prioridade": PRIORIDADE_MANUAL if manual else 0,
 		}
+		envio_whatsapp = {"numero": telefone, "enqueue": False, "contexto": contexto, "fila": fila}
+		erro_do_pdf = None
 		try:
 			pdf = convite_qr.gerar_pdf_convite(doc, convidado)
-			enviar_midia(
-				telefone,
-				"document",
-				base64.b64encode(pdf).decode(),
-				caption=_mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link),
-				nome_arquivo=_safe_filename(festa.nome_festa, convidado.nome),
-				mimetype="application/pdf",
-				texto_alternativo=so_o_link,
-				enqueue=False,
-				contexto=contexto,
-				**fila,
+			envio_whatsapp["midia"] = {
+				"tipo": "document",
+				"url_ou_base64": base64.b64encode(pdf).decode(),
+				"caption": _mensagem_convite_whatsapp(doc, festa, convidado, tipo_convite, link),
+				"nome_arquivo": _safe_filename(festa.nome_festa, convidado.nome),
+				"mimetype": "application/pdf",
+				"texto_alternativo": so_o_link,
+			}
+			# Se o PDF não for aceito para envio, vai só o texto com o link.
+			envio_whatsapp["texto_de_reserva"] = so_o_link
+		except Exception as exc_pdf:
+			erro_do_pdf = str(exc_pdf)
+			envio_whatsapp["mensagem"] = so_o_link
+		try:
+			# Uma notificação por convidado, na central de quem é dono do e-mail/telefone do
+			# convidado: no modo "pagador recebe todos", o próprio pagador.
+			envio = notificar(
+				usuario_do_contato(convidado.email, convidado.telefone),
+				"festas.convite",
+				titulo=f"Convite de {primeiro_nome(convidado.nome)}: {festa.nome_festa or festa.name}",
+				resumo="Apresente o QR code do convite na entrada da festa.",
+				link=caminho(link),
+				rotulo_acao="Ver convite",
+				referencia=("Convite Festa", doc.name),
+				whatsapp=envio_whatsapp,
 			)
-			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_NA_FILA)
+			erro_do_pdf = erro_do_pdf or envio.falha_da_midia
+			_marcar_whatsapp(
+				convidado.name,
+				STATUS_WHATSAPP_NA_FILA,
+				erro=f"PDF não enviado ({erro_do_pdf}); na fila só o link." if erro_do_pdf else None,
+			)
 		except WhatsAppConfigurationError as exc:
 			# Integração desligada ou incompleta: nenhum envio vai passar. Para aqui em vez
 			# de gerar os PDFs dos demais à toa.
@@ -785,20 +847,12 @@ def enviar_convites_whatsapp(
 		except WhatsAppNumberNotFoundError as exc:
 			# O número não tem WhatsApp: o texto com o link também não chegaria.
 			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc))
-		except Exception as exc_pdf:
-			try:
-				enviar_texto(telefone, so_o_link, enqueue=False, contexto=contexto, **fila)
-				_marcar_whatsapp(
-					convidado.name,
-					STATUS_WHATSAPP_NA_FILA,
-					erro=f"PDF não enviado ({exc_pdf}); na fila só o link.",
-				)
-			except Exception as exc_texto:
-				_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc_texto))
-				frappe.log_error(
-					message=frappe.get_traceback(),
-					title=f"Falha ao enviar convite via WhatsApp ({doc.name}/{convidado.name})",
-				)
+		except Exception as exc_envio:
+			_marcar_whatsapp(convidado.name, STATUS_WHATSAPP_ERRO, erro=str(exc_envio))
+			frappe.log_error(
+				message=frappe.get_traceback(),
+				title=f"Falha ao enviar convite via WhatsApp ({doc.name}/{convidado.name})",
+			)
 		# Commit por convidado: a mensagem já está na fila. Se o job morrer no meio, a
 		# próxima execução não enfileira de novo o que já entrou.
 		frappe.db.commit()  # nosemgrep

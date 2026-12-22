@@ -9,7 +9,8 @@ import frappe
 from frappe.utils import date_diff, get_datetime, today
 
 from gris.utils.job_logger import definir_resumo, metrica, obter_logger
-from gris.utils.whatsapp import enviar_texto
+from gris.utils.notificacoes import notificar
+from gris.utils.notificacoes_usuarios import usuario_do_associado, usuario_por_telefone
 
 
 def _deve_enviar_lembrete(dias_desde_importacao: int) -> bool:
@@ -112,7 +113,23 @@ def enviar_lembrete_atualizacao_associados() -> None:
 			"_Essa \u00e9 uma mensagem autom\u00e1tica do seu amigo Gris_"
 		)
 
-		enviar_texto(telefone, mensagem)
+		notificar(
+			usuario_do_associado(responsavel.get("name")) or usuario_por_telefone(telefone),
+			"associados.lembrete_atualizacao",
+			titulo="Atualize os dados dos associados",
+			resumo=f"Faz {dias_desde_ultima_importacao} dias desde a última importação do SIGUE.",
+			link="/associados/importar",
+			rotulo_acao="Importar",
+			whatsapp={
+				"numero": telefone,
+				"mensagem": mensagem,
+				"contexto": {
+					"assunto": "Lembrete de atualização dos associados",
+					"destinatario_tipo": "Associado",
+					"destinatario_nome": responsavel.get("nome_completo"),
+				},
+			},
+		)
 		metrica("lembretes_enviados")
 		logger.info(
 			"Lembrete de atualizacao enfileirado para "

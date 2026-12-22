@@ -25,7 +25,8 @@ from gris.api.acessos.constantes import (
 	TIPO_PAPEL,
 )
 from gris.utils.contato import telefone_do_usuario
-from gris.utils.whatsapp import enviar_para_grupo, enviar_texto
+from gris.utils.notificacoes import notificar, primeiro_nome
+from gris.utils.whatsapp import enviar_para_grupo
 
 ASSUNTO = "Portal de acessos"
 TIPO_APROVADOR = "Aprovador de acesso"
@@ -192,21 +193,62 @@ def usuarios_com_papel(papel: str) -> list[str]:
 	return sorted(linha[0] for linha in linhas)
 
 
-def _enviar_para_usuario(user: str, mensagem: str, tipo: str, referencia: str) -> bool:
+def _enviar_para_usuario(user: str, mensagem: str, tipo: str, referencia: str, aviso: dict) -> bool:
+	"""Avisa ``user`` na central e pelo WhatsApp. ``True`` se o WhatsApp saiu.
+
+	Sem telefone, o aviso fica só na central (e o chamador sabe que o WhatsApp não saiu).
+	"""
 	telefone = telefone_do_usuario(user)
 	if not telefone:
 		_logger().warning(f"{ASSUNTO} ({referencia}): nenhum telefone encontrado para {user}.")
-		return False
-	enviar_texto(
-		telefone,
-		mensagem,
-		contexto={
-			"assunto": f"{ASSUNTO}: {referencia}",
-			"destinatario_tipo": tipo,
-			"destinatario_nome": get_fullname(user) or user,
-		},
+	notificar(
+		user,
+		aviso["tipo"],
+		titulo=aviso["titulo"],
+		resumo=aviso["resumo"],
+		link=aviso["link"],
+		rotulo_acao=aviso["rotulo_acao"],
+		referencia=("Solicitacao de Acesso", referencia),
+		whatsapp={
+			"numero": telefone,
+			"mensagem": mensagem,
+			"contexto": {
+				"assunto": f"{ASSUNTO}: {referencia}",
+				"destinatario_tipo": tipo,
+				"destinatario_nome": get_fullname(user) or user,
+			},
+		}
+		if telefone
+		else None,
 	)
-	return True
+	return bool(telefone)
+
+
+def _aviso_ao_aprovador(solicitacao) -> dict:
+	return {
+		"tipo": "acessos.aprovacao_pendente",
+		"titulo": "Pedido de acesso para aprovar",
+		"resumo": (
+			f"{primeiro_nome(solicitacao.solicitante_nome) or 'Alguém'} pediu acesso a "
+			f"{_rotulo_do_pedido(solicitacao)}."
+		),
+		"link": "/acessos/gestao",
+		"rotulo_acao": "Revisar",
+	}
+
+
+def _aviso_ao_solicitante(solicitacao, evento: str) -> dict:
+	titulo = {
+		EVENTO_RECUSADA: "Pedido de acesso não aprovado",
+		EVENTO_CONCEDIDA: "Acesso liberado",
+	}.get(evento, "Pedido de acesso aprovado")
+	return {
+		"tipo": "acessos.pedido_atualizado",
+		"titulo": titulo,
+		"resumo": f"Pedido: {_rotulo_do_pedido(solicitacao)}.",
+		"link": "/acessos",
+		"rotulo_acao": "Meus acessos",
+	}
 
 
 def _enviar_para_grupo_de_tecnologia(mensagem: str, referencia: str) -> bool:
@@ -240,7 +282,13 @@ def _avisar_aprovadores(nome_da_solicitacao: str) -> None:
 		]
 
 	enviados = sum(
-		_enviar_para_usuario(user, _mensagem_aprovador(user, solicitacao), TIPO_APROVADOR, solicitacao.name)
+		_enviar_para_usuario(
+			user,
+			_mensagem_aprovador(user, solicitacao),
+			TIPO_APROVADOR,
+			solicitacao.name,
+			_aviso_ao_aprovador(solicitacao),
+		)
 		for user in destinatarios
 	)
 	if not enviados:
@@ -259,6 +307,7 @@ def _avisar_solicitante(nome_da_solicitacao: str, evento: str) -> None:
 		_mensagem_solicitante(solicitacao, evento),
 		TIPO_SOLICITANTE,
 		solicitacao.name,
+		_aviso_ao_solicitante(solicitacao, evento),
 	)
 
 
@@ -268,8 +317,15 @@ def _avisar_concessao_manual(nome_da_solicitacao: str) -> None:
 	mensagem = _mensagem_concessao_manual(solicitacao, instrucoes)
 	if _enviar_para_grupo_de_tecnologia(mensagem, solicitacao.name):
 		return
+	aviso = {
+		"tipo": "acessos.aprovacao_pendente",
+		"titulo": "Acesso para criar à mão",
+		"resumo": f"Crie o acesso a {_rotulo_do_pedido(solicitacao)} e confirme no Gris.",
+		"link": "/acessos/gestao",
+		"rotulo_acao": "Abrir gestão",
+	}
 	for user in usuarios_com_papel(ROLE_GESTOR):
-		_enviar_para_usuario(user, mensagem, TIPO_APROVADOR, solicitacao.name)
+		_enviar_para_usuario(user, mensagem, TIPO_APROVADOR, solicitacao.name, aviso)
 
 
 def avisar_aprovadores(solicitacao) -> None:

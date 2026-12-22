@@ -1,0 +1,243 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "secao_destinatario",
+  "usuario",
+  "lida_em",
+  "column_break_destinatario",
+  "tipo",
+  "categoria",
+  "criticidade",
+  "secao_conteudo",
+  "titulo",
+  "resumo",
+  "column_break_conteudo",
+  "link",
+  "rotulo_acao",
+  "secao_origem",
+  "referencia_doctype",
+  "referencia_name",
+  "column_break_origem",
+  "log_whatsapp",
+  "importada",
+  "agrupadas",
+  "secao_push",
+  "push_status",
+  "push_enviado_em",
+  "column_break_push",
+  "push_recebido_em",
+  "token_recebimento"
+ ],
+ "fields": [
+  {
+   "fieldname": "secao_destinatario",
+   "fieldtype": "Section Break",
+   "label": "Destinatário"
+  },
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Usuário",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "lida_em",
+   "fieldtype": "Datetime",
+   "label": "Lida em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_destinatario",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Data",
+   "label": "Tipo",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Chave do registro em gris/utils/notificacoes_tipos.py."
+  },
+  {
+   "fieldname": "categoria",
+   "fieldtype": "Select",
+   "options": "Financeiro\nRegistro\nAcessos\nAtividades\nCalendário\nSugestões\nFestas\nProjetos\nRecepção\nAssociados\nSistema",
+   "label": "Categoria",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "criticidade",
+   "fieldtype": "Select",
+   "options": "Informativa\nLembrete\nEssencial",
+   "label": "Criticidade",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Vem do tipo. Essencial: sempre pelo WhatsApp. Informativa: push, com WhatsApp só de reserva."
+  },
+  {
+   "fieldname": "secao_conteudo",
+   "fieldtype": "Section Break",
+   "label": "Conteúdo"
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Título",
+   "length": 80,
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "resumo",
+   "fieldtype": "Small Text",
+   "label": "Resumo",
+   "read_only": 1,
+   "description": "Texto puro, até 200 caracteres. Aparece na tela bloqueada: sem valores, CPF, saúde ou nome completo de criança."
+  },
+  {
+   "fieldname": "column_break_conteudo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "link",
+   "fieldtype": "Data",
+   "label": "Link",
+   "read_only": 1,
+   "description": "Caminho interno do portal (começa com /)."
+  },
+  {
+   "fieldname": "rotulo_acao",
+   "fieldtype": "Data",
+   "label": "Rótulo da ação",
+   "length": 30,
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_origem",
+   "fieldtype": "Section Break",
+   "label": "Origem"
+  },
+  {
+   "fieldname": "referencia_doctype",
+   "fieldtype": "Data",
+   "label": "Referência (tipo)",
+   "read_only": 1,
+   "description": "Data, e não Link: um Link aqui travaria a exclusão do jovem do funil (LinkExistsError)."
+  },
+  {
+   "fieldname": "referencia_name",
+   "fieldtype": "Data",
+   "label": "Referência",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_origem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "log_whatsapp",
+   "fieldtype": "Link",
+   "options": "Log de Mensagem",
+   "label": "Mensagem de WhatsApp",
+   "read_only": 1,
+   "description": "Pode ficar apontando para um log já apagado (o log sai com o jovem do funil por delete direto)."
+  },
+  {
+   "fieldname": "importada",
+   "fieldtype": "Check",
+   "label": "Importada do histórico",
+   "read_only": 1,
+   "default": "0",
+   "description": "Criada a partir do Log de Mensagem anterior à central (patch notificacoes_backfill_log)."
+  },
+  {
+   "default": "1",
+   "description": "Quantos avisos do mesmo tipo foram juntados nesta notificação (ex.: várias mudanças no calendário na mesma hora).",
+   "fieldname": "agrupadas",
+   "fieldtype": "Int",
+   "label": "Avisos agrupados",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_push",
+   "fieldtype": "Section Break",
+   "label": "Celular (push)"
+  },
+  {
+   "fieldname": "push_status",
+   "fieldtype": "Select",
+   "label": "Push",
+   "options": "\nEnviada\nRecebida\nSem aparelho\nFalhou",
+   "read_only": 1,
+   "description": "Vazio: a pessoa não tinha aparelho ativo e o push não foi tentado."
+  },
+  {
+   "fieldname": "push_enviado_em",
+   "fieldtype": "Datetime",
+   "label": "Push enviado em",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_push",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "push_recebido_em",
+   "fieldtype": "Datetime",
+   "label": "Push recebido em",
+   "read_only": 1,
+   "description": "Confirmação do service worker do aparelho (recibo)."
+  },
+  {
+   "fieldname": "token_recebimento",
+   "fieldtype": "Data",
+   "label": "Token do recibo",
+   "read_only": 1,
+   "hidden": 1,
+   "unique": 1,
+   "description": "Aleatório: só o aparelho que recebeu o push o conhece."
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Notificacao",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "show_title_field_in_link": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "titulo",
+ "track_changes": 0
+}

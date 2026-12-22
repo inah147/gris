@@ -348,6 +348,8 @@ def _campos_do_contexto(contexto: dict | None) -> dict:
 		"assunto": contexto.get("assunto"),
 		"destinatario_tipo": tipo,
 		"destinatario_nome": contexto.get("destinatario_nome") or "",
+		# A notificação da central que esta mensagem entrega (gris.utils.notificacoes.notificar).
+		"notificacao": contexto.get("notificacao"),
 	}
 
 

@@ -5,6 +5,7 @@
 {% endif %}
 
 {% set sidebar_shell_asset_version = "20261204-redesign-shell-3" %}
+{% set notificacoes_asset_version = "20261222-push-2" %}
 {% set sidebar_breakpoint = 768 %}
 {% set sidebar_desktop_state_storage_key = "gris-portal-sidebar-desktop-state" %}
 {% set is_portal_user = frappe.session.user and frappe.session.user != "Guest" %}
@@ -31,6 +32,9 @@
 <link rel="stylesheet" href="/assets/gris/css/web_sidebar_base.css?v={{ sidebar_shell_asset_version }}" />
 {% if is_portal_user %}
 <link rel="stylesheet" href="/assets/gris/css/portal_busca.css?v={{ sidebar_shell_asset_version }}" />
+{% endif %}
+{% if is_portal_user and central_notificacoes_ativa %}
+<link rel="stylesheet" href="/assets/gris/css/notificacoes.css?v={{ notificacoes_asset_version }}" />
 {% endif %}
 {% if assistente_habilitado %}
 <link rel="stylesheet" href="/assets/gris/css/assistente_chat.css?v={{ sidebar_shell_asset_version }}" />
@@ -271,6 +275,9 @@ menu=sidebar_menu
 						<a href="/gestao_tarefas/tarefas" class="btn-sm-outline">Abrir minhas tarefas</a>
 					</footer>
 				{% endcall %}
+				{% if central_notificacoes_ativa %}
+				{% include "gris/templates/includes/notificacoes_sino.html" %}
+				{% endif %}
 				{% if assistente_habilitado %}
 				<button
 					type="button"
@@ -316,6 +323,13 @@ menu=sidebar_menu
 {% include "gris/templates/includes/bottom_bar.html" %}
 {% if is_portal_user %}
 {% include "gris/templates/includes/portal_busca.html" %}
+{% if central_notificacoes_ativa %}
+{% include "gris/templates/includes/notificacoes_painel.html" %}
+{% if notificacoes_push and notificacoes_push.liberado %}
+{% include "gris/templates/includes/notificacoes_permissao.html" %}
+<script type="application/json" id="notif-push-config">{{ {"chave": notificacoes_push.chave, "marca": notificacoes_push.marca} | tojson }}</script>
+{% endif %}
+{% endif %}
 {% endif %}
 {% if assistente_habilitado %}
 {% include "gris/templates/includes/assistente_chat.html" %}
@@ -388,7 +402,11 @@ menu=sidebar_menu
 			document.dispatchEvent(new CustomEvent("basecoat:theme"));
 		};
 
-		const doLogout = () => {
+		const doLogout = async () => {
+			// Este aparelho para de receber os avisos de quem está saindo (push das notificações).
+			if (window.grisPush && window.grisPush.antesDeSair) {
+				await window.grisPush.antesDeSair();
+			}
 			if (typeof frappe === "undefined" || !frappe.call) {
 				window.location.href = "/login";
 				return;
@@ -824,6 +842,12 @@ menu=sidebar_menu
 </script>
 {% if is_portal_user %}
 <script src="/assets/gris/js/portal_busca.js?v={{ sidebar_shell_asset_version }}" defer></script>
+{% if central_notificacoes_ativa %}
+<script src="/assets/gris/js/notificacoes_sino.js?v={{ notificacoes_asset_version }}" defer></script>
+{% if notificacoes_push and notificacoes_push.liberado %}
+<script src="/assets/gris/js/notificacoes_push.js?v={{ notificacoes_asset_version }}" defer></script>
+{% endif %}
+{% endif %}
 {% endif %}
 {% if assistente_habilitado %}
 <script src="/assets/gris/js/assistente_chat.js?v={{ sidebar_shell_asset_version }}" defer></script>

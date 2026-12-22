@@ -1,0 +1,115 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "secao_central",
+  "habilitar_central",
+  "retencao_meses",
+  "secao_push",
+  "habilitar_push",
+  "push_somente_papeis",
+  "vapid_subject",
+  "column_break_push",
+  "dias_inscricao_ociosa",
+  "vapid_public_key",
+  "vapid_private_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "secao_central",
+   "fieldtype": "Section Break",
+   "label": "Central de notificações"
+  },
+  {
+   "fieldname": "habilitar_central",
+   "fieldtype": "Check",
+   "label": "Habilitar central de notificações",
+   "default": "1",
+   "description": "Desligada, o sino some do portal e nenhuma notificação nova é registrada. O WhatsApp continua saindo normalmente."
+  },
+  {
+   "fieldname": "retencao_meses",
+   "fieldtype": "Int",
+   "label": "Guardar notificações por (meses)",
+   "default": "12",
+   "non_negative": 1,
+   "description": "Notificações mais antigas são apagadas todo dia. 0 = nunca apagar."
+  },
+  {
+   "fieldname": "secao_push",
+   "fieldtype": "Section Break",
+   "label": "Notificações no celular (push)"
+  },
+  {
+   "fieldname": "habilitar_push",
+   "fieldtype": "Check",
+   "label": "Habilitar push",
+   "default": "0",
+   "description": "Ao ligar pela primeira vez, o Gris gera as chaves VAPID. Push nunca é o único canal de um aviso essencial."
+  },
+  {
+   "fieldname": "push_somente_papeis",
+   "fieldtype": "Table MultiSelect",
+   "label": "Só para os papéis",
+   "options": "Has Role",
+   "depends_on": "habilitar_push",
+   "description": "Liberação gradual: só quem tem um destes papéis vê o convite e recebe push. Vazio = todos."
+  },
+  {
+   "fieldname": "vapid_subject",
+   "fieldtype": "Data",
+   "label": "Contato do remetente (VAPID)",
+   "depends_on": "habilitar_push",
+   "mandatory_depends_on": "habilitar_push",
+   "description": "mailto: do administrativo da UEL. O serviço de push da Apple recusa localhost."
+  },
+  {
+   "fieldname": "column_break_push",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dias_inscricao_ociosa",
+   "fieldtype": "Int",
+   "label": "Apagar aparelho sem uso após (dias)",
+   "default": "60"
+  },
+  {
+   "fieldname": "vapid_public_key",
+   "fieldtype": "Small Text",
+   "label": "Chave pública VAPID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vapid_private_key",
+   "fieldtype": "Password",
+   "label": "Chave privada VAPID",
+   "read_only": 1,
+   "length": 255
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Gris",
+ "name": "Configuracoes de Notificacoes",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "write": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

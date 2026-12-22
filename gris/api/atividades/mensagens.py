@@ -345,6 +345,7 @@ def _enviar_para(
 ) -> str | None:
 	"""Põe a mensagem na fila do WhatsApp. Sem telefone, registra a falha no Log de Mensagem."""
 	from gris.utils import whatsapp
+	from gris.utils.notificacoes import caminho, notificar
 
 	jovem = next((j["pessoa"] for j in grupo["jovens"] if j.get("pessoa")), None)
 	contexto = {
@@ -363,13 +364,45 @@ def _enviar_para(
 			erro="Sem telefone cadastrado para quem paga por esta participação.",
 		)
 		return None
-	return whatsapp.enviar_texto(
-		telefone,
-		texto,
-		contexto=contexto,
-		chave_agrupamento=chave,
-		referencia=(cobranca.DOCTYPE, atividade),
-	)
+	return notificar(
+		_usuario_do_destinatario(grupo, telefone),
+		"atividade.pagamento",
+		titulo=f"Pagamento: {_nome_da_atividade(atividade)}",
+		resumo=RESUMO_DA_CENTRAL.get(assunto, RESUMO_DA_CENTRAL[ASSUNTO[ABERTURA]]),
+		link=caminho(_link(*grupo["destinatario"])),
+		rotulo_acao="Pagar",
+		referencia=("Calendario", atividade),
+		whatsapp={
+			"numero": telefone,
+			"mensagem": texto,
+			"contexto": contexto,
+			"fila": {"chave_agrupamento": chave, "referencia": (cobranca.DOCTYPE, atividade)},
+		},
+	).log_whatsapp
+
+
+# Resumo da central (e da tela bloqueada): sem valor nem nome de participante.
+RESUMO_DA_CENTRAL = {
+	ASSUNTO[ABERTURA]: "O pagamento já está liberado no Gris.",
+	ASSUNTO[INCLUSAO]: "Há uma nova participação para pagar no Gris.",
+	ASSUNTO_REENVIO: "Aqui está de novo o link para pagar no Gris.",
+}
+
+
+def _nome_da_atividade(atividade: str) -> str:
+	return cstr(frappe.db.get_value("Calendario", atividade, "atividade")).strip() or "atividade"
+
+
+def _usuario_do_destinatario(grupo: dict, telefone: str) -> str | None:
+	"""Quem lê a central: o responsável, o associado adulto ou o dono único do telefone."""
+	from gris.utils import notificacoes_usuarios as usuarios
+
+	tipo, nome = grupo["destinatario"]
+	if tipo == "Responsavel":
+		return usuarios.usuario_do_responsavel(nome) or usuarios.usuario_por_telefone(telefone)
+	if tipo == "Associado" and not grupo.get("de_menor"):
+		return usuarios.usuario_do_associado(nome) or usuarios.usuario_por_telefone(telefone)
+	return usuarios.usuario_por_telefone(telefone)
 
 
 def _texto_de_abertura(config: dict, valores: dict, grupo: dict, contato: dict) -> str:

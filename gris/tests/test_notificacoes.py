@@ -351,6 +351,23 @@ class TestApiCentral(_Base):
 		self.assertFalse(contexto.central_notificacoes_ativa)
 
 
+class TestIconesDasCategorias(FrappeTestCase):
+	def test_todo_icone_do_servidor_existe_no_mapa_do_sino(self):
+		"""O sino só usa no href os ícones do próprio mapa (CodeQL js/xss-through-dom)."""
+		import os
+		import re
+
+		from gris.utils import notificacoes_tipos as tipos
+
+		caminho = os.path.join(frappe.get_app_path("gris"), "public", "js", "notificacoes_sino.js")
+		with open(caminho, encoding="utf-8") as arquivo:
+			codigo = arquivo.read()
+		bloco = re.search(r"const ICONES_DE_CATEGORIA = \{(.*?)\};", codigo, re.S).group(1)
+		no_js = set(re.findall(r'"?([a-z0-9-]+)"?:\s*"([a-z0-9-]+)"', bloco))
+		self.assertTrue(all(chave == valor for chave, valor in no_js))
+		self.assertLessEqual(set(tipos.ICONE_DA_CATEGORIA.values()), {valor for _chave, valor in no_js})
+
+
 class TestQuando(FrappeTestCase):
 	AGORA = datetime(2026, 12, 22, 15, 0)  # segunda-feira
 

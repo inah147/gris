@@ -202,7 +202,7 @@ services:
       - WEBSOCKET_ALLOWED_HOSTS=*
       - SQS_ENABLED=false
       - TYPEBOT_ENABLED=false
-      - CHATWOOT_ENABLED=false
+      - CHATWOOT_ENABLED=true
       - OPENAI_ENABLED=false
       - DIFY_ENABLED=false
       - N8N_ENABLED=false
